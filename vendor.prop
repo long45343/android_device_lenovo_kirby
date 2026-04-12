@@ -1,0 +1,98 @@
+# Copyright (C) 2024-2026 The LineageOS Project
+#
+# SPDX-License-Identifier: Apache-2.0
+#
+# Vendor properties for Lenovo LEGION Tab Y700 Gen3 (TB321FU)
+
+# ADB — Phase 2 bring-up: enable root ADB unconditionally
+persist.service.adb.enable=1
+persist.sys.usb.config=adb
+ro.adb.secure=0
+
+# Audio
+aaudio.hw_burst_min_usec=2000
+aaudio.mmap_exclusive_policy=2
+aaudio.mmap_policy=2
+af.fast_track_multiplier=1
+audio.deep_buffer.media=true
+audio.offload.min.duration.secs=30
+audio.offload.video=true
+persist.vendor.audio.fluence.speaker=true
+persist.vendor.audio.fluence.voicecall=true
+persist.vendor.audio.ha_proxy.enabled=true
+persist.vendor.audio.ras.enabled=false
+persist.vendor.audio.spf_restart=true
+persist.vendor.audio.spv3.enable=true
+ro.af.client_heap_size_kbyte=7168
+ro.audio.flinger_standbytime_ms=2000
+ro.vendor.audio.sdk.ssr=false
+vendor.audio.adm.buffering.ms=2
+vendor.audio.c2.preferred=true
+
+# Bluetooth
+persist.vendor.bluetooth.modem_nv_support=false
+vendor.qcom.bluetooth.soc=hastings
+
+# Boot
+ro.boot.vendor.overlay.theme=
+
+# Camera
+ro.camera.enableCamera2API=1
+
+# Dalvik
+dalvik.vm.heapsize=512m
+dalvik.vm.heapmaxfree=8m
+dalvik.vm.heapminfree=512k
+dalvik.vm.heapstartsize=8m
+dalvik.vm.heaptargetutilization=0.75
+
+# Display
+debug.sf.enable_advanced_sf_phase_offset=1
+debug.sf.high_fps_early_gl_phase_offset_ns=-2000000
+debug.sf.high_fps_early_phase_offset_ns=-4000000
+debug.sf.high_fps_late_app_phase_offset_ns=1000000
+ro.surface_flinger.enable_frame_rate_override=true
+ro.surface_flinger.set_display_power_timer_ms=10000
+ro.surface_flinger.set_idle_timer_ms=9000
+ro.surface_flinger.set_touch_timer_ms=200
+vendor.display.comp_mask=0
+
+# FUSE passthrough
+persist.sys.fuse.passthrough.enable=true
+
+# GPS
+persist.vendor.overlay.izat.optin=rro
+
+# Graphics
+ro.gfx.driver.1=com.qualcomm.qti.gpudrivers.pineapple.api33
+ro.hardware.egl=adreno
+ro.hardware.vulkan=adreno
+ro.opengles.version=196610
+
+# Media
+media.aac_51_output_enabled=true
+media.stagefright.enable-aac=true
+media.stagefright.enable-http=true
+media.stagefright.enable-player=true
+media.stagefright.enable-qcp=true
+media.stagefright.enable-scan=true
+mmp.enable.3g2=true
+persist.mm.enable.prefetch=true
+
+# Network
+ro.telephony.default_network=0
+
+# Performance
+ro.vendor.perf.scroll_opt=true
+
+# QTI
+ro.vendor.qti.soc.name=pineapple
+ro.vendor.qti.soc.id=519
+ro.vendor.qti.soc.variant=SM8650P
+
+# Radio — TB321FU is WiFi-only (APQ, no modem)
+ro.radio.noril=yes
+persist.radio.multisim.config=
+
+# USB
+vendor.usb.product_string=LEGION Tab Y700 Gen3

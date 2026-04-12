@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <!-- No cellular support -->
+    <bool name="config_voice_capable">false</bool>
+    <bool name="config_sms_capable">false</bool>
+
+    <!-- Tablet: no status bar cutout -->
+    <string name="config_mainBuiltInDisplayCutout" translatable="false"></string>
+
+    <!-- Screen dimensions -->
+    <integer name="config_screenWidth">1600</integer>
+    <integer name="config_screenHeight">2560</integer>
+
+    <!-- Navigation bar — show on tablet -->
+    <bool name="config_showNavigationBar">true</bool>
+
+    <!-- Disable hardware keyboard detection (tablet only) -->
+    <bool name="config_hasPermanentDpad">false</bool>
+
+    <!-- Max refresh rate hint -->
+    <integer name="config_defaultPeakRefreshRate">165</integer>
+    <integer name="config_defaultRefreshRate">60</integer>
+
+    <!-- Disable WiFi Always On Scanning -->
+    <bool name="config_wifiScanAlwaysAvailable">false</bool>
+
+    <!-- Large screen / tablet layout -->
+    <bool name="config_fillMainWindowByDefault">true</bool>
+</resources>

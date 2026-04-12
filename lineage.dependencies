@@ -1,0 +1,7 @@
+[
+  {
+    "repository": "android_vendor_lenovo_TB321FU",
+    "target_path": "vendor/lenovo/TB321FU",
+    "branch": "lineage-23"
+  }
+]
