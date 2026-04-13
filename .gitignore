@@ -1,0 +1,9 @@
+__pycache__/
+*.py[cod]
+*.orig
+*.rej
+*.bak
+*~
+.*.swp
+prebuilt-dtb/out/
+vendorconfigs/etc/init.device.rc.full_backup

@@ -14,7 +14,7 @@ system_ext                                              /system_ext             
 product                                                 /product                ext4    ro,barrier=1,discard                                 wait,slotselect,avb=vbmeta_system,logical,first_stage_mount
 vendor                                                  /vendor                 erofs   ro                                                   wait,slotselect,avb=vbmeta,logical,first_stage_mount
 vendor_dlkm                                             /vendor_dlkm            erofs   ro                                                   wait,slotselect,avb=vbmeta,logical,first_stage_mount
-system_dlkm                                             /system_dlkm            erofs   ro                                                   wait,slotselect,avb=vbmeta,logical,first_stage_mount,avb_keys=/avb/q-gsi.avbpubkey:/avb/r-gsi.avbpubkey:/avb/s-gsi.avbpubkey:/avb/t-gsi.avbpubkey:/avb/u-gsi.avbpubkey
+system_dlkm                                             /system_dlkm            ext4    ro,barrier=1                                         wait,slotselect,avb=vbmeta,logical,first_stage_mount,avb_keys=/avb/q-gsi.avbpubkey:/avb/r-gsi.avbpubkey:/avb/s-gsi.avbpubkey:/avb/t-gsi.avbpubkey:/avb/u-gsi.avbpubkey
 odm                                                     /odm                    erofs   ro                                                   wait,slotselect,avb=vbmeta,logical,first_stage_mount
 
 # Boot partitions

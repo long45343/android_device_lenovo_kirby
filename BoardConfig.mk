@@ -60,6 +60,9 @@ BOARD_INIT_BOOT_HEADER_VERSION := 4
 BOARD_MKBOOTIMG_ARGS += --header_version $(BOARD_BOOT_HEADER_VERSION)
 BOARD_MKBOOTIMG_INIT_ARGS += --header_version $(BOARD_INIT_BOOT_HEADER_VERSION)
 BOARD_RAMDISK_USE_LZ4 := true
+BOARD_VENDOR_RAMDISK_FRAGMENTS += dlkm
+BOARD_VENDOR_RAMDISK_FRAGMENT.dlkm.PREBUILT := $(DEVICE_PATH)/prebuilt/vendor_ramdisk/modules_fragment.lz4
+BOARD_VENDOR_RAMDISK_FRAGMENT.dlkm.MKBOOTIMG_ARGS += --ramdisk_type DLKM
 
 # DTB / DTBO
 BOARD_INCLUDE_DTB_IN_BOOTIMG := true
@@ -74,7 +77,8 @@ BOARD_KERNEL_PAGESIZE := 4096
 BOARD_KERNEL_IMAGE_NAME := Image
 BOARD_FLASH_BLOCK_SIZE := 262144  # BOARD_KERNEL_PAGESIZE * 64
 
-# Kernel cmdline — cmdline is empty for header v4; params passed via bootconfig
+# Kernel cmdline / bootconfig
+BOARD_KERNEL_CMDLINE := video=vfb:640x400,bpp=32,memsize=3072000 nosoftlockup
 BOARD_BOOTCONFIG := \
     androidboot.console=0 \
     androidboot.hardware=qcom \
@@ -83,8 +87,6 @@ BOARD_BOOTCONFIG := \
     androidboot.memcg=1 \
     androidboot.selinux=permissive \
     androidboot.usbcontroller=a600000.dwc3
-
-BOARD_VENDOR_CMDLINE := video=vfb:640x400,bpp=32,memsize=3072000 nosoftlockup bootconfig
 
 # Kernel — prebuilt GKI from stock (PHASE 4 will switch to source build)
 TARGET_FORCE_PREBUILT_KERNEL := true
@@ -130,7 +132,7 @@ BOARD_ODMIMAGE_FILE_SYSTEM_TYPE := erofs
 BOARD_PRODUCTIMAGE_FILE_SYSTEM_TYPE := ext4
 BOARD_SYSTEMIMAGE_FILE_SYSTEM_TYPE := ext4
 BOARD_SYSTEM_EXTIMAGE_FILE_SYSTEM_TYPE := ext4
-BOARD_SYSTEM_DLKMIMAGE_FILE_SYSTEM_TYPE := erofs
+BOARD_SYSTEM_DLKMIMAGE_FILE_SYSTEM_TYPE := ext4
 BOARD_VENDORIMAGE_FILE_SYSTEM_TYPE := erofs
 BOARD_VENDOR_DLKMIMAGE_FILE_SYSTEM_TYPE := erofs
 BOARD_USERDATAIMAGE_FILE_SYSTEM_TYPE := f2fs
@@ -163,6 +165,7 @@ include device/qcom/sepolicy_vndr/SEPolicy.mk
 
 # VINTF
 DEVICE_MANIFEST_FILE := device/lenovo/TB321FU/configs/vintf/manifest.xml
+DEVICE_FRAMEWORK_COMPATIBILITY_MATRIX_FILE := device/lenovo/TB321FU/configs/vintf/compatibility_matrix.xml
 
 # Security patches
 BOOT_SECURITY_PATCH := 2025-11-05
@@ -211,9 +214,8 @@ WIFI_HIDL_FEATURE_DUAL_INTERFACE := true
 WIFI_HIDL_UNIFIED_SUPPLICANT_SERVICE_RC_ENTRY := true
 WPA_SUPPLICANT_VERSION := VER_0_8_X
 
-# SEPolicy genfs labels version — must be >= BOARD_API_LEVEL (202404);
-# use lowest available version in system/sepolicy/compat/
-BOARD_GENFS_LABELS_VERSION := 202504
+# SEPolicy genfs labels version — must be >= BOARD_API_LEVEL.
+BOARD_GENFS_LABELS_VERSION := 202604
 
 # Inherit vendor blobs BoardConfig (populated in PHASE 2)
 -include vendor/lenovo/TB321FU/BoardConfigVendor.mk
