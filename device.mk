@@ -155,5 +155,5 @@ PRODUCT_COPY_FILES += \
 # Inherit vendor blobs (populated in PHASE 2)
 $(call inherit-product, vendor/lenovo/TB321FU/TB321FU-vendor.mk)
 
-# Canonical vbmeta_system_disabled.img export rule
+# Canonical boot-chain export rule
 $(call inherit-product, $(LOCAL_PATH)/vbmeta_disabled.mk)
