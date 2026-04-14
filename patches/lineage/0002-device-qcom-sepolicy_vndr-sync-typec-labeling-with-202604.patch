@@ -1,0 +1,36 @@
+diff --git a/device/qcom/sepolicy_vndr/sm8650/generic/vendor/common/genfs_contexts b/device/qcom/sepolicy_vndr/sm8650/generic/vendor/common/genfs_contexts
+--- a/device/qcom/sepolicy_vndr/sm8650/generic/vendor/common/genfs_contexts
++++ b/device/qcom/sepolicy_vndr/sm8650/generic/vendor/common/genfs_contexts
+@@ -130,8 +130,6 @@
+ genfscon sysfs /devices/virtual/cvp/cvp/boot                            u:object_r:vendor_sysfs_boot_cvp:s0
+ genfscon sysfs /kernel/boot_slpi                                        u:object_r:vendor_sysfs_slpi:s0
+ genfscon sysfs /devices/soc/c1b7000.i2c/i2c-9/9-0008                    u:object_r:vendor_sysfs_easel:s0
+-genfscon sysfs /class/typec                                             u:object_r:vendor_sysfs_usb_c:s0
+-genfscon sysfs /class/typec/usbc0                                       u:object_r:vendor_sysfs_usb_c:s0
+ genfscon sysfs /devices/soc/a800000.ssusb/a800000.dwc3/xhci-hcd.0.auto/usb1 u:object_r:vendor_sysfs_usb_device:s0
+ genfscon sysfs /devices/soc/a800000.ssusb/a800000.dwc3/xhci-hcd.0.auto/usb2 u:object_r:vendor_sysfs_usb_device:s0
+ genfscon sysfs /devices/platform/soc/ae00000.qcom,mdss_mdp/drm/card0/sde-crtc-0/retire_frame_event u:object_r:vendor_sysfs_graphics:s0
+diff --git a/device/qcom/sepolicy_vndr/sm8650/generic/vendor/common/ueventd.te b/device/qcom/sepolicy_vndr/sm8650/generic/vendor/common/ueventd.te
+--- a/device/qcom/sepolicy_vndr/sm8650/generic/vendor/common/ueventd.te
++++ b/device/qcom/sepolicy_vndr/sm8650/generic/vendor/common/ueventd.te
+@@ -28,6 +28,7 @@
+ allow ueventd vendor_sysfs_bond0:file rw_file_perms;
+ 
+ allow ueventd vendor_sysfs_usb_c:file w_file_perms;
++allow ueventd sysfs_typec:file w_file_perms;
+ 
+ allow ueventd {
+     { sysfs_type - usermodehelper }
+diff --git a/device/qcom/sepolicy_vndr/sm8650/qva/vendor/common/hal_usb.te b/device/qcom/sepolicy_vndr/sm8650/qva/vendor/common/hal_usb.te
+--- a/device/qcom/sepolicy_vndr/sm8650/qva/vendor/common/hal_usb.te
++++ b/device/qcom/sepolicy_vndr/sm8650/qva/vendor/common/hal_usb.te
+@@ -40,6 +40,9 @@
+ allow vendor_hal_usb_qti vendor_sysfs_usb_c:dir r_dir_perms;
+ allow vendor_hal_usb_qti vendor_sysfs_usb_c:lnk_file r_file_perms;
+ allow vendor_hal_usb_qti vendor_sysfs_usb_c:file rw_file_perms;
++allow vendor_hal_usb_qti sysfs_typec:dir r_dir_perms;
++allow vendor_hal_usb_qti sysfs_typec:lnk_file r_file_perms;
++allow vendor_hal_usb_qti sysfs_typec:file rw_file_perms;
+ allow vendor_hal_usb_qti vendor_sysfs_usb_node:dir r_dir_perms;
+ allow vendor_hal_usb_qti vendor_sysfs_usb_node:file rw_file_perms;
+ r_dir_file(vendor_hal_usb_qti, vendor_sysfs_battery_supply);

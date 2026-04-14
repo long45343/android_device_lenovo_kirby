@@ -6,6 +6,11 @@
 
 DEVICE_PATH := device/lenovo/TB321FU
 
+# Keep cross-tree source fixes reproducible in device-tree-managed patch files
+# instead of leaving them as untracked workspace edits.
+TB321FU_APPLY_SOURCE_PATCHES := $(abspath $(DEVICE_PATH)/apply-source-patches.sh)
+$(shell $(TB321FU_APPLY_SOURCE_PATCHES))
+
 # A/B
 AB_OTA_UPDATER := true
 

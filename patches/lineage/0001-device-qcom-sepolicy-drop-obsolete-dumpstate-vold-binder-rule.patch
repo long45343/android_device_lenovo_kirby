@@ -1,0 +1,11 @@
+diff --git a/device/qcom/sepolicy/generic/private/dumpstate.te b/device/qcom/sepolicy/generic/private/dumpstate.te
+--- a/device/qcom/sepolicy/generic/private/dumpstate.te
++++ b/device/qcom/sepolicy/generic/private/dumpstate.te
+@@ -2,7 +2,4 @@
+ # SPDX-License-Identifier: BSD-3-Clause-Clear
+ 
+ get_prop(dumpstate,vendor_sys_bugreport_cpuinfo_disable)
+ binder_call(dumpstate, virtualizationservice)
+-
+-# Allow dumpstate to make binder calls to vold
+-binder_call(dumpstate, vold)
