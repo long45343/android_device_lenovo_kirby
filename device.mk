@@ -11,9 +11,6 @@ $(call inherit-product, hardware/qcom-caf/common/common.mk)
 # Development: disable ADB authentication for recovery/testing
 WITH_ADB_INSECURE := true
 
-# Match modern device defaults used by the Lenovo reference tree.
-PRODUCT_SET_DEBUGFS_RESTRICTIONS := true
-
 # A/B — virtual A/B with vendor ramdisk
 $(call inherit-product, $(SRC_TARGET_DIR)/product/virtual_ab_ota/launch_with_vendor_ramdisk.mk)
 $(call inherit-product, $(SRC_TARGET_DIR)/product/generic_ramdisk.mk)
@@ -154,6 +151,3 @@ PRODUCT_COPY_FILES += \
 
 # Inherit vendor blobs (populated in PHASE 2)
 $(call inherit-product, vendor/lenovo/TB321FU/TB321FU-vendor.mk)
-
-# Canonical boot-chain export rule
-$(call inherit-product, $(LOCAL_PATH)/vbmeta_disabled.mk)

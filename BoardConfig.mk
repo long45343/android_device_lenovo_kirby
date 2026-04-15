@@ -6,11 +6,6 @@
 
 DEVICE_PATH := device/lenovo/TB321FU
 
-# Keep cross-tree source fixes reproducible in device-tree-managed patch files
-# instead of leaving them as untracked workspace edits.
-TB321FU_APPLY_SOURCE_PATCHES := $(abspath $(DEVICE_PATH)/apply-source-patches.sh)
-$(shell $(TB321FU_APPLY_SOURCE_PATCHES))
-
 # A/B
 AB_OTA_UPDATER := true
 
@@ -58,9 +53,6 @@ BOARD_VENDOR := lenovo
 TARGET_SOC := pineapple
 TARGET_BOOTLOADER_BOARD_NAME := pineapple
 TARGET_NO_BOOTLOADER := true
-
-# Assert
-TARGET_OTA_ASSERT_DEVICE := TB321FU
 
 # Boot image
 BOARD_BOOT_HEADER_VERSION := 4
@@ -173,8 +165,6 @@ include device/qcom/sepolicy_vndr/SEPolicy.mk
 
 # VINTF
 DEVICE_MANIFEST_FILE := device/lenovo/TB321FU/configs/vintf/manifest.xml
-DEVICE_MATRIX_FILE += hardware/qcom-caf/common/compatibility_matrix.xml
-DEVICE_MATRIX_FILE += vendor/lenovo/TB321FU/proprietary/vendor/etc/vintf/compatibility_matrix.xml
 DEVICE_FRAMEWORK_COMPATIBILITY_MATRIX_FILE := device/lenovo/TB321FU/configs/vintf/compatibility_matrix.xml
 
 # Security patches
