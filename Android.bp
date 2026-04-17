@@ -3,3 +3,18 @@
 // SPDX-License-Identifier: Apache-2.0
 
 soong_namespace {}
+
+cc_library {
+    name: "librecovery_ui_tb321fu",
+    recovery: true,
+    include_dirs: [
+        "bootable/recovery/minui/include",
+    ],
+    srcs: [
+        "recovery_ui.cpp",
+    ],
+    shared_libs: [
+        "libbase",
+        "librecovery_ui",
+    ],
+}

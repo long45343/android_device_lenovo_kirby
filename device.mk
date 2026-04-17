@@ -73,6 +73,7 @@ PRODUCT_PACKAGES += \
 
 # Health
 PRODUCT_PACKAGES += \
+    android.hardware.boot-service.qti.recovery \
     android.hardware.health-service.qti \
     android.hardware.health-service.qti_recovery
 
@@ -84,8 +85,17 @@ PRODUCT_PACKAGES += \
 PRODUCT_COPY_FILES += \
     $(LOCAL_PATH)/init/fstab.qcom:$(TARGET_COPY_OUT_VENDOR_RAMDISK)/first_stage_ramdisk/fstab.qcom \
     $(LOCAL_PATH)/prebuilt/vendor_ramdisk/lib/modules/modules.load.recovery:$(TARGET_COPY_OUT_VENDOR_RAMDISK)/lib/modules/modules.load.recovery \
+    $(LOCAL_PATH)/prebuilt/recovery/vendor/etc/charger_fw_fstab.qti:recovery/root/vendor/etc/charger_fw_fstab.qti \
     $(LOCAL_PATH)/init/init.recovery.qcom.rc:recovery/root/init.recovery.qcom.rc \
     $(LOCAL_PATH)/adb_keys:recovery/root/adb_keys
+
+PRODUCT_PACKAGES += \
+    recovery_adsp_loader_dlkm_ko \
+    recovery_gpr_dlkm_ko \
+    recovery_q6_notifier_dlkm_ko \
+    recovery_q6_pdr_dlkm_ko \
+    recovery_snd_event_dlkm_ko \
+    recovery_spf_core_dlkm_ko
 
 # Keymaster / Keymint
 PRODUCT_PACKAGES += \
