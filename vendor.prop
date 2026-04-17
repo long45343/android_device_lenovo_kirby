@@ -7,7 +7,6 @@
 # ADB — Phase 2 bring-up: enable root ADB unconditionally
 persist.service.adb.enable=1
 persist.sys.usb.config=adb
-ro.adb.secure=0
 
 # Audio
 aaudio.hw_burst_min_usec=2000

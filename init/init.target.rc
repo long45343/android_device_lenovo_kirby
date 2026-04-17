@@ -7,6 +7,9 @@ on early-init
     write /proc/sys/kernel/sched_boost 1
 
 on init
+    wait /dev/block/platform/soc/${ro.boot.bootdevice}
+    symlink /dev/block/platform/soc/${ro.boot.bootdevice} /dev/block/bootdevice
+
     # Create lenovocust symlinks
     wait /dev/block/bootdevice/by-name/lenovocust
     mkdir /lenovocust 0771 system system
