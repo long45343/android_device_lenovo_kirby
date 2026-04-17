@@ -14,7 +14,13 @@ WITH_ADB_INSECURE := true
 # A/B — keep Virtual A/B baseline features, but do not inject generic
 # fsck/linker payloads into vendor_boot; stock keeps those out of vendor ramdisk.
 $(call inherit-product, $(SRC_TARGET_DIR)/product/virtual_ab_ota/vabc_features.mk)
-$(call inherit-product, $(SRC_TARGET_DIR)/product/generic_ramdisk.mk)
+# Keep init_boot close to stock: retain only the essential generic ramdisk
+# pieces needed for first-stage init / Virtual A/B, and omit toolbox/debug
+# payload that stock init_boot does not carry.
+PRODUCT_PACKAGES += \
+    init_first_stage \
+    snapuserd_ramdisk \
+    ramdisk-build.prop
 
 AB_OTA_POSTINSTALL_CONFIG += \
     RUN_POSTINSTALL_system=true \
