@@ -11,8 +11,9 @@ $(call inherit-product, hardware/qcom-caf/common/common.mk)
 # Development: disable ADB authentication for recovery/testing
 WITH_ADB_INSECURE := true
 
-# A/B — virtual A/B with vendor ramdisk
-$(call inherit-product, $(SRC_TARGET_DIR)/product/virtual_ab_ota/launch_with_vendor_ramdisk.mk)
+# A/B — keep Virtual A/B baseline features, but do not inject generic
+# fsck/linker payloads into vendor_boot; stock keeps those out of vendor ramdisk.
+$(call inherit-product, $(SRC_TARGET_DIR)/product/virtual_ab_ota/vabc_features.mk)
 $(call inherit-product, $(SRC_TARGET_DIR)/product/generic_ramdisk.mk)
 
 AB_OTA_POSTINSTALL_CONFIG += \
@@ -72,7 +73,6 @@ PRODUCT_PACKAGES += \
 # Init
 PRODUCT_PACKAGES += \
     fstab.qcom \
-    fstab.qcom.vendor_ramdisk \
     init.target.rc
 
 PRODUCT_COPY_FILES += \
