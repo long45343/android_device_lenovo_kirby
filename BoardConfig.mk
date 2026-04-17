@@ -86,7 +86,8 @@ BOARD_BOOTCONFIG := \
     androidboot.hypervisor.protected_vm.supported=true \
     androidboot.load_modules_parallel=true \
     androidboot.memcg=1 \
-    androidboot.usbcontroller=a600000.dwc3
+    androidboot.usbcontroller=a600000.dwc3 \
+    androidboot.apex.early_adbd=1
 
 # Kernel — prebuilt GKI from stock (PHASE 4 will switch to source build)
 TARGET_FORCE_PREBUILT_KERNEL := true
