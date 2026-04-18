@@ -79,15 +79,18 @@ BOARD_KERNEL_IMAGE_NAME := Image
 BOARD_FLASH_BLOCK_SIZE := 262144  # BOARD_KERNEL_PAGESIZE * 64
 
 # Kernel cmdline / bootconfig
-BOARD_KERNEL_CMDLINE := video=vfb:640x400,bpp=32,memsize=3072000 nosoftlockup
+# printk.devkmsg=on + loglevel=7: full kernel log to /dev/kmsg from first stage
+# panic=5: 5s reboot on panic so rawdump has time to flush
+BOARD_KERNEL_CMDLINE := video=vfb:640x400,bpp=32,memsize=3072000 nosoftlockup \
+    printk.devkmsg=on loglevel=7 panic=5
 BOARD_BOOTCONFIG := \
-    androidboot.console=0 \
     androidboot.hardware=qcom \
     androidboot.hypervisor.protected_vm.supported=true \
     androidboot.load_modules_parallel=true \
     androidboot.memcg=1 \
     androidboot.usbcontroller=a600000.dwc3 \
-    androidboot.apex.early_adbd=1
+    androidboot.apex.early_adbd=1 \
+    androidboot.first_stage_console=1
 
 # Kernel — prebuilt GKI from stock (PHASE 4 will switch to source build)
 TARGET_FORCE_PREBUILT_KERNEL := true
@@ -178,22 +181,28 @@ VENDOR_SECURITY_PATCH := 2025-11-05
 BOARD_AVB_ENABLE := true
 BOARD_AVB_MAKE_VBMETA_IMAGE_ARGS += --flags 0
 BOARD_MOVE_GSI_AVB_KEYS_TO_VENDOR_BOOT := true
+#
+# Stock TB321FU boot / recovery / vbmeta_system images carry rollback index
+# 1762300800. Keep our device-local AVB rollback floor pinned there until the
+# branch timestamp reaches or exceeds stock, otherwise the bootloader can reject
+# images before first-stage init executes.
+TB321FU_AVB_STOCK_ROLLBACK_FLOOR := 1762300800
 
 BOARD_AVB_BOOT_KEY_PATH := external/avb/test/data/testkey_rsa4096.pem
 BOARD_AVB_BOOT_ALGORITHM := SHA256_RSA4096
-BOARD_AVB_BOOT_ROLLBACK_INDEX := $(PLATFORM_SECURITY_PATCH_TIMESTAMP)
+BOARD_AVB_BOOT_ROLLBACK_INDEX := $(TB321FU_AVB_STOCK_ROLLBACK_FLOOR)
 BOARD_AVB_BOOT_ROLLBACK_INDEX_LOCATION := 3
 
 BOARD_AVB_RECOVERY_KEY_PATH := external/avb/test/data/testkey_rsa4096.pem
 BOARD_AVB_RECOVERY_ALGORITHM := SHA256_RSA4096
-BOARD_AVB_RECOVERY_ROLLBACK_INDEX := $(PLATFORM_SECURITY_PATCH_TIMESTAMP)
+BOARD_AVB_RECOVERY_ROLLBACK_INDEX := $(TB321FU_AVB_STOCK_ROLLBACK_FLOOR)
 BOARD_AVB_RECOVERY_ROLLBACK_INDEX_LOCATION := 1
 
 # vbmeta_system chains: system, system_ext, product
 BOARD_AVB_VBMETA_SYSTEM := system system_ext product
 BOARD_AVB_VBMETA_SYSTEM_KEY_PATH := external/avb/test/data/testkey_rsa4096.pem
 BOARD_AVB_VBMETA_SYSTEM_ALGORITHM := SHA256_RSA4096
-BOARD_AVB_VBMETA_SYSTEM_ROLLBACK_INDEX := $(PLATFORM_SECURITY_PATCH_TIMESTAMP)
+BOARD_AVB_VBMETA_SYSTEM_ROLLBACK_INDEX := $(TB321FU_AVB_STOCK_ROLLBACK_FLOOR)
 BOARD_AVB_VBMETA_SYSTEM_ROLLBACK_INDEX_LOCATION := 2
 
 # WiFi
