@@ -84,6 +84,7 @@ BOARD_FLASH_BLOCK_SIZE := 262144  # BOARD_KERNEL_PAGESIZE * 64
 BOARD_KERNEL_CMDLINE := video=vfb:640x400,bpp=32,memsize=3072000 nosoftlockup \
     printk.devkmsg=on loglevel=7 panic=5
 BOARD_BOOTCONFIG := \
+    androidboot.console=0 \
     androidboot.hardware=qcom \
     androidboot.hypervisor.protected_vm.supported=true \
     androidboot.load_modules_parallel=true \

@@ -89,6 +89,14 @@ PRODUCT_COPY_FILES += \
     $(LOCAL_PATH)/init/init.recovery.qcom.rc:recovery/root/init.recovery.qcom.rc \
     $(LOCAL_PATH)/adb_keys:recovery/root/adb_keys
 
+# Early userspace still probes the legacy text linker config path during the
+# /system/bin/init bootstrap handoff.  Keep the rootdir placeholder stubs in the
+# normal system image so the bootstrap linker can fall back cleanly before
+# /linkerconfig is generated.
+PRODUCT_COPY_FILES += \
+    system/core/rootdir/etc/ld.config.txt:$(TARGET_COPY_OUT_SYSTEM)/etc/ld.config.txt \
+    system/core/rootdir/etc/ld.config.vndk_lite.txt:$(TARGET_COPY_OUT_SYSTEM)/etc/ld.config.vndk_lite.txt
+
 PRODUCT_PACKAGES += \
     recovery_adsp_loader_dlkm_ko \
     recovery_gpr_dlkm_ko \
