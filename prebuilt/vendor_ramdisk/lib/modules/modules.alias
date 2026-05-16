@@ -70,8 +70,6 @@ alias of:N*T*Cqcom,pineapple-pcie-pdc pcie_pdc
 alias of:N*T*Cqcom,pineapple-pcie-pdcC* pcie_pdc
 alias of:N*T*Cqcom,cliffs-pcie-pdc pcie_pdc
 alias of:N*T*Cqcom,cliffs-pcie-pdcC* pcie_pdc
-alias of:N*T*Cqcom,niobe-pcie-pdc pcie_pdc
-alias of:N*T*Cqcom,niobe-pcie-pdcC* pcie_pdc
 alias platform:qcom-tsens qcom_tsens
 alias of:N*T*Cqcom,ipq8064-tsens qcom_tsens
 alias of:N*T*Cqcom,ipq8064-tsensC* qcom_tsens
@@ -294,10 +292,6 @@ alias of:N*T*Cqcom,volcano-modem-pas qcom_q6v5_pas
 alias of:N*T*Cqcom,volcano-modem-pasC* qcom_q6v5_pas
 alias of:N*T*Cqcom,volcano-cdsp-pas qcom_q6v5_pas
 alias of:N*T*Cqcom,volcano-cdsp-pasC* qcom_q6v5_pas
-alias of:N*T*Cqcom,anorak-adsp-pas qcom_q6v5_pas
-alias of:N*T*Cqcom,anorak-adsp-pasC* qcom_q6v5_pas
-alias of:N*T*Cqcom,anorak-cdsp-pas qcom_q6v5_pas
-alias of:N*T*Cqcom,anorak-cdsp-pasC* qcom_q6v5_pas
 alias of:N*T*Cqcom,cmd-db cmd_db
 alias of:N*T*Cqcom,cmd-dbC* cmd_db
 alias platform:spi_geni spi_msm_geni
@@ -624,8 +618,6 @@ alias of:N*T*Cqcom,pitti-qfprom nvmem_qfprom
 alias of:N*T*Cqcom,pitti-qfpromC* nvmem_qfprom
 alias of:N*T*Cqcom,niobe-qfprom nvmem_qfprom
 alias of:N*T*Cqcom,niobe-qfpromC* nvmem_qfprom
-alias of:N*T*Cqcom,pineapple-qfprom nvmem_qfprom
-alias of:N*T*Cqcom,pineapple-qfpromC* nvmem_qfprom
 alias of:N*T*Cqcom,msm-hdcp msm_drm
 alias of:N*T*Cqcom,msm-hdcpC* msm_drm
 alias of:N*T*Cqcom,mdp4 msm_drm
@@ -730,8 +722,6 @@ alias of:N*T*Cqcom,volcano-rpmh-clk clk_rpmh
 alias of:N*T*Cqcom,volcano-rpmh-clkC* clk_rpmh
 alias of:N*T*Cqcom,anorak-rpmh-clk clk_rpmh
 alias of:N*T*Cqcom,anorak-rpmh-clkC* clk_rpmh
-alias of:N*T*Cqcom,neo-rpmh-clk clk_rpmh
-alias of:N*T*Cqcom,neo-rpmh-clkC* clk_rpmh
 alias of:N*T*Cqcom,ufshc ufs_qcom
 alias of:N*T*Cqcom,ufshcC* ufs_qcom
 alias of:N*T*Carm,coresight-static-funnel coresight_funnel

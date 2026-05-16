@@ -79,19 +79,16 @@ BOARD_KERNEL_IMAGE_NAME := Image
 BOARD_FLASH_BLOCK_SIZE := 262144  # BOARD_KERNEL_PAGESIZE * 64
 
 # Kernel cmdline / bootconfig
-# printk.devkmsg=on + loglevel=7: full kernel log to /dev/kmsg from first stage
-# panic=5: 5s reboot on panic so rawdump has time to flush
-BOARD_KERNEL_CMDLINE := video=vfb:640x400,bpp=32,memsize=3072000 nosoftlockup \
-    printk.devkmsg=on loglevel=7 panic=5
+# Keep these stock-compatible. ZUI 16.1.11 kernel/recovery hangs before USB
+# transport when debug panic/first-stage console boot parameters are added.
+BOARD_KERNEL_CMDLINE := video=vfb:640x400,bpp=32,memsize=3072000 nosoftlockup
 BOARD_BOOTCONFIG := \
-    androidboot.console=0 \
     androidboot.hardware=qcom \
-    androidboot.hypervisor.protected_vm.supported=true \
-    androidboot.load_modules_parallel=true \
     androidboot.memcg=1 \
     androidboot.usbcontroller=a600000.dwc3 \
-    androidboot.apex.early_adbd=1 \
-    androidboot.first_stage_console=1
+    androidboot.load_modules_parallel=true \
+    androidboot.hypervisor.protected_vm.supported=true \
+    androidboot.console=0
 
 # Kernel — prebuilt GKI from stock (PHASE 4 will switch to source build)
 TARGET_FORCE_PREBUILT_KERNEL := true
@@ -169,6 +166,7 @@ TARGET_VENDOR_PROP += $(DEVICE_PATH)/vendor.prop
 
 # SEPolicy
 include device/qcom/sepolicy_vndr/SEPolicy.mk
+BOARD_VENDOR_SEPOLICY_DIRS += $(DEVICE_PATH)/sepolicy/vendor
 
 # VINTF
 DEVICE_MANIFEST_FILE := device/lenovo/TB321FU/configs/vintf/manifest.xml
