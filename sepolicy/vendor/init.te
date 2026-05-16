@@ -1,0 +1,8 @@
+userdebug_or_eng(`
+  # TB321FU rawdump probe: file_contexts labels the UFS rawdump partition
+  # (and /dev/block/sda14) as vendor_rawdump_block_device. Without this rule
+  # init TB321FU_RAWDUMP_PROBE pwrite() is silently denied after
+  # setenforce(1), blinding every post-SELinux init probe.
+  allow init vendor_rawdump_block_device:blk_file rw_file_perms;
+  allow init vendor_rawdump_block_device:lnk_file r_file_perms;
+')

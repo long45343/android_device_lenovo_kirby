@@ -1,0 +1,9 @@
+/vendor/bin/tb321fu_usb_bind_helper_native    u:object_r:vendor_qti_init_shell_exec:s0
+
+# TB321FU is UFS (1d84000.ufshc), not eMMC (7c4000.sdhci). The QTI base
+# sepolicy only labels the SDHCI rawdump path, leaving /dev/block/sda14 with
+# the default block_device label. Without this override, init's grant on
+# vendor_rawdump_block_device does not apply, so post-SELinux-enforcing
+# rawdump probe writes are silently denied (loss of debug visibility).
+/dev/block/platform/soc/1d84000\.ufshc/by-name/rawdump      u:object_r:vendor_rawdump_block_device:s0
+/dev/block/sda14                                            u:object_r:vendor_rawdump_block_device:s0

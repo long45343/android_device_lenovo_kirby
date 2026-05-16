@@ -8,8 +8,15 @@
 # Add common definitions for Qualcomm
 $(call inherit-product, hardware/qcom-caf/common/common.mk)
 
+# Phase B3: keep APEX activation wiring aligned with the SM8650 references
+# before bringing up adbd from /apex/com.android.adbd.
+$(call inherit-product, $(SRC_TARGET_DIR)/product/updatable_apex.mk)
+
 # Development: disable ADB authentication for recovery/testing
 WITH_ADB_INSECURE := true
+
+PRODUCT_PACKAGES += \
+    adbd_system_api
 
 # A/B — keep Virtual A/B baseline features, but do not inject generic
 # fsck/linker payloads into vendor_boot; stock keeps those out of vendor ramdisk.
@@ -155,7 +162,12 @@ PRODUCT_SOONG_NAMESPACES += \
 # USB
 PRODUCT_PACKAGES += \
     android.hardware.usb-service.qti \
-    android.hardware.usb.gadget-service.qti
+    android.hardware.usb.gadget-service.qti \
+    init.qcom.usb.rc \
+    init.qcom.usb.sh
+
+PRODUCT_SOONG_NAMESPACES += \
+    vendor/qcom/opensource/usb/etc
 
 # Verified boot
 PRODUCT_COPY_FILES += \

@@ -24,6 +24,32 @@ on property:ro.boot.dp.ctrl=0
 on property:vendor.display.lcd_density=*
     setprop ro.sf.lcd_density ${vendor.display.lcd_density}
 
+on post-fs-data && property:ro.debuggable=1
+    write /dev/kmsg "<0>TB321FU_BOOTMARK:INIT_USB_TOPOLOGY_PREP_START"
+    mount configfs none /config
+    mkdir /config/usb_gadget/g1 0770 system usb
+    mkdir /config/usb_gadget/g1/strings/0x409 0770 system usb
+    mkdir /config/usb_gadget/g1/functions/ffs.adb 0770 system usb
+    mkdir /config/usb_gadget/g1/configs/b.1 0770 system usb
+    mkdir /config/usb_gadget/g1/configs/b.1/strings/0x409 0770 system usb
+    write /config/usb_gadget/g1/bcdUSB 0x0200
+    write /config/usb_gadget/g1/strings/0x409/serialnumber ${ro.serialno}
+    write /config/usb_gadget/g1/strings/0x409/manufacturer ${ro.product.manufacturer}
+    write /config/usb_gadget/g1/strings/0x409/product ${vendor.usb.product_string}
+    write /config/usb_gadget/g1/configs/b.1/MaxPower 900
+    setprop sys.usb.controller ${ro.boot.usbcontroller}
+    setprop vendor.usb.controller ${ro.boot.usbcontroller}
+    wait /sys/bus/platform/devices/a600000.ssusb/mode
+    write /sys/bus/platform/devices/a600000.ssusb/mode peripheral
+    wait /sys/class/udc/${ro.boot.usbcontroller} 1
+    mkdir /dev/usb-ffs 0775 shell system
+    mkdir /dev/usb-ffs/adb 0770 shell system
+    mount functionfs adb /dev/usb-ffs/adb uid=2000,gid=1000,rmode=0770,fmode=0660
+    setprop sys.usb.configfs 1
+    setprop sys.usb.config adb
+    start adbd
+    write /dev/kmsg "<0>TB321FU_BOOTMARK:INIT_USB_TOPOLOGY_PREP_DONE"
+
 service vendor.pd_mapper /vendor/bin/pd-mapper
     class core
     user system
