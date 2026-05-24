@@ -88,6 +88,7 @@ BOARD_BOOTCONFIG := \
     androidboot.usbcontroller=a600000.dwc3 \
     androidboot.load_modules_parallel=true \
     androidboot.hypervisor.protected_vm.supported=true \
+    androidboot.product.vendor.sku=pineapple \
     androidboot.console=0
 
 # Kernel — prebuilt GKI from stock (PHASE 4 will switch to source build)

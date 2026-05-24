@@ -6,3 +6,14 @@ userdebug_or_eng(`
   allow init vendor_rawdump_block_device:blk_file rw_file_perms;
   allow init vendor_rawdump_block_device:lnk_file r_file_perms;
 ')
+
+# Normal boot also needs the same SSUSB mode sysfs access that QCOM grants only
+# to recovery, otherwise init cannot force a600000.ssusb into peripheral mode.
+allow init vendor_sysfs_usb_device:file rw_file_perms;
+
+allow init vendor_tb321fu_kmtrace_file:dir create_dir_perms;
+allow init vendor_tb321fu_kmtrace_file:file create_file_perms;
+
+type_transition init metadata_file:dir vendor_tb321fu_composer_signal_file "tb321fu_composer_signal";
+allow init vendor_tb321fu_composer_signal_file:dir create_dir_perms;
+allow init vendor_tb321fu_composer_signal_file:file create_file_perms;

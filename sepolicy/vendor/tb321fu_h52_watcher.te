@@ -1,0 +1,22 @@
+type vendor_tb321fu_h52_watcher, domain;
+type vendor_tb321fu_h52_watcher_exec, exec_type, vendor_file_type, file_type;
+
+init_daemon_domain(vendor_tb321fu_h52_watcher)
+
+userdebug_or_eng(`
+  allow vendor_tb321fu_h52_watcher vendor_rawdump_block_device:blk_file rw_file_perms;
+  allow vendor_tb321fu_h52_watcher vendor_rawdump_block_device:lnk_file r_file_perms;
+  allow vendor_tb321fu_h52_watcher kmsg_device:chr_file w_file_perms;
+
+  allow vendor_tb321fu_h52_watcher proc:dir r_dir_perms;
+  allow vendor_tb321fu_h52_watcher proc:file r_file_perms;
+  allow vendor_tb321fu_h52_watcher proc_stat:file r_file_perms;
+  allow vendor_tb321fu_h52_watcher proc_uptime:file r_file_perms;
+
+  get_prop(vendor_tb321fu_h52_watcher, boot_status_prop)
+  get_prop(vendor_tb321fu_h52_watcher, bootanim_system_prop)
+  get_prop(vendor_tb321fu_h52_watcher, bootloader_prop)
+  get_prop(vendor_tb321fu_h52_watcher, init_service_status_prop)
+  get_prop(vendor_tb321fu_h52_watcher, vendor_default_prop)
+  get_prop(vendor_tb321fu_h52_watcher, usb_control_prop)
+')

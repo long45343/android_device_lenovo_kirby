@@ -55,9 +55,6 @@ debug.sf.early.sf.duration=10500000
 debug.sf.earlyGl.app.duration=13666666
 debug.sf.earlyGl.sf.duration=10500000
 debug.sf.hw=0
-debug.sf.high_fps_early_gl_phase_offset_ns=-2000000
-debug.sf.high_fps_early_phase_offset_ns=-4000000
-debug.sf.high_fps_late_app_phase_offset_ns=1000000
 debug.sf.latch_unsignaled=1
 debug.sf.late.app.duration=13666666
 debug.sf.late.sf.duration=10500000
@@ -125,6 +122,13 @@ ro.vendor.perf.scroll_opt=true
 ro.vendor.qti.soc.name=pineapple
 ro.vendor.qti.soc.id=519
 ro.vendor.qti.soc.variant=SM8650P
+
+# KeyMint bring-up: expose the current slot-A version tuple through the
+# QTI-specific properties consumed by libqtikeymint.
+ro.vendor.km.version.rel=16
+ro.vendor.km.security_patch____=2026-04-01
+ro.vendor.km.vendor_security__=2025-11-05
+ro.hardware.keystore_desede=true
 
 # Radio — TB321FU is WiFi-only (APQ, no modem)
 ro.radio.noril=yes

@@ -18,3 +18,8 @@ cc_library {
         "librecovery_ui",
     ],
 }
+
+sh_binary {
+    name: "tb321fu_stall_watch.sh",
+    src: "debug/tb321fu_stall_watch.sh",
+}

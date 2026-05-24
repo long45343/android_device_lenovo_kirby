@@ -1,0 +1,4 @@
+allow hal_graphics_composer_default metadata_file:dir search;
+allow hal_graphics_composer_default vendor_tb321fu_composer_signal_file:dir search;
+allow hal_graphics_composer_default vendor_tb321fu_composer_signal_file:file { append getattr open write };
+allow hal_graphics_composer_default kmsg_device:chr_file w_file_perms;

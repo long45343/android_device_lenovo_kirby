@@ -2,6 +2,8 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
+import /vendor/etc/init/hw/init.qti.kernel.rc
+
 on early-init
     # Boost CPU for init
     write /proc/sys/kernel/sched_boost 1

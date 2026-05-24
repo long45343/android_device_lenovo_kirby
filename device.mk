@@ -12,6 +12,11 @@ $(call inherit-product, hardware/qcom-caf/common/common.mk)
 # before bringing up adbd from /apex/com.android.adbd.
 $(call inherit-product, $(SRC_TARGET_DIR)/product/updatable_apex.mk)
 
+# TB321FU defers real /data mounting until after stable adbd. Compressed APEXes
+# require /data/apex/decompressed during apexd activation, so keep preinstalled
+# APEXes directly mountable from /system/apex for the bring-up fixed point.
+PRODUCT_COMPRESSED_APEX := false
+
 # Development: disable ADB authentication for recovery/testing
 WITH_ADB_INSECURE := true
 
@@ -49,7 +54,6 @@ PRODUCT_PACKAGES += \
 PRODUCT_PACKAGES += \
     android.hardware.audio@7.1-impl \
     android.hardware.audio.effect@7.0-impl \
-    android.hardware.audio.service \
     android.hardware.bluetooth.audio-impl \
     android.hardware.soundtrigger@2.3-impl \
     audio.bluetooth.default \
@@ -87,10 +91,14 @@ PRODUCT_PACKAGES += \
 # Init
 PRODUCT_PACKAGES += \
     fstab.qcom \
-    init.target.rc
+    init.target.rc \
+    tb321fu_stall_watch.sh \
+    ueventd.qcom.rc \
+    vndservicemanager
 
 PRODUCT_COPY_FILES += \
     $(LOCAL_PATH)/init/fstab.qcom:$(TARGET_COPY_OUT_VENDOR_RAMDISK)/first_stage_ramdisk/fstab.qcom \
+    $(LOCAL_PATH)/configs/mountpoint_placeholder:$(TARGET_COPY_OUT_VENDOR)/firmware_mnt/.placeholder \
     $(LOCAL_PATH)/prebuilt/vendor_ramdisk/lib/modules/modules.load.recovery:$(TARGET_COPY_OUT_VENDOR_RAMDISK)/lib/modules/modules.load.recovery \
     $(LOCAL_PATH)/prebuilt/recovery/vendor/etc/charger_fw_fstab.qti:recovery/root/vendor/etc/charger_fw_fstab.qti \
     $(LOCAL_PATH)/init/init.recovery.qcom.rc:recovery/root/init.recovery.qcom.rc \
@@ -115,8 +123,8 @@ PRODUCT_PACKAGES += \
 # Keymaster / Keymint
 PRODUCT_PACKAGES += \
     android.hardware.keymaster@4.1.vendor \
-    android.hardware.security.keymint-V3-ndk.vendor \
-    android.hardware.security.sharedsecret-V1-ndk.vendor \
+    android.hardware.security.keymint-V3-lnv \
+    android.hardware.security.sharedsecret-V1-lnv \
     android.system.keystore2-V4-ndk.vendor
 
 # Overlays
