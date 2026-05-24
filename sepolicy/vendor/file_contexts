@@ -1,5 +1,4 @@
 /vendor/bin/tb321fu_usb_bind_helper_native                  u:object_r:vendor_qti_init_shell_exec:s0
-/vendor/bin/tb321fu_h52_watcher                            u:object_r:vendor_tb321fu_h52_watcher_exec:s0
 /vendor/bin/hw/android\.hardware\.audio\.service_64         u:object_r:hal_audio_default_exec:s0
 
 # TB321FU is UFS (1d84000.ufshc), not eMMC (7c4000.sdhci). The QTI base
