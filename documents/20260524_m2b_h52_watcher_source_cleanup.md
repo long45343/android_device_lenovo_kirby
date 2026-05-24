@@ -8,7 +8,7 @@ Required serial: `HA2C5K1V`
 
 ## Result
 
-M2b h52 watcher source cleanup is complete, but runtime flash is deferred.
+M2b h52 watcher source cleanup and explicit runtime rollout are complete.
 
 Vendor source commit:
 
@@ -51,7 +51,7 @@ tb321fu_composer3_v2_vendor_anchor
 all device/vendor functional security and display wiring
 slot-B recovery path
 userdata and metadata contents
-boot/init_boot/vendor_boot/dtbo/odm/top-level vbmeta runtime images
+slot-B images
 ```
 
 `libtb321fu_qseecomd_trace` was excluded because `system/core/init` and vendor
@@ -64,6 +64,7 @@ Persistent artifact directory:
 
 ```text
 /home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/m2b_h52_watcher_source_cleanup_20260524-192200
+/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/m2b_h52_runtime_flash_20260524-203400
 ```
 
 Important files:
@@ -75,6 +76,15 @@ vendorimage_build_success.log
 check_boot_chain.txt
 vendor_image_hash.txt
 static_absence_check.txt
+phase3_avb_paths.txt
+check_boot_chain_phase3.txt
+flash_hashes.txt
+preflight_adb_state.txt
+preflight_fastboot_vars.txt
+flash_slot_a_development.log
+post_flash_live_state.txt
+post_flash_live_state_final.txt
+post_flash_process_state.txt
 ```
 
 ## Build result
@@ -145,12 +155,68 @@ reviewer-approved coherent slot-A development flash path: regenerate Phase 3 AVB
 from the current logical images, preserve slot B, and flash the slot-A static
 and logical development set without touching userdata or metadata.
 
+Flashed slot-A set:
+
+```text
+boot_a
+init_boot_a
+vendor_boot_a
+dtbo_a
+vbmeta_a
+vbmeta_system_a
+odm_a
+product_a
+system_a
+system_ext_a
+vendor_a
+```
+
+Preserved:
+
+```text
+slot B
+userdata
+metadata
+system_dlkm_a
+vendor_dlkm_a
+```
+
+Phase 3 AVB and vendor hashes:
+
+```text
+0849e06fa7c3d63bc11392c2fee186057374cad04484a4c0c50f4733676fafc3  out/target/product/TB321FU/phase3_avb/vbmeta.img
+8b07e17091a3c7e1c94d589f6ad8f1f779bcae505e7077eb1d9bc938979362a8  out/target/product/TB321FU/phase3_avb/vbmeta_system.img
+f03c55dae8b339a43c4c2c84a5a3dac04e41948b93f0523b82826da160c0844f  out/target/product/TB321FU/vendor.img
+```
+
+Post-flash runtime result:
+
+```text
+sys.boot_completed=1
+ro.boot.slot_suffix=_a
+ro.boot.verifiedbootstate=orange
+tombstoned=running
+gatekeeperd=running
+zygote=running
+surfaceflinger=running
+keystore2=running
+vold=running
+netd=running
+system_server pid present
+/dev/block/dm-42 on /data
+android.hardware.gatekeeper.IGatekeeper/default present
+android.service.gatekeeper.IGateKeeperService present
+/vendor/bin/tb321fu_h52_watcher absent
+/vendor/etc/init/tb321fu_h52_watcher.rc absent
+tb321fu_h52_watcher process absent
+```
+
 ## Safety and next gate
 
-This cleanup is low-risk because it removes only a standalone vendor-private
-diagnostic watcher and its now-unused policy from future vendor builds. Runtime
-rollout is higher-risk only because vendor image changes require top-level AVB
-coherence, so it must remain slot-A-only and preserve slot-B recovery.
+This cleanup is complete because the source cleanup, matching policy cleanup,
+coherent slot-A AVB/runtime flash, and post-flash M1.1-equivalent boot checks all
+passed while preserving slot B, userdata, metadata, `system_dlkm_a`, and
+`vendor_dlkm_a`.
 
 Remaining M2b diagnostic cleanup candidates are gated by M3 evidence or AVB
 scope:
