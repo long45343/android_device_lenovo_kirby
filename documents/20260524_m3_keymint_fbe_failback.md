@@ -120,8 +120,17 @@ SUMMARY failures=0 warnings=0 checks=avb-metadata,baseline-hashes,board-config,b
 
 ## Next boundary
 
+The post-M3 plan is:
+
+1. M3.1: freeze the final failback fixed point and classify the new post-mount
+   skeleton dirs as load-bearing.
+2. M3.1b: capture read-only stock-side KeyMint/init ordering for
+   `earlyBootEnded` and `keystore.module_hash.sent`.
+3. M3.2-pre: establish transport liveness on the frozen failback image set with
+   bypasses intact.
+4. M3.2: exercise one boot-property-controlled real gate per boot.
+
 The next KeyMint/FBE milestone must not remove both userdebug skips as a single
-first action. It should collect narrower evidence around the real
-`earlyBootEnded` call and `keystore.module_hash.sent` wait, or introduce a
-more granular boot-property controlled diagnostic lane that can preserve adb
-transport while exercising one real gate at a time.
+action. If a single-gate attempt causes more than 60 seconds of transport
+silence, fail back, preserve pstore/rawdump/minidump evidence, and require
+review before any retry.
