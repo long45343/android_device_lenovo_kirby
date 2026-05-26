@@ -23,3 +23,8 @@ sh_binary {
     name: "tb321fu_stall_watch.sh",
     src: "debug/tb321fu_stall_watch.sh",
 }
+
+sh_binary {
+    name: "tb321fu_keymint_ready_gate.sh",
+    src: "debug/tb321fu_keymint_ready_gate.sh",
+}
