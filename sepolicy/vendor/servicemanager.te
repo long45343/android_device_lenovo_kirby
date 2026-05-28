@@ -1,6 +1,6 @@
 userdebug_or_eng(`
   # TB321FU M3.2w diagnostic: persist servicemanager KeyMint visibility
   # probes into rawdump. Remove with the matching ServiceManager.cpp probes.
-  allow servicemanager vendor_rawdump_block_device:blk_file { getattr open write };
+  allow servicemanager vendor_rawdump_block_device:blk_file rw_file_perms;
   allow servicemanager vendor_rawdump_block_device:lnk_file r_file_perms;
 ')
