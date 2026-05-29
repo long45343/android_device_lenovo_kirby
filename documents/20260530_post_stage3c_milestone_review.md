@@ -151,3 +151,19 @@ device/lenovo/TB321FU/documents/20260530_m3.5a_evidence_package.md
 
 Next action is M3.5b handoff / park disposition. M4 remains blocked until M3.5b
 records disposition.
+
+Post-M3.5a review update:
+
+- M3.5b remains the immediate next milestone after M3.5a completion.
+- Default M3.5b disposition is `parked-conditional` unless a real specialist
+  handoff owner or explicit terminal user decision exists.
+- M4 is instrumentation retirement/gating on the strict-off baseline, not
+  functional strict-EBE boot.
+- M4 entry requires a timestamped strict-off health artifact and a committed
+  instrumentation inventory before removal or gating begins.
+
+See:
+
+```text
+device/lenovo/TB321FU/documents/20260530_post_m3.5a_milestone_review.md
+```
