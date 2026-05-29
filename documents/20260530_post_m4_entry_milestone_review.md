@@ -133,6 +133,17 @@ Exit criteria:
 
 ## Deferred From M4.1
 
+M4.1 has now completed. See:
+
+```text
+device/lenovo/TB321FU/documents/20260530_m4.1_boringssl_bootmark_retire.md
+```
+
+It retired only TB321FU BoringSSL self-test kmsg bootmarks and preserved the
+self-test `exec_start` actions. The next milestone is M4.2.
+
+## Deferred To M4.2
+
 Defer to M4.2 or later:
 
 - instrumentation that gates or changes control flow;

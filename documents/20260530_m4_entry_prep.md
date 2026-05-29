@@ -374,12 +374,19 @@ Post-M4-entry review completed after this document was written. See:
 device/lenovo/TB321FU/documents/20260530_post_m4_entry_milestone_review.md
 ```
 
-The next action is M4.1: choose one bounded pure-diagnostic
-retirement/gating batch.
+M4.1 has now completed. See:
 
-Recommended constraints for the first batch:
+```text
+device/lenovo/TB321FU/documents/20260530_m4.1_boringssl_bootmark_retire.md
+```
 
-- pick a low-risk output-only diagnostic family with no behavior impact;
+The next action is M4.2: classify gated or conditional diagnostics that touch
+control flow but should be inert under strict-off.
+
+Recommended constraints for M4.2:
+
+- classify candidates before editing;
+- prefer diagnostics that are gated or conditional but inert under strict-off;
 - avoid vendor wrappers, `fstab`, AVB, recovery, slot, metadata, sepolicy shrink,
   and load-bearing strict-off bypasses;
 - keep a dormant/restorable strict re-entry harness;
