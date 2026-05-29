@@ -368,11 +368,18 @@ M4 must not include:
 
 ## Next M4 Action
 
-Choose one bounded M4 retirement/gating batch.
+Post-M4-entry review completed after this document was written. See:
+
+```text
+device/lenovo/TB321FU/documents/20260530_post_m4_entry_milestone_review.md
+```
+
+The next action is M4.1: choose one bounded pure-diagnostic
+retirement/gating batch.
 
 Recommended constraints for the first batch:
 
-- pick a low-risk diagnostic-only user-space or metadata-trace family;
+- pick a low-risk output-only diagnostic family with no behavior impact;
 - avoid vendor wrappers, `fstab`, AVB, recovery, slot, metadata, sepolicy shrink,
   and load-bearing strict-off bypasses;
 - keep a dormant/restorable strict re-entry harness;
