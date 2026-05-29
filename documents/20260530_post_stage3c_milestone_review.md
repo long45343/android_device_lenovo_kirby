@@ -142,7 +142,12 @@ not queued as the next milestone.
 
 ## Next action
 
-Run M3.5a evidence package assembly.
+Historical next action was M3.5a evidence package assembly. It completed on
+2026-05-30; see:
 
-No new diagnostics. Target: package complete before any instrumentation is
-touched.
+```text
+device/lenovo/TB321FU/documents/20260530_m3.5a_evidence_package.md
+```
+
+Next action is M3.5b handoff / park disposition. M4 remains blocked until M3.5b
+records disposition.
