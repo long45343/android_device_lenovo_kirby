@@ -380,18 +380,23 @@ M4.1 has now completed. See:
 device/lenovo/TB321FU/documents/20260530_m4.1_boringssl_bootmark_retire.md
 ```
 
-The next action is M4.2: classify gated or conditional diagnostics that touch
-control flow but should be inert under strict-off.
+Post-M4.1 milestone review further split M4.2. See:
 
-Recommended constraints for M4.2:
+```text
+device/lenovo/TB321FU/documents/20260530_post_m4.1_milestone_review.md
+```
+
+The next action is M4.2a: classification-only review of gated or conditional
+diagnostics that touch control flow but should be inert under strict-off.
+
+Recommended constraints for M4.2a:
 
 - classify candidates before editing;
 - prefer diagnostics that are gated or conditional but inert under strict-off;
 - avoid vendor wrappers, `fstab`, AVB, recovery, slot, metadata, sepolicy shrink,
   and load-bearing strict-off bypasses;
 - keep a dormant/restorable strict re-entry harness;
-- run strict-off health validation after the batch before selecting the next
-  batch.
+- do not build, flash, reboot, or make implementation changes in M4.2a.
 
 Claude review is optional for low-risk diagnostic-only gating. If Claude quota,
 auth, or timeout prevents review, record review unavailability and continue with

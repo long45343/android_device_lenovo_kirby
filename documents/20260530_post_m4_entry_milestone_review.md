@@ -140,11 +140,19 @@ device/lenovo/TB321FU/documents/20260530_m4.1_boringssl_bootmark_retire.md
 ```
 
 It retired only TB321FU BoringSSL self-test kmsg bootmarks and preserved the
-self-test `exec_start` actions. The next milestone is M4.2.
+self-test `exec_start` actions.
 
-## Deferred To M4.2
+Post-M4.1 review further split M4.2 into M4.2a/M4.2b. See:
 
-Defer to M4.2 or later:
+```text
+device/lenovo/TB321FU/documents/20260530_post_m4.1_milestone_review.md
+```
+
+The next milestone is M4.2a classification-only.
+
+## Deferred To M4.2a / Later
+
+Defer to M4.2a classification or later:
 
 - instrumentation that gates or changes control flow;
 - instrumentation involving waits, sleeps, retries, properties, service starts,
