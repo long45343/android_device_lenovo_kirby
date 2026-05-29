@@ -149,14 +149,21 @@ Historical next action was M3.5a evidence package assembly. It completed on
 device/lenovo/TB321FU/documents/20260530_m3.5a_evidence_package.md
 ```
 
-Next action is M3.5b handoff / park disposition. M4 remains blocked until M3.5b
-records disposition.
+Historical next action was M3.5b handoff / park disposition. It completed on
+2026-05-30 with `parked-conditional` disposition; see:
 
-Post-M3.5a review update:
+```text
+device/lenovo/TB321FU/documents/20260530_m3.5b_park_disposition.md
+```
 
-- M3.5b remains the immediate next milestone after M3.5a completion.
-- Default M3.5b disposition is `parked-conditional` unless a real specialist
-  handoff owner or explicit terminal user decision exists.
+M4 is now the next milestone, but only as entry-gated instrumentation
+retirement/gating on the strict-off baseline.
+
+Post-M3.5a review update, now superseded by the M3.5b result above:
+
+- M3.5b was the immediate next milestone after M3.5a completion.
+- Default M3.5b disposition was `parked-conditional` unless a real specialist
+  handoff owner or explicit terminal user decision existed.
 - M4 is instrumentation retirement/gating on the strict-off baseline, not
   functional strict-EBE boot.
 - M4 entry requires a timestamped strict-off health artifact and a committed
