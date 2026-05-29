@@ -140,7 +140,12 @@ change.
 
 ## Next action
 
-Run M3.3 stage-3c close.
+Historical next action was M3.3 stage-3c close. It completed negative on
+2026-05-30; see:
+
+```text
+device/lenovo/TB321FU/documents/20260530_m3.3_stage3c_close.md
+```
 
 Do not start M4 from intent alone. M3.5 evidence package completion or
 `parked-complete` status is the cleanup gate.
