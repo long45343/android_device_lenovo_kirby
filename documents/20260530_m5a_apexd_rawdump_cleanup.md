@@ -1,10 +1,11 @@
-# TB321FU M5a apexd rawdump cleanup
+# TB321FU M5a apexd rawdump/log cleanup
 
 ## Result
 
 This M5a cleanup batch removes the TB321FU-specific `apexd` rawdump
-block-device sink. It is source/build complete, but it has not been flashed or
-runtime-validated on the tablet.
+block-device sink. A follow-up cleanup also removes the remaining log-only
+`TB321FU_FRESH_DIAG` markers from `apexd_main.cpp`. It is source/build complete,
+but it has not been flashed or runtime-validated on the tablet.
 
 The edited file is:
 
@@ -17,7 +18,7 @@ tablet-ready. Display/HWC/UI readiness remains a separate future milestone.
 
 ## Scope
 
-Removed from `apexd_main.cpp`:
+Initial rawdump sink cleanup removed from `apexd_main.cpp`:
 
 - rawdump block-device open/write path;
 - `/dev/block/by-name/rawdump` and `/dev/block/sda14` probe targets;
@@ -26,9 +27,16 @@ Removed from `apexd_main.cpp`:
 - `pwrite()`/`fsync()` rawdump probe writer;
 - now-unused `fcntl.h`, `linux/fs.h`, and `sys/ioctl.h` includes.
 
+Follow-up log cleanup removed:
+
+- `EmitTb321fuApexdFreshDiag()` helper;
+- `APEXD_FRESH_DIAG_A1_MAIN_ENTER`;
+- `APEXD_FRESH_DIAG_A1_BOOTSTRAP_ENTER`;
+- `APEXD_FRESH_DIAG_A1_BOOTSTRAP_RET_<rc>`;
+- now-unused `android-base/stringprintf.h` include.
+
 Preserved:
 
-- `TB321FU_FRESH_DIAG` log markers for apexd main and bootstrap entry/return;
 - apexd bootstrap, subcommand, lifecycle, binder, and package activation flow;
 - adbd USB ready ordering and TB321FU USB marker property;
 - G-ROOT behavior;
@@ -85,6 +93,36 @@ warnings outside the edited rawdump sink path.
 Claude external review returned rc `0` with no blockers. Verdict: safe to commit
 as source/build complete with runtime validation pending. The only suggestion was
 the tree-wide symbol check above, which passed for `system/apex`.
+
+The follow-up log cleanup was then built with:
+
+```text
+source build/envsetup.sh
+lunch lineage_TB321FU-bp2a-userdebug
+ALLOW_MISSING_DEPENDENCIES=true m apexd
+```
+
+Result:
+
+```text
+#### build completed successfully (11 seconds) ####
+```
+
+After the follow-up cleanup, a direct source sweep found no remaining TB321FU,
+rawdump, or FRESH_DIAG marker in `system/apex/apexd` non-documentation sources:
+
+```text
+rg -n "TB321FU|tb321fu|FRESH_DIAG|RAWDUMP_PROBE|/dev/block/by-name/rawdump|/dev/block/sda14|BLKGETSIZE64" \
+  system/apex/apexd -g '!*.md'
+```
+
+Result: no matches.
+
+Claude external review for the follow-up log cleanup returned rc `0` with no
+blockers. It noted that the `OnBootstrap()` return propagation is unchanged and
+the removed code was pure logging side effect. The requested direct check for
+remaining `StringPrintf` / `stringprintf` / TB321FU / FRESH_DIAG use in
+`apexd_main.cpp` also returned no matches.
 
 ## Runtime Status
 
