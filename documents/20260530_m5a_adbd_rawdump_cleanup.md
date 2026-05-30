@@ -1,15 +1,17 @@
-# TB321FU M5a adbd rawdump sink cleanup
+# TB321FU M5a adbd rawdump cleanup
 
 ## Result
 
-M5a cleanup has started with the `packages/modules/adb` rawdump sink. This batch
-is source/build complete, but it has not been flashed or runtime-validated on the
-tablet.
+M5a cleanup has started with the `packages/modules/adb` rawdump probe path. This
+batch is source/build complete through rawdump sink and no-op call-site cleanup,
+but it has not been flashed or runtime-validated on the tablet.
 
-This batch only disables adbd's TB321FU-specific rawdump block-device writes:
+This batch removes adbd's TB321FU-specific rawdump block-device writes and the
+now-unused no-op rawdump probe call sites:
 
 ```text
 packages/modules/adb/daemon/main.cpp
+packages/modules/adb/daemon/usb_ffs.cpp
 ```
 
 It does not complete all M5 cleanup, and it does not make the device tablet-ready.
@@ -17,7 +19,7 @@ Display/HWC/UI readiness remains a separate future milestone.
 
 ## Scope
 
-Removed from `daemon/main.cpp`:
+Initial sink cleanup removed from `daemon/main.cpp`:
 
 - rawdump block-device open/write path;
 - `/dev/block/by-name/rawdump` and `/dev/block/sda14` probe targets;
@@ -34,13 +36,22 @@ Preserved:
 - `adb root` / G-ROOT behavior in `root/adbroot_service.cpp`;
 - adbd kmsg/log diagnostic markers via `TB321FU_FRESH_DIAG`;
 - early trace fd byte markers;
-- the weak no-op `WriteTb321fuAdbdProbe()` fallback in `daemon/usb_ffs.cpp`;
 - slot-B LineageOS Recovery safe path;
 - fstab, AVB topology, ramdisk, recovery, fastbootd, sepolicy, vendor blobs, and
   vendor-security behavior.
 
-`WriteTb321fuAdbdProbe()` is intentionally left as a no-op so existing adbd and
-USB FFS call sites remain compile-stable while rawdump side effects are removed.
+Follow-up call-site cleanup removed:
+
+- `WriteTb321fuAdbdProbe()` declaration and no-op definition from
+  `daemon/main.cpp`;
+- the weak no-op `WriteTb321fuAdbdProbe()` fallback from `daemon/usb_ffs.cpp`;
+- no-op `WriteTb321fuAdbdProbe(...)` calls around USB FFS endpoint open,
+  descriptor/string writes, and ready marker property results;
+- the now-unused `<string>` include from `daemon/usb_ffs.cpp`.
+
+`TB321FU_FRESH_DIAG` log markers and early trace fd byte markers remain in
+`daemon/main.cpp`. The USB FFS ready and TB321FU marker properties are still set
+after bulk endpoint open.
 
 ## Verification
 
@@ -51,6 +62,16 @@ edited adbd files:
 rg -n "TB321FU_RAWDUMP_PROBE|/dev/block/by-name/rawdump|/dev/block/sda14|BLKGETSIZE64|TryWriteTb321fuAdbdProbe|GetTb321fuAdbdProbeOffset" \
   packages/modules/adb/daemon/main.cpp \
   packages/modules/adb/daemon/usb_ffs.cpp
+```
+
+Result: no matches.
+
+After the follow-up call-site cleanup, a full `packages/modules/adb` sweep found
+no remaining rawdump probe symbol or USB FFS rawdump marker:
+
+```text
+rg -n "WriteTb321fuAdbdProbe|ADBD_FFS_|TB321FU_RAWDUMP_PROBE|/dev/block/by-name/rawdump|/dev/block/sda14|BLKGETSIZE64" \
+  packages/modules/adb
 ```
 
 Result: no matches.
@@ -92,10 +113,29 @@ out/target/product/TB321FU/apex/com.android.adbd/bin/adbd
 out/target/product/TB321FU/recovery/root/system/bin/adbd
 ```
 
-Claude external review was available and returned rc `0`. Verdict: clear to
-commit as source/build complete with runtime validation pending. No M5d/M5e or
-high-risk boundary was identified. Claude noted that the forward declaration for
-`WriteTb321fuAdbdProbe()` is now only a future tidy candidate, not a blocker.
+The follow-up call-site cleanup was then built with:
+
+```text
+source build/envsetup.sh
+lunch lineage_TB321FU-bp2a-userdebug
+ALLOW_MISSING_DEPENDENCIES=true m adbd adbd.recovery
+```
+
+Result:
+
+```text
+#### build completed successfully (13 seconds) ####
+```
+
+Initial Claude external review for the rawdump sink no-op batch returned rc `0`
+with no blockers. Follow-up Claude review for no-op call-site cleanup also
+returned rc `0`. Verdict: clear to commit as source/build complete with runtime
+validation pending. No M5d/M5e or high-risk boundary was identified.
+
+Claude requested a direct check for remaining `std::string` usage in
+`daemon/usb_ffs.cpp` after the `<string>` include removal. The check found only
+plain "string" comments/type names from USB descriptor structures, not
+`std::string` usage.
 
 ## Runtime Status
 
@@ -110,7 +150,7 @@ transport after flashing the relevant image/APEX path.
 
 Continue M5 with either:
 
-- M5a runtime validation for this adbd rawdump sink cleanup; or
+- M5a runtime validation for this adbd rawdump cleanup; or
 - another medium-risk M5a/M5b/M5c cleanup batch that avoids the high-risk
   approval-gated areas.
 
