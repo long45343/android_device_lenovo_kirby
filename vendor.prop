@@ -4,8 +4,6 @@
 #
 # Vendor properties for Lenovo LEGION Tab Y700 Gen3 (TB321FU)
 
-# ADB — Phase 2 bring-up: enable root ADB unconditionally
-persist.service.adb.enable=1
 persist.sys.usb.config=adb
 
 # Audio
