@@ -4,7 +4,7 @@ Date: 2026-05-31
 
 Device: Lenovo TB321FU (`kirby`)
 
-Status: M7.0 plan/review complete; M7.1 is next.
+Status: M7.1 artifact freeze complete; M7.2 is next and approval-gated.
 
 ## Context
 
@@ -17,7 +17,12 @@ The M1-M6 bring-up and cleanup roadmap is closed for the current cycle:
 - M4 closed instrumentation retirement/gating on the strict-off baseline.
 - M6 revalidated slot-B LineageOS Recovery ADB and bootloader-mediated slot-B
   userspace fastbootd. Direct Recovery ADB to fastbootd is not reliable.
-- M5a/M5b/M5c are source/build complete but not flashed or runtime validated.
+- M5a/M5b/M5c are source/build complete and M7.1 has frozen a full post-M5
+  build artifact set, but the candidate has not been flashed or runtime
+  validated.
+- The tablet is currently known to be on Stock ROM for charging; any future
+  LineageOS flash first requires restoring the LineageOS validation environment
+  and safe path according to `AGENTS.md` and `.github` instructions.
 
 M7 therefore moves the project from an engineering ADB boot plus unflashed
 source/build cleanup to a runtime-confirmed tablet baseline.
@@ -79,8 +84,8 @@ satisfies the documented reopen criteria.
 | Step | Status | Risk | Batchable | Goal |
 |---|---|---:|---:|---|
 | M7.0 roadmap freeze and risk gate | complete | low | no | Create and review this M7 plan; update roadmap pointers; no behavior change. |
-| M7.1 post-M5 build artifact freeze | next | medium | yes | Build a full post-M5 image/artifact set without flashing; archive hashes, repo heads, boot-chain report, build target list, and proposed flash recipe. |
-| M7.2 controlled slot-A post-M5 runtime validation | pending / approval-gated | high | no | With explicit human approval, flash only approved slot-A images and validate post-M5 cleanup at runtime while preserving slot-B Recovery and userdata/metadata. |
+| M7.1 post-M5 build artifact freeze | complete | medium | yes | Built and archived a full post-M5 image/artifact set without flashing; archived hashes, repo heads, boot-chain report, build target list, and proposed flash/rollback recipe. |
+| M7.2 controlled slot-A post-M5 runtime validation | next / approval-gated | high | no | With explicit human approval, flash only approved slot-A images and validate post-M5 cleanup at runtime while preserving slot-B Recovery and userdata/metadata. |
 | M7.3 display/UI visible-boot frontier | pending | medium/high | no | Resolve or classify the Lenovo-logo/stuck-screen concern as boot, display, SurfaceFlinger/HWC, launcher, brightness/backlight, or input failure. |
 | M7.4 core tablet subsystem sanity matrix | pending | medium | yes, by measurement only | Measure core tablet subsystems on the M7 runtime fixed point; full matrix only if visible UI works, otherwise ADB-measurable subset only. |
 | M7.5 remaining medium-risk M5a cleanup | pending | medium | small batches | Revisit security/vold/servicemanager DX cleanup only after M7.2/M7.3 fixed point; source/build first, then runtime validation. |
@@ -91,6 +96,31 @@ satisfies the documented reopen criteria.
 Purpose:
 
 Create an auditable post-M5 candidate without changing device state.
+
+Completion record:
+
+```text
+device/lenovo/TB321FU/documents/20260531_m7.1_post_m5_build_artifact_freeze.md
+```
+
+Artifact:
+
+```text
+/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/m7_1_post_m5_build_20260531-033544
+```
+
+Result:
+
+```text
+build completed successfully (02:45:55)
+check_boot_chain.py: failures=0 warnings=0
+no flash, reboot, slot switch, wipe, userdata/metadata, AVB topology, fstab,
+  vendor-security, or recovery change
+```
+
+The M7.1 build command explicitly set missing-dependency flags but did not
+explicitly set `USE_CCACHE`/`CCACHE_EXEC`; this is recorded in the completion
+document and artifact `build_targets.txt`.
 
 Required outputs:
 
@@ -123,6 +153,11 @@ Entry criteria:
 - M7.1 artifact freeze is complete.
 - `check_boot_chain.py --checks all` has passed for the candidate, or any
   exception is explicitly reviewed.
+- If the tablet was returned to Stock ROM for charging, restore the LineageOS
+  development/validation environment and safe path according to `AGENTS.md` and
+  `.github` instructions before any flash.
+- Rollback coverage is selected and frozen for every partition that will be
+  flashed.
 - The user explicitly approves the flash.
 
 Runtime validation order:
