@@ -4,7 +4,7 @@ Date: 2026-05-31
 
 Device: Lenovo TB321FU (`kirby`)
 
-Status: M7.1 artifact freeze complete; M7.2 is next and approval-gated.
+Status: M7.2 complete-negative; M7.2a `/data` late-mount regression triage is next.
 
 ## Context
 
@@ -17,12 +17,13 @@ The M1-M6 bring-up and cleanup roadmap is closed for the current cycle:
 - M4 closed instrumentation retirement/gating on the strict-off baseline.
 - M6 revalidated slot-B LineageOS Recovery ADB and bootloader-mediated slot-B
   userspace fastbootd. Direct Recovery ADB to fastbootd is not reliable.
-- M5a/M5b/M5c are source/build complete and M7.1 has frozen a full post-M5
-  build artifact set, but the candidate has not been flashed or runtime
-  validated.
-- The tablet is currently known to be on Stock ROM for charging; any future
-  LineageOS flash first requires restoring the LineageOS validation environment
-  and safe path according to `AGENTS.md` and `.github` instructions.
+- M5a/M5b/M5c are source/build complete and M7.1 froze a full post-M5 build
+  artifact set.
+- M7.2 flashed that candidate to slot A and proved ADB transport returns, but
+  the candidate regresses before framework boot because real `/data` is absent.
+- The tablet had been returned to Stock ROM for charging before M7.2; any
+  future flash or rollback must preserve the safe path and account for that
+  Stock-ROM-for-charging state.
 
 M7 therefore moves the project from an engineering ADB boot plus unflashed
 source/build cleanup to a runtime-confirmed tablet baseline.
@@ -85,8 +86,9 @@ satisfies the documented reopen criteria.
 |---|---|---:|---:|---|
 | M7.0 roadmap freeze and risk gate | complete | low | no | Create and review this M7 plan; update roadmap pointers; no behavior change. |
 | M7.1 post-M5 build artifact freeze | complete | medium | yes | Built and archived a full post-M5 image/artifact set without flashing; archived hashes, repo heads, boot-chain report, build target list, and proposed flash/rollback recipe. |
-| M7.2 controlled slot-A post-M5 runtime validation | next / approval-gated | high | no | With explicit human approval, flash only approved slot-A images and validate post-M5 cleanup at runtime while preserving slot-B Recovery and userdata/metadata. |
-| M7.3 display/UI visible-boot frontier | pending | medium/high | no | Resolve or classify the Lenovo-logo/stuck-screen concern as boot, display, SurfaceFlinger/HWC, launcher, brightness/backlight, or input failure. |
+| M7.2 controlled slot-A post-M5 runtime validation | complete-negative / candidate deferred | high | no | Slot-A flash succeeded and ADB returned, but `/data` did not mount, `sys.boot_completed` stayed unset, zygote/gatekeeperd restarted, and the post-M5 candidate is not accepted as the M7 runtime fixed point. |
+| M7.2a `/data` late-mount regression triage | next | medium/high | no | Determine why M7.2 timed out/failbacked without real `/data` after the Stock-ROM-for-charging cycle and decide whether to split, revert, or patch the post-M5 candidate. |
+| M7.3 display/UI visible-boot frontier | blocked by M7.2a | medium/high | no | Resolve or classify the Lenovo-logo/stuck-screen concern only after M7.2 again reaches a runtime fixed point with `/data` mounted and framework boot at a later frontier. |
 | M7.4 core tablet subsystem sanity matrix | pending | medium | yes, by measurement only | Measure core tablet subsystems on the M7 runtime fixed point; full matrix only if visible UI works, otherwise ADB-measurable subset only. |
 | M7.5 remaining medium-risk M5a cleanup | pending | medium | small batches | Revisit security/vold/servicemanager DX cleanup only after M7.2/M7.3 fixed point; source/build first, then runtime validation. |
 | M7.6 M7 fixed-point package and next-roadmap decision | pending | low | no | Archive the M7 fixed point, blockers, subsystem matrix, rollback notes, and decide the next roadmap branch. |
@@ -148,6 +150,40 @@ Purpose:
 
 Validate the M5a/M5b/M5c source/build cleanup as a runtime candidate.
 
+Completion record:
+
+```text
+device/lenovo/TB321FU/documents/20260531_m7.2_post_m5_runtime_validation.md
+```
+
+Artifact:
+
+```text
+/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/m7_2_runtime_validation_20260531-101903
+```
+
+Result:
+
+```text
+slot-A flash succeeded
+ADB returned
+default ADB was non-root: uid=2000(shell)
+sys.boot_completed did not become 1
+/data was not mounted
+sys.tb321fu.deferred_late_mount_timeout=1
+sys.tb321fu.init_user0_failed=1
+zygote abort: Error creating cache dir /data/dalvik-cache/arm64 : No such file or directory
+gatekeeperd restarting/exited status 1
+adb root regain failed because adbroot_service was unavailable
+```
+
+Disposition:
+
+M7.2 is complete-negative. The post-M5 candidate is deferred and is not the M7
+runtime fixed point. Opus result review agreed there is no blocker to this
+disposition and that M7.2a `/data` late-mount regression triage is the correct
+next action.
+
 Entry criteria:
 
 - M7.1 artifact freeze is complete.
@@ -201,6 +237,44 @@ Exit criteria:
   M7.3.
 - If it regresses, evidence is preserved and the candidate is reverted, split,
   or deferred before proceeding.
+
+M7.2 exited via the regression/defer path. M7.3 is blocked until M7.2a restores
+or re-establishes a runtime fixed point.
+
+## M7.2a: `/data` late-mount regression triage
+
+Purpose:
+
+Classify and fix, split, or defer the M7.2 regression where ADB returns but real
+`/data` is absent and zygote/system_server never survive.
+
+Initial evidence:
+
+```text
+sys.tb321fu.deferred_late_mount_done=true
+sys.tb321fu.deferred_late_mount_timeout=1
+sys.tb321fu.failback_started=true
+sys.tb321fu.init_user0_failed=1
+vold: Failed to prepare /data/data: Read-only file system
+zygote: Error creating cache dir /data/dalvik-cache/arm64 : No such file or directory
+```
+
+Rules:
+
+```text
+do not wipe userdata or metadata by default
+do not proceed to M7.3 until /data and framework boot reach a later frontier
+prefer read-only host/device evidence first
+if a source change is needed, keep it scoped to the /data late-mount regression
+```
+
+Exit criteria:
+
+- Root cause or next bounded hypothesis is documented, and
+- the post-M5 candidate is split, reverted, patched, or explicitly deferred
+  with evidence, and
+- either M7.2 is rerun to a runtime fixed point or the roadmap records why it
+  cannot proceed.
 
 ## M7.3: display/UI visible-boot frontier
 
