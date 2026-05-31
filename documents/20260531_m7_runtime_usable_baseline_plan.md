@@ -4,10 +4,10 @@ Date: 2026-05-31
 
 Device: Lenovo TB321FU (`kirby`)
 
-Status: M7.2d AudioPolicy/audioserver startup stability triage is complete as
-a parked-positive XML packaging fix; M7.2e TB321FU boot-survival guard is
-complete-positive for framework boot; M7.3 display/UI visible-boot frontier is
-next.
+Status: M7.3 display/UI visible-boot frontier is complete for host-observable
+visible UI; M7.3a disable-skip-validate runtime probe is complete-negative
+because runtime property injection is unavailable; M7.4 core tablet subsystem
+sanity matrix is next.
 
 ## Context
 
@@ -40,6 +40,17 @@ The M1-M6 bring-up and cleanup roadmap is closed for the current cycle:
   `audio` service published. Native `media.audio_flinger` and
   `media.audio_policy` remain absent, and display/SurfaceFlinger
   `NOT_VALIDATED` is now the next frontier.
+- M7.3 reached a host-observable visible UI after a runtime wake: display #0
+  moved to ON, SetupWizard WelcomeActivity was focused, and screencap captured
+  the LineageOS welcome screen. The remaining display risk is narrowed to the
+  HWC/SDM validate-before-present path if the physical panel still shows the
+  Lenovo logo.
+- M7.3a tried the Opus-recommended runtime-only
+  `vendor.display.disable_skip_validate=1` probe. Non-root `setprop` was
+  rejected, `adb root` was disabled by system setting, `su` was unavailable,
+  and the property stayed unset. The knob is deferred to a future persistent
+  `vendor.prop` build/flash batch if physical-panel evidence keeps it on the
+  critical path.
 - The tablet had been returned to Stock ROM for charging before M7.2; any
   future flash or rollback must preserve the safe path and account for that
   Stock-ROM-for-charging state.
@@ -113,8 +124,9 @@ satisfies the documented reopen criteria.
 | M7.2c AudioService/SystemServer watchdog triage | complete parked-negative for full boot | medium/high | no | Narrowly re-bypassed and classified the post-M5 AudioService watchdog sync points; SystemServer still restarts because audio policy/audioserver startup is not stable. |
 | M7.2d AudioPolicy/audioserver startup stability triage | complete parked-positive | high | no | Fixed missing `/vendor/etc` audio policy include XML packaging; native audio services remain absent, so the remaining AudioPolicy/audioflinger blocker is parked after M7.2e boot survival. |
 | M7.2e TB321FU audio-policy boot-survival guard | complete-positive | medium/high | no | Added TB321FU-scoped guards so SystemServer survives unavailable AudioPolicy during boot; slot A reached `sys.boot_completed=1`, `bootanim=stopped`, stable `system_server`, and framework `audio` service publication. |
-| M7.3 display/UI visible-boot frontier | next | medium/high | no | Resolve or classify the Lenovo-logo/stuck-screen concern now that framework boot survives to a display/SurfaceFlinger frontier. |
-| M7.4 core tablet subsystem sanity matrix | pending | medium | yes, by measurement only | Measure core tablet subsystems on the M7 runtime fixed point; full matrix only if visible UI works, otherwise ADB-measurable subset only. |
+| M7.3 display/UI visible-boot frontier | complete-positive for host-observable UI / physical-present risk parked | medium/high | no | Reached SetupWizard welcome UI via ADB screencap after wake; classified residual `NOT_VALIDATED` path as HWC/SDM validate-before-present risk if the physical panel remains stuck. |
+| M7.3a disable-skip-validate runtime probe | complete-negative | low/medium | no | Runtime `vendor.display.disable_skip_validate=1` could not be injected because shell/root paths are unavailable; no persistent change made; knob deferred to a future build-config batch if needed. |
+| M7.4 core tablet subsystem sanity matrix | next | medium | yes, by measurement only | Measure core tablet subsystems on the M7 runtime fixed point; start with ADB-measurable/host-observable checks and only require physical-screen feedback where the user can confirm it. |
 | M7.5 remaining medium-risk M5a cleanup | pending | medium | small batches | Revisit security/vold/servicemanager DX cleanup only after M7.2/M7.3 fixed point; source/build first, then runtime validation. |
 | M7.6 M7 fixed-point package and next-roadmap decision | pending | low | no | Archive the M7 fixed point, blockers, subsystem matrix, rollback notes, and decide the next roadmap branch. |
 
@@ -569,6 +581,43 @@ Entry is open after M7.2e. SystemServer now survives the audio-policy startup
 frontier and reaches `sys.boot_completed=1`; native audio remains parked, but
 display/UI is the next evidenced blocker.
 
+Completion record:
+
+```text
+device/lenovo/TB321FU/documents/20260601_m7.3_display_ui_frontier.md
+```
+
+Artifact:
+
+```text
+/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/m7_3_display_ui_frontier_20260601-061524
+```
+
+Result:
+
+```text
+sys.boot_completed=1
+init.svc.bootanim=stopped
+mWakefulness=Awake after runtime wake
+Display{#0 state=ON size=1600x2560 ROTATION_0}
+mCurrentFocus=org.lineageos.setupwizard/.WelcomeActivity
+screencap: Welcome to LineageOS SetupWizard
+sha256: 0fb34043926e1a91dab37ff4ee2454fc2f800adfa22660fc01c189ad48349ee1
+```
+
+M7.3 is complete. It proves host-observable visible UI and narrows the residual
+physical-display risk to the HWC/SDM validate-before-present path:
+
+```text
+DisplayBase::SetUpCommit: Corresponding Prepare() is not called
+executePresentDisplay: error: NotValidated
+presentAndGetReleaseFences ... NOT_VALIDATED (7)
+Invalid present fence
+```
+
+Opus agreed that M7.3 is closeable, and recommended one narrow M7.3a runtime
+property probe before M7.4.
+
 Classify the frontier as one of:
 
 ```text
@@ -608,6 +657,42 @@ Exit criteria:
 - a single evidenced display/UI blocker is named with next action and parking
   rationale.
 
+## M7.3a: disable-skip-validate runtime probe
+
+Purpose:
+
+Test the Opus-recommended runtime-only `vendor.display.disable_skip_validate=1`
+knob against the HWC/SDM validate-before-present signature without flashing or
+making a persistent source/property change.
+
+Completion record:
+
+```text
+device/lenovo/TB321FU/documents/20260601_m7.3a_disable_skip_validate_probe.md
+```
+
+Artifact:
+
+```text
+/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/m7_3a_disable_skip_validate_probe_20260601-062455
+```
+
+Result:
+
+```text
+non-root setprop: rejected, setprop_rc=1
+adb root: disabled by system setting
+su 0: inaccessible or not found, rc=127
+vendor.display.disable_skip_validate remained unset
+final re-wake: sys.boot_completed=1, bootanim=stopped, SetupWizard focused
+final screencap sha256: 0fb34043926e1a91dab37ff4ee2454fc2f800adfa22660fc01c189ad48349ee1
+```
+
+M7.3a is complete-negative. The property exists in the QCOM display source and
+remains a plausible future build-time experiment, but it cannot be injected at
+runtime on the current build. Opus recommended proceeding to M7.4 rather than
+blocking on an immediate persistent `vendor.prop` flash.
+
 ## M7.4: core tablet subsystem sanity matrix
 
 Purpose:
@@ -615,7 +700,9 @@ Purpose:
 Measure practical tablet readiness on the M7 runtime fixed point without
 batching broad fixes into the measurement step.
 
-If M7.3 achieved visible UI, measure:
+M7.4 starts from the current host-observable visible-UI state. If the user can
+confirm the physical panel is also showing the SetupWizard or later UI, include
+the full interactive matrix:
 
 ```text
 display brightness
@@ -633,7 +720,9 @@ suspend/resume
 camera, informational only
 ```
 
-If M7.3 did not achieve visible UI, restrict M7.4 to ADB-measurable items:
+If the physical panel still shows the Lenovo logo, restrict M7.4 to
+ADB-measurable and host-observable items and defer physical-screen-dependent
+checks:
 
 ```text
 Wi-Fi service state where measurable
@@ -717,6 +806,8 @@ Accepted Opus revisions:
   recovery path.
 - M7.3 now has a parking criterion for unbounded vendor-display/kernel work.
 - M7.4 now has a conditional full-matrix versus ADB-measurable-only gate.
+- M7.3a was added after the M7.3 result review, completed as a runtime
+  property-injection negative, and does not block M7.4.
 - M7.5 now caps cleanup validation cycles at three service-level changes.
 - M7.0 now allows M5d/M5e cherry-picks only if runtime evidence proves they
   block M7.3/M7.4 and explicit approval is granted.
