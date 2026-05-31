@@ -4,7 +4,9 @@ Date: 2026-05-31
 
 Device: Lenovo TB321FU (`kirby`)
 
-Status: M7.2b data-key recovery complete; M7.2c AudioService/SystemServer watchdog triage is next.
+Status: M7.2c AudioService/SystemServer watchdog triage complete as a
+narrowed re-bypass and parked-negative full-boot result; M7.2d
+AudioPolicy/audioserver startup stability triage is next.
 
 ## Context
 
@@ -24,9 +26,13 @@ The M1-M6 bring-up and cleanup roadmap is closed for the current cycle:
 - M7.2a classified the `/data` failure as stale/cross-ROM metadata key state
   after Stock ROM use, not an M5 cleanup source regression.
 - M7.2b used the approved Stock-ROM-to-Lineage `userdata`/`metadata`
-  erase/recreate lane and restored encrypted real `/data`; the next blocker is
-  now SystemServer being killed by Watchdog while blocked in AudioService
-  startup.
+  erase/recreate lane and restored encrypted real `/data`.
+- M7.2c reintroduced TB321FU-scoped boot guards for the AudioService,
+  SoundTrigger, volume-fixed, and background-user audio-policy sync points
+  exposed by M5b cleanup. Runtime advanced past the original
+  `AudioSystem.setLowRamDevice()` frontier, but `AudioService` still spends
+  about 85 seconds starting, audio policy remains unavailable, the `audio`
+  service is not reliably published, and `system_server` continues to restart.
 - The tablet had been returned to Stock ROM for charging before M7.2; any
   future flash or rollback must preserve the safe path and account for that
   Stock-ROM-for-charging state.
@@ -97,8 +103,9 @@ satisfies the documented reopen criteria.
 | M7.2 controlled slot-A post-M5 runtime validation | complete-negative / candidate deferred | high | no | Slot-A flash succeeded and ADB returned, but `/data` did not mount, `sys.boot_completed` stayed unset, zygote/gatekeeperd restarted, and the post-M5 candidate is not accepted as the M7 runtime fixed point. |
 | M7.2a `/data` late-mount regression triage | complete diagnostic-negative | medium/high | no | Classified the M7.2 `/data` failure as stale/cross-ROM metadata key state after Stock ROM use, not an M5 cleanup source regression. |
 | M7.2b Stock-ROM-to-Lineage data-key recovery | complete-positive for data-key recovery | high | no | Recreated `metadata` and `userdata` as f2fs from slot-B LineageOS Recovery; slot A returned with encrypted real `/data`, `init_user0_failed=0`, and no key unwrap errors. |
-| M7.2c AudioService/SystemServer watchdog triage | next | medium/high | no | Classify and fix, revert, or narrowly re-bypass the post-M5 AudioService watchdog where SystemServer blocks in `AudioSystem.setLowRamDevice()`. |
-| M7.3 display/UI visible-boot frontier | blocked by M7.2c | medium/high | no | Resolve or classify the Lenovo-logo/stuck-screen concern only after SystemServer survives audio startup and reaches a later framework/display frontier. |
+| M7.2c AudioService/SystemServer watchdog triage | complete parked-negative for full boot | medium/high | no | Narrowly re-bypassed and classified the post-M5 AudioService watchdog sync points; SystemServer still restarts because audio policy/audioserver startup is not stable. |
+| M7.2d AudioPolicy/audioserver startup stability triage | next | high | no | Classify why `AudioService` still takes about 85s, audio policy is unavailable, the `audio` binder service is not reliably published, and SystemServer continues to restart. |
+| M7.3 display/UI visible-boot frontier | blocked by M7.2d | medium/high | no | Resolve or classify the Lenovo-logo/stuck-screen concern only after SystemServer survives audio startup and reaches a later framework/display frontier, or after M7 explicitly switches to an ADB-measurable-only path. |
 | M7.4 core tablet subsystem sanity matrix | pending | medium | yes, by measurement only | Measure core tablet subsystems on the M7 runtime fixed point; full matrix only if visible UI works, otherwise ADB-measurable subset only. |
 | M7.5 remaining medium-risk M5a cleanup | pending | medium | small batches | Revisit security/vold/servicemanager DX cleanup only after M7.2/M7.3 fixed point; source/build first, then runtime validation. |
 | M7.6 M7 fixed-point package and next-roadmap decision | pending | low | no | Archive the M7 fixed point, blockers, subsystem matrix, rollback notes, and decide the next roadmap branch. |
@@ -248,9 +255,11 @@ Exit criteria:
 - If it regresses, evidence is preserved and the candidate is reverted, split,
   or deferred before proceeding.
 
-M7.2 exited via the regression/defer path. M7.2a and M7.2b have since moved the
-frontier forward from missing `/data` to an AudioService/SystemServer watchdog.
-M7.3 remains blocked until M7.2c resolves or classifies that framework frontier.
+M7.2 exited via the regression/defer path. M7.2a and M7.2b moved the frontier
+forward from missing `/data` to an AudioService/SystemServer watchdog. M7.2c
+classified and narrowed that watchdog frontier, but found the remaining blocker
+in AudioPolicy/audioserver startup stability. M7.3 remains blocked until M7.2d
+resolves or parks that framework frontier.
 
 ## M7.2a: `/data` late-mount regression triage
 
@@ -370,6 +379,75 @@ Exit criteria:
 - post-M5 runtime validation is rerun far enough to decide whether M7.3
   display/UI work is unblocked.
 
+Completion record:
+
+```text
+device/lenovo/TB321FU/documents/20260531_m7.2c_audio_watchdog_triage.md
+```
+
+Artifact:
+
+```text
+/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/m7_2c_audio_watchdog_triage_20260531-232551
+```
+
+Result:
+
+M7.2c is complete as a narrowed re-bypass and parked-negative full-boot result.
+It restored TB321FU-scoped guards for the boot-blocking AudioService,
+SoundTrigger, `isVolumeFixed()`, and background-user audio-policy sync points
+that M5b cleanup exposed. `m services`, `m snod`, and boot-chain checks passed,
+then slot A was flashed with `vbmeta_system_a` and `system_a` only.
+
+Runtime validation showed encrypted real `/data` remained healthy and
+`init_user0_failed=0`, but `sys.boot_completed` stayed unset. The original
+`AudioSystem.setLowRamDevice()` and `registerPolicyMixes` watchdog frontiers
+were advanced, yet `AudioService` still took about 85 seconds, logged
+`AudioPolicy not available on AudioService start!`, did not reliably publish
+the `audio` binder service, and `system_server` continued to restart. M7.3 is
+therefore not unblocked.
+
+## M7.2d: AudioPolicy/audioserver startup stability triage
+
+Purpose:
+
+Classify the remaining post-M7.2c framework restart loop around audio policy
+and audioserver startup.
+
+Initial evidence:
+
+```text
+StartAudioService took to complete: about 85011ms to 85012ms
+AS.AudioService: AudioPolicy not available on AudioService start!
+AS.AudioService: AudioService.onAudioServerDied
+Service audio: not found
+system_server PID changed during the live watch
+Watchdog: *** WATCHDOG KILLING SYSTEM PROCESS: Blocked in handler on main thread (main) for 65s
+```
+
+Rules:
+
+```text
+prefer read-only evidence first: logcat, dumpsys if reachable, service list,
+  audioserver/audio HAL process state, binder state, vendor service state,
+  tombstones, and dmesg
+do not treat SurfaceFlinger NOT_VALIDATED or Display UNKNOWN as the primary
+  blocker until SystemServer survives audio startup
+keep any source change TB321FU-scoped and narrowly tied to a proven boot-blocking
+  audio policy/HAL call path
+preserve slot-B Recovery and do not touch userdata/metadata unless returning
+  from Stock ROM state requires the already-approved erase/recreate lane
+do not touch fstab, AVB topology, slot layout, vendor blobs, preserved stock
+  images, or slot-B Recovery content without explicit approval
+```
+
+Exit criteria:
+
+- SystemServer survives the audio startup path long enough to reach a stable
+  later framework frontier; or
+- the remaining audio policy/audioserver blocker is explicitly parked with
+  evidence and M7 is intentionally redirected to an ADB-measurable-only branch.
+
 ## M7.3: display/UI visible-boot frontier
 
 Purpose:
@@ -377,8 +455,9 @@ Purpose:
 Turn the user-visible Lenovo-logo/stuck-screen concern into either a working
 visible UI baseline or a classified display/UI blocker.
 
-Entry is blocked until M7.2c proves SystemServer can survive AudioService
-startup or parks that blocker with an explicit ADB-measurable-only path.
+Entry is blocked until M7.2d proves SystemServer can survive AudioService and
+audio policy startup, or parks that blocker with an explicit
+ADB-measurable-only path.
 
 Classify the frontier as one of:
 
