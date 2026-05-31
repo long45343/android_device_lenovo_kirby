@@ -4,9 +4,10 @@ Date: 2026-05-31
 
 Device: Lenovo TB321FU (`kirby`)
 
-Status: M7.2c AudioService/SystemServer watchdog triage complete as a
-narrowed re-bypass and parked-negative full-boot result; M7.2d
-AudioPolicy/audioserver startup stability triage is next.
+Status: M7.2d AudioPolicy/audioserver startup stability triage is complete as
+a parked-positive XML packaging fix; M7.2e TB321FU boot-survival guard is
+complete-positive for framework boot; M7.3 display/UI visible-boot frontier is
+next.
 
 ## Context
 
@@ -29,10 +30,16 @@ The M1-M6 bring-up and cleanup roadmap is closed for the current cycle:
   erase/recreate lane and restored encrypted real `/data`.
 - M7.2c reintroduced TB321FU-scoped boot guards for the AudioService,
   SoundTrigger, volume-fixed, and background-user audio-policy sync points
-  exposed by M5b cleanup. Runtime advanced past the original
-  `AudioSystem.setLowRamDevice()` frontier, but `AudioService` still spends
-  about 85 seconds starting, audio policy remains unavailable, the `audio`
-  service is not reliably published, and `system_server` continues to restart.
+  exposed by M5b cleanup.
+- M7.2d installed the missing audio policy include XMLs into `/vendor/etc`.
+  This removed the libxml/XInclude missing-file errors but did not publish
+  native audio services or stop the SystemServer watchdog by itself.
+- M7.2e added TB321FU-scoped boot-survival guards for the unavailable
+  AudioPolicy path. Slot A now reaches `sys.boot_completed=1` with encrypted
+  real `/data`, stable `system_server`, `bootanim=stopped`, and the framework
+  `audio` service published. Native `media.audio_flinger` and
+  `media.audio_policy` remain absent, and display/SurfaceFlinger
+  `NOT_VALIDATED` is now the next frontier.
 - The tablet had been returned to Stock ROM for charging before M7.2; any
   future flash or rollback must preserve the safe path and account for that
   Stock-ROM-for-charging state.
@@ -104,8 +111,9 @@ satisfies the documented reopen criteria.
 | M7.2a `/data` late-mount regression triage | complete diagnostic-negative | medium/high | no | Classified the M7.2 `/data` failure as stale/cross-ROM metadata key state after Stock ROM use, not an M5 cleanup source regression. |
 | M7.2b Stock-ROM-to-Lineage data-key recovery | complete-positive for data-key recovery | high | no | Recreated `metadata` and `userdata` as f2fs from slot-B LineageOS Recovery; slot A returned with encrypted real `/data`, `init_user0_failed=0`, and no key unwrap errors. |
 | M7.2c AudioService/SystemServer watchdog triage | complete parked-negative for full boot | medium/high | no | Narrowly re-bypassed and classified the post-M5 AudioService watchdog sync points; SystemServer still restarts because audio policy/audioserver startup is not stable. |
-| M7.2d AudioPolicy/audioserver startup stability triage | next | high | no | Classify why `AudioService` still takes about 85s, audio policy is unavailable, the `audio` binder service is not reliably published, and SystemServer continues to restart. |
-| M7.3 display/UI visible-boot frontier | blocked by M7.2d | medium/high | no | Resolve or classify the Lenovo-logo/stuck-screen concern only after SystemServer survives audio startup and reaches a later framework/display frontier, or after M7 explicitly switches to an ADB-measurable-only path. |
+| M7.2d AudioPolicy/audioserver startup stability triage | complete parked-positive | high | no | Fixed missing `/vendor/etc` audio policy include XML packaging; native audio services remain absent, so the remaining AudioPolicy/audioflinger blocker is parked after M7.2e boot survival. |
+| M7.2e TB321FU audio-policy boot-survival guard | complete-positive | medium/high | no | Added TB321FU-scoped guards so SystemServer survives unavailable AudioPolicy during boot; slot A reached `sys.boot_completed=1`, `bootanim=stopped`, stable `system_server`, and framework `audio` service publication. |
+| M7.3 display/UI visible-boot frontier | next | medium/high | no | Resolve or classify the Lenovo-logo/stuck-screen concern now that framework boot survives to a display/SurfaceFlinger frontier. |
 | M7.4 core tablet subsystem sanity matrix | pending | medium | yes, by measurement only | Measure core tablet subsystems on the M7 runtime fixed point; full matrix only if visible UI works, otherwise ADB-measurable subset only. |
 | M7.5 remaining medium-risk M5a cleanup | pending | medium | small batches | Revisit security/vold/servicemanager DX cleanup only after M7.2/M7.3 fixed point; source/build first, then runtime validation. |
 | M7.6 M7 fixed-point package and next-roadmap decision | pending | low | no | Archive the M7 fixed point, blockers, subsystem matrix, rollback notes, and decide the next roadmap branch. |
@@ -257,9 +265,9 @@ Exit criteria:
 
 M7.2 exited via the regression/defer path. M7.2a and M7.2b moved the frontier
 forward from missing `/data` to an AudioService/SystemServer watchdog. M7.2c
-classified and narrowed that watchdog frontier, but found the remaining blocker
-in AudioPolicy/audioserver startup stability. M7.3 remains blocked until M7.2d
-resolves or parks that framework frontier.
+classified and narrowed that watchdog frontier. M7.2d fixed the missing audio
+policy XML packaging error, and M7.2e made framework boot survive unavailable
+AudioPolicy. M7.3 is now open on the display/UI visible-boot frontier.
 
 ## M7.2a: `/data` late-mount regression triage
 
@@ -441,12 +449,114 @@ do not touch fstab, AVB topology, slot layout, vendor blobs, preserved stock
   images, or slot-B Recovery content without explicit approval
 ```
 
+Completion record:
+
+```text
+device/lenovo/TB321FU/documents/20260601_m7.2d_m7.2e_audio_boot_survival.md
+```
+
+Artifact:
+
+```text
+/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/m7_2d_audiopolicy_startup_20260601-013553
+```
+
+Result:
+
+M7.2d is complete as a parked-positive XML packaging fix. Opus reviewed the
+milestone and the exact XML-copy fix. The slot-A runtime fault included missing
+absolute XIncludes from
+`/vendor/etc/audio/sku_pineapple/audio_policy_configuration.xml` to:
+
+```text
+/vendor/etc/r_submix_audio_policy_configuration.xml
+/vendor/etc/bluetooth_qti_hearing_aid_audio_policy_configuration.xml
+/vendor/etc/default_volume_tables.xml
+```
+
+`device.mk` now installs those files into `/vendor/etc`. `m vendorimage`,
+Phase3 AVB generation, and `check_boot_chain.py --checks all` passed. Slot A
+was flashed with `vbmeta_a` and `vendor_a` only.
+
+Runtime validation confirmed the three XML files were present and the
+libxml/XInclude missing-file errors disappeared. Native audio services still
+did not publish and `system_server` still hit the AudioService watchdog:
+
+```text
+sys.boot_completed: unset
+Service audio: not found
+Service media.audio_flinger: not found
+Service media.audio_policy: not found
+Watchdog: *** GOODBYE!
+```
+
+The remaining blocker was therefore parked as native audio publication plus
+framework retry behavior, and M7.2e was opened to make framework boot survive
+that condition.
+
 Exit criteria:
 
 - SystemServer survives the audio startup path long enough to reach a stable
   later framework frontier; or
 - the remaining audio policy/audioserver blocker is explicitly parked with
   evidence and M7 is intentionally redirected to an ADB-measurable-only branch.
+
+## M7.2e: TB321FU audio-policy boot-survival guard
+
+Purpose:
+
+Let SystemServer survive early boot while native audio policy/audioflinger
+services remain unavailable, so M7 can advance to the next non-audio runtime
+frontier.
+
+Completion record:
+
+```text
+device/lenovo/TB321FU/documents/20260601_m7.2d_m7.2e_audio_boot_survival.md
+```
+
+Artifact:
+
+```text
+/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/m7_2d_audiopolicy_startup_20260601-013553
+```
+
+Result:
+
+M7.2e is complete-positive for framework boot survival. Opus agreed that
+`sys.boot_completed=1` was the gating success signal and that native audio
+remaining absent was acceptable for this milestone.
+
+Implementation added TB321FU-scoped guards in `AudioService` and
+`AudioSystemAdapter` so pre-system-ready AudioService retries are parked while
+audio policy is unavailable, `updateAudioHalPids()` is skipped during the same
+early-boot condition, and empty product strategies are returned before boot
+complete only while `media.audio_policy` is absent. The empty fallback path does
+not populate the product-strategy cache.
+
+`m services`, `m snod`, Phase3 AVB generation, and `check_boot_chain.py
+--checks all` passed. Slot A was flashed with `vbmeta_a`, `vbmeta_system_a`,
+and `system_a` only.
+
+Runtime validation reached:
+
+```text
+sys.boot_completed=1
+init.svc.bootanim=stopped
+ro.crypto.state=encrypted
+sys.tb321fu.init_user0_failed=0
+zygote=running
+audioserver=running
+Service audio: found
+Service media.audio_flinger: not found
+Service media.audio_policy: not found
+Watchdog kill count: 0
+SystemUI and launcher processes present
+```
+
+Native audio is not fixed and remains parked. The next observed blocker is the
+display/UI path, with repeated SurfaceFlinger `NOT_VALIDATED (7)` and invalid
+present fence logs after `boot_progress_enable_screen`.
 
 ## M7.3: display/UI visible-boot frontier
 
@@ -455,9 +565,9 @@ Purpose:
 Turn the user-visible Lenovo-logo/stuck-screen concern into either a working
 visible UI baseline or a classified display/UI blocker.
 
-Entry is blocked until M7.2d proves SystemServer can survive AudioService and
-audio policy startup, or parks that blocker with an explicit
-ADB-measurable-only path.
+Entry is open after M7.2e. SystemServer now survives the audio-policy startup
+frontier and reaches `sys.boot_completed=1`; native audio remains parked, but
+display/UI is the next evidenced blocker.
 
 Classify the frontier as one of:
 
