@@ -4,7 +4,7 @@ Date: 2026-05-31
 
 Device: Lenovo TB321FU (`kirby`)
 
-Status: M7.2 complete-negative; M7.2a `/data` late-mount regression triage is next.
+Status: M7.2b data-key recovery complete; M7.2c AudioService/SystemServer watchdog triage is next.
 
 ## Context
 
@@ -20,7 +20,13 @@ The M1-M6 bring-up and cleanup roadmap is closed for the current cycle:
 - M5a/M5b/M5c are source/build complete and M7.1 froze a full post-M5 build
   artifact set.
 - M7.2 flashed that candidate to slot A and proved ADB transport returns, but
-  the candidate regresses before framework boot because real `/data` is absent.
+  the candidate regressed before framework boot because real `/data` was absent.
+- M7.2a classified the `/data` failure as stale/cross-ROM metadata key state
+  after Stock ROM use, not an M5 cleanup source regression.
+- M7.2b used the approved Stock-ROM-to-Lineage `userdata`/`metadata`
+  erase/recreate lane and restored encrypted real `/data`; the next blocker is
+  now SystemServer being killed by Watchdog while blocked in AudioService
+  startup.
 - The tablet had been returned to Stock ROM for charging before M7.2; any
   future flash or rollback must preserve the safe path and account for that
   Stock-ROM-for-charging state.
@@ -62,9 +68,11 @@ M7 keeps the existing safety rules:
 ```text
 Use explicit serial: HA2C5K1V
 Preserve slot-B LineageOS Recovery as the safe path
-Do not wipe userdata
-Do not wipe metadata
-Do not change metadata key state
+Do not wipe or format userdata or metadata, and do not change metadata key
+  state by default
+Exception: after Stock ROM restoration or Stock-ROM-for-charging use, returning
+  to LineageOS development has standing approval for userdata/metadata
+  erase/recreate, scoped to HA2C5K1V with slot-B Recovery preserved
 Do not weaken the safe path
 Do not modify vendor blobs
 Do not change fstab, AVB topology, slot layout, boot-chain topology,
@@ -87,8 +95,10 @@ satisfies the documented reopen criteria.
 | M7.0 roadmap freeze and risk gate | complete | low | no | Create and review this M7 plan; update roadmap pointers; no behavior change. |
 | M7.1 post-M5 build artifact freeze | complete | medium | yes | Built and archived a full post-M5 image/artifact set without flashing; archived hashes, repo heads, boot-chain report, build target list, and proposed flash/rollback recipe. |
 | M7.2 controlled slot-A post-M5 runtime validation | complete-negative / candidate deferred | high | no | Slot-A flash succeeded and ADB returned, but `/data` did not mount, `sys.boot_completed` stayed unset, zygote/gatekeeperd restarted, and the post-M5 candidate is not accepted as the M7 runtime fixed point. |
-| M7.2a `/data` late-mount regression triage | next | medium/high | no | Determine why M7.2 timed out/failbacked without real `/data` after the Stock-ROM-for-charging cycle and decide whether to split, revert, or patch the post-M5 candidate. |
-| M7.3 display/UI visible-boot frontier | blocked by M7.2a | medium/high | no | Resolve or classify the Lenovo-logo/stuck-screen concern only after M7.2 again reaches a runtime fixed point with `/data` mounted and framework boot at a later frontier. |
+| M7.2a `/data` late-mount regression triage | complete diagnostic-negative | medium/high | no | Classified the M7.2 `/data` failure as stale/cross-ROM metadata key state after Stock ROM use, not an M5 cleanup source regression. |
+| M7.2b Stock-ROM-to-Lineage data-key recovery | complete-positive for data-key recovery | high | no | Recreated `metadata` and `userdata` as f2fs from slot-B LineageOS Recovery; slot A returned with encrypted real `/data`, `init_user0_failed=0`, and no key unwrap errors. |
+| M7.2c AudioService/SystemServer watchdog triage | next | medium/high | no | Classify and fix, revert, or narrowly re-bypass the post-M5 AudioService watchdog where SystemServer blocks in `AudioSystem.setLowRamDevice()`. |
+| M7.3 display/UI visible-boot frontier | blocked by M7.2c | medium/high | no | Resolve or classify the Lenovo-logo/stuck-screen concern only after SystemServer survives audio startup and reaches a later framework/display frontier. |
 | M7.4 core tablet subsystem sanity matrix | pending | medium | yes, by measurement only | Measure core tablet subsystems on the M7 runtime fixed point; full matrix only if visible UI works, otherwise ADB-measurable subset only. |
 | M7.5 remaining medium-risk M5a cleanup | pending | medium | small batches | Revisit security/vold/servicemanager DX cleanup only after M7.2/M7.3 fixed point; source/build first, then runtime validation. |
 | M7.6 M7 fixed-point package and next-roadmap decision | pending | low | no | Archive the M7 fixed point, blockers, subsystem matrix, rollback notes, and decide the next roadmap branch. |
@@ -182,7 +192,7 @@ Disposition:
 M7.2 is complete-negative. The post-M5 candidate is deferred and is not the M7
 runtime fixed point. Opus result review agreed there is no blocker to this
 disposition and that M7.2a `/data` late-mount regression triage is the correct
-next action.
+next action. M7.2a and M7.2b are now complete and are recorded below.
 
 Entry criteria:
 
@@ -238,43 +248,127 @@ Exit criteria:
 - If it regresses, evidence is preserved and the candidate is reverted, split,
   or deferred before proceeding.
 
-M7.2 exited via the regression/defer path. M7.3 is blocked until M7.2a restores
-or re-establishes a runtime fixed point.
+M7.2 exited via the regression/defer path. M7.2a and M7.2b have since moved the
+frontier forward from missing `/data` to an AudioService/SystemServer watchdog.
+M7.3 remains blocked until M7.2c resolves or classifies that framework frontier.
 
 ## M7.2a: `/data` late-mount regression triage
 
 Purpose:
 
-Classify and fix, split, or defer the M7.2 regression where ADB returns but real
-`/data` is absent and zygote/system_server never survive.
+Classify the M7.2 regression where ADB returned but real `/data` was absent and
+zygote/system_server never survived.
 
-Initial evidence:
+Completion record:
+
+```text
+device/lenovo/TB321FU/documents/20260531_m7.2a_data_late_mount_triage.md
+```
+
+Artifact:
+
+```text
+/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/m7_2a_data_late_mount_triage_20260531-104130
+```
+
+Result:
 
 ```text
 sys.tb321fu.deferred_late_mount_done=true
 sys.tb321fu.deferred_late_mount_timeout=1
-sys.tb321fu.failback_started=true
 sys.tb321fu.init_user0_failed=1
-vold: Failed to prepare /data/data: Read-only file system
+vold: KEY_REQUIRES_UPGRADE
+keystore2: Error::Km(INVALID_ARGUMENT)
+vold: decryptWithKeystoreKey failed
+vold: read_key failed in mountFstab
 zygote: Error creating cache dir /data/dalvik-cache/arm64 : No such file or directory
+```
+
+Disposition:
+
+M7.2a is complete as a diagnostic-negative milestone. It classified the failure
+as stale/cross-ROM metadata key state after Stock ROM use, not an M5 cleanup
+source regression. Opus review returned rc `0`.
+
+## M7.2b: Stock-ROM-to-Lineage data-key recovery
+
+Purpose:
+
+Recover from the M7.2a stale metadata key state by recreating LineageOS
+`metadata` and `userdata` under the user-approved Stock-ROM-to-Lineage recovery
+lane.
+
+Completion record:
+
+```text
+device/lenovo/TB321FU/documents/20260531_m7.2b_data_key_recovery.md
+```
+
+Artifact:
+
+```text
+/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/m7_2b_data_key_recovery_20260531-104423
+```
+
+Result:
+
+```text
+fastboot erase userdata/metadata succeeded but left empty filesystems
+slot-B LineageOS Recovery ADB was used for make_f2fs + fsck.f2fs
+ro.crypto.state=encrypted
+ro.crypto.type=file
+/data=/dev/block/dm-42:f2fs
+sys.tb321fu.init_user0_failed=0
+GateKeeper/keystore2/vold framework services registered
+post-format key unwrap errors: 0
+sys.boot_completed remained unset
+```
+
+Disposition:
+
+M7.2b is complete-positive for data-key recovery, but the post-M5 candidate is
+still not accepted as the M7 runtime fixed point. Opus review returned rc `0`
+and agreed that `sys.boot_completed=1` belongs to later runtime acceptance, not
+the M7.2b key-state recovery boundary.
+
+## M7.2c: AudioService/SystemServer watchdog triage
+
+Purpose:
+
+Classify and fix, revert, or narrowly re-bypass the post-M5 runtime frontier
+where `system_server` is killed by Watchdog while blocked in AudioService
+startup.
+
+Initial evidence:
+
+```text
+Watchdog: *** WATCHDOG KILLING SYSTEM PROCESS: Blocked in handler on main thread for 65s
+android.media.AudioSystem.setLowRamDevice(Native Method)
+com.android.server.audio.AudioService.readAndSetLowRamDevice(AudioService.java:13700)
+com.android.server.audio.AudioService.<init>
+com.android.server.SystemServer.startOtherServices
+AS.AudioService: AudioService.onAudioServerDied
 ```
 
 Rules:
 
 ```text
-do not wipe userdata or metadata by default
-do not proceed to M7.3 until /data and framework boot reach a later frontier
-prefer read-only host/device evidence first
-if a source change is needed, keep it scoped to the /data late-mount regression
+prefer read-only evidence first: logcat, tombstones, audioserver state, service
+  list, dumpsys audio if reachable, audio HAL/vendor service state
+do not treat display UNKNOWN / SurfaceFlinger NOT_VALIDATED as primary until
+  SystemServer survives AudioService startup
+if a source change is needed, keep it scoped to AudioService/audioserver and
+  preserve slot-B Recovery
+do not touch fstab, AVB topology, slot layout, vendor blobs, preserved stock
+  images, or slot-B Recovery content
 ```
 
 Exit criteria:
 
-- Root cause or next bounded hypothesis is documented, and
-- the post-M5 candidate is split, reverted, patched, or explicitly deferred
-  with evidence, and
-- either M7.2 is rerun to a runtime fixed point or the roadmap records why it
-  cannot proceed.
+- The AudioService/SystemServer watchdog is fixed, reverted, narrowly
+  re-bypassed, or explicitly parked with evidence; and
+- post-M5 runtime validation is rerun far enough to decide whether M7.3
+  display/UI work is unblocked.
 
 ## M7.3: display/UI visible-boot frontier
 
@@ -282,6 +376,9 @@ Purpose:
 
 Turn the user-visible Lenovo-logo/stuck-screen concern into either a working
 visible UI baseline or a classified display/UI blocker.
+
+Entry is blocked until M7.2c proves SystemServer can survive AudioService
+startup or parks that blocker with an explicit ADB-measurable-only path.
 
 Classify the frontier as one of:
 
