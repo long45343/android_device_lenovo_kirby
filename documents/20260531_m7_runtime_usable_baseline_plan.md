@@ -4,15 +4,16 @@ Date: 2026-05-31
 
 Device: Lenovo TB321FU (`kirby`)
 
-Status: M7.7 is complete as a diagnostic-positive HWC/SDM validate/present
-classification. Slot A still reaches Android framework boot and ADB-visible
-SetupWizard, `display_aidl_service` runs in `hal_graphics_composer_default`, and
+Status: M7.8 is complete as a diagnostic DRM/panel power-on classification.
+Slot A still reaches Android framework boot and ADB-visible SetupWizard,
+`display_aidl_service` runs in `hal_graphics_composer_default`, and
 `vendor.lenovo.hardware.display.IDisplay/default` is registered. The physical
-panel still remains on the Lenovo logo / non-presenting path. Fresh wake logs
-now place the active blocker at DRM/KMS panel power-on completion: SDM enters
-`pending_power_state_ 2`, defers vsync and brightness, then loops through
-`SetUpCommit failed 17` / `NotValidated`. The active frontier is now M7.8 DRM
-panel power-on completion.
+panel still remains on the Lenovo logo / non-presenting path. M7.8 places the
+active blocker after connector/mode enumeration but before the first successful
+non-validate commit and retire fence: SDM enters `pending_power_state_ 2`
+(`kPowerStateOn`), defers vsync and brightness, then loops through
+`SetUpCommit failed 17` / `NotValidated`. The active frontier is now M7.9
+first-retire-fence / pending-power completion probe.
 
 ## Context
 
@@ -98,6 +99,13 @@ The M1-M6 bring-up and cleanup roadmap is closed for the current cycle:
   Opus agreed and corrected the wording away from TUI: `Request deferred TUI
   state 0` means TUI is not active, so M7.8 must focus on DRM panel power-on
   completion.
+- M7.8 completed that DRM panel power-on diagnostic. Connector and mode
+  enumeration are present from the framework/HWC view, but raw DRM/backlight
+  nodes and dmesg remain unavailable to non-root shell. The strongest boundary is
+  now post-enumeration and pre-first-retire-fence: `pending_power_state_` remains
+  `kPowerStateOn`, no successful first commit/retire fence is observed, and the
+  two remaining actionable suspects are early userspace DSI/DRM sysfs pokes plus
+  missing visibility around the first atomic commit.
 - The tablet had been returned to Stock ROM for charging before M7.2; any
   future flash or rollback must preserve the safe path and account for that
   Stock-ROM-for-charging state.
@@ -179,10 +187,11 @@ satisfies the documented reopen criteria.
 | M7.5 vendor display service startup restoration | complete-negative / narrowed | high | no | Stock V2 service/library/manifest and explicit rc start wiring were built/flashed, but `display_aidl_service` still remained absent; boundary moved to init/SELinux execution. |
 | M7.6 display service init/SELinux execution boundary | complete-positive | high | no | Added the minimal file/service context pair; `display_aidl_service` now runs in `hal_graphics_composer_default` and `vendor.lenovo.hardware.display.IDisplay/default` registers. |
 | M7.7 HWC validate/present sequencing after service registration | complete diagnostic-positive | high | no | Classified the post-registration present failure: SurfaceFlinger fast-path fallback is not root cause; SDM is stuck behind deferred DRM panel power-on completion and returns `NotValidated`. |
-| M7.8 DRM panel power-on completion blocker | next | high | no | Determine whether DRM/KMS panel PowerOn, DPMS, DSI/panel readiness, or SDM first-retire-fence sequencing prevents `pending_power_state_` from clearing. |
-| M7.9 ADB-measurable core subsystem sanity matrix | pending/deferred | medium | yes, by measurement only | Run the noninteractive subsystem matrix only after M7.8 either restores/classifies the physical-present path or explicitly parks it. |
-| M7.10 remaining medium-risk M5a cleanup | pending | medium | small batches | Revisit security/vold/servicemanager DX cleanup only after M7 display and runtime fixed-point decisions; source/build first, then runtime validation. |
-| M7.11 M7 fixed-point package and next-roadmap decision | pending | low | no | Archive the M7 fixed point, blockers, subsystem matrix, rollback notes, and decide the next roadmap branch. |
+| M7.8 DRM panel power-on completion blocker | complete diagnostic | high | no | Classified the physical-present blocker as post-enumeration / pre-first-retire-fence: `pending_power_state_=kPowerStateOn` never clears because no successful first commit/retire fence is observed. |
+| M7.9 first-retire-fence / pending-power completion probe | next | high | no | Build one narrow reversible candidate that gates early DSI/DRM sysfs pokes and adds minimal SDM first-commit instrumentation, then validate whether first commit/retire fence completes. |
+| M7.10 ADB-measurable core subsystem sanity matrix | pending/deferred | medium | yes, by measurement only | Run the noninteractive subsystem matrix only after M7.9 restores/classifies the physical-present path or explicitly parks it. |
+| M7.11 remaining medium-risk M5a cleanup | pending | medium | small batches | Revisit security/vold/servicemanager DX cleanup only after M7 display and runtime fixed-point decisions; source/build first, then runtime validation. |
+| M7.12 M7 fixed-point package and next-roadmap decision | pending | low | no | Archive the M7 fixed point, blockers, subsystem matrix, rollback notes, and decide the next roadmap branch. |
 
 ## M7.1: post-M5 build artifact freeze
 
@@ -1184,11 +1193,94 @@ Exit criteria:
 - a bounded reversible property/config probe restores a valid first
   validate/present/fence cycle and the exact change is documented.
 
-## M7.9: ADB-measurable core subsystem sanity matrix
+Completion record:
+
+```text
+device/lenovo/TB321FU/documents/20260601_m7.8_drm_panel_power_completion.md
+```
+
+Artifact:
+
+```text
+/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/m7_8_drm_panel_power_20260601-202641
+```
+
+Result:
+
+```text
+complete diagnostic, not fixed
+slot A: sys.boot_completed=1, bootanim=stopped, SetupWizard focused
+display_aidl_service=running
+internal display 0: ON, 1600x2560 modes enumerated
+DRM sysfs/backlight/dmesg raw state: blocked by non-root permission denials
+cmdline panel: qcom,mdss_dsi_kirby_nt36523_csot_dsc_vid
+strongest boundary: post-enumeration / pre-first-retire-fence
+pending_power_state_ 2 = kPowerStateOn
+no ResetPendingPowerState, successful AtomicCommit, or retire fence observed
+```
+
+M7.8 closes as Branch C-like. Branch A is unlikely because HWC/framework expose
+an internal display and full mode set. Branch B cannot be proven because
+backlight and dmesg are denied, but SDM logs brightness as deferred by pending
+power. Branch D is secondary because there is no successful first present/retire
+fence. Branch E is not supported for the Stock `display_boot`
+`vendor.display.*`/`vendor.gralloc.*` subset because those properties are already
+mirrored in source and live props.
+
+Opus scope and result reviews both returned `exit 0`. Opus approved closing M7.8
+as diagnostic-complete and recommended M7.9 combine the primary fix candidate
+with ride-along instrumentation in one build/flash cycle.
+
+## M7.9: first-retire-fence / pending-power completion probe
 
 Purpose:
 
-Measure practical tablet readiness only after M7.8 restores or parks the
+Break or classify the first-commit deadlock by removing the most suspicious
+early userspace DSI/DRM sysfs pokes while adding just enough SDM logging to tell
+whether the first atomic commit and retire fence are reached.
+
+Scope:
+
+```text
+source/build/flash candidate, reviewed before flash
+preserve slot-B LineageOS Recovery and ADB-auto-start Recovery artifact policy
+do not touch userdata/metadata unless returning from Stock-ROM-for-charging state
+do not touch fstab, AVB topology, slot layout, recovery, boot-chain topology, or
+  broad vendor display blobs
+one coherent slot-A display/init candidate
+```
+
+Candidate content:
+
+```text
+gate/remove init.target.rc DSI dpms-on write
+gate/remove init.qcom.early_boot.sh DSI status=detect write
+keep density at vendor.display.lcd_density=400 or make early_boot display logic
+  read-only only
+add minimal DLOGI visibility around:
+  HWPeripheralDRM::PowerOn first_cycle_/deferred return
+  HWDeviceDRM::SetupAtomic pending power mode application
+  HWDeviceDRM::AtomicCommit return and release/retire fence creation
+  DisplayBase::ResetPendingPowerState entry
+  first_cycle_ and pending_power_state_ clearing
+```
+
+Exit criteria:
+
+- Full success: first atomic commit succeeds, retire fence is created,
+  `ResetPendingPowerState` is logged, `pending_power_state_` clears, and the
+  physical panel presents Android UI.
+- Partial success: first commit/fence path succeeds but the panel remains dark,
+  shifting the next branch to backlight/DSI data path.
+- No change: the same `SetUpCommit failed 17` / `NotValidated` loop remains, and
+  the added logs determine whether `AtomicCommit` is never reached or returns an
+  error.
+
+## M7.10: ADB-measurable core subsystem sanity matrix
+
+Purpose:
+
+Measure practical tablet readiness only after M7.9 restores or parks the
 physical-present path with enough confidence that unrelated subsystem measurement
 is useful.
 
@@ -1230,7 +1322,7 @@ Exit criteria:
 - Any fix work is split into later scoped milestones instead of mixed into the
   measurement bundle.
 
-## M7.10: remaining medium-risk M5a cleanup
+## M7.11: remaining medium-risk M5a cleanup
 
 Purpose:
 
@@ -1252,7 +1344,7 @@ Exit criteria:
 - A scoped cleanup batch lands with build/runtime evidence, or
 - the remaining M5a cleanup is explicitly deferred with rationale.
 
-## M7.11: fixed-point package and next-roadmap decision
+## M7.12: fixed-point package and next-roadmap decision
 
 Purpose:
 
@@ -1332,7 +1424,14 @@ Accepted Opus revisions:
   than TUI.
 - After M7.7 completion, the ADB-measurable subsystem matrix moved to M7.9, and
   cleanup/package milestones shifted to M7.10/M7.11.
-- M7.10 now caps cleanup validation cycles at three service-level changes.
+- M7.8 Opus scope and result reviews returned `exit 0`. Opus agreed that the
+  strongest classification is post-enumeration / pre-first-retire-fence,
+  approved M7.8 diagnostic closure, and recommended a combined M7.9 candidate:
+  gate early DSI/DRM sysfs pokes while adding minimal SDM first-commit
+  instrumentation.
+- After M7.8 completion, the ADB-measurable subsystem matrix moved to M7.10, and
+  cleanup/package milestones shifted to M7.11/M7.12.
+- M7.11 now caps cleanup validation cycles at three service-level changes.
 - M7.0 now allows M5d/M5e cherry-picks only if runtime evidence proves they
   block the active M7 display/runtime milestone and explicit approval is
   granted.
