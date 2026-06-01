@@ -4,16 +4,17 @@ Date: 2026-05-31
 
 Device: Lenovo TB321FU (`kirby`)
 
-Status: M7.8 is complete as a diagnostic DRM/panel power-on classification.
-Slot A still reaches Android framework boot and ADB-visible SetupWizard,
+Status: M7.11 is complete as a diagnostic SDM sequence trace. Slot A still
+reaches Android framework boot and ADB-visible SetupWizard,
 `display_aidl_service` runs in `hal_graphics_composer_default`, and
 `vendor.lenovo.hardware.display.IDisplay/default` is registered. The physical
-panel still remains on the Lenovo logo / non-presenting path. M7.8 places the
-active blocker after connector/mode enumeration but before the first successful
-non-validate commit and retire fence: SDM enters `pending_power_state_ 2`
-(`kPowerStateOn`), defers vsync and brightness, then loops through
-`SetUpCommit failed 17` / `NotValidated`. The active frontier is now M7.9
-first-retire-fence / pending-power completion probe.
+panel should still be treated as Lenovo-logo / non-presenting unless the human
+observer reports otherwise. M7.9 removed early DSI/DRM sysfs pokes without
+changing the failure, M7.10 proved the live path allocates DRM atomic requests
+but never reaches per-frame atomic add/commit, and M7.11 proved the live SDM
+boundary is `CommitOrPrepare -> kErrorNeedsCommit` followed by
+`Commit -> SetUpCommit -> kErrorNotValidated`. The active frontier is now
+M7.12 HWC/AIDL validate-present handoff tracing.
 
 ## Context
 
@@ -106,6 +107,20 @@ The M1-M6 bring-up and cleanup roadmap is closed for the current cycle:
   `kPowerStateOn`, no successful first commit/retire fence is observed, and the
   two remaining actionable suspects are early userspace DSI/DRM sysfs pokes plus
   missing visibility around the first atomic commit.
+- M7.9 removed the early DSI/DRM userspace write pokes. Slot A still returned to
+  `sys.boot_completed=1` and SetupWizard, but the same `SetUpCommit failed 17` /
+  `NotValidated` loop remained. It also proved source-side SDM logging under
+  `hardware/qcom-caf/sm8650/display` is not live for this device because the
+  composer path uses prebuilt Stock display libraries.
+- M7.10 moved measurement into the already-loaded composer crash-capture shim.
+  DRM interposition was live and logged `atomic_alloc`, but no per-frame
+  `atomic_add` or `atomic_commit` occurred. The blocker is upstream of DRM
+  commit.
+- M7.11 added the Opus-approved six-symbol SDM call-sequence interposer. The
+  live sequence repeatedly shows `CommitOrPrepare` returning `kErrorNeedsCommit`
+  and the later `Commit -> SetUpCommit` path returning `kErrorNotValidated`,
+  with no DRM atomic commit. The next boundary is HWC/AIDL validate-present
+  handoff and client-target/accept-display-changes sequencing.
 - The tablet had been returned to Stock ROM for charging before M7.2; any
   future flash or rollback must preserve the safe path and account for that
   Stock-ROM-for-charging state.
@@ -188,10 +203,13 @@ satisfies the documented reopen criteria.
 | M7.6 display service init/SELinux execution boundary | complete-positive | high | no | Added the minimal file/service context pair; `display_aidl_service` now runs in `hal_graphics_composer_default` and `vendor.lenovo.hardware.display.IDisplay/default` registers. |
 | M7.7 HWC validate/present sequencing after service registration | complete diagnostic-positive | high | no | Classified the post-registration present failure: SurfaceFlinger fast-path fallback is not root cause; SDM is stuck behind deferred DRM panel power-on completion and returns `NotValidated`. |
 | M7.8 DRM panel power-on completion blocker | complete diagnostic | high | no | Classified the physical-present blocker as post-enumeration / pre-first-retire-fence: `pending_power_state_=kPowerStateOn` never clears because no successful first commit/retire fence is observed. |
-| M7.9 first-retire-fence / pending-power completion probe | next | high | no | Build one narrow reversible candidate that gates early DSI/DRM sysfs pokes and adds minimal SDM first-commit instrumentation, then validate whether first commit/retire fence completes. |
-| M7.10 ADB-measurable core subsystem sanity matrix | pending/deferred | medium | yes, by measurement only | Run the noninteractive subsystem matrix only after M7.9 restores/classifies the physical-present path or explicitly parks it. |
-| M7.11 remaining medium-risk M5a cleanup | pending | medium | small batches | Revisit security/vold/servicemanager DX cleanup only after M7 display and runtime fixed-point decisions; source/build first, then runtime validation. |
-| M7.12 M7 fixed-point package and next-roadmap decision | pending | low | no | Archive the M7 fixed point, blockers, subsystem matrix, rollback notes, and decide the next roadmap branch. |
+| M7.9 first-retire-fence / pending-power completion probe | complete diagnostic-negative | high | no | Removed early DSI/DRM sysfs pokes; failure unchanged; source SDM instrumentation proved invalid because the live stack is prebuilt. |
+| M7.10 DRM atomic trace | complete diagnostic | high | no | Composer shim interposition was live and logged `atomic_alloc`, but no per-frame DRM atomic add/commit occurred; blocker is upstream of DRM commit. |
+| M7.11 SDM sequence trace | complete diagnostic | high | no | SDM interposition was live: `CommitOrPrepare` returns `kErrorNeedsCommit`, then `Commit -> SetUpCommit` returns `kErrorNotValidated`; no DRM commit. |
+| M7.12 HWC/AIDL validate-present handoff trace | next | high | no | Trace the HWC/AIDL validate/present/accept/client-target handoff and locate where SDM validation state is rearmed or not acknowledged. |
+| M7.13 ADB-measurable core subsystem sanity matrix | pending/deferred | medium | yes, by measurement only | Run the noninteractive subsystem matrix only after the physical-present path is restored or explicitly parked with the HWC/AIDL boundary named. |
+| M7.14 remaining medium-risk M5a cleanup | pending/deferred | medium | small batches | Revisit security/vold/servicemanager DX cleanup only after M7 display and runtime fixed-point decisions; source/build first, then runtime validation. |
+| M7.15 M7 fixed-point package and next-roadmap decision | pending | low | no | Archive the M7 fixed point, blockers, subsystem matrix, rollback notes, and decide the next roadmap branch. |
 
 ## M7.1: post-M5 build artifact freeze
 
@@ -1239,50 +1257,131 @@ Break or classify the first-commit deadlock by removing the most suspicious
 early userspace DSI/DRM sysfs pokes while adding just enough SDM logging to tell
 whether the first atomic commit and retire fence are reached.
 
+Completion record:
+
+```text
+device/lenovo/TB321FU/documents/20260601_m7.9_first_retire_probe.md
+```
+
+Result:
+
+```text
+complete diagnostic-negative, not fixed
+early init.target.rc DSI dpms-on write removed
+early init.qcom.early_boot.sh DSI status=detect write removed
+slot A returned to sys.boot_completed=1 and SetupWizard
+failure remained SetUpCommit failed 17 / NotValidated
+hardware/qcom SDM source logs were not live because the display stack is prebuilt
+```
+
+M7.9 retired the early write-poke suspect and moved instrumentation to the
+prebuilt process boundary for M7.10.
+
+## M7.10: DRM atomic trace
+
+Purpose:
+
+Determine whether the first present attempt reaches DRM atomic add/commit from
+the live composer process.
+
+Completion record:
+
+```text
+device/lenovo/TB321FU/documents/20260601_m7.10_drm_atomic_trace.md
+```
+
+Result:
+
+```text
+complete diagnostic, not fixed
+libtb321fu_composer_crash_capture interposition is live
+TB321FU_DRM ctor-ready logs observed
+drmModeAtomicAlloc observed twice
+drmModeAtomicAddProperty observed 0 times
+drmModeAtomicCommit observed 0 times
+failure remained SetUpCommit failed 17 / NotValidated
+```
+
+M7.10 proved the blocker is upstream of per-frame DRM atomic commit.
+
+## M7.11: SDM sequence trace
+
+Purpose:
+
+Trace the narrow SDM validate/commit sequence in the live prebuilt display stack
+without replacing blobs or broadening into power-state lifecycle wrappers.
+
+Completion record:
+
+```text
+device/lenovo/TB321FU/documents/20260601_m7.11_sdm_sequence_trace.md
+```
+
+Result:
+
+```text
+complete diagnostic, not fixed
+CommitOrPrepare entry/result observed 342 times
+Commit entry/result observed 342 times
+SetUpCommit entry/result observed 340 times
+DisplayBase::Prepare wrapper observed 0 times
+DRM atomic add/commit observed 0 times
+main sequence: CommitOrPrepare ret=22, then Commit -> SetUpCommit ret=17
+```
+
+Return mapping:
+
+```text
+ret=22 -> kErrorNeedsCommit
+ret=17 -> kErrorNotValidated
+```
+
+M7.11 moved the active boundary to the HWC/AIDL validate-present handoff. The
+external sequence reaches a validated/needs-commit result, but the later present
+path still sees validation required and aborts before DRM commit.
+
+## M7.12: HWC/AIDL validate-present handoff trace
+
+Purpose:
+
+Locate where the validated state from `CommitOrPrepare` is lost, rearmed, or not
+acknowledged before the later `presentDisplay` path calls into SDM `Commit`.
+
 Scope:
 
 ```text
-source/build/flash candidate, reviewed before flash
-preserve slot-B LineageOS Recovery and ADB-auto-start Recovery artifact policy
-do not touch userdata/metadata unless returning from Stock-ROM-for-charging state
-do not touch fstab, AVB topology, slot layout, recovery, boot-chain topology, or
-  broad vendor display blobs
-one coherent slot-A display/init candidate
+review with Opus before broadening beyond trace-only wrappers
+reuse the live composer shim where symbol interposition is practical
+trace HWC/AIDL-facing validate, accept, present, and client-target handoff
+do not alter display behavior in the first candidate
+do not touch userdata/metadata, fstab, AVB topology, recovery, slot-B, or broad blobs
 ```
 
-Candidate content:
+Candidate targets:
 
 ```text
-gate/remove init.target.rc DSI dpms-on write
-gate/remove init.qcom.early_boot.sh DSI status=detect write
-keep density at vendor.display.lcd_density=400 or make early_boot display logic
-  read-only only
-add minimal DLOGI visibility around:
-  HWPeripheralDRM::PowerOn first_cycle_/deferred return
-  HWDeviceDRM::SetupAtomic pending power mode application
-  HWDeviceDRM::AtomicCommit return and release/retire fence creation
-  DisplayBase::ResetPendingPowerState entry
-  first_cycle_ and pending_power_state_ clearing
+vendor.qti.hardware.display.composer validateDisplay / presentDisplay boundaries
+presentOrValidate fallback path
+acceptDisplayChanges / validate-done equivalent path
+client target and layer stack state before CommitOrPrepare and before Commit
+the point where SDM needs_validate_ or equivalent state is rearmed
 ```
 
 Exit criteria:
 
-- Full success: first atomic commit succeeds, retire fence is created,
-  `ResetPendingPowerState` is logged, `pending_power_state_` clears, and the
-  physical panel presents Android UI.
-- Partial success: first commit/fence path succeeds but the panel remains dark,
-  shifting the next branch to backlight/DSI data path.
-- No change: the same `SetUpCommit failed 17` / `NotValidated` loop remains, and
-  the added logs determine whether `AtomicCommit` is never reached or returns an
-  error.
+- The handoff is proven coherent and the next branch moves deeper into SDM state
+  rearm or power/first-cycle internals; or
+- the HWC/AIDL sequence is proven incomplete, missing, or misordered, producing a
+  bounded implementation candidate; or
+- tracing is blocked by non-interposable symbols, and the next action is a
+  specific alternate trace method.
 
-## M7.10: ADB-measurable core subsystem sanity matrix
+## M7.13: ADB-measurable core subsystem sanity matrix
 
 Purpose:
 
-Measure practical tablet readiness only after M7.9 restores or parks the
-physical-present path with enough confidence that unrelated subsystem measurement
-is useful.
+Measure practical tablet readiness only after the display frontier is restored
+or explicitly parked with the HWC/AIDL boundary named.
 
 If the physical panel is showing SetupWizard or later UI, run the full
 interactive matrix:
@@ -1322,7 +1421,7 @@ Exit criteria:
 - Any fix work is split into later scoped milestones instead of mixed into the
   measurement bundle.
 
-## M7.11: remaining medium-risk M5a cleanup
+## M7.14: remaining medium-risk M5a cleanup
 
 Purpose:
 
@@ -1344,7 +1443,7 @@ Exit criteria:
 - A scoped cleanup batch lands with build/runtime evidence, or
 - the remaining M5a cleanup is explicitly deferred with rationale.
 
-## M7.12: fixed-point package and next-roadmap decision
+## M7.15: fixed-point package and next-roadmap decision
 
 Purpose:
 
@@ -1431,7 +1530,24 @@ Accepted Opus revisions:
   instrumentation.
 - After M7.8 completion, the ADB-measurable subsystem matrix moved to M7.10, and
   cleanup/package milestones shifted to M7.11/M7.12.
-- M7.11 now caps cleanup validation cycles at three service-level changes.
+- M7.9 Opus scope review returned `exit 0` and approved removing/gating early
+  DSI/DRM sysfs pokes while adding minimal first-cycle visibility. M7.9 runtime
+  review returned `exit 0`, accepted that the early pokes were not the root
+  cause, and identified the source SDM logging path as non-live because the
+  display stack is prebuilt.
+- M7.10 was retargeted from subsystem sanity to DRM atomic interposition through
+  the existing composer crash-capture shim. M7.10 completed diagnostic-positive
+  for the trace path and diagnostic-negative for a DRM commit boundary: only
+  `atomic_alloc` appeared, with no per-frame atomic add/commit.
+- M7.11 was retargeted to Opus-approved SDM call-sequence interposition. It
+  completed diagnostic-positive for the trace path and moved the active boundary
+  to HWC/AIDL validate-present handoff: `CommitOrPrepare` returns
+  `kErrorNeedsCommit`, then `Commit -> SetUpCommit` returns
+  `kErrorNotValidated`.
+- After M7.11 completion, the active next milestone is M7.12 HWC/AIDL
+  validate-present handoff tracing. The ADB-measurable subsystem matrix moved to
+  M7.13, cleanup moved to M7.14, and fixed-point packaging moved to M7.15.
+- M7.14 now caps cleanup validation cycles at three service-level changes.
 - M7.0 now allows M5d/M5e cherry-picks only if runtime evidence proves they
   block the active M7 display/runtime milestone and explicit approval is
   granted.
