@@ -4,10 +4,10 @@ Date: 2026-05-31
 
 Device: Lenovo TB321FU (`kirby`)
 
-Status: M7.3 display/UI visible-boot frontier is complete for host-observable
-visible UI; M7.3a disable-skip-validate runtime probe is complete-negative
-because runtime property injection is unavailable; M7.4 core tablet subsystem
-sanity matrix is next.
+Status: M7.3 is complete-limited for host-observable visible UI, but the user
+confirmed the physical panel still shows the Lenovo logo. M7.3b physical panel
+present restoration is next; M7.4 is blocked/deferred until M7.3b succeeds or
+parks the physical-present blocker.
 
 ## Context
 
@@ -51,6 +51,10 @@ The M1-M6 bring-up and cleanup roadmap is closed for the current cycle:
   and the property stayed unset. The knob is deferred to a future persistent
   `vendor.prop` build/flash batch if physical-panel evidence keeps it on the
   critical path.
+- The user then confirmed the physical panel still shows the Lenovo logo while
+  ADB/screencap shows SetupWizard. This reclassifies the HWC/SDM
+  `NOT_VALIDATED` path as a critical physical-present blocker. M7.3b is inserted
+  before M7.4 to test bounded display-present fixes.
 - The tablet had been returned to Stock ROM for charging before M7.2; any
   future flash or rollback must preserve the safe path and account for that
   Stock-ROM-for-charging state.
@@ -124,9 +128,10 @@ satisfies the documented reopen criteria.
 | M7.2c AudioService/SystemServer watchdog triage | complete parked-negative for full boot | medium/high | no | Narrowly re-bypassed and classified the post-M5 AudioService watchdog sync points; SystemServer still restarts because audio policy/audioserver startup is not stable. |
 | M7.2d AudioPolicy/audioserver startup stability triage | complete parked-positive | high | no | Fixed missing `/vendor/etc` audio policy include XML packaging; native audio services remain absent, so the remaining AudioPolicy/audioflinger blocker is parked after M7.2e boot survival. |
 | M7.2e TB321FU audio-policy boot-survival guard | complete-positive | medium/high | no | Added TB321FU-scoped guards so SystemServer survives unavailable AudioPolicy during boot; slot A reached `sys.boot_completed=1`, `bootanim=stopped`, stable `system_server`, and framework `audio` service publication. |
-| M7.3 display/UI visible-boot frontier | complete-positive for host-observable UI / physical-present risk parked | medium/high | no | Reached SetupWizard welcome UI via ADB screencap after wake; classified residual `NOT_VALIDATED` path as HWC/SDM validate-before-present risk if the physical panel remains stuck. |
-| M7.3a disable-skip-validate runtime probe | complete-negative | low/medium | no | Runtime `vendor.display.disable_skip_validate=1` could not be injected because shell/root paths are unavailable; no persistent change made; knob deferred to a future build-config batch if needed. |
-| M7.4 core tablet subsystem sanity matrix | next | medium | yes, by measurement only | Measure core tablet subsystems on the M7 runtime fixed point; start with ADB-measurable/host-observable checks and only require physical-screen feedback where the user can confirm it. |
+| M7.3 display/UI visible-boot frontier | complete-limited for host-observable UI | medium/high | no | Reached SetupWizard welcome UI via ADB screencap after wake; later physical-panel report proves this is not tablet-visible UI success. |
+| M7.3a disable-skip-validate runtime probe | complete-negative | low/medium | no | Runtime `vendor.display.disable_skip_validate=1` could not be injected because shell/root paths are unavailable; no persistent change made. |
+| M7.3b physical panel present restoration | next | medium/high | no | Restore physical panel presentation, starting with isolated persistent `vendor.display.disable_skip_validate=1`; if needed, proceed to UBWC/client-target and read-only stock display config diff. |
+| M7.4 core tablet subsystem sanity matrix | blocked/deferred | medium | yes, by measurement only | Resume after the physical panel shows Android UI, or after M7.3b parks the display-present blocker and defines an ADB-only matrix. |
 | M7.5 remaining medium-risk M5a cleanup | pending | medium | small batches | Revisit security/vold/servicemanager DX cleanup only after M7.2/M7.3 fixed point; source/build first, then runtime validation. |
 | M7.6 M7 fixed-point package and next-roadmap decision | pending | low | no | Archive the M7 fixed point, blockers, subsystem matrix, rollback notes, and decide the next roadmap branch. |
 
@@ -605,8 +610,10 @@ screencap: Welcome to LineageOS SetupWizard
 sha256: 0fb34043926e1a91dab37ff4ee2454fc2f800adfa22660fc01c189ad48349ee1
 ```
 
-M7.3 is complete. It proves host-observable visible UI and narrows the residual
-physical-display risk to the HWC/SDM validate-before-present path:
+M7.3 is complete only for host-observable visible UI. It proves a composed
+SetupWizard frame exists for `screencap`, but it does not prove physical panel
+presentation. The later human observation moved the residual display risk to
+M7.3b. The signature is:
 
 ```text
 DisplayBase::SetUpCommit: Corresponding Prepare() is not called
@@ -615,8 +622,9 @@ presentAndGetReleaseFences ... NOT_VALIDATED (7)
 Invalid present fence
 ```
 
-Opus agreed that M7.3 is closeable, and recommended one narrow M7.3a runtime
-property probe before M7.4.
+Opus initially agreed that M7.3 was closeable for host-observable UI and
+recommended one narrow M7.3a runtime property probe. After the physical panel
+report, the roadmap was revised in M7.3b.
 
 Classify the frontier as one of:
 
@@ -689,9 +697,66 @@ final screencap sha256: 0fb34043926e1a91dab37ff4ee2454fc2f800adfa22660fc01c189ad
 ```
 
 M7.3a is complete-negative. The property exists in the QCOM display source and
-remains a plausible future build-time experiment, but it cannot be injected at
-runtime on the current build. Opus recommended proceeding to M7.4 rather than
-blocking on an immediate persistent `vendor.prop` flash.
+remains a plausible build-time experiment, but it cannot be injected at runtime
+on the current build. Because the physical panel is confirmed stuck on the
+Lenovo logo, the persistent test is moved into M7.3b.
+
+## M7.3b: physical panel present restoration
+
+Purpose:
+
+Make the physical panel show any Android UI frame, not just the host-side
+`screencap` buffer.
+
+Completion/replan record:
+
+```text
+device/lenovo/TB321FU/documents/20260601_m7_physical_panel_replan.md
+```
+
+Artifact:
+
+```text
+/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/m7_physical_panel_replan_20260601-095315
+```
+
+Current classification:
+
+```text
+Android framework: working
+SurfaceFlinger/client composition: working
+screencap: SetupWizard welcome frame
+physical panel: still Lenovo logo
+HWC/SDM present path: NOT_VALIDATED / prepare-before-present failure
+```
+
+First bounded experiment:
+
+```text
+vendor.display.disable_skip_validate=1
+```
+
+Use a persistent `vendor.prop` build/flash because runtime injection is blocked.
+Keep this first cycle isolated to preserve signal.
+
+Second bounded experiment, only if the first is negative:
+
+```text
+vendor.gralloc.disable_ubwc=1
+```
+
+Parallel read-only work:
+
+```text
+stock-vs-Lineage display/gralloc/SF property and vendor display config diff
+```
+
+Exit criteria:
+
+- the physical panel shows Android UI beyond the Lenovo boot splash, or
+- bounded property/config experiments are exhausted and the remaining blocker
+  is parked as requiring vendor blob, kernel DRM/panel timing, or other
+  approval-gated work.
 
 ## M7.4: core tablet subsystem sanity matrix
 
@@ -700,9 +765,9 @@ Purpose:
 Measure practical tablet readiness on the M7 runtime fixed point without
 batching broad fixes into the measurement step.
 
-M7.4 starts from the current host-observable visible-UI state. If the user can
-confirm the physical panel is also showing the SetupWizard or later UI, include
-the full interactive matrix:
+M7.4 is blocked until M7.3b succeeds or parks the physical-present blocker. If
+the user can confirm the physical panel is showing the SetupWizard or later UI,
+include the full interactive matrix:
 
 ```text
 display brightness
@@ -720,9 +785,8 @@ suspend/resume
 camera, informational only
 ```
 
-If the physical panel still shows the Lenovo logo, restrict M7.4 to
-ADB-measurable and host-observable items and defer physical-screen-dependent
-checks:
+If M7.3b parks the physical panel blocker, M7.4 may be re-opened as an explicit
+ADB-only matrix:
 
 ```text
 Wi-Fi service state where measurable
@@ -808,6 +872,9 @@ Accepted Opus revisions:
 - M7.4 now has a conditional full-matrix versus ADB-measurable-only gate.
 - M7.3a was added after the M7.3 result review, completed as a runtime
   property-injection negative, and does not block M7.4.
+- After the human physical-panel report, M7.3b was inserted before M7.4 and
+  M7.4 became blocked/deferred until physical presentation is restored or
+  explicitly parked.
 - M7.5 now caps cleanup validation cycles at three service-level changes.
 - M7.0 now allows M5d/M5e cherry-picks only if runtime evidence proves they
   block M7.3/M7.4 and explicit approval is granted.
