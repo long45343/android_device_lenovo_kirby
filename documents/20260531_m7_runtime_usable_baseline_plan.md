@@ -4,10 +4,12 @@ Date: 2026-05-31
 
 Device: Lenovo TB321FU (`kirby`)
 
-Status: M7.3b is complete-negative / parked. Slot A reaches Android framework
-boot and ADB-visible SetupWizard, but the physical-present blocker remains in
-the HWC/SDM validate-before-present path. M7.4 is now the next display
-HAL/blob/kernel boundary investigation.
+Status: M7.4 is complete as a diagnostic milestone. Slot A reaches Android
+framework boot and ADB-visible SetupWizard, but the physical panel still remains
+on the Lenovo logo. The blocker is now classified as a Class A
+Composer/HAL/service gap centered on the non-running Lenovo display AIDL service
+and the Stock V2 versus Lineage V3 display-service boundary. M7.5 is now the
+next narrow display-service startup restoration milestone.
 
 ## Context
 
@@ -61,6 +63,13 @@ The M1-M6 bring-up and cleanup roadmap is closed for the current cycle:
   The stock display-boot property subset is kept as a source alignment
   improvement; the physical-present blocker is parked below property/config
   scope.
+- M7.4 compared Stock-vs-Lineage display HAL/service wiring and collected live
+  SurfaceFlinger, service-manager, present-failure, and partial kernel/sysfs
+  evidence. It classified the remaining physical-present blocker as Class A:
+  the Lenovo display AIDL service is declared but not registered/running,
+  Lineage declares/provides `vendor.lenovo.hardware.display` V3 while the Stock
+  ZUI vendor reference is V2, and HWC/SDM repeatedly fails the
+  validate-before-present path with `NOT_VALIDATED`.
 - The tablet had been returned to Stock ROM for charging before M7.2; any
   future flash or rollback must preserve the safe path and account for that
   Stock-ROM-for-charging state.
@@ -116,7 +125,7 @@ Do not change fstab, AVB topology, slot layout, boot-chain topology,
 
 M5d SELinux/sepolicy shrink and M5e AVB restoration stay outside M7 by default.
 They may be cherry-picked into M7 only if runtime evidence proves a specific
-item blocks M7.3 or M7.4, and only with explicit human approval, minimal scope,
+item blocks M7.3-M7.5, and only with explicit human approval, minimal scope,
 and reviewer/specialist involvement.
 
 Strict EBE remains parked. M7 does not reopen M3.3 stage-3b unless new evidence
@@ -137,10 +146,11 @@ satisfies the documented reopen criteria.
 | M7.3 display/UI visible-boot frontier | complete-limited for host-observable UI | medium/high | no | Reached SetupWizard welcome UI via ADB screencap after wake; later physical-panel report proves this is not tablet-visible UI success. |
 | M7.3a disable-skip-validate runtime probe | complete-negative | low/medium | no | Runtime `vendor.display.disable_skip_validate=1` could not be injected because shell/root paths are unavailable; no persistent change made. |
 | M7.3b physical panel present restoration | complete-negative / parked | medium/high | no | Tested persistent `disable_skip_validate`, `disable_ubwc`, and Stock `display_boot` property alignment; Android still reaches ADB-visible SetupWizard, but physical-present remains blocked by HWC/SDM `NOT_VALIDATED`. |
-| M7.4 display HAL/blob/kernel boundary investigation | next | high | no | Compare Stock-vs-Lineage display HAL/service/blob wiring, validate whether the missing Stock `init.qti.display_boot` rc/script must be installed as a service rather than property-only, and collect DRM/DSI/panel kernel evidence. |
-| M7.5 ADB-measurable core subsystem sanity matrix | pending/deferred | medium | yes, by measurement only | Run the noninteractive subsystem matrix only after M7.4 either restores physical display or explicitly parks display HAL/kernel work. |
-| M7.6 remaining medium-risk M5a cleanup | pending | medium | small batches | Revisit security/vold/servicemanager DX cleanup only after M7 display and runtime fixed-point decisions; source/build first, then runtime validation. |
-| M7.7 M7 fixed-point package and next-roadmap decision | pending | low | no | Archive the M7 fixed point, blockers, subsystem matrix, rollback notes, and decide the next roadmap branch. |
+| M7.4 display HAL/blob/kernel boundary investigation | complete diagnostic | high | no | Classified the physical-present blocker as Class A Composer/HAL/service gap: Lenovo display AIDL service is declared but not running/registered, Stock is V2 while Lineage declares/provides V3, and HWC present remains `NOT_VALIDATED`. |
+| M7.5 vendor display service startup restoration | next | high | no | Make the Lenovo display AIDL service declaration/library/service wiring stock-consistent in the narrowest reversible build/flash candidate, then verify `display_aidl_service` registration and HWC present behavior. |
+| M7.6 ADB-measurable core subsystem sanity matrix | pending/deferred | medium | yes, by measurement only | Run the noninteractive subsystem matrix only after M7.5 either restores physical display or explicitly parks display HAL/service work. |
+| M7.7 remaining medium-risk M5a cleanup | pending | medium | small batches | Revisit security/vold/servicemanager DX cleanup only after M7 display and runtime fixed-point decisions; source/build first, then runtime validation. |
+| M7.8 M7 fixed-point package and next-roadmap decision | pending | low | no | Archive the M7 fixed point, blockers, subsystem matrix, rollback notes, and decide the next roadmap branch. |
 
 ## M7.1: post-M5 build artifact freeze
 
@@ -814,12 +824,97 @@ Exit criteria:
 - the remaining fault is narrowed to a specific blob/service/kernel boundary
   with a next implementation or escalation milestone.
 
-## M7.5: ADB-measurable core subsystem sanity matrix
+Completion record:
+
+```text
+device/lenovo/TB321FU/documents/20260601_m7.4_display_hal_kernel_boundary.md
+```
+
+Artifact:
+
+```text
+/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/m7_4_display_hal_kernel_20260601-115241
+```
+
+Result:
+
+```text
+complete diagnostic
+primary classification: Class A Composer/HAL/service gap
+service check vendor.lenovo.hardware.display.IDisplay/default: not found
+init.svc.display_aidl_service: absent
+Stock Lenovo display AIDL: V2
+Lineage Lenovo display AIDL: V3
+HWC/SDM present failure: NOT_VALIDATED / invalid present fence
+```
+
+M7.4 made no flash, wipe, slot, recovery, fstab, AVB, metadata, userdata, or
+vendor-blob replacement change. Kernel/backlight evidence remains partially
+blocked by non-root shell permissions, but SurfaceFlinger display enumeration
+plus the service/version mismatch is sufficient to park Class B/C as secondary
+until M7.5 restores service registration or produces a narrower failure.
+
+## M7.5: vendor display service startup restoration
 
 Purpose:
 
-Measure practical tablet readiness only after M7.4 restores physical display or
-parks display HAL/kernel work with enough confidence that unrelated subsystem
+Restore the declared Lenovo display AIDL service startup in the narrowest
+reversible candidate so the HWC/SDM validate-before-present path can be tested
+with stock-consistent service wiring.
+
+Primary hypothesis:
+
+```text
+Lineage currently declares/provides vendor.lenovo.hardware.display V3.
+Stock ZUI vendor reference declares/provides vendor.lenovo.hardware.display V2.
+display_aidl_service is declared in rc but is not running or registered.
+The missing Lenovo display service leaves panel/power/config hooks unavailable,
+and HWC present loops as NOT_VALIDATED before first physical frame.
+```
+
+Scope:
+
+```text
+source/build candidate first
+one display-service wiring change per flash candidate
+preserve slot-B Recovery and ADB-auto-start Recovery artifact policy
+do not touch userdata/metadata
+do not touch fstab, AVB, slot layout, recovery, or boot-chain topology
+do not perform broad vendor blob replacement
+```
+
+Candidate order:
+
+```text
+1. Make the Lenovo display AIDL manifest/library installation stock-consistent
+   enough for the service to register as V2, then build and inspect vendorimage.
+2. Flash only the minimal approved slot-A image set required for the vendor
+   candidate.
+3. Verify service registration:
+   service check vendor.lenovo.hardware.display.IDisplay/default
+   getprop init.svc.display_aidl_service
+4. Verify HWC present behavior:
+   logcat present failure signature
+   dumpsys SurfaceFlinger --latency
+   dumpsys SurfaceFlinger display state
+5. If the service registers but physical present still fails, classify the new
+   boundary before changing additional blobs.
+```
+
+Exit criteria:
+
+- `vendor.lenovo.hardware.display.IDisplay/default` is found and
+  `display_aidl_service` is running, followed by either restored frame present
+  or a newly narrowed failure, or
+- the V2/V3 service alignment candidate is rejected with build/runtime evidence
+  and a more precise next implementation/escalation milestone.
+
+## M7.6: ADB-measurable core subsystem sanity matrix
+
+Purpose:
+
+Measure practical tablet readiness only after M7.5 restores physical display or
+parks display HAL/service work with enough confidence that unrelated subsystem
 measurement is useful.
 
 If the physical panel is showing SetupWizard or later UI, run the full
@@ -860,7 +955,7 @@ Exit criteria:
 - Any fix work is split into later scoped milestones instead of mixed into the
   measurement bundle.
 
-## M7.6: remaining medium-risk M5a cleanup
+## M7.7: remaining medium-risk M5a cleanup
 
 Purpose:
 
@@ -882,7 +977,7 @@ Exit criteria:
 - A scoped cleanup batch lands with build/runtime evidence, or
 - the remaining M5a cleanup is explicitly deferred with rationale.
 
-## M7.7: fixed-point package and next-roadmap decision
+## M7.8: fixed-point package and next-roadmap decision
 
 Purpose:
 
@@ -925,7 +1020,9 @@ Accepted Opus revisions:
   recovery path.
 - M7.3 now has a parking criterion for unbounded vendor-display/kernel work.
 - The original M7.4 subsystem matrix was split into a full-matrix versus
-  ADB-measurable-only gate; after M7.3b, that matrix is deferred to M7.5.
+  ADB-measurable-only gate; after M7.4, that matrix is deferred to M7.6 because
+  the display-service blocker remains more valuable than broad subsystem
+  measurement.
 - M7.3a was added after the M7.3 result review, completed as a runtime
   property-injection negative, and does not block M7.4.
 - After the human physical-panel report, M7.3b was inserted before M7.4 and
@@ -934,8 +1031,11 @@ Accepted Opus revisions:
   to display HAL/blob/kernel boundary investigation. The ADB-measurable
   subsystem matrix moved to M7.5, and cleanup/package milestones shifted to
   M7.6/M7.7.
-- M7.6 now caps cleanup validation cycles at three service-level changes.
+- After M7.4 closure review, M7.5 was retargeted to vendor display service
+  startup restoration, the ADB-measurable subsystem matrix moved to M7.6, and
+  cleanup/package milestones shifted to M7.7/M7.8.
+- M7.7 now caps cleanup validation cycles at three service-level changes.
 - M7.0 now allows M5d/M5e cherry-picks only if runtime evidence proves they
-  block M7.3/M7.4 and explicit approval is granted.
+  block M7.3-M7.5 and explicit approval is granted.
 - The goal statement now allows "display blocker classified with next action" as
   a valid M7 success state.
