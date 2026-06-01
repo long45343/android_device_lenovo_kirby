@@ -4,14 +4,15 @@ Date: 2026-05-31
 
 Device: Lenovo TB321FU (`kirby`)
 
-Status: M7.6 is complete-positive for Lenovo display service execution and
-registration. Slot A reaches Android framework boot and ADB-visible SetupWizard,
-`display_aidl_service` now runs in `hal_graphics_composer_default`, and
+Status: M7.7 is complete as a diagnostic-positive HWC/SDM validate/present
+classification. Slot A still reaches Android framework boot and ADB-visible
+SetupWizard, `display_aidl_service` runs in `hal_graphics_composer_default`, and
 `vendor.lenovo.hardware.display.IDisplay/default` is registered. The physical
-panel still remains on the Lenovo logo / non-presenting path: fresh logs still
-show SDM `NotValidated`, SurfaceFlinger `NOT_VALIDATED (7)`, and invalid
-present fences. The active frontier is now M7.7 HWC validate/present sequencing
-after Lenovo display service registration.
+panel still remains on the Lenovo logo / non-presenting path. Fresh wake logs
+now place the active blocker at DRM/KMS panel power-on completion: SDM enters
+`pending_power_state_ 2`, defers vsync and brightness, then loops through
+`SetUpCommit failed 17` / `NotValidated`. The active frontier is now M7.8 DRM
+panel power-on completion.
 
 ## Context
 
@@ -89,6 +90,14 @@ The M1-M6 bring-up and cleanup roadmap is closed for the current cycle:
   Lenovo display AIDL service is found. Fresh wake logs still show the
   `NOT_VALIDATED` / invalid-present-fence path, so the blocker moved to
   post-registration HWC validate/present sequencing.
+- M7.7 completed the post-registration HWC/SDM validate/present classification.
+  `presentOrValidate UNSUPPORTED` is a fast-path fallback symptom, not the root
+  cause. The failing chain is now DRM/KMS panel PowerOn returning deferred,
+  SDM leaving `pending_power_state_` at `kPowerStateOn`, vsync and brightness
+  being deferred, and first commit/present looping through `kErrorNotValidated`.
+  Opus agreed and corrected the wording away from TUI: `Request deferred TUI
+  state 0` means TUI is not active, so M7.8 must focus on DRM panel power-on
+  completion.
 - The tablet had been returned to Stock ROM for charging before M7.2; any
   future flash or rollback must preserve the safe path and account for that
   Stock-ROM-for-charging state.
@@ -169,10 +178,11 @@ satisfies the documented reopen criteria.
 | M7.4 display HAL/blob/kernel boundary investigation | complete diagnostic | high | no | Classified the physical-present blocker as Class A Composer/HAL/service gap: Lenovo display AIDL service is declared but not running/registered, Stock is V2 while Lineage declares/provides V3, and HWC present remains `NOT_VALIDATED`. |
 | M7.5 vendor display service startup restoration | complete-negative / narrowed | high | no | Stock V2 service/library/manifest and explicit rc start wiring were built/flashed, but `display_aidl_service` still remained absent; boundary moved to init/SELinux execution. |
 | M7.6 display service init/SELinux execution boundary | complete-positive | high | no | Added the minimal file/service context pair; `display_aidl_service` now runs in `hal_graphics_composer_default` and `vendor.lenovo.hardware.display.IDisplay/default` registers. |
-| M7.7 HWC validate/present sequencing after service registration | next | high | no | Diagnose where the validateDisplay -> accept/modify -> presentDisplay contract breaks now that the Lenovo display service is running and registered. |
-| M7.8 ADB-measurable core subsystem sanity matrix | pending/deferred | medium | yes, by measurement only | Run the noninteractive subsystem matrix only after M7.7 either restores/classifies the physical-present path or explicitly parks it. |
-| M7.9 remaining medium-risk M5a cleanup | pending | medium | small batches | Revisit security/vold/servicemanager DX cleanup only after M7 display and runtime fixed-point decisions; source/build first, then runtime validation. |
-| M7.10 M7 fixed-point package and next-roadmap decision | pending | low | no | Archive the M7 fixed point, blockers, subsystem matrix, rollback notes, and decide the next roadmap branch. |
+| M7.7 HWC validate/present sequencing after service registration | complete diagnostic-positive | high | no | Classified the post-registration present failure: SurfaceFlinger fast-path fallback is not root cause; SDM is stuck behind deferred DRM panel power-on completion and returns `NotValidated`. |
+| M7.8 DRM panel power-on completion blocker | next | high | no | Determine whether DRM/KMS panel PowerOn, DPMS, DSI/panel readiness, or SDM first-retire-fence sequencing prevents `pending_power_state_` from clearing. |
+| M7.9 ADB-measurable core subsystem sanity matrix | pending/deferred | medium | yes, by measurement only | Run the noninteractive subsystem matrix only after M7.8 either restores/classifies the physical-present path or explicitly parks it. |
+| M7.10 remaining medium-risk M5a cleanup | pending | medium | small batches | Revisit security/vold/servicemanager DX cleanup only after M7 display and runtime fixed-point decisions; source/build first, then runtime validation. |
+| M7.11 M7 fixed-point package and next-roadmap decision | pending | low | no | Archive the M7 fixed point, blockers, subsystem matrix, rollback notes, and decide the next roadmap branch. |
 
 ## M7.1: post-M5 build artifact freeze
 
@@ -1046,7 +1056,7 @@ sequencing.
 
 Purpose:
 
-Pinpoint where the SurfaceFlinger/HWC2 validate/present contract breaks now
+Pinpoint where the SurfaceFlinger/HWC3 validate/present contract breaks now
 that the Lenovo display service is running and registered.
 
 Entry facts:
@@ -1094,11 +1104,91 @@ Exit criteria:
   QTI HWC HAL, SDM/DPU panel init, or missing panel/config asset, and the next
   implementation milestone is scoped from that evidence.
 
-## M7.8: ADB-measurable core subsystem sanity matrix
+Completion record:
+
+```text
+device/lenovo/TB321FU/documents/20260601_m7.7_hwc_validate_present.md
+```
+
+Artifact:
+
+```text
+/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/m7_7_hwc_validate_present_20260601-191315
+```
+
+Result:
+
+```text
+complete diagnostic-positive
+sys.boot_completed=1
+bootanim=stopped
+display_aidl_service=running
+vendor.lenovo.hardware.display.IDisplay/default: found
+dumpsys display: internal display 0 ON
+SurfaceFlinger latency: only refresh period, no completed present timestamps
+fresh wake log:
+  SetPowerMode(ON)
+  HWPeripheralDRM::PowerOn: Request deferred TUI state 0
+  pending_power_state_ 2
+  Can't enable vsync when display is powered off or SecureDisplay/TUI in progress
+  SetPanelBrightness: Power state 2 pending!! Skip for now
+  SetUpCommit failed 17
+  executePresentDisplay: NotValidated
+  SurfaceFlinger present failed: NOT_VALIDATED
+```
+
+M7.7 closed as diagnostic-positive, not as a physical panel fix. The root cause
+is not Lenovo display service startup and not SurfaceFlinger
+`presentOrValidate` fallback. Opus result review returned `exit 0` and agreed
+that the upper blocker is DRM/KMS panel power-on completion not clearing SDM
+`pending_power_state_`; it also corrected the wording to avoid blaming TUI,
+because `Request deferred TUI state 0` means TUI is not active.
+
+## M7.8: DRM panel power-on completion blocker
 
 Purpose:
 
-Measure practical tablet readiness only after M7.7 restores or parks the
+Determine why SDM enters `pending_power_state_=kPowerStateOn` after
+`SetPowerMode(ON)` and never reaches a successful first commit/retire-fence path
+that clears it.
+
+Scope:
+
+```text
+read-only first
+ADB-scoped only
+no userdata/metadata, fstab, AVB topology, recovery, slot-B, broad display blob
+  replacement, or source behavior change by default
+no broad subsystem sanity until M7.8 either fixes or parks the physical-present
+  blocker
+```
+
+Initial checks:
+
+```text
+cat /sys/class/drm/card0-*/status and enabled
+cat /sys/class/drm/card0-*/dpms if present
+cat /sys/kernel/debug/dri/0/state if debugfs is available
+dmesg grep for dsi, panel, drm, mdss
+logcat focus on HWDeviceDRM::PowerOn, DRMAtomicReq::Commit, SetDisplayState,
+  pending_power_state, ResetPendingPowerState, and retire fence completion
+Stock-vs-Lineage display/panel property comparison
+```
+
+Exit criteria:
+
+- DRM/KMS panel power-on is proven complete, shifting the next branch to SDM
+  state-machine or first-retire-fence sequencing; or
+- DRM/KMS panel power-on is proven incomplete, shifting the next branch to
+  DT/panel-driver/DSI-link or missing panel/display config; or
+- a bounded reversible property/config probe restores a valid first
+  validate/present/fence cycle and the exact change is documented.
+
+## M7.9: ADB-measurable core subsystem sanity matrix
+
+Purpose:
+
+Measure practical tablet readiness only after M7.8 restores or parks the
 physical-present path with enough confidence that unrelated subsystem measurement
 is useful.
 
@@ -1140,7 +1230,7 @@ Exit criteria:
 - Any fix work is split into later scoped milestones instead of mixed into the
   measurement bundle.
 
-## M7.9: remaining medium-risk M5a cleanup
+## M7.10: remaining medium-risk M5a cleanup
 
 Purpose:
 
@@ -1162,7 +1252,7 @@ Exit criteria:
 - A scoped cleanup batch lands with build/runtime evidence, or
 - the remaining M5a cleanup is explicitly deferred with rationale.
 
-## M7.10: fixed-point package and next-roadmap decision
+## M7.11: fixed-point package and next-roadmap decision
 
 Purpose:
 
@@ -1234,7 +1324,15 @@ Accepted Opus revisions:
   M7.7 to HWC validate/present sequencing instead of broad subsystem sanity.
 - After M7.6 completion, the ADB-measurable subsystem matrix moved to M7.8, and
   cleanup/package milestones shifted to M7.9/M7.10.
-- M7.9 now caps cleanup validation cycles at three service-level changes.
+- M7.7 Opus scope review returned `exit 0` and confirmed that
+  `presentOrValidate UNSUPPORTED` should be treated as a fallback symptom while
+  `presentDisplay NOT_VALIDATED` is the real failure.
+- M7.7 Opus result review returned `exit 0`, agreed with diagnostic-positive
+  closure, and corrected the next scope to DRM panel power-on completion rather
+  than TUI.
+- After M7.7 completion, the ADB-measurable subsystem matrix moved to M7.9, and
+  cleanup/package milestones shifted to M7.10/M7.11.
+- M7.10 now caps cleanup validation cycles at three service-level changes.
 - M7.0 now allows M5d/M5e cherry-picks only if runtime evidence proves they
   block the active M7 display/runtime milestone and explicit approval is
   granted.
