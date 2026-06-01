@@ -4,10 +4,10 @@ Date: 2026-05-31
 
 Device: Lenovo TB321FU (`kirby`)
 
-Status: M7.3 is complete-limited for host-observable visible UI, but the user
-confirmed the physical panel still shows the Lenovo logo. M7.3b physical panel
-present restoration is next; M7.4 is blocked/deferred until M7.3b succeeds or
-parks the physical-present blocker.
+Status: M7.3b is complete-negative / parked. Slot A reaches Android framework
+boot and ADB-visible SetupWizard, but the physical-present blocker remains in
+the HWC/SDM validate-before-present path. M7.4 is now the next display
+HAL/blob/kernel boundary investigation.
 
 ## Context
 
@@ -52,9 +52,15 @@ The M1-M6 bring-up and cleanup roadmap is closed for the current cycle:
   `vendor.prop` build/flash batch if physical-panel evidence keeps it on the
   critical path.
 - The user then confirmed the physical panel still shows the Lenovo logo while
-  ADB/screencap shows SetupWizard. This reclassifies the HWC/SDM
-  `NOT_VALIDATED` path as a critical physical-present blocker. M7.3b is inserted
-  before M7.4 to test bounded display-present fixes.
+  ADB/screencap shows SetupWizard. This reclassified the HWC/SDM
+  `NOT_VALIDATED` path as a critical physical-present blocker.
+- M7.3b tested persistent `vendor.display.disable_skip_validate=1`,
+  persistent `vendor.gralloc.disable_ubwc=1`, and the Stock
+  `init.qti.display_boot` pineapple/577 property subset. All booted slot A back
+  to ADB-visible SetupWizard, but none restored physical panel presentation.
+  The stock display-boot property subset is kept as a source alignment
+  improvement; the physical-present blocker is parked below property/config
+  scope.
 - The tablet had been returned to Stock ROM for charging before M7.2; any
   future flash or rollback must preserve the safe path and account for that
   Stock-ROM-for-charging state.
@@ -130,10 +136,11 @@ satisfies the documented reopen criteria.
 | M7.2e TB321FU audio-policy boot-survival guard | complete-positive | medium/high | no | Added TB321FU-scoped guards so SystemServer survives unavailable AudioPolicy during boot; slot A reached `sys.boot_completed=1`, `bootanim=stopped`, stable `system_server`, and framework `audio` service publication. |
 | M7.3 display/UI visible-boot frontier | complete-limited for host-observable UI | medium/high | no | Reached SetupWizard welcome UI via ADB screencap after wake; later physical-panel report proves this is not tablet-visible UI success. |
 | M7.3a disable-skip-validate runtime probe | complete-negative | low/medium | no | Runtime `vendor.display.disable_skip_validate=1` could not be injected because shell/root paths are unavailable; no persistent change made. |
-| M7.3b physical panel present restoration | next | medium/high | no | Restore physical panel presentation, starting with isolated persistent `vendor.display.disable_skip_validate=1`; if needed, proceed to UBWC/client-target and read-only stock display config diff. |
-| M7.4 core tablet subsystem sanity matrix | blocked/deferred | medium | yes, by measurement only | Resume after the physical panel shows Android UI, or after M7.3b parks the display-present blocker and defines an ADB-only matrix. |
-| M7.5 remaining medium-risk M5a cleanup | pending | medium | small batches | Revisit security/vold/servicemanager DX cleanup only after M7.2/M7.3 fixed point; source/build first, then runtime validation. |
-| M7.6 M7 fixed-point package and next-roadmap decision | pending | low | no | Archive the M7 fixed point, blockers, subsystem matrix, rollback notes, and decide the next roadmap branch. |
+| M7.3b physical panel present restoration | complete-negative / parked | medium/high | no | Tested persistent `disable_skip_validate`, `disable_ubwc`, and Stock `display_boot` property alignment; Android still reaches ADB-visible SetupWizard, but physical-present remains blocked by HWC/SDM `NOT_VALIDATED`. |
+| M7.4 display HAL/blob/kernel boundary investigation | next | high | no | Compare Stock-vs-Lineage display HAL/service/blob wiring, validate whether the missing Stock `init.qti.display_boot` rc/script must be installed as a service rather than property-only, and collect DRM/DSI/panel kernel evidence. |
+| M7.5 ADB-measurable core subsystem sanity matrix | pending/deferred | medium | yes, by measurement only | Run the noninteractive subsystem matrix only after M7.4 either restores physical display or explicitly parks display HAL/kernel work. |
+| M7.6 remaining medium-risk M5a cleanup | pending | medium | small batches | Revisit security/vold/servicemanager DX cleanup only after M7 display and runtime fixed-point decisions; source/build first, then runtime validation. |
+| M7.7 M7 fixed-point package and next-roadmap decision | pending | low | no | Archive the M7 fixed point, blockers, subsystem matrix, rollback notes, and decide the next roadmap branch. |
 
 ## M7.1: post-M5 build artifact freeze
 
@@ -656,8 +663,9 @@ relevant vendor display state
 Parking criterion:
 
 If the blocker requires kernel, DTS, proprietary vendor-display, or other work
-beyond bounded init/config/product wiring, M7.3 may close by parking that
-blocker with evidence and proceeding to M7.4 in ADB-measurable-only mode.
+beyond bounded init/config/product wiring, close the bounded display-present
+milestone by parking that blocker with evidence and proceed to the display
+HAL/blob/kernel boundary investigation before broad subsystem measurement.
 
 Exit criteria:
 
@@ -712,62 +720,110 @@ Completion/replan record:
 
 ```text
 device/lenovo/TB321FU/documents/20260601_m7_physical_panel_replan.md
+device/lenovo/TB321FU/documents/20260601_m7.3b_physical_panel_present_restoration.md
 ```
 
 Artifact:
 
 ```text
-/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/m7_physical_panel_replan_20260601-095315
+/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/m7_3b_disable_skip_validate_20260601-100759
 ```
 
-Current classification:
+Final classification:
 
 ```text
 Android framework: working
 SurfaceFlinger/client composition: working
 screencap: SetupWizard welcome frame
-physical panel: still Lenovo logo
-HWC/SDM present path: NOT_VALIDATED / prepare-before-present failure
+physical panel: not restored by bounded property/config experiments
+HWC/SDM present path: NOT_VALIDATED / prepare-before-present failure persists
 ```
 
-First bounded experiment:
+Completed bounded experiments:
 
 ```text
 vendor.display.disable_skip_validate=1
+vendor.display.disable_skip_validate=1 + vendor.gralloc.disable_ubwc=1
+Stock init.qti.display_boot pineapple/soc_id 577 property subset in vendor.prop
 ```
 
-Use a persistent `vendor.prop` build/flash because runtime injection is blocked.
-Keep this first cycle isolated to preserve signal.
+All three built successfully, passed `check_boot_chain.py --checks all`, and
+flashed only `vbmeta_a` plus `vendor_a` on slot A. All returned to
+`sys.boot_completed=1`, `bootanim=stopped`, encrypted real `/data`, and
+SetupWizard focus from the framework view. None removed the
+SurfaceFlinger/HWC `NOT_VALIDATED` / invalid-present-fence failure signature or
+produced accepted physical-present success.
 
-Second bounded experiment, only if the first is negative:
+Kept source alignment:
 
 ```text
+vendor.gralloc.disable_ubwc=0
+vendor.display.target.version=4
+vendor.gralloc.use_dma_buf_heaps=1
+vendor.display.enable_fb_scaling=0
+vendor.display.enable_spec_fence=1
+vendor.gralloc.hw_supports_ubwcp=0
+plus the remaining Stock display_boot pineapple/577 property subset
+```
+
+Rejected/not kept as fixes:
+
+```text
+vendor.display.disable_skip_validate=1
 vendor.gralloc.disable_ubwc=1
 ```
 
-Parallel read-only work:
+Exit result:
+
+- The bounded property/config layer is exhausted.
+- The remaining blocker is parked as requiring display HAL blob/service wiring,
+  proper Stock display init-service evaluation, kernel DRM/DSI/panel handoff
+  evidence, or other approval-gated work.
+
+## M7.4: display HAL/blob/kernel boundary investigation
+
+Purpose:
+
+Move below the exhausted property/config layer and identify why HWC/SDM never
+gets the physical panel past the bootloader splash even though framework display
+state and screencap show SetupWizard.
+
+Entry evidence:
 
 ```text
-stock-vs-Lineage display/gralloc/SF property and vendor display config diff
+M7.3b completed-negative / parked
+Stock displayconfig XML matches Lineage
+Stock init.qti.graphics.rc matches Lineage
+Stock init.qti.display_boot properties are now mirrored in vendor.prop
+HWC/SDM NOT_VALIDATED / invalid-present-fence path persists
+```
+
+Investigation targets:
+
+```text
+Stock-vs-Lineage display HAL binary versions and patched shims
+composer, allocator, mapper, Lenovo display service, and demura service wiring
+whether Stock init.qti.display_boot rc/script must be installed as services
+dmesg kernel DRM/MSM/DSI/panel/continuous-splash handoff evidence
+SurfaceFlinger/HWC transaction and present-fence logs around boot and wake
 ```
 
 Exit criteria:
 
-- the physical panel shows Android UI beyond the Lenovo boot splash, or
-- bounded property/config experiments are exhausted and the remaining blocker
-  is parked as requiring vendor blob, kernel DRM/panel timing, or other
-  approval-gated work.
+- The physical panel presents Android UI, or
+- the remaining fault is narrowed to a specific blob/service/kernel boundary
+  with a next implementation or escalation milestone.
 
-## M7.4: core tablet subsystem sanity matrix
+## M7.5: ADB-measurable core subsystem sanity matrix
 
 Purpose:
 
-Measure practical tablet readiness on the M7 runtime fixed point without
-batching broad fixes into the measurement step.
+Measure practical tablet readiness only after M7.4 restores physical display or
+parks display HAL/kernel work with enough confidence that unrelated subsystem
+measurement is useful.
 
-M7.4 is blocked until M7.3b succeeds or parks the physical-present blocker. If
-the user can confirm the physical panel is showing the SetupWizard or later UI,
-include the full interactive matrix:
+If the physical panel is showing SetupWizard or later UI, run the full
+interactive matrix:
 
 ```text
 display brightness
@@ -785,8 +841,7 @@ suspend/resume
 camera, informational only
 ```
 
-If M7.3b parks the physical panel blocker, M7.4 may be re-opened as an explicit
-ADB-only matrix:
+If physical display remains parked, run only the explicit ADB-measurable matrix:
 
 ```text
 Wi-Fi service state where measurable
@@ -805,7 +860,7 @@ Exit criteria:
 - Any fix work is split into later scoped milestones instead of mixed into the
   measurement bundle.
 
-## M7.5: remaining medium-risk M5a cleanup
+## M7.6: remaining medium-risk M5a cleanup
 
 Purpose:
 
@@ -827,7 +882,7 @@ Exit criteria:
 - A scoped cleanup batch lands with build/runtime evidence, or
 - the remaining M5a cleanup is explicitly deferred with rationale.
 
-## M7.6: fixed-point package and next-roadmap decision
+## M7.7: fixed-point package and next-roadmap decision
 
 Purpose:
 
@@ -869,13 +924,17 @@ Accepted Opus revisions:
 - M7.2 now names the explicit slot-B Recovery to bootloader-mediated fastbootd
   recovery path.
 - M7.3 now has a parking criterion for unbounded vendor-display/kernel work.
-- M7.4 now has a conditional full-matrix versus ADB-measurable-only gate.
+- The original M7.4 subsystem matrix was split into a full-matrix versus
+  ADB-measurable-only gate; after M7.3b, that matrix is deferred to M7.5.
 - M7.3a was added after the M7.3 result review, completed as a runtime
   property-injection negative, and does not block M7.4.
 - After the human physical-panel report, M7.3b was inserted before M7.4 and
-  M7.4 became blocked/deferred until physical presentation is restored or
-  explicitly parked.
-- M7.5 now caps cleanup validation cycles at three service-level changes.
+  completed negative after three bounded property/config experiments.
+- After M7.3b closure review, M7.4 was retargeted from broad subsystem sanity
+  to display HAL/blob/kernel boundary investigation. The ADB-measurable
+  subsystem matrix moved to M7.5, and cleanup/package milestones shifted to
+  M7.6/M7.7.
+- M7.6 now caps cleanup validation cycles at three service-level changes.
 - M7.0 now allows M5d/M5e cherry-picks only if runtime evidence proves they
   block M7.3/M7.4 and explicit approval is granted.
 - The goal statement now allows "display blocker classified with next action" as
