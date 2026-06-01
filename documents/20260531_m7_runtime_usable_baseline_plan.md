@@ -4,13 +4,14 @@ Date: 2026-05-31
 
 Device: Lenovo TB321FU (`kirby`)
 
-Status: M7.5 is complete-negative / narrowed. Slot A reaches Android framework
-boot and ADB-visible SetupWizard, but the physical panel still remains on the
-Lenovo logo. M7.5 aligned the Lenovo display service to the Stock V2 service,
-library, and manifest and added explicit init start wiring, but
-`display_aidl_service` still never appears as an init service state, process, or
-registered AIDL service. The active frontier is now M7.6 display service
-init/SELinux execution boundary.
+Status: M7.6 is complete-positive for Lenovo display service execution and
+registration. Slot A reaches Android framework boot and ADB-visible SetupWizard,
+`display_aidl_service` now runs in `hal_graphics_composer_default`, and
+`vendor.lenovo.hardware.display.IDisplay/default` is registered. The physical
+panel still remains on the Lenovo logo / non-presenting path: fresh logs still
+show SDM `NotValidated`, SurfaceFlinger `NOT_VALIDATED (7)`, and invalid
+present fences. The active frontier is now M7.7 HWC validate/present sequencing
+after Lenovo display service registration.
 
 ## Context
 
@@ -79,6 +80,15 @@ The M1-M6 bring-up and cleanup roadmap is closed for the current cycle:
   `init.svc.display_aidl_service` remained absent. The next boundary is the
   service's init/SELinux execution path because the binary is still labeled
   `u:object_r:vendor_file:s0` and no Lenovo display service domain is present.
+- M7.6 added the minimal display-service sepolicy context pair:
+  `/vendor/bin/hw/vendor.lenovo.hardware.display-service` now labels as
+  `hal_graphics_composer_default_exec`, and
+  `vendor.lenovo.hardware.display.IDisplay/default` maps to
+  `hal_graphics_composer_service`. Slot A returned to `sys.boot_completed=1`;
+  `display_aidl_service` now runs in `hal_graphics_composer_default`, and the
+  Lenovo display AIDL service is found. Fresh wake logs still show the
+  `NOT_VALIDATED` / invalid-present-fence path, so the blocker moved to
+  post-registration HWC validate/present sequencing.
 - The tablet had been returned to Stock ROM for charging before M7.2; any
   future flash or rollback must preserve the safe path and account for that
   Stock-ROM-for-charging state.
@@ -158,10 +168,11 @@ satisfies the documented reopen criteria.
 | M7.3b physical panel present restoration | complete-negative / parked | medium/high | no | Tested persistent `disable_skip_validate`, `disable_ubwc`, and Stock `display_boot` property alignment; Android still reaches ADB-visible SetupWizard, but physical-present remains blocked by HWC/SDM `NOT_VALIDATED`. |
 | M7.4 display HAL/blob/kernel boundary investigation | complete diagnostic | high | no | Classified the physical-present blocker as Class A Composer/HAL/service gap: Lenovo display AIDL service is declared but not running/registered, Stock is V2 while Lineage declares/provides V3, and HWC present remains `NOT_VALIDATED`. |
 | M7.5 vendor display service startup restoration | complete-negative / narrowed | high | no | Stock V2 service/library/manifest and explicit rc start wiring were built/flashed, but `display_aidl_service` still remained absent; boundary moved to init/SELinux execution. |
-| M7.6 display service init/SELinux execution boundary | next | high | no | Add the narrowest service label/domain mapping needed for init to start `display_aidl_service` or emit a concrete refusal; verify service state, process, registration, and audit/init logs. |
-| M7.7 ADB-measurable core subsystem sanity matrix | pending/deferred | medium | yes, by measurement only | Run the noninteractive subsystem matrix only after M7.6 either starts/classifies the display service or explicitly parks display service execution. |
-| M7.8 remaining medium-risk M5a cleanup | pending | medium | small batches | Revisit security/vold/servicemanager DX cleanup only after M7 display and runtime fixed-point decisions; source/build first, then runtime validation. |
-| M7.9 M7 fixed-point package and next-roadmap decision | pending | low | no | Archive the M7 fixed point, blockers, subsystem matrix, rollback notes, and decide the next roadmap branch. |
+| M7.6 display service init/SELinux execution boundary | complete-positive | high | no | Added the minimal file/service context pair; `display_aidl_service` now runs in `hal_graphics_composer_default` and `vendor.lenovo.hardware.display.IDisplay/default` registers. |
+| M7.7 HWC validate/present sequencing after service registration | next | high | no | Diagnose where the validateDisplay -> accept/modify -> presentDisplay contract breaks now that the Lenovo display service is running and registered. |
+| M7.8 ADB-measurable core subsystem sanity matrix | pending/deferred | medium | yes, by measurement only | Run the noninteractive subsystem matrix only after M7.7 either restores/classifies the physical-present path or explicitly parks it. |
+| M7.9 remaining medium-risk M5a cleanup | pending | medium | small batches | Revisit security/vold/servicemanager DX cleanup only after M7 display and runtime fixed-point decisions; source/build first, then runtime validation. |
+| M7.10 M7 fixed-point package and next-roadmap decision | pending | low | no | Archive the M7 fixed point, blockers, subsystem matrix, rollback notes, and decide the next roadmap branch. |
 
 ## M7.1: post-M5 build artifact freeze
 
@@ -1004,13 +1015,92 @@ Exit criteria:
 - the minimal label/domain path is rejected with build/runtime evidence and the
   next escalation point is named.
 
-## M7.7: ADB-measurable core subsystem sanity matrix
+Completion record:
+
+```text
+device/lenovo/TB321FU/documents/20260601_m7.6_display_service_selinux.md
+```
+
+Artifact:
+
+```text
+/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/m7_6_display_service_selinux_20260601-184838
+```
+
+Result:
+
+```text
+complete-positive for display service execution and registration
+init.svc.display_aidl_service=running
+ps -AZ: u:r:hal_graphics_composer_default:s0 ... vendor.lenovo.hardware.display-service
+service check vendor.lenovo.hardware.display.IDisplay/default: found
+service list includes vendor.lenovo.hardware.display.IDisplay/default
+fresh wake logs still show SDM NotValidated / SurfaceFlinger NOT_VALIDATED
+```
+
+M7.6 moved the blocker past Lenovo display service startup. The remaining
+physical-present failure is now post-registration HWC validate/present
+sequencing.
+
+## M7.7: HWC validate/present sequencing after service registration
 
 Purpose:
 
-Measure practical tablet readiness only after M7.6 starts or parks the Lenovo
-display service execution path with enough confidence that unrelated subsystem
-measurement is useful.
+Pinpoint where the SurfaceFlinger/HWC2 validate/present contract breaks now
+that the Lenovo display service is running and registered.
+
+Entry facts:
+
+```text
+sys.boot_completed=1
+bootanim=stopped
+display_aidl_service=running
+vendor.lenovo.hardware.display.IDisplay/default: found
+SurfaceFlinger internal display: present, 1600x2560 modes enumerated
+fresh wake log: presentOrValidate UNSUPPORTED once, then repeated
+  executePresentDisplay NotValidated, SurfaceFlinger NOT_VALIDATED (7), and
+  invalid present fence
+latency dump: only refresh period, no completed present timestamps
+```
+
+Scope:
+
+```text
+diagnostic first
+no broad subsystem sanity
+no userdata/metadata, fstab, AVB topology, recovery, slot-B, or broad display
+  blob replacement
+only compare or change Stock-vs-Lineage SDM/display property/config files after
+  validate/power sequencing evidence points there
+```
+
+Initial checks:
+
+```text
+capture the full validateDisplay return path across boot and wake
+confirm whether SurfaceFlinger issues a standalone validateDisplay after
+  presentOrValidate returns UNSUPPORTED
+check setPowerMode(ON), setActiveConfig, color mode, brightness, and panel-ready
+  ordering immediately before the NotValidated loop
+compare Stock-vs-Lineage panel/display config files if the logs point to missing
+  panel configuration or failed power sequencing
+```
+
+Exit criteria:
+
+- at least one successful validate -> present -> valid present-fence cycle is
+  observed, or
+- the precise failing layer is named with evidence: SurfaceFlinger fallback,
+  QTI HWC HAL, SDM/DPU panel init, or missing panel/config asset, and the next
+  implementation milestone is scoped from that evidence.
+
+## M7.8: ADB-measurable core subsystem sanity matrix
+
+Purpose:
+
+Measure practical tablet readiness only after M7.7 restores or parks the
+physical-present path with enough confidence that unrelated subsystem measurement
+is useful.
 
 If the physical panel is showing SetupWizard or later UI, run the full
 interactive matrix:
@@ -1050,7 +1140,7 @@ Exit criteria:
 - Any fix work is split into later scoped milestones instead of mixed into the
   measurement bundle.
 
-## M7.8: remaining medium-risk M5a cleanup
+## M7.9: remaining medium-risk M5a cleanup
 
 Purpose:
 
@@ -1072,7 +1162,7 @@ Exit criteria:
 - A scoped cleanup batch lands with build/runtime evidence, or
 - the remaining M5a cleanup is explicitly deferred with rationale.
 
-## M7.9: fixed-point package and next-roadmap decision
+## M7.10: fixed-point package and next-roadmap decision
 
 Purpose:
 
@@ -1135,7 +1225,16 @@ Accepted Opus revisions:
 - After M7.5 completion, M7.6 was retargeted to display service init/SELinux
   execution boundary, the ADB-measurable subsystem matrix moved to M7.7, and
   cleanup/package milestones shifted to M7.8/M7.9.
-- M7.8 now caps cleanup validation cycles at three service-level changes.
+- M7.6 Opus scope review returned `exit 0` and approved reusing
+  `hal_graphics_composer_default_exec` as the first minimal execution-label
+  candidate, with the added check that the Lenovo AIDL instance also needs a
+  service context.
+- M7.6 Opus result review returned `exit 0`, classified M7.6 as
+  complete-positive for service execution/registration, and recommended moving
+  M7.7 to HWC validate/present sequencing instead of broad subsystem sanity.
+- After M7.6 completion, the ADB-measurable subsystem matrix moved to M7.8, and
+  cleanup/package milestones shifted to M7.9/M7.10.
+- M7.9 now caps cleanup validation cycles at three service-level changes.
 - M7.0 now allows M5d/M5e cherry-picks only if runtime evidence proves they
   block the active M7 display/runtime milestone and explicit approval is
   granted.
