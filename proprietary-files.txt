@@ -250,7 +250,7 @@ vendor/lib64/libqspm-mem-utils-vendor.so
 vendor/lib64/libsdm-disp-vndapis.so
 vendor/lib64/vendor.aac.hardware.richtap.vibrator-V1-ndk_platform.so
 vendor/lib64/vendor.lenovo.hardware.battery-V4-ndk.so
-vendor/lib64/vendor.lenovo.hardware.display-V3-ndk.so
+vendor/lib64/vendor.lenovo.hardware.display-V2-ndk.so
 vendor/lib64/vendor.lenovo.hardware.misc-V1-ndk.so
 vendor/lib64/vendor.lenovo.hardware.performance-V1-ndk.so
 vendor/lib64/vendor.lenovo.hardware.touchscreen-V4-ndk.so
