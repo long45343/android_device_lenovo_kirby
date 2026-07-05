@@ -224,5 +224,8 @@ WPA_SUPPLICANT_VERSION := VER_0_8_X
 # SEPolicy genfs labels version — must be >= BOARD_API_LEVEL.
 BOARD_GENFS_LABELS_VERSION := 202604
 
+# Stock vendor is Android 14/SDK 34 even when paired with ZUX Android 16 system.
+BOARD_SHIPPING_API_LEVEL := 34
+
 # Inherit vendor blobs BoardConfig (populated in PHASE 2)
 -include vendor/lenovo/TB321FU/BoardConfigVendor.mk
