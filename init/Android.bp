@@ -14,3 +14,10 @@ prebuilt_etc {
     sub_dir: "init/hw",
     vendor: true,
 }
+
+prebuilt_etc {
+    name: "tb321fu_wifi_init.rc",
+    src: "tb321fu_wifi_init.rc",
+    sub_dir: "init",
+    vendor: true,
+}

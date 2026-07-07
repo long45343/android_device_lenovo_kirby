@@ -97,6 +97,7 @@ PRODUCT_PACKAGES += \
 PRODUCT_PACKAGES += \
     fstab.qcom \
     init.target.rc \
+    tb321fu_wifi_init.rc \
     tb321fu_keymint_ready_gate.sh \
     tb321fu_stall_watch.sh \
     ueventd.qcom.rc \
@@ -145,6 +146,11 @@ PRODUCT_ENFORCE_RRO_TARGETS := *
 # Partitions (required for build system)
 PRODUCT_BUILD_ODM_IMAGE := true
 PRODUCT_BUILD_SUPER_PARTITION := false
+# Build a pvmfw image target only so vbmeta_system carries the descriptor for
+# the preserved slot-A pvmfw partition. Normal development flashes leave pvmfw
+# untouched.
+PRODUCT_BUILD_PVMFW_IMAGE := true
+PRODUCT_PVMFW_IMAGE_PREBUILT := tb321fu_slot_a_zux_pvmfw_img
 # system_dlkm and vendor_dlkm: keep stock partitions (tied to prebuilt GKI kernel, Phase 3)
 PRODUCT_BUILD_SYSTEM_DLKM_IMAGE := false
 PRODUCT_BUILD_VENDOR_DLKM_IMAGE := false
@@ -187,16 +193,30 @@ PRODUCT_SOONG_NAMESPACES += \
 PRODUCT_COPY_FILES += \
     frameworks/native/data/etc/android.software.verified_boot.xml:$(TARGET_COPY_OUT_PRODUCT)/etc/permissions/android.software.verified_boot.xml
 
+# Tablet software features
+PRODUCT_COPY_FILES += \
+    frameworks/native/data/etc/android.software.app_widgets.xml:$(TARGET_COPY_OUT_PRODUCT)/etc/permissions/android.software.app_widgets.xml
+
 # Vibrator — service binary comes from vendor blobs (Phase 2)
 # android.hardware.vibrator-service.lenovo
+
+# Touchscreen
+PRODUCT_COPY_FILES += \
+    frameworks/native/data/etc/android.hardware.touchscreen.multitouch.jazzhand.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.touchscreen.multitouch.jazzhand.xml \
+    $(LOCAL_PATH)/input/NVTCapacitivePen.idc:$(TARGET_COPY_OUT_VENDOR)/usr/idc/NVTCapacitivePen.idc \
+    $(LOCAL_PATH)/input/NVTCapacitiveTouchScreen.idc:$(TARGET_COPY_OUT_VENDOR)/usr/idc/NVTCapacitiveTouchScreen.idc
 
 # WiFi
 PRODUCT_PACKAGES += \
     android.hardware.wifi-service \
     hostapd \
-    wpa_supplicant
+    wpa_supplicant \
+    wpa_supplicant.conf
 
 PRODUCT_COPY_FILES += \
+    frameworks/native/data/etc/android.hardware.wifi.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.wifi.xml \
+    frameworks/native/data/etc/android.hardware.wifi.direct.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.wifi.direct.xml \
+    frameworks/native/data/etc/android.hardware.wifi.passpoint.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.wifi.passpoint.xml \
     $(LOCAL_PATH)/configs/wifi/WCNSS_qcom_cfg.ini:$(TARGET_COPY_OUT_VENDOR)/etc/wifi/WCNSS_qcom_cfg.ini \
     $(LOCAL_PATH)/configs/wifi/wpa_supplicant_overlay.conf:$(TARGET_COPY_OUT_VENDOR)/etc/wifi/wpa_supplicant_overlay.conf
 

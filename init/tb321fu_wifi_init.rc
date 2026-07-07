@@ -1,0 +1,37 @@
+# Copyright (C) 2026 The LineageOS Project
+#
+# SPDX-License-Identifier: Apache-2.0
+
+on property:init.svc.vendor.wifi_hal_legacy=running && property:sys.user.0.ce_available=true
+    write /dev/kmsg "<0>TB321FU_BOOTMARK:TB321FU_WIFI_DATA_PREP_CE_AVAILABLE"
+    write /sys/kernel/cnss/fs_ready 1
+    mkdir /data/vendor 0771 root root encryption=Require
+    mkdir /data/vendor/wifi 0770 wifi wifi
+    mkdir /data/vendor/wifi/sockets 0770 wifi wifi
+    mkdir /data/vendor/wifi/hostapd 0770 wifi wifi
+    mkdir /data/vendor/wifi/hostapd/ctrl 0770 wifi wifi
+    mkdir /data/vendor/wifi/wpa_supplicant 0770 wifi wifi
+    mkdir /data/vendor/wifi/wigig_hostapd 0770 wifi wifi
+    mkdir /data/vendor/wifi/wpa 0770 wifi wifi
+    mkdir /data/vendor/wifi/wpa/sockets 0770 wifi wifi
+    mkdir /data/vendor/log 0770 wifi wifi
+    mkdir /data/vendor/log/wifi 0770 wifi wifi
+    restorecon_recursive /data/vendor/wifi
+    restorecon_recursive /data/vendor/log/wifi
+
+on property:init.svc.vendor.wifi_hal_legacy=running && property:sys.boot_completed=1
+    write /dev/kmsg "<0>TB321FU_BOOTMARK:TB321FU_WIFI_DATA_PREP_BOOT_COMPLETED"
+    write /sys/kernel/cnss/fs_ready 1
+    mkdir /data/vendor 0771 root root encryption=Require
+    mkdir /data/vendor/wifi 0770 wifi wifi
+    mkdir /data/vendor/wifi/sockets 0770 wifi wifi
+    mkdir /data/vendor/wifi/hostapd 0770 wifi wifi
+    mkdir /data/vendor/wifi/hostapd/ctrl 0770 wifi wifi
+    mkdir /data/vendor/wifi/wpa_supplicant 0770 wifi wifi
+    mkdir /data/vendor/wifi/wigig_hostapd 0770 wifi wifi
+    mkdir /data/vendor/wifi/wpa 0770 wifi wifi
+    mkdir /data/vendor/wifi/wpa/sockets 0770 wifi wifi
+    mkdir /data/vendor/log 0770 wifi wifi
+    mkdir /data/vendor/log/wifi 0770 wifi wifi
+    restorecon_recursive /data/vendor/wifi
+    restorecon_recursive /data/vendor/log/wifi
