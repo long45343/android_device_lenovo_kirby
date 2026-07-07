@@ -11,6 +11,15 @@ userdebug_or_eng(`
 # to recovery, otherwise init cannot force a600000.ssusb into peripheral mode.
 allow init vendor_sysfs_usb_device:file rw_file_perms;
 
+# Late ADSP boot is required before PMIC GLINK publishes battery/USB supplies.
+allow init vendor_sysfs_boot_adsp:file w_file_perms;
+
+recovery_only(`
+  # Recovery must force firmware sysfs fallback so ueventd can serve modem
+  # partition firmware that direct kernel reads reject with EACCES.
+  allow init proc_firmware_config:file w_file_perms;
+')
+
 allow init vendor_tb321fu_kmtrace_file:dir create_dir_perms;
 allow init vendor_tb321fu_kmtrace_file:file create_file_perms;
 

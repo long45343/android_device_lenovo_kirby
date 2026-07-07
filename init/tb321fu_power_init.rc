@@ -1,0 +1,11 @@
+# Copyright (C) 2026 The LineageOS Project
+#
+# SPDX-License-Identifier: Apache-2.0
+
+on property:sys.boot_completed=1
+    write /dev/kmsg "<0>TB321FU_BOOTMARK:TB321FU_LATE_ADSP_BOOT_BEGIN"
+    write /sys/kernel/boot_adsp/boot 1
+    wait /sys/class/power_supply/battery/present 15
+    write /dev/kmsg "<0>TB321FU_BOOTMARK:TB321FU_LATE_ADSP_POWER_SUPPLY_READY"
+    restart vendor.health-default
+    write /dev/kmsg "<0>TB321FU_BOOTMARK:TB321FU_LATE_ADSP_HEALTH_RESTARTED"

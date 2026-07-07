@@ -97,6 +97,7 @@ PRODUCT_PACKAGES += \
 PRODUCT_PACKAGES += \
     fstab.qcom \
     init.target.rc \
+    tb321fu_power_init.rc \
     tb321fu_wifi_init.rc \
     tb321fu_keymint_ready_gate.sh \
     tb321fu_stall_watch.sh \
