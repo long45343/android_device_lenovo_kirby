@@ -23,6 +23,64 @@ Recovery safe path.
   full-screen display, touch, Wi-Fi connection, battery UI, camera preview and
   capture, screen-tap audio, MP4 playback audio, and Settings Bluetooth device
   visibility.
+- Latest Wi-Fi regression note: the user reported Wi-Fi not working on
+  2026-07-10 JST. Runtime triage found Wi-Fi disabled with
+  `wlan.driver.status=unloaded` after an earlier boot/start
+  `CMD_STA_START_FAILURE`, not a persistent missing-interface state. A single
+  normal `svc wifi enable` restored Wi-Fi: `wlan.driver.status=ok`,
+  `wifi.active.interface=wlan0`, connection to `wirelesscable_24`, validated
+  default network, and successful ping to `8.8.8.8` and `google.com`. A
+  follow-up normal slot-A reboot did not reproduce the failure: Wi-Fi
+  auto-started, connected, validated, and passed the same ping checks before
+  any manual post-reboot enable. A later read-only current-state capture also
+  did not reproduce it: without another Wi-Fi enable/disable or reboot,
+  `wlan.driver.status=ok`, `wifi.active.interface=wlan0`,
+  `cmd wifi status` reported `wlan0` connected to `wirelesscable_24` with
+  `192.168.200.205`, ConnectivityService kept Wi-Fi `VALIDATED`, and pings to
+  `8.8.8.8` and `google.com` again had `0%` packet loss. Treat the issue as a
+  transient disabled/start-failure until a fresh `CMD_STA_START_FAILURE`
+  reproduction appears. After a later user report that Wi-Fi was again not
+  working, a 2026-07-10 05:03 JST scoped read-only capture still did not
+  reproduce the failure: Wi-Fi was already enabled, connected, validated, and
+  externally routable, with no fresh HAL/wificond/supplicant crash or setup
+  failure counters. A later 10-minute explicit screen-off/resume pass resumed
+  with Wi-Fi still enabled/validated/routable, and a 05:32-05:37 JST
+  read-only Wi-Fi watch took ten samples with no enable/disable or reboot; all
+  samples kept `wlan.driver.status=ok`, `wifi.active.interface=wlan0`,
+  `wirelesscable_24`, `VALIDATED`, and `0%` ping loss to both `8.8.8.8` and
+  `google.com`. A later 20-minute power/Wi-Fi/sensor watch also did not
+  reproduce Wi-Fi failure: Wi-Fi stayed `ok` on `wlan0` through the samples and
+  post-wake pings to `8.8.8.8` and `google.com` again had `0%` loss. A
+  subsequent no-touch 20-minute USB-attached explicit sleep watch stayed asleep
+  for the full window, kept Wi-Fi `ok` on `wlan0`, and again resumed with
+  validated connectivity plus `0%` ping loss to both targets.
+- Latest speaker/AWINIC note: residual speaker output is human-audible but
+  stereo quality is not closed. The `0x34` AWINIC side repeatedly fails I2C
+  reads and returns all-zero registers, while the `0x37` side responds with
+  chip register `0x00=0x2308`. After a normal reboot the pair appeared as
+  `5-0034` / `5-0037`; preserved kernel logcat shows `5-0034` reached
+  `aw882xx_device_init: init done` before later I2C failures. `gpioinfo` shows
+  GPIO120 and GPIO128 are both AWINIC-owned `"aw882xx_rst"` outputs, but GPIO120
+  for `0x34` stays low while GPIO128 for `0x37` stays high. Follow-up
+  read-only module control-flow evidence found reset GPIO writes only in
+  probe-time `aw882xx_hw_reset`, not in normal start/stop/shutdown paths. The
+  latest normal slot-A reboot captured early AWINIC logs: `5-0034` reaches
+  soft reset and `device_init: init done`, then the first captured I2C `-107`
+  appears about 4.6 seconds later during userspace/control reads; post-boot
+  GPIO120 is still low, GPIO128 is high, `5-0034` registers are all zero, and
+  `5-0037` remains valid. Static/live correlation shows `5-0034` and `5-0037`
+  use different `one_rst_flag` indexes and no other live I2C node exposes
+  `one_rst_flag=1`, so ordinary one_rst sharing does not explain only GPIO120
+  being low. A follow-up current/stock DTBO and init static pass found matching
+  AWINIC smartpa node tables, found exact GPIO120 use only on the live-pair
+  `aw882xx_smartpa@34` reset GPIO, and found no named `gpio120` pinctrl node,
+  alternate static GPIO120 owner, or init/sysfs GPIO120 writer. The remaining
+  comparison that avoids direct GPIO/I2C writes is stock GPIO120/GPIO128 state
+  capture before any explicit GPIO toggle, raw I2C write, reset
+  instrumentation, or vendor module lane. A read-only search across existing
+  stock/ZUX-related artifacts did not find a usable stock `gpioinfo` or
+  `/sys/kernel/debug/gpio` snapshot for the AWINIC reset lines, so this
+  comparison still requires a fresh stock runtime capture.
 - Bluetooth headset routing is system-positive and human-audible: WH-1000XM6
   reaches active A2DP/HFP, AudioPolicy selects
   `AUDIO_DEVICE_OUT_BLUETOOTH_A2DP` for media, A2DP offload is enabled from the
@@ -43,11 +101,42 @@ Recovery safe path.
 - Play-installed YouTube playback is also system-positive on the same image:
   YouTube renders the Big Buck Bunny stream, uses `c2.qti.avc.decoder`, and
   reports speaker output with zero AudioTrack underruns.
+- Play-installed VLC local playback is system-positive for the short first
+  app-media gate on the same QTI Codec2 image: VLC renders the local MP4,
+  ResourceManager reports `c2.qti.avc.decoder` with `VideoDec[ HW: 1 ]`, and a
+  non-muted speaker pass reports `PCM_16_BIT` / 48000 Hz / `DEEP_BUFFER` /
+  `devices:SPEAKER` with `xruns:0`. A later 5-minute explicit screen-off VLC
+  video probe was negative for continuous playback: VLC stopped/abandoned audio
+  focus immediately after sleep, kept its process alive while Android stayed
+  asleep, then returned to a paused UI at the same 0:15 position after wake.
+  Treat this as an app-policy/retention boundary, not a platform codec crash.
+  A later screen-on VLC full-file pass is positive for QTI AVC decode/render:
+  it ran the local MP4 to the file end with `c2.qti.avc.decoder`,
+  `playback-duration-sec=149`, visible frame screenshots at 10/60 seconds, and
+  stable system/Wi-Fi state. It is still partial for audio quality because the
+  preserved speaker volume was 0 and file-end teardown reported
+  `underrun=1` / `xruns:1`. Audio-focused screen-off retention, Bluetooth A2DP
+  routing, and physical acoustic quality remain open.
 - Sensor/folio recovery is system-positive after the M8.14 early-ADSP branch:
   ADSP reaches `running` before SensorService starts, SensorService exposes
   42 hardware sensors including both ROHM `bu52053nvx` Hall sensors, and
   `tb321fu_hall_lid_bridge` subscribes to the Hall wakeup sensor without a
-  crash loop.
+  crash loop. A follow-up 10-minute explicit screen-off/resume pass kept
+  system_server at start count 1, held `tb321fu_hall_lid_bridge` running,
+  resumed with SensorService still exposing 42 sensors, and preserved the Hall
+  wakeup connection. A later 20-minute USB-attached power/Wi-Fi/sensor watch is
+  partial rather than complete-positive: the tablet stayed asleep at the
+  5-minute and 10-minute samples, then woke at 06:10:56 JST from
+  `WAKE_REASON_POWER_BUTTON` / `android.policy:POWER`. The user later confirmed
+  this was a human power-button press to look at the screen. System_server,
+  Wi-Fi, SensorService, Hall bridge, battery, and thermal state stayed healthy,
+  but that run did not close uninterrupted 20-minute screen-off retention. A
+  follow-up no-touch 20-minute USB-attached explicit sleep watch did close that
+  bounded gap: every one-minute sample through minute 20 stayed
+  `mWakefulness=Asleep`, system_server start count stayed `1`, Hall bridge and
+  Wi-Fi stayed running, post-wake SensorService still exposed 42 hardware
+  sensors, and post-wake Wi-Fi/ping checks remained positive. Unplugged,
+  overnight, battery-drain, and physical folio validation remain open.
 - Latest Bluetooth route regression note: after a framework boot-audio guard
   left AudioService in device-restore wait, connected A2DP devices were
   remembered but not published to AudioPolicy and media stayed on speaker. A
@@ -56,8 +145,11 @@ Recovery safe path.
   reached `sys.boot_completed=1` with `sys.system_server.start_count=1`, and
   AudioService now runs `AudioDeviceInventory.onRestoreDevices` and clears
   `setWaitingForDeviceRestore false`. The WH-1000XM6 did not reconnect after
-  that reboot, so physical A2DP media-route confirmation is pending until the
-  headset is available again.
+  that reboot. A later read-only current-state capture confirmed Bluetooth is
+  still ON with zero crashes and A2DP offload enabled, while WH-1000XM6 remains
+  bonded but disconnected (`A2DP Connected: 0`, `A2DP Active: NULL`), so
+  physical A2DP media-route confirmation is pending until the headset is
+  available again.
 
 ## Current Google Play Checkpoint
 
@@ -92,8 +184,9 @@ Validated after flashing `vendor_a` only to slot A through fastbootd:
 Open in this lane:
 
 - Clean-data proof for the app install directory default.
-- Play-installed app media validation through YouTube/VLC or equivalent,
-  including hardware-assisted decode/render/audio routing.
+- Longer and broader Play-installed app media validation, including
+  suspend/resume, Bluetooth routing, and additional file/codec coverage if
+  required.
 - Low-priority Play catalog compatibility triage for Google Photos: reproduce
   the Play Store search/listing behavior, capture PackageManager features and
   Play/GMS logs, then compare Google Photos app requirements against the
@@ -137,10 +230,47 @@ path:
 
 Open in this lane:
 
-- VLC or equivalent local media app playback on the same QTI Codec2 vendor
-  image.
 - BT A2DP media route validation on this image after WH-1000XM6 reconnects.
 - Long playback/suspend/resume and thermal stability checks.
+
+## Current VLC App Playback Checkpoint
+
+Artifact directory:
+
+```text
+/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/vlc_qti_codec2_playback_20260710_051051
+```
+
+Milestone document:
+
+```text
+device/lenovo/TB321FU/documents/20260710_m8.17_vlc_qti_codec2_playback.md
+```
+
+Validated without building or flashing a new image:
+
+- VLC `org.videolan.vlc` is Play-installed with
+  `installerPackageName=com.android.vending`, version `3.7.1`.
+- The local MP4 `/sdcard/Movies/BEATMANIAIIDX-20260414-2145.mp4` launched
+  through `org.videolan.vlc/.gui.video.VideoPlayerActivity`.
+- Screencaps show VLC rendering the MP4 content.
+- ResourceManager recorded `c2.qti.avc.decoder` and
+  `Current Codec Usage: { VideoDec[ HW: 1 ] }` for VLC at 1920x1080.
+- VLC created a MUSIC AudioTrack at 48000 Hz, stereo `PCM_16_BIT`,
+  `DEEP_BUFFER`, routed to `AUDIO_DEVICE_OUT_SPEAKER`.
+- The first pass inherited MUSIC speaker volume 0, so a second pass briefly
+  set MUSIC speaker volume to 5, captured non-muted speaker metrics, and
+  restored the original volume 0.
+- The non-muted pass reported `devices:SPEAKER`, `device_volume:0.022422`,
+  and `xruns:0`.
+
+Open in this lane:
+
+- Long playback and screen-off/resume retention.
+- Bluetooth A2DP routing once WH-1000XM6 is available.
+- Broader codec/file coverage if needed.
+- Physical acoustic quality and left/right speaker validation remain part of
+  the M8.15 speaker/AWINIC lane, not this app-media proof.
 
 ## Current YouTube App Playback Checkpoint
 
@@ -171,7 +301,6 @@ Validated without building or flashing a new image:
 Open in this lane:
 
 - Bluetooth A2DP routing for YouTube on this same image.
-- VLC or equivalent Play-installed app validation.
 - Long playback plus screen-off/resume validation.
 
 ## Current Power/Folio Checkpoint
@@ -181,6 +310,8 @@ Artifact directory:
 ```text
 /home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/sensor_folio_early_adsp_vendor_20260710_010515
 /home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/power_folio_diag_20260709_1700
+/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/power_wifi_sensor_screenoff_20260710_051916
+/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/power_wifi_sensor_20min_uninterrupted_20260710_063604
 ```
 
 Milestone document:
@@ -188,6 +319,8 @@ Milestone document:
 ```text
 device/lenovo/TB321FU/documents/20260710_m8.14_early_adsp_sensors_folio.md
 device/lenovo/TB321FU/documents/20260709_m8.7_power_folio_lid_bridge.md
+device/lenovo/TB321FU/documents/20260710_m8.18_screenoff_wifi_sensor_resume.md
+device/lenovo/TB321FU/documents/20260710_m8.22_power_wifi_sensor_20min_uninterrupted.md
 ```
 
 Current validated state after the M8.14 early-ADSP branch:
@@ -202,6 +335,14 @@ Current validated state after the M8.14 early-ADSP branch:
   against the Hall wakeup sensor.
 - The 5-minute stability watch preserved system_server, SystemUI, Launcher,
   bridge PID, and the 42-sensor state.
+- A 10-minute USB-attached explicit screen-off/resume pass preserved
+  system_server, Wi-Fi, SensorService, and the Hall bridge, then resumed with
+  validated Wi-Fi and `0%` ping loss.
+- A later no-touch 20-minute USB-attached explicit sleep pass stayed asleep for
+  every one-minute sample through minute 20, then resumed with system_server
+  start count `1`, `tb321fu_hall_lid_bridge=running`, Wi-Fi `ok` on `wlan0`,
+  SensorService still exposing 42 hardware sensors, battery level `81`,
+  temperature 28.5 C, and Thermal Status `0`.
 
 Validated after flashing `system_ext_a` and `vendor_a` only to slot A through
 the preserved slot-B userspace fastbootd path:
@@ -223,6 +364,8 @@ Open in this lane:
 
 - Physical folio close/open validation is still needed when the user can check
   the tablet.
+- Unplugged suspend, overnight idle, and battery-drain validation remain open;
+  the current 20-minute proof is USB-attached.
 - Existing userdata has diagnostic `lid_behavior=1`; the framework overlay now
   sets `config_lidControlsSleep=true`, but a clean-data default proof remains
   useful later.
@@ -434,9 +577,10 @@ Open in this lane:
 
 - Primary speaker output is positive, but commercial-quality speaker work is
   not complete. Logs still show repeated AWINIC I2C failures for address
-  `5-0034` and `aw882xx_start_pa: start failed`, while sound is audible. Treat
-  this as a residual stereo/secondary-amplifier quality issue until left/right
-  output and all smartpa devices are validated.
+  `0x34` (seen as `4-0034` before the latest reboot and `5-0034` after it)
+  and `aw882xx_start_pa: start failed`, while sound is audible. Treat this as
+  a residual stereo/secondary-amplifier quality issue until left/right output
+  and all smartpa devices are validated.
 - User observation on 2026-07-10 JST: TB321FU has stereo speakers, but current
   playback sounds mono. Add an explicit stereo-speaker investigation covering
   left/right channel separation, mixer path routing, AWINIC secondary amplifier
@@ -526,13 +670,16 @@ Validated GApps/headroom source changes:
 4. Preserve the M8.11 Play Store app-install baseline, then prove the
    `/data/app*` init guard on clean userdata and continue app-level catalog
    compatibility checks such as VLC and Google Photos.
-5. Investigate the residual AWINIC `5-0034` I2C/start failure with narrow
-   diagnostics first: sysfs/i2c inventory, mixer path left/right mapping,
-   stock ZUX smartpa init expectations, and physical left/right sound checks
-   when the user is available.
-6. Classify the `aw882xx_cali get_spkr_st` segfault before using Awinic's tool
+5. Investigate why the residual AWINIC `0x34` side keeps reset GPIO120 low
+   while the responding `0x37` side has GPIO128 high. Keep the next pass narrow:
+   read-only reset/pinctrl/probe/log comparison first, then explicitly approve
+   any runtime GPIO toggle or vendor-module branch before doing it.
+6. Monitor Wi-Fi for recurrence. The first scoped slot-A reboot check after the
+   report did not reproduce `CMD_STA_START_FAILURE`; do not add an automatic
+   restart/policy guard unless the disabled state recurs with fresh logs.
+7. Classify the `aw882xx_cali get_spkr_st` segfault before using Awinic's tool
    output as validation evidence.
-7. Validate physical folio close/open mapping, then continue camera and
+8. Validate physical folio close/open mapping, then continue camera and
    external-accessory polish.
 
 ## Deferred Low-Priority Queue
@@ -561,6 +708,199 @@ Validated GApps/headroom source changes:
   media, inspect AudioPolicy channel masks and PAL/ACDB speaker device routing,
   and confirm both AWINIC smart-amplifier paths are initialized.
 
+## Current Wi-Fi Regression Checkpoint
+
+Artifact directory:
+
+```text
+/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/wifi_regression_20260710_034635
+```
+
+Milestone/narrowing document:
+
+```text
+device/lenovo/TB321FU/documents/20260710_m8.16_wifi_transient_disabled_recovery.md
+```
+
+Validated during the 2026-07-10 regression triage:
+
+- Pre-triage state had slot A booted with `sys.boot_completed=1`, but Wi-Fi was
+  disabled and `wlan.driver.status=unloaded`.
+- `dumpsys wifi` preserved an earlier `CMD_STA_START_FAILURE` that left
+  `WifiController` in `DisabledState` after a Settings-requested primary STA
+  start.
+- A single normal runtime `svc wifi enable` restored the path; no image,
+  source, partition, AVB, fstab, userdata, metadata, or slot-B Recovery state
+  changed.
+- Post-enable state is system-positive: `wlan.driver.status=ok`,
+  `wifi.active.interface=wlan0`, `wlan0` is up with `192.168.200.205`,
+  ConnectivityService reports Wi-Fi as active default network with
+  `VALIDATED`, and `ping` to both `8.8.8.8` and `google.com` had `0%` packet
+  loss.
+- Follow-up normal slot-A reboot did not reproduce the issue. ADB returned just
+  after the default 60-second watch window, Android reached
+  `sys.boot_completed=1`, Wi-Fi auto-started without manual post-reboot enable,
+  `dumpsys wifi` reached `EnabledState` / `L3ConnectedState`, and ping to both
+  `8.8.8.8` and `google.com` again had `0%` packet loss.
+- The usual direct firmware reads from `/vendor/firmware_mnt` still show
+  `error -13` before ueventd's sysfs fallback supplies the kiwi firmware. This
+  same pattern appears on the successful enable path, so those lines alone are
+  not treated as the regression cause.
+
+Next Wi-Fi work is only needed if the failure recurs. If Wi-Fi again lands in
+`DisabledState` with `CMD_STA_START_FAILURE`, inspect the HAL stop path, early
+user-unlock timing, and the TB321FU Wi-Fi data-prep guard before adding an
+automatic restart or policy workaround.
+
+## Current Speaker Stereo / AWINIC Checkpoint
+
+Artifact directories:
+
+```text
+/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/speaker_stereo_awinic_diag_20260710_030040
+/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/speaker_audio_feature_props_recovery_20260710_031852
+/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/speaker_awinic_5_0034_narrow_20260710_032808
+/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/speaker_awinic_route_mapping_20260710_033647
+/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/speaker_awinic_gpio_power_readonly_20260710_034117
+/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/speaker_awinic_post_reboot_reset_20260710_035420
+/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/speaker_awinic_gpio120_owner_20260710_040351
+/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/speaker_awinic_module_reset_readonly_20260710_041040
+/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/speaker_awinic_onerst_reset_readonly_20260710_041619
+/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/speaker_awinic_earlyboot_resetlog_20260710_042549
+/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/speaker_awinic_onerst_static_20260710_043836
+```
+
+Milestone/narrowing document:
+
+```text
+device/lenovo/TB321FU/documents/20260710_m8.15_speaker_awinic_i2c_narrow.md
+```
+
+Validated/rejected during the 2026-07-10 speaker stereo follow-up:
+
+- AudioPolicy exposes speaker as stereo; the mono-like physical report is not
+  explained by a simple framework channel-mask collapse.
+- Runtime mixer paths are ZUX stock-family `sku_pineapple` paths using AWINIC
+  `left-speaker` / `right-speaker` custom controls, not the stock `qrd_sku2`
+  WSA speaker path.
+- Before the latest reboot, runtime probed the AWINIC speaker pair as
+  `4-0034` and `4-0037` under `i2c-4`. After the normal reboot used for Wi-Fi
+  triage, the same nodes appeared as `5-0034` and `5-0037` under `i2c-5`.
+  The bus number changed, but the failure stayed on address `0x34`: `0x37`
+  returns chip register `0x2308`, while `0x34` is bound but register reads
+  return all zeroes and kernel/logcat repeat I2C `-107` failures.
+- Preserved kernel logcat shows `5-0034` does reach `aw882xx_codec_probe`,
+  ACF parse success, `aw_dev_soft_reset`, register update, stop, and
+  `aw882xx_device_init: init done` during early boot. The current boundary is
+  therefore post-init reset/power/I2C state, not missing initial bind/probe.
+- Current DTBO and stock ZUX DTBO AWINIC speaker nodes are identical:
+  `0x34` is `sound-channel=<0>`, `one_rst_flag=<1>`, reset GPIO 120; `0x37`
+  is `sound-channel=<1>`, `one_rst_flag=<2>`, reset GPIO 128.
+- Runtime debugfs read-only inspection shows `gpio120 : out low` for the
+  failing `0x34` active-high reset line, while `gpio128 : out high` for the
+  responding `0x37` side. This persisted after the reboot. Pinctrl reports
+  both GPIO120 and GPIO128 present but mux-unclaimed. `gpioinfo` reports both
+  reset lines as AWINIC-owned `"aw882xx_rst"` outputs, so GPIO120 is not
+  ownerless; the narrow question is why the driver-owned `0x34` reset line
+  remains low after init while the driver-owned `0x37` reset line is high.
+  This makes post-init reset sequencing/state the top speaker hypothesis.
+- The extracted current DTS shows the AWINIC nodes have only `reset-gpio`,
+  not an AWINIC-specific `pinctrl-*` reference. The nearby `spkr_2_sd_n`
+  pinctrl is GPIO76 and is not the `0x34`/`0x37` reset line. No named
+  `gpio120` pinctrl node was found in the extracted DTS; named `gpio128`
+  pinctrl entries appear under the touchscreen reset/int group but are not
+  referenced from the AWINIC speaker nodes.
+- A separate `7-0034` node exists after reboot, but it is `qcom,smb1396` /
+  `qcom,i2c-pmic` under PMIC GLINK debug, not an AWINIC smartpa.
+- `aw882xx_acf.bin` is identical between current vendor, stock ZUX, and stock
+  ROW. Runtime `aw882xx_dlkm.ko` matches the ROW module hash, while stock ZUX
+  has a different AWINIC module; a ZUX module lane is therefore a reviewed
+  `vendor_dlkm_a`/kernel-module risk branch, not a casual userspace swap.
+- Follow-up read-only module comparison weakens a ZUX module lane further:
+  ROW and ZUX `aw882xx_dlkm.ko` differ in whole-file hash, vermagic/scmversion,
+  BTF, modinfo, and build-id, but their `.text`, `.rodata`, `.rodata.str1.1`,
+  `.data`, and `__versions` sections match. The reset-focused symbol diff is
+  empty. A ZUX AWINIC blob swap is therefore unlikely to change reset/control
+  behavior on this evidence.
+- Follow-up module-wide control-flow inspection found reset GPIO writes only in
+  probe-time `aw882xx_hw_reset`, which is called from `aw882xx_i2c_probe`.
+  Captured `aw882xx_device_start` and `aw882xx_shutdown` paths do not show
+  reset GPIO writes, so normal playback start/stop/shutdown is not a good
+  explanation for GPIO120 being low after boot. The reset/one_rst strings are
+  present in the module, but the current runtime log ring no longer preserves
+  the early reset/one_rst messages.
+- A fresh normal slot-A reboot captured early AWINIC logs before ring
+  overwrite. In that same boot, `5-0034` logs `soft reset done` and
+  `aw882xx_device_init: init done`, then the first captured `5-0034` I2C
+  `-107` appears about 4.6 seconds later during userspace/control reads.
+  `5-0037` also reaches soft reset/init and reports voltage offset `6` in the
+  same read window. Focused full-log searches still found zero explicit
+  `one_rst` or reset-gpio request/status lines. After the reboot, GPIO120 is
+  still low, GPIO128 is high, `5-0034` register dump is all zeroes, and
+  `5-0037` register `0x00=0x2308` remains valid.
+- Static/live correlation of `aw882xx_dlkm.ko` shows `one_rst_hw`,
+  `one_rst_dts`, and `one_rst_request` are separate 4-entry `.bss` arrays keyed
+  by `one_rst_flag`. Probe requests reset GPIO with flags `0`, which is
+  `GPIOF_OUT_INIT_LOW` in the local kernel, then `aw882xx_hw_reset` is expected
+  to drive raw low then raw high unless `one_rst_hw[flag]` was already set.
+  Live sysfs shows only the two AWINIC speaker nodes have `one_rst_flag`:
+  `5-0034` uses flag `1` / GPIO120 and `5-0037` uses flag `2` / GPIO128. No
+  other live I2C node currently exposes `one_rst_flag=1`, so ordinary one_rst
+  sharing does not explain only the `0x34` reset side remaining low.
+- The `aw_int` GPIO88/GPIO92 consumers map to `aw_haptic` interrupts in
+  `/proc/interrupts`, and the AWINIC speaker nodes do not expose `irq-gpio` in
+  the captured `of_node` dump. Do not treat those interrupt lines as speaker
+  reset/I2C evidence.
+- Stock Android 16 logcat has Awinic calibration for both channel 0 and channel
+  1, with dev0 offset `26` and dev1 offset `6`. Current Lineage maps dev1 /
+  channel 1 to the responding `0x37` side with voltage offset `6`, while
+  dev0 / channel 0 maps to the failed `0x34` side. This supports the failed
+  channel-0 path being a real stock-used speaker path. The available stock
+  deep artifact did not capture useful GPIO120/GPIO128 gpioinfo/debugfs state.
+- Mixer path evidence matches stock ZUX: `left-speaker` enables
+  `aw_dev_0_switch`, while `right-speaker` enables `aw_dev_1_switch`. Combined
+  with DT `sound-channel=<0>` on `0x34` and `sound-channel=<1>` on `0x37`,
+  this strongly maps the failing `0x34` side to `aw_dev_0` / left speaker in
+  software, pending physical acoustic confirmation.
+- `out/target/product/TB321FU/vendor_dlkm.img` is byte-identical to the
+  preserved ROW `vendor_dlkm` prebuilt. A ZUX AWINIC module test would modify
+  vendor blob content and `vendor_dlkm_a`; do not start that branch without
+  explicit human approval and risk review.
+- External read-only review recommended checking reset GPIO, power/regulator,
+  I2C presence, and probe logs before a module swap. Given GPIO120 low versus
+  GPIO128 high, a ZUX module lane is not the first branch.
+- `aw882xx_cali get_spkr_st` now fails with Awinic get-status failure rather
+  than the earlier segfault in this run, so its output still should not be used
+  as positive speaker validation.
+- A broad stock audio feature property restoration branch was rejected. Adding
+  stock-style `custom_stereo`, `spkr_prot`, `vbat`, `wsa=false`, and stereo
+  voicecall props to `device/lenovo/TB321FU/vendor.prop`, then overlay-pushing
+  the generated `/vendor/build.prop`, led slot A back to bootloader fastboot
+  after the overlay file mode/label were corrected.
+- Recovery from that rejected branch rebuilt `vendorimage` after reverting only
+  the experimental `vendor.prop` changes, passed
+  `tools/tb321fu/check_boot_chain.py --checks all`, flashed only `vendor_a`
+  through the preserved slot-B userspace fastbootd path, restored slot A, and
+  reached `sys.boot_completed=1`.
+- Final slot-A state after a second reboot: `/vendor` is the flashed EROFS
+  image, `sys.boot_completed=1`, `ro.boot.slot_suffix=_a`,
+  `/vendor/build.prop` hash
+  `a8bf4cc2daa5352d50eb93f9c557035b2067e3248b438e5ca5bfbde5d2671589`,
+  existing `vendor.audio.feature.a2dp_offload.enable=true` and fluence props
+  are present, and the rejected broad speaker/stereo/protection props are not
+  present at runtime.
+
+Next speaker work should stay narrow: prove why GPIO120 remains low on the
+`0x34` side despite being requested as `"aw882xx_rst"` and despite `5-0034`
+having reached initial soft-reset/init. The likely classes are now a post-probe
+outside actor, lower-level pinctrl/electrical state, power/regulator,
+I2C/physical hardware, or an effective-reset-state mismatch rather than simple
+one_rst sharing between the two speaker nodes. Do not change global audio
+feature properties again. The remaining non-mutating comparison is a stock run
+with explicit GPIO120/GPIO128 state capture. Do not toggle GPIO, issue raw I2C
+writes, instrument reset behavior, or start a vendor blob / `vendor_dlkm_a`
+branch without explicit approval.
+
 ## Reference Milestones
 
 - `device/lenovo/TB321FU/documents/20260708_m8.1_usable_display_touch_wifi.md`
@@ -573,3 +913,5 @@ Validated GApps/headroom source changes:
 - `device/lenovo/TB321FU/documents/20260709_m8.8_bluetooth_headset_audio_routing.md`
 - `device/lenovo/TB321FU/documents/20260709_m8.9_gapps_partition_headroom.md`
 - `device/lenovo/TB321FU/documents/20260709_m8.10_bluetooth_post_gapps_audio_quality.md`
+- `device/lenovo/TB321FU/documents/20260710_m8.15_speaker_awinic_i2c_narrow.md`
+- `device/lenovo/TB321FU/documents/20260710_m8.16_wifi_transient_disabled_recovery.md`
