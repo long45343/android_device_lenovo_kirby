@@ -186,11 +186,14 @@ vendor/lib64/hw/sound_trigger.primary.pineapple.so
 # Audio service binaries
 vendor/bin/hw/android.hardware.audio.service_64
 vendor/bin/hw/vendor.qti.media.c2audio@1.0-service
+vendor/bin/hw/vendor.qti.media.c2@1.0-service
 
 # Audio service init scripts
 vendor/etc/init/android.hardware.audio.service_64.rc
 vendor/etc/init/vendor.qti.audio-adsprpc-service.rc
 vendor/etc/init/vendor.qti.media.c2audio@1.0-service.rc
+vendor/etc/init/vendor.qti.media.c2@1.0-service.rc
+vendor/etc/vintf/manifest/c2_manifest_vendor.xml
 
 # AGM / PAL audio stack
 vendor/lib64/libagm.so
@@ -359,19 +362,37 @@ vendor/lib64/hw/vendor.qti.hardware.capabilityconfigstore@1.0-impl.so
 
 # ---- Media codecs ----------------------------------------------------------
 
+vendor/etc/media_codecs.xml:vendor/etc/media_codecs_pineapple.xml
 vendor/etc/media_codecs_pineapple.xml
 vendor/etc/media_codecs_c2_audio.xml
 vendor/etc/media_codecs_vendor_audio.xml
 vendor/etc/media_codecs_google_audio.xml
 vendor/etc/media_codecs_google_c2_audio.xml
+vendor/etc/seccomp_policy/codec2.vendor.base-arm64.policy
+vendor/etc/seccomp_policy/codec2.vendor.ext-arm64.policy
+vendor/firmware/vpu33_4v.mbn
 
 vendor/lib64/libaacvibrator.so
 vendor/lib64/libkeymasterdeviceutils.so
 vendor/lib64/libminkdescriptor.so
 vendor/lib64/libqcbor.so
 vendor/lib64/libqmi_encdec.so
+vendor/lib64/libqcodec2_base.so
+vendor/lib64/libqcodec2_basecodec.so
+vendor/lib64/libqcodec2_core.so
+vendor/lib64/libqcodec2_cvpfilter.so
+vendor/lib64/libqcodec2_filterbase.so
+vendor/lib64/libqcodec2_hooks.so
+vendor/lib64/libqcodec2_imgtxrfilter.so
+vendor/lib64/libqcodec2_mockfilter.so
+vendor/lib64/libqcodec2_platform.so
+vendor/lib64/libqcodec2_streaminteg_filter.so
+vendor/lib64/libqcodec2_utils.so
+vendor/lib64/libqcodec2_v4l2codec.so
 vendor/lib64/libqspm-mem-utils-vendor.so
 vendor/lib64/libsdm-disp-vndapis.so
+vendor/lib64/libvideotxr.so
+vendor/lib64/qti.video.utils.videobufferlayout.so
 vendor/lib64/vendor.aac.hardware.richtap.vibrator-V1-ndk_platform.so
 vendor/lib64/vendor.lenovo.hardware.battery-V3-ndk.so
 vendor/lib64/vendor.lenovo.hardware.display-V2-ndk.so

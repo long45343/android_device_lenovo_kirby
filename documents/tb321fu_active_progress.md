@@ -36,6 +36,10 @@ Recovery safe path.
   `installerPackageName=com.android.vending`, and a small slot-A `vendor_a`
   init guard now recreates/relabels the app install directories after
   `sys.boot_completed=1`.
+- Local app-level hardware video decode is system-positive after adding the
+  lazy QTI video Codec2 HAL. Glimpse playback of the local MP4 uses
+  `c2.qti.avc.decoder` at 1920x1080 with ResourceManager reporting
+  `VideoDec[ HW: 1 ]`.
 
 ## Current Google Play Checkpoint
 
@@ -70,8 +74,50 @@ Validated after flashing `vendor_a` only to slot A through fastbootd:
 Open in this lane:
 
 - Clean-data proof for the app install directory default.
-- App-level media validation through YouTube/VLC or equivalent, including
-  hardware-assisted decode/render/audio routing.
+- Play-installed app media validation through YouTube/VLC or equivalent,
+  including hardware-assisted decode/render/audio routing.
+
+## Current App Media / Codec2 Checkpoint
+
+Artifact directory:
+
+```text
+/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/app_media_qti_codec2_20260709_1952
+```
+
+Milestone document:
+
+```text
+device/lenovo/TB321FU/documents/20260709_m8.12_qti_codec2_video_decode.md
+```
+
+Validated after building `vendorimage`, checking the boot chain, and flashing
+only `vendor_a` to slot A through the preserved slot-B userspace fastbootd
+path:
+
+- `sys.boot_completed=1`.
+- `init.svc.vendor-qti-media-c2-hal-1-0=running`.
+- `lshal` publishes QTI `IComponentStore/default` for media.c2 `@1.0`,
+  `@1.1`, and `@1.2`; the AOSP software store remains separate.
+- Local MP4 playback through `org.lineageos.glimpse` renders correctly in a
+  screencap.
+- During playback, ResourceManager records Glimpse using
+  `c2.qti.avc.decoder` and `VideoDec[ HW: 1 ]`.
+- Post-stop media metrics report `codec:c2.qti.avc.decoder`,
+  `mime:video/avc`, `width:1920`, `height:1080`, and
+  `playback_duration_seconds:300`.
+- MediaProvider thumbnail generation also selected `c2.qti.hevc.decoder`.
+- Audio routed to speaker in this M8.12 run because WH-1000XM6 was not
+  connected. A Bluetooth OFF/ON reconnect attempt left the headset
+  `STATE_DISCONNECTED`; previous M8.10 BT A2DP/HFP evidence remains valid but
+  should be rechecked on this image once the headset is available.
+
+Open in this lane:
+
+- YouTube/VLC app-level playback and audio routing on the same QTI Codec2
+  vendor image.
+- BT A2DP media route validation on this image after WH-1000XM6 reconnects.
+- Long playback/suspend/resume and thermal stability checks.
 
 ## Current Power/Folio Checkpoint
 
