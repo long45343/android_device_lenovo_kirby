@@ -112,11 +112,18 @@ A2DP offload / physical headset sound artifact directories:
 /home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/bt_a2dp_physical_confirm_20260709_180058
 ```
 
+Post-GApps Bluetooth audio quality artifact directory:
+
+```text
+/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/bt_post_gapps_quality_20260709_184347
+```
+
 Milestone document:
 
 ```text
 device/lenovo/TB321FU/documents/20260709_m8.6_bluetooth_hci_ssg.md
 device/lenovo/TB321FU/documents/20260709_m8.8_bluetooth_headset_audio_routing.md
+device/lenovo/TB321FU/documents/20260709_m8.10_bluetooth_post_gapps_audio_quality.md
 ```
 
 Validated after flashing `vendor_a` only to slot A through the preserved
@@ -162,6 +169,19 @@ slot-B userspace fastbootd path:
   present in the focused playback log.
 - Human physical confirmation: Bluetooth headset audio is audible from the
   connected WH-1000XM6.
+- Post-GApps follow-up kept the same media baseline. Local MP4 playback created
+  an active `AUDIO_DEVICE_OUT_BLUETOOTH_A2DP` AudioFlinger output thread, the
+  old A2DP PAL failure signatures were absent, and a 90-second screen-off check
+  reached PowerManager `mWakefulness=Asleep` while BT stayed connected and
+  AudioPolicy still selected BT A2DP.
+- HFP/SCO route activation is system-positive through the built AOSP
+  `BluetoothSnippet` helper: `audioSetRouteSco(null)` succeeded, HFP AG
+  returned audio state `12`, Bluetooth logged SCO connection success,
+  AudioService reached `mScoAudioState=SCO_STATE_ACTIVE_INTERNAL`, and
+  AudioPolicy selected `AUDIO_DEVICE_OUT_BLUETOOTH_SCO_HEADSET`.
+- After the SCO follow-up the headset stopped/disconnected; the user restarted
+  it, and the tablet returned to A2DP/HFP active with AVRCP/HID connected and
+  media routed to BT A2DP.
 
 Resolved in this lane:
 
@@ -182,9 +202,10 @@ Resolved in this lane:
 
 Open in this lane:
 
-- Deeper/longer suspend/resume beyond the 30-second screen-off check, headset
-  buttons/AVRCP, headset microphone/SCO, broader codec/device coverage, and
-  longer A2DP offload playback stability still need follow-up validation.
+- Deeper/longer suspend/resume beyond the 90-second screen-off check, headset
+  buttons/AVRCP, headset microphone call/loopback quality, broader codec/device
+  coverage, longer A2DP offload playback stability, and the SCO-clear
+  disconnect behavior still need follow-up validation.
 - A future clean-data proof should verify the image default independently of
   the diagnostic `persist.vendor.qcom.bluetooth.soc=hastings` setting.
 
@@ -331,13 +352,19 @@ Validated GApps/headroom source changes:
    headset media baseline, then validate deeper/longer suspend/resume route
    retention, AVRCP buttons, SCO microphone behavior, and additional codecs or
    headset models.
-4. Investigate the residual AWINIC `5-0034` I2C/start failure with narrow
+4. Next promoted item after the current Bluetooth Audio checkpoint: make Google
+   Play app installs work. Current evidence shows `/data/app` and several
+   related standard app directories were missing from userdata; recreating and
+   `restorecon`ing them allowed `adb install` of `BluetoothSnippet.apk` to
+   succeed. Finish this as a persistent clean-data fix and confirm Play Store
+   installs, not only shell installs.
+5. Investigate the residual AWINIC `5-0034` I2C/start failure with narrow
    diagnostics first: sysfs/i2c inventory, mixer path left/right mapping,
    stock ZUX smartpa init expectations, and physical left/right sound checks
    when the user is available.
-5. Classify the `aw882xx_cali get_spkr_st` segfault before using Awinic's tool
+6. Classify the `aw882xx_cali get_spkr_st` segfault before using Awinic's tool
    output as validation evidence.
-6. Validate physical folio close/open mapping, then continue camera and
+7. Validate physical folio close/open mapping, then continue camera and
    external-accessory polish.
 
 ## Deferred Low-Priority Queue
@@ -349,6 +376,12 @@ Validated GApps/headroom source changes:
   hardware decode/offload support after the primary speaker/Bluetooth/power and
   external accessory paths are stable. Use the MP4 files placed under
   `/sdcard/Movies` as local playback evidence when this item is promoted.
+- App-level hardware media acceleration: after Google Play app installs work,
+  install YouTube, VLC, or equivalent real-world media apps and validate/fix
+  hardware decode, render, and audio offload behavior from those apps. Keep
+  this separate from local `/sdcard/Movies` playback so app framework,
+  codec-selection, DRM/non-DRM, and network-streaming issues are not hidden by
+  the simpler local-file path.
 
 ## Reference Milestones
 
@@ -361,3 +394,4 @@ Validated GApps/headroom source changes:
 - `device/lenovo/TB321FU/documents/20260709_m8.7_power_folio_lid_bridge.md`
 - `device/lenovo/TB321FU/documents/20260709_m8.8_bluetooth_headset_audio_routing.md`
 - `device/lenovo/TB321FU/documents/20260709_m8.9_gapps_partition_headroom.md`
+- `device/lenovo/TB321FU/documents/20260709_m8.10_bluetooth_post_gapps_audio_quality.md`
