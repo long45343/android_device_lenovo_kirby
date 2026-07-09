@@ -1,0 +1,9 @@
+# Copyright (C) 2026 The LineageOS Project
+# SPDX-License-Identifier: Apache-2.0
+
+on post-fs-data
+    mkdir /data/misc/bluedroid 02770 bluetooth bluetooth
+    mkdir /data/misc/bluetooth 0770 bluetooth bluetooth
+    mkdir /data/misc/bluetooth/logs 0770 bluetooth bluetooth
+    restorecon_recursive /data/misc/bluedroid
+    restorecon_recursive /data/misc/bluetooth

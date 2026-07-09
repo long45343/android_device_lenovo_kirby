@@ -25,6 +25,55 @@ Recovery safe path.
 - Current audio lane uses ZUX Android 16 stock-family HIDL/PAL blobs, not the
   older ROW/ZUI Android 14 family.
 
+## Current Bluetooth Checkpoint
+
+Artifact directory:
+
+```text
+/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/bluetooth_hci_hal_20260709_1600
+```
+
+Milestone document:
+
+```text
+device/lenovo/TB321FU/documents/20260709_m8.6_bluetooth_hci_ssg.md
+```
+
+Validated after flashing `vendor_a` only to slot A through the preserved
+slot-B userspace fastbootd path:
+
+- `sys.boot_completed=1`, `ro.boot.slot_suffix=_a`.
+- `vendor.qcom.bluetooth.soc=hastings` in the final vendor image.
+- `init.svc.vendor.ssgtzd=running`.
+- `init.svc.ssgqmigd=running`.
+- `init.svc.vendor.bluetooth-1-1-qti=running`.
+- `/vendor/bt_firmware` mounts from the stock bluetooth partition
+  `/dev/block/sde7`.
+- `dumpsys bluetooth_manager` reports `enabled: true`, `state: ON`, and
+  `Bluetooth crashed 0 times`.
+- `lshal` publishes `android.hardware.bluetooth@1.0` and `@1.1`
+  `IBluetoothHci/default`, plus the QTI Bluetooth SAR instances.
+- `pm list features` exposes `android.hardware.bluetooth` and
+  `android.hardware.bluetooth_le`.
+
+Resolved in this lane:
+
+- Added ZUX Android 16 HCI service
+  `android.hardware.bluetooth@1.1-service-qti`.
+- Added `vendor.qti.hardware.btconfigstore@1.0-impl` and `libbt-hidlclient`.
+- Added ZUX SSG TrustZone daemons/config and their dependency closure,
+  including vendor `libnetutils` for `ssgtzd`.
+- Created the generated `/vendor/bt_firmware` mount point.
+- Rejected the `kiwi` Bluetooth SoC branch; `hastings` is the working SoC
+  selector for TB321FU Bluetooth.
+
+Open in this lane:
+
+- Physical scan/pair/reconnect and Bluetooth audio routing are not yet
+  validated.
+- A future clean-data proof should verify the image default independently of
+  the diagnostic `persist.vendor.qcom.bluetooth.soc=hastings` setting.
+
 ## Current Audio Checkpoint
 
 Artifact directory:
@@ -127,8 +176,8 @@ Validated source changes:
    when the user is available.
 3. Classify the `aw882xx_cali get_spkr_st` segfault before using Awinic's tool
    output as validation evidence.
-4. Continue the remaining queue: Bluetooth, suspend/power, folio-case sleep,
-   then polish/regression documentation.
+4. Continue the remaining queue: suspend/power, folio-case sleep, Bluetooth
+   physical pairing/audio validation, then polish/regression documentation.
 
 ## Deferred Low-Priority Queue
 
@@ -146,3 +195,5 @@ Validated source changes:
 - `device/lenovo/TB321FU/documents/20260708_m8.2_recovery_battery_adb.md`
 - `device/lenovo/TB321FU/documents/20260708_m8.3_android_battery.md`
 - `device/lenovo/TB321FU/documents/20260708_m8.4_camera_preview_capture.md`
+- `device/lenovo/TB321FU/documents/20260709_m8.5_speaker_audioadsprpcd.md`
+- `device/lenovo/TB321FU/documents/20260709_m8.6_bluetooth_hci_ssg.md`

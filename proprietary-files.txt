@@ -239,9 +239,12 @@ vendor/firmware/aw882xx_acf.bin
 # ---- Bluetooth -------------------------------------------------------------
 
 
+vendor/bin/hw/android.hardware.bluetooth@1.1-service-qti
+vendor/etc/init/android.hardware.bluetooth@1.1-service-qti.rc
 vendor/lib64/hw/android.hardware.bluetooth.audio-impl-qti.so
 vendor/lib64/hw/android.hardware.bluetooth@1.1-impl-qti.so
 vendor/lib64/hw/vendor.qti.hardware.bluetooth_audio@2.1-impl.so
+vendor/lib64/hw/vendor.qti.hardware.btconfigstore@1.0-impl.so
 vendor/lib64/hw/vendor.qti.hardware.btconfigstore@2.0-impl.so
 vendor/lib64/hw/vendor.qti.hardware.bluetooth_sar@1.1-impl.so
 
@@ -249,6 +252,7 @@ vendor/lib64/btaudio_offload_if.so
 vendor/lib64/lib_bt_aptx.so
 vendor/lib64/lib_bt_ble.so
 vendor/lib64/lib_bt_bundle.so
+vendor/lib64/libbt-hidlclient.so
 vendor/lib64/libbluetooth_audio_session.so
 vendor/lib64/libbluetooth_audio_session_aidl_qti.so
 vendor/lib64/libbluetooth_audio_session_qti.so
@@ -432,6 +436,24 @@ vendor/lib64/libjson.so
 vendor/lib64/libqmi_csi.so
 vendor/lib64/libmdmdetect.so
 vendor/lib64/libperipheral_client.so
+
+# ---- SSG TrustZone daemon / Bluetooth peripheral registration ---------------
+vendor/bin/ssgqmigd
+vendor/bin/ssgtzd
+vendor/etc/init/ssgtzd.rc
+vendor/etc/ssg/ta_config.json
+vendor/etc/ssg/tz_whitelist.json
+vendor/lib64/libconfigdb.so
+vendor/lib64/libdsi_netctrl.so
+vendor/lib64/libdsutils.so
+vendor/lib64/libnicm.so
+vendor/lib64/libnicm_dsi.so
+vendor/lib64/libnicm_utils.so
+vendor/lib64/libqdi.so
+vendor/lib64/libqmi.so
+vendor/lib64/libqmi_client_helper.so
+vendor/lib64/libqmi_client_qmux.so
+vendor/lib64/libxml.so
 
 # ---- Thermal HAL -----------------------------------------------------------
 vendor/bin/hw/android.hardware.thermal-service.qti
