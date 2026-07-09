@@ -26,8 +26,9 @@ Recovery safe path.
 - Bluetooth headset routing is system-positive: a WH-1000XM6 reaches active
   A2DP/HFP and AudioPolicy selects `AUDIO_DEVICE_OUT_BLUETOOTH_A2DP` for media.
   Bluetooth OFF/ON reconnect and a 30-second screen-off route-retention check
-  are also system-positive. Physical headset sound still needs human
-  confirmation after this routing fix.
+  are also system-positive. A normal full reboot returned the same headset to
+  active A2DP/HFP with media routed to BT A2DP. Physical headset sound still
+  needs human confirmation after this routing fix.
 - Current audio lane uses ZUX Android 16 stock-family HIDL/PAL blobs, not the
   older ROW/ZUI Android 14 family.
 
@@ -97,6 +98,12 @@ Headset reconnect/screen-off artifact directory:
 /home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/bluetooth_reconnect_20260709_1730
 ```
 
+Headset full-reboot reconnect artifact directory:
+
+```text
+/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/bluetooth_reboot_reconnect_20260709_1740
+```
+
 Milestone document:
 
 ```text
@@ -138,6 +145,9 @@ slot-B userspace fastbootd path:
   `mWakefulness=Asleep`, `mHalAutoSuspendModeEnabled=true`, and
   `mHoldingDisplaySuspendBlocker=false`; WH-1000XM6 stayed A2DP/HFP active and
   media stayed routed to BT A2DP both while asleep and after wake.
+- After a normal slot-A full reboot, WH-1000XM6 returned to A2DP/HFP active at
+  Bluetooth poll 3, AudioPolicy again selected BT A2DP for media, and the
+  Bluetooth dump also reported HID Host connected for the headset.
 
 Resolved in this lane:
 
@@ -158,9 +168,9 @@ Open in this lane:
 - Nearby-device visibility in Settings is physically confirmed. Bluetooth
   headset routing is system-positive, but physical audible output from the
   headset still needs human confirmation after the routing fix.
-- Reconnect after full reboot, deeper/longer suspend/resume beyond the
-  30-second screen-off check, headset buttons/AVRCP, headset microphone/SCO, and
-  A2DP offload policy still need follow-up validation.
+- Deeper/longer suspend/resume beyond the 30-second screen-off check, headset
+  buttons/AVRCP, headset microphone/SCO, and A2DP offload policy still need
+  follow-up validation.
 - A future clean-data proof should verify the image default independently of
   the diagnostic `persist.vendor.qcom.bluetooth.soc=hastings` setting.
 
