@@ -23,12 +23,12 @@ Recovery safe path.
   full-screen display, touch, Wi-Fi connection, battery UI, camera preview and
   capture, screen-tap audio, MP4 playback audio, and Settings Bluetooth device
   visibility.
-- Bluetooth headset routing is system-positive: a WH-1000XM6 reaches active
-  A2DP/HFP and AudioPolicy selects `AUDIO_DEVICE_OUT_BLUETOOTH_A2DP` for media.
-  Bluetooth OFF/ON reconnect and a 30-second screen-off route-retention check
-  are also system-positive. A normal full reboot returned the same headset to
-  active A2DP/HFP with media routed to BT A2DP. Physical headset sound still
-  needs human confirmation after this routing fix.
+- Bluetooth headset routing is system-positive and human-audible: WH-1000XM6
+  reaches active A2DP/HFP, AudioPolicy selects
+  `AUDIO_DEVICE_OUT_BLUETOOTH_A2DP` for media, A2DP offload is enabled from the
+  ZUX stock vendor shape, and the user physically confirmed headset sound.
+  Bluetooth OFF/ON reconnect, a 30-second screen-off route-retention check, and
+  a normal full reboot reconnect are also system-positive.
 - Current audio lane uses ZUX Android 16 stock-family HIDL/PAL blobs, not the
   older ROW/ZUI Android 14 family.
 
@@ -104,6 +104,14 @@ Headset full-reboot reconnect artifact directory:
 /home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/bluetooth_reboot_reconnect_20260709_1740
 ```
 
+A2DP offload / physical headset sound artifact directories:
+
+```text
+/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/bt_a2dp_offload_flash_20260709_175011
+/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/bt_a2dp_offload_runtime_20260709_175717
+/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/bt_a2dp_physical_confirm_20260709_180058
+```
+
 Milestone document:
 
 ```text
@@ -148,6 +156,12 @@ slot-B userspace fastbootd path:
 - After a normal slot-A full reboot, WH-1000XM6 returned to A2DP/HFP active at
   Bluetooth poll 3, AudioPolicy again selected BT A2DP for media, and the
   Bluetooth dump also reported HID Host connected for the headset.
+- After the A2DP offload vendor follow-up, `A2dpOffloadEnabled=true`,
+  `mA2dpOffloadEnabled=true`, and LDAC remained negotiated. The previous PAL
+  `a2dp handle is not identified` / `stream start failed -38` signature was not
+  present in the focused playback log.
+- Human physical confirmation: Bluetooth headset audio is audible from the
+  connected WH-1000XM6.
 
 Resolved in this lane:
 
@@ -162,15 +176,15 @@ Resolved in this lane:
 - Added product Bluetooth profile properties so Android 16's Bluetooth module
   starts classic audio/accessory profile services instead of defaulting them
   off.
+- Added stock ZUX A2DP offload properties and the missing QTI Bluetooth audio
+  policy/module closure for `audio.bluetooth_qti.default` and
+  `vendor.qti.hardware.bluetooth_audio@2.0-impl`.
 
 Open in this lane:
 
-- Nearby-device visibility in Settings is physically confirmed. Bluetooth
-  headset routing is system-positive, but physical audible output from the
-  headset still needs human confirmation after the routing fix.
 - Deeper/longer suspend/resume beyond the 30-second screen-off check, headset
-  buttons/AVRCP, headset microphone/SCO, and A2DP offload policy still need
-  follow-up validation.
+  buttons/AVRCP, headset microphone/SCO, broader codec/device coverage, and
+  longer A2DP offload playback stability still need follow-up validation.
 - A future clean-data proof should verify the image default independently of
   the diagnostic `persist.vendor.qcom.bluetooth.soc=hastings` setting.
 
@@ -286,15 +300,27 @@ Validated Bluetooth headset routing source changes:
   - enables the Android 16 Bluetooth module's A2DP source, AVRCP target,
     HFP AG, HID host, OPP, PAN, PBAP, GATT, BAS, and AVRCP 1.6 profile
     properties at product-image startup
+- `device/lenovo/TB321FU/vendor.prop`
+  - enables stock ZUX A2DP offload properties consumed by QTI PAL/Bluetooth
+- `device/lenovo/TB321FU/device.mk`
+  - installs the QTI Bluetooth audio policy XML into vendor
+- `device/lenovo/TB321FU/proprietary-files.txt`
+  - records the missing QTI Bluetooth audio HAL prebuilts from stock ZUX
+- `vendor/lenovo/TB321FU/Android.bp`
+  - defines `audio.bluetooth_qti.default` and
+    `vendor.qti.hardware.bluetooth_audio@2.0-impl` prebuilts
+- `vendor/lenovo/TB321FU/TB321FU-vendor.mk`
+  - includes the new QTI Bluetooth audio prebuilts in the vendor image
 
 ## Next Steps
 
 1. Preserve the `audioadsprpcd` vendor-only fix as the current speaker baseline.
 2. Preserve the M8.7 power/folio bridge as the current system-side
    suspend/lid-switch baseline.
-3. Ask for/record physical confirmation that media now plays through the
-   Bluetooth headset, then validate full-reboot reconnect, deeper/longer
-   suspend/resume route retention, AVRCP buttons, and SCO microphone behavior.
+3. Preserve the M8.8 Bluetooth profile + A2DP offload route as the current
+   headset media baseline, then validate deeper/longer suspend/resume route
+   retention, AVRCP buttons, SCO microphone behavior, and additional codecs or
+   headset models.
 4. Investigate the residual AWINIC `5-0034` I2C/start failure with narrow
    diagnostics first: sysfs/i2c inventory, mixer path left/right mapping,
    stock ZUX smartpa init expectations, and physical left/right sound checks
