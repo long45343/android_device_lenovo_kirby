@@ -115,8 +115,15 @@ Recovery safe path.
   `playback-duration-sec=149`, visible frame screenshots at 10/60 seconds, and
   stable system/Wi-Fi state. It is still partial for audio quality because the
   preserved speaker volume was 0 and file-end teardown reported
-  `underrun=1` / `xruns:1`. Audio-focused screen-off retention, Bluetooth A2DP
-  routing, and physical acoustic quality remain open.
+  `underrun=1` / `xruns:1`. A later audio-focused VLC pass is positive for the
+  bounded 5-minute screen-off background-audio gate over BT A2DP: WH-1000XM6
+  was connected/active, AudioPolicy selected `AUDIO_DEVICE_OUT_BLUETOOTH_A2DP`,
+  VLC's MediaSession stayed `PLAYING`, AudioFlinger kept one active VLC track
+  on A2DP, Android stayed asleep, system_server stayed at start count 1, and
+  Wi-Fi stayed `ok` on `wlan0`. That run intentionally used silent audio, so it
+  does not add a new physical audibility claim. Longer app-media playback,
+  non-silent acoustic quality, and broader app/codec/device coverage remain
+  open.
 - Sensor/folio recovery is system-positive after the M8.14 early-ADSP branch:
   ADSP reaches `running` before SensorService starts, SensorService exposes
   42 hardware sensors including both ROHM `bu52053nvx` Hall sensors, and
@@ -144,12 +151,14 @@ Recovery safe path.
   running slot-A system overlay and built into `system.img`. The follow-up boot
   reached `sys.boot_completed=1` with `sys.system_server.start_count=1`, and
   AudioService now runs `AudioDeviceInventory.onRestoreDevices` and clears
-  `setWaitingForDeviceRestore false`. The WH-1000XM6 did not reconnect after
-  that reboot. A later read-only current-state capture confirmed Bluetooth is
-  still ON with zero crashes and A2DP offload enabled, while WH-1000XM6 remains
-  bonded but disconnected (`A2DP Connected: 0`, `A2DP Active: NULL`), so
-  physical A2DP media-route confirmation is pending until the headset is
-  available again.
+  `setWaitingForDeviceRestore false`. WH-1000XM6 initially remained bonded but
+  disconnected after that reboot, then later became available again without a
+  new image flash. The M8.23 VLC audio run confirms the repaired lane can reach
+  A2DP connected/active again, publish WH-1000XM6 to AudioPolicy, select
+  `AUDIO_DEVICE_OUT_BLUETOOTH_A2DP` for media, and retain a VLC audio track on
+  BT A2DP through a 5-minute explicit screen-off window. Longer A2DP playback,
+  AVRCP buttons, HFP microphone quality, broader codec/device coverage, and
+  physical audibility for this silent run remain open.
 
 ## Current Google Play Checkpoint
 
@@ -187,10 +196,10 @@ Open in this lane:
 - Longer and broader Play-installed app media validation, including
   suspend/resume, Bluetooth routing, and additional file/codec coverage if
   required.
-- Low-priority Play catalog compatibility triage for Google Photos: reproduce
-  the Play Store search/listing behavior, capture PackageManager features and
-  Play/GMS logs, then compare Google Photos app requirements against the
-  current OS feature XML, permissions, SDK, screen, camera/media, and GMS
+- Promoted next-priority Play catalog compatibility triage for Google Photos:
+  reproduce the Play Store search/listing behavior, capture PackageManager
+  features and Play/GMS logs, then compare Google Photos requirements against
+  the current OS feature XML, permissions, SDK, screen, camera/media, and GMS
   configuration.
 
 ## Current App Media / Codec2 Checkpoint
@@ -239,12 +248,16 @@ Artifact directory:
 
 ```text
 /home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/vlc_qti_codec2_playback_20260710_051051
+/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/vlc_screenon_fullfile_20260710_20260710_062450
+/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/bt_a2dp_vlc_audio_screenoff_retention_20260710_070623
 ```
 
 Milestone document:
 
 ```text
 device/lenovo/TB321FU/documents/20260710_m8.17_vlc_qti_codec2_playback.md
+device/lenovo/TB321FU/documents/20260710_m8.21_vlc_screenon_fullfile_playback.md
+device/lenovo/TB321FU/documents/20260710_m8.23_bt_a2dp_vlc_audio_screenoff_retention.md
 ```
 
 Validated without building or flashing a new image:
@@ -263,12 +276,23 @@ Validated without building or flashing a new image:
   restored the original volume 0.
 - The non-muted pass reported `devices:SPEAKER`, `device_volume:0.022422`,
   and `xruns:0`.
+- A screen-on full-file VLC pass later ran the same local MP4 to the file end
+  with visible frames at 10 and 60 seconds, `c2.qti.avc.decoder`,
+  `playback-duration-sec=149`, and stable system/Wi-Fi state. It is partial for
+  audio quality because the preserved speaker volume stayed 0 and file-end
+  teardown reported `underrun=1` / `xruns:1`.
+- An audio-focused VLC pass later played a generated silent 7-minute AAC/M4A
+  file over WH-1000XM6. During a 5-minute explicit screen-off window,
+  AudioPolicy selected `AUDIO_DEVICE_OUT_BLUETOOTH_A2DP`, AudioFlinger kept one
+  active VLC track on the A2DP output, VLC MediaSession stayed `PLAYING`,
+  Android stayed asleep, system_server start count stayed 1, Wi-Fi stayed
+  `ok` on `wlan0`, and post-wake pings returned `0%` packet loss.
 
 Open in this lane:
 
-- Long playback and screen-off/resume retention.
-- Bluetooth A2DP routing once WH-1000XM6 is available.
-- Broader codec/file coverage if needed.
+- Longer/looped playback and broader app/codec coverage.
+- Non-silent acoustic quality and physical speaker/headset observation when
+  desired.
 - Physical acoustic quality and left/right speaker validation remain part of
   the M8.15 speaker/AWINIC lane, not this app-media proof.
 
@@ -424,12 +448,19 @@ Bluetooth AudioService restore-retry artifact directory:
 /home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/bluetooth_audio_restore_retry_system_20260710_005041
 ```
 
+BT A2DP VLC audio screen-off artifact directory:
+
+```text
+/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/bt_a2dp_vlc_audio_screenoff_retention_20260710_070623
+```
+
 Milestone document:
 
 ```text
 device/lenovo/TB321FU/documents/20260709_m8.6_bluetooth_hci_ssg.md
 device/lenovo/TB321FU/documents/20260709_m8.8_bluetooth_headset_audio_routing.md
 device/lenovo/TB321FU/documents/20260709_m8.10_bluetooth_post_gapps_audio_quality.md
+device/lenovo/TB321FU/documents/20260710_m8.23_bt_a2dp_vlc_audio_screenoff_retention.md
 ```
 
 Validated after flashing `vendor_a` only to slot A through the preserved
@@ -488,6 +519,11 @@ slot-B userspace fastbootd path:
 - After the SCO follow-up the headset stopped/disconnected; the user restarted
   it, and the tablet returned to A2DP/HFP active with AVRCP/HID connected and
   media routed to BT A2DP.
+- After the AudioService restore-retry follow-up, WH-1000XM6 was initially
+  bonded but disconnected, then later became available again. The M8.23 VLC
+  audio run confirmed `A2DP Connected: 1`, WH-1000XM6 active, AudioPolicy
+  selecting `AUDIO_DEVICE_OUT_BLUETOOTH_A2DP`, and one active VLC AudioFlinger
+  track retained on BT A2DP through a 5-minute explicit screen-off window.
 
 Resolved in this lane:
 
@@ -508,10 +544,6 @@ Resolved in this lane:
 
 Open in this lane:
 
-- Reconnect WH-1000XM6 after the AudioService restore-retry fix, then validate
-  that AudioPolicy lists the active A2DP device as available and selects
-  `AUDIO_DEVICE_OUT_BLUETOOTH_A2DP` for media. The current post-reboot state has
-  Bluetooth enabled and bonded but `A2DP Connected: 0`.
 - Deeper/longer suspend/resume beyond the 90-second screen-off check, headset
   buttons/AVRCP, headset microphone call/loopback quality, broader codec/device
   coverage, longer A2DP offload playback stability, and the SCO-clear
@@ -664,22 +696,25 @@ Validated GApps/headroom source changes:
 2. Preserve the M8.7 power/folio bridge as the current system-side
    suspend/lid-switch baseline.
 3. Preserve the M8.8 Bluetooth profile + A2DP offload route as the current
-   headset media baseline, then validate deeper/longer suspend/resume route
-   retention, AVRCP buttons, SCO microphone behavior, and additional codecs or
-   headset models.
-4. Preserve the M8.11 Play Store app-install baseline, then prove the
-   `/data/app*` init guard on clean userdata and continue app-level catalog
-   compatibility checks such as VLC and Google Photos.
-5. Investigate why the residual AWINIC `0x34` side keeps reset GPIO120 low
+   headset media baseline; M8.23 closes the immediate 5-minute VLC audio over
+   BT A2DP screen-off gate, while deeper/longer route retention, AVRCP buttons,
+   SCO microphone behavior, and additional codecs or headset models remain.
+4. Promoted next priority: make Google Photos usable. Reproduce Play Store
+   visibility/listing behavior, capture PackageManager features and Play/GMS
+   compatibility logs, then compare against Google Photos requirements and the
+   current camera/media/screen/GMS feature declarations before making changes.
+5. Preserve the M8.11 Play Store app-install baseline, then prove the
+   `/data/app*` init guard on clean userdata after the Google Photos pass.
+6. Investigate why the residual AWINIC `0x34` side keeps reset GPIO120 low
    while the responding `0x37` side has GPIO128 high. Keep the next pass narrow:
    read-only reset/pinctrl/probe/log comparison first, then explicitly approve
    any runtime GPIO toggle or vendor-module branch before doing it.
-6. Monitor Wi-Fi for recurrence. The first scoped slot-A reboot check after the
+7. Monitor Wi-Fi for recurrence. The first scoped slot-A reboot check after the
    report did not reproduce `CMD_STA_START_FAILURE`; do not add an automatic
    restart/policy guard unless the disabled state recurs with fresh logs.
-7. Classify the `aw882xx_cali get_spkr_st` segfault before using Awinic's tool
+8. Classify the `aw882xx_cali get_spkr_st` segfault before using Awinic's tool
    output as validation evidence.
-8. Validate physical folio close/open mapping, then continue camera and
+9. Validate physical folio close/open mapping, then continue camera and
    external-accessory polish.
 
 ## Deferred Low-Priority Queue
@@ -697,12 +732,6 @@ Validated GApps/headroom source changes:
   this separate from local `/sdcard/Movies` playback so app framework,
   codec-selection, DRM/non-DRM, and network-streaming issues are not hidden by
   the simpler local-file path.
-- Google Photos Play visibility: after the current Play compatibility branch is
-  stable, investigate why searching Google Play on this device does not expose
-  Google Photos as an install target. Capture Play Store/GMS compatibility logs
-  and `pm list features`, then compare against Google Photos requirements and
-  the device OS declarations for camera, media, screen, SDK, form factor, and
-  GMS components.
 - Stereo speaker separation: investigate the user-observed mono-like speaker
   output on a stereo TB321FU. Validate left/right channel separation with test
   media, inspect AudioPolicy channel masks and PAL/ACDB speaker device routing,
