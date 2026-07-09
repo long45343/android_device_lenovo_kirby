@@ -1,0 +1,148 @@
+# TB321FU Active Progress
+
+Last updated: 2026-07-09 JST
+
+This is the short handoff log for new sessions. Read `AGENTS.md` first, then
+this file, then the referenced milestone documents and artifact directories.
+Keep detailed logs in artifacts; keep this file focused on current state and
+next work.
+
+## Active Goal
+
+Bring TB321FU LineageOS 23.2 to tablet-essential quality for speaker, Bluetooth,
+power behavior, and external accessory support while preserving the slot-B
+Recovery safe path.
+
+## Current Runtime State
+
+- Target device: `HA2C5K1V`.
+- Active runtime lane: slot A LineageOS Android, strict EBE off.
+- Safe path: slot-B LineageOS Recovery bundle
+  `device_info/slot_b_lineage_recovery_battery_adb_20260708`.
+- Normal Android has reached `sys.boot_completed=1` with human-observed
+  full-screen display, touch, Wi-Fi connection, battery UI, and camera preview
+  and capture.
+- Current audio lane uses ZUX Android 16 stock-family HIDL/PAL blobs, not the
+  older ROW/ZUI Android 14 family.
+
+## Current Audio Checkpoint
+
+Artifact directory:
+
+```text
+/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/audio_adsprpcd_vendor_20260709_1408
+```
+
+Milestone document:
+
+```text
+device/lenovo/TB321FU/documents/20260709_m8.5_speaker_audioadsprpcd.md
+```
+
+Validated after flashing `vendor_a` only to slot A through the preserved
+slot-B userspace fastbootd path:
+
+- `sys.boot_completed=1`, `ro.boot.slot_suffix=_a`.
+- `init.svc.audioserver=running`.
+- `init.svc.vendor.audio-hal=running`.
+- `init.svc.vendor.audioadsprpcd_audiopd=running`.
+- `/vendor/bin/audioadsprpcd` is present and labeled
+  `u:object_r:vendor_audioadsprpcd_exec:s0`.
+- The `audioadsprpcd` process runs as `u:r:vendor_audioadsprpcd:s0`.
+- `lshal` registers:
+  - `android.hardware.audio@7.0::IDevicesFactory/default`
+  - `android.hardware.audio@7.1::IDevicesFactory/default`
+  - `android.hardware.audio.effect@7.0::IEffectsFactory/default`
+  - `vendor.qti.hardware.AGMIPC@1.0::IAGM/default`
+  - `vendor.qti.hardware.pal@1.0::IPAL/default`
+- `cmd audio get-supported-output-devices` includes `BUILTIN_SPEAKER`.
+- `dumpsys media.audio_policy` shows primary output and speaker route.
+- `dumpsys media.audio_flinger` shows media playback on speaker with
+  advancing frames and no fast-mixer write errors/underruns in the captured
+  output.
+- Human physical confirmation: screen taps and the user's MP4 playback under
+  `/sdcard/Movies` produced audible sound.
+
+Resolved in this lane:
+
+- Primary audio no longer fails on missing `vendor.qti.hardware.pal` VINTF
+  declaration.
+- AWINIC calibration file access is fixed. The file labels as
+  `u:object_r:vendor_awinic_audio_persist_file:s0`, and PAL reads the stored
+  speaker resistance values.
+- The active `status -131` blocker is fixed by adding the CAF sm8650
+  `audioadsprpcd` package with the stock-matching
+  `vendor.qti.audio-adsprpc-service.rc`. The previous
+  `amp_pcm_tag_info_get -22`, `aw_ar_dsp_get_miid`, and `get pcm id failed`
+  signatures no longer appear in the focused playback log after the fix.
+- Vendor-only flashing must not include `vbmeta_a` for this lane. Claude/Opus
+  review called out that flashing vbmeta with a vendor-only audio image repeats
+  an earlier bad branch.
+
+Open in this lane:
+
+- Primary speaker output is positive, but commercial-quality speaker work is
+  not complete. Logs still show repeated AWINIC I2C failures for address
+  `5-0034` and `aw882xx_start_pa: start failed`, while sound is audible. Treat
+  this as a residual stereo/secondary-amplifier quality issue until left/right
+  output and all smartpa devices are validated.
+- `aw882xx_cali get_spkr_st` currently segfaults after the audioadsprpcd fix.
+  Do not use that tool alone as the speaker health gate.
+- AGM still logs ATS/DIAG initialization retry failures. These did not block
+  normal speaker output in the successful run, but should be classified before
+  declaring audio stack complete.
+- Sound trigger still has a separate stock TensorFlow Lite symbol issue:
+  `TfLiteXNNPackDelegateCreate` missing for stock `libVoiceSdk.so`. Do not mix
+  that with primary speaker causality unless logs prove it blocks normal output.
+
+## Latest Source Changes To Validate
+
+Validated source changes:
+
+- `vendor/lenovo/TB321FU/audio/audio-vendor.mk`
+  - packages `audioadsprpcd`
+  - packages `aw882xx_cali`
+  - copies `aw882xx_acf.bin` to `vendor/firmware`
+- `vendor/lenovo/TB321FU/Android.bp`
+  - adds `cc_prebuilt_binary { name: "aw882xx_cali" }`
+- `device/lenovo/TB321FU/init/init.target.rc`
+  - restores stock smartpa calibration permissions
+- `device/lenovo/TB321FU/rootdir/etc/ueventd.qcom.rc`
+  - adds `/vendor/firmware/` firmware search path
+- `device/lenovo/TB321FU/proprietary-files.txt`
+  - records AWINIC smart speaker files for future extraction
+- `device/lenovo/TB321FU/sepolicy/vendor/file.te`
+  - defines `vendor_awinic_audio_persist_file`
+- `device/lenovo/TB321FU/sepolicy/vendor/file_contexts`
+  - attempts to label `/mnt/vendor/persist/factory/audio`
+- `device/lenovo/TB321FU/sepolicy/vendor/hal_audio_default.te`
+  - allows `hal_audio_default` to read the AWINIC calibration file type
+
+## Next Steps
+
+1. Preserve the `audioadsprpcd` vendor-only fix as the current speaker baseline.
+2. Investigate the residual AWINIC `5-0034` I2C/start failure with narrow
+   diagnostics first: sysfs/i2c inventory, mixer path left/right mapping,
+   stock ZUX smartpa init expectations, and physical left/right sound checks
+   when the user is available.
+3. Classify the `aw882xx_cali get_spkr_st` segfault before using Awinic's tool
+   output as validation evidence.
+4. Continue the remaining queue: Bluetooth, suspend/power, folio-case sleep,
+   then polish/regression documentation.
+
+## Deferred Low-Priority Queue
+
+- Settings crash: opening Settings -> Accessibility currently crashes Settings.
+  Investigate with focused `logcat` around the click path and fix after higher
+  priority speaker/Bluetooth/power/accessory work is stable.
+- Hardware-assisted media playback: implement and validate video and audio
+  hardware decode/offload support after the primary speaker/Bluetooth/power and
+  external accessory paths are stable. Use the MP4 files placed under
+  `/sdcard/Movies` as local playback evidence when this item is promoted.
+
+## Reference Milestones
+
+- `device/lenovo/TB321FU/documents/20260708_m8.1_usable_display_touch_wifi.md`
+- `device/lenovo/TB321FU/documents/20260708_m8.2_recovery_battery_adb.md`
+- `device/lenovo/TB321FU/documents/20260708_m8.3_android_battery.md`
+- `device/lenovo/TB321FU/documents/20260708_m8.4_camera_preview_capture.md`

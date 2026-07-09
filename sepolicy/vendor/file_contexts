@@ -12,5 +12,6 @@
 
 /dev/tb321fu_kmtrace\.log                                  u:object_r:vendor_tb321fu_kmtrace_file:s0
 /dev/tb321fu_qseecomd_trace\.log                           u:object_r:vendor_tb321fu_kmtrace_file:s0
+/mnt/vendor/persist/factory/audio(/.*)?                    u:object_r:vendor_awinic_audio_persist_file:s0
 /mnt/vendor/persist/kmlog(/.*)?                             u:object_r:vendor_tb321fu_kmtrace_file:s0
 /metadata/tb321fu_composer_signal(/.*)?                     u:object_r:vendor_tb321fu_composer_signal_file:s0

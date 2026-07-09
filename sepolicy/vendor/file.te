@@ -1,2 +1,3 @@
 type vendor_tb321fu_kmtrace_file, file_type, data_file_type;
 type vendor_tb321fu_composer_signal_file, file_type;
+type vendor_awinic_audio_persist_file, file_type, data_file_type;

@@ -197,12 +197,31 @@ vendor/lib64/libagm.so
 vendor/lib64/libagm_compress_plugin.so
 vendor/lib64/libagm_mixer_plugin.so
 vendor/lib64/libagm_pcm_plugin.so
+vendor/lib64/libVoiceSdk.so
+vendor/lib64/libar-acdb.so
+vendor/lib64/libar-gpr.so
+vendor/lib64/libar-pal.so
+vendor/lib64/libats.so
 vendor/lib64/libagmclient.so
 vendor/lib64/libagmmixer.so
+vendor/lib64/liblistensoundmodel2vendor.so
+vendor/lib64/liblx-ar_util.so
+vendor/lib64/liblx-osal.so
 vendor/lib64/libpalclient.so
+vendor/lib64/libpdmapper.so
+vendor/lib64/libpdnotifier.so
 vendor/lib64/libsndcardparser.so
+vendor/lib64/libvui_intf.so
+vendor/lib64/vendor.qti.hardware.ListenSoundModel@1.0.so
+vendor/lib64/vendor.qti.hardware.ListenSoundModel@1.0-impl.so
+vendor/lib64/vendor.qti.hardware.AGMIPC@1.0-impl.so
+vendor/lib64/vendor.qti.hardware.pal@1.0-impl.so
 
 # Audio configs (pineapple SKU)
+vendor/etc/acdbdata
+vendor/etc/card-defs.xml
+vendor/etc/Hapticsconfig.xml
+vendor/etc/usecaseKvManager.xml
 vendor/etc/audio_policy_configuration.xml
 vendor/etc/audio_policy_volumes.xml
 vendor/etc/audio/sku_pineapple/audio_effects.conf
@@ -212,6 +231,10 @@ vendor/etc/audio/sku_pineapple/mixer_paths_pineapple_qrd.xml
 -vendor/etc/audio/sku_pineapple/resourcemanager_pineapple_qrd.xml
 -vendor/etc/audio/sku_pineapple/mixer_paths_pineapple_cdp.xml
 -vendor/etc/audio/sku_pineapple/mixer_paths_pineapple_mtp.xml
+
+# AWINIC smart speaker amplifier
+vendor/bin/aw882xx_cali
+vendor/firmware/aw882xx_acf.bin
 
 # ---- Bluetooth -------------------------------------------------------------
 

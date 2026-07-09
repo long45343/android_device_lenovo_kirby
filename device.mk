@@ -223,3 +223,4 @@ PRODUCT_COPY_FILES += \
 
 # Inherit vendor blobs (populated in PHASE 2)
 $(call inherit-product, vendor/lenovo/TB321FU/TB321FU-vendor.mk)
+$(call inherit-product, vendor/lenovo/TB321FU/audio/audio-vendor.mk)

@@ -24,6 +24,23 @@ on post-fs-data
     # Enable WLAN cold boot calibration.
     write /sys/kernel/cnss/fs_ready 1
 
+    # Match stock smart speaker amplifier calibration permissions.
+    mkdir /mnt/vendor/persist/factory
+    mkdir /mnt/vendor/persist/factory/audio
+    restorecon_recursive /mnt/vendor/persist/factory/audio
+    chmod 0777 /mnt/vendor/persist/factory/audio
+    chmod 0664 /mnt/vendor/persist/factory/audio/aw_cali.bin
+    chown system system /mnt/vendor/persist/factory/audio/aw_cali.bin
+    chmod 0777 /dev/aw882xx_smartpa
+
+on boot
+    # Repeat after persist is visible so existing calibration files get relabeled.
+    restorecon_recursive /mnt/vendor/persist/factory/audio
+    chmod 0777 /mnt/vendor/persist/factory/audio
+    chmod 0664 /mnt/vendor/persist/factory/audio/aw_cali.bin
+    chown system system /mnt/vendor/persist/factory/audio/aw_cali.bin
+    chmod 0777 /dev/aw882xx_smartpa
+
 on property:vendor.display.lcd_density=*
     setprop ro.sf.lcd_density ${vendor.display.lcd_density}
 
