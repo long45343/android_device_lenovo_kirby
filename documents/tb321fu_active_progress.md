@@ -67,9 +67,11 @@ Recovery safe path.
   flash, the guard recovered Wi-Fi on attempt 1, exited, connected to
   `wirelesscable_24`, and passed pings to `8.8.8.8` and `google.com` with
   `0%` loss. Treat the immediate Wi-Fi boot auto-enable hardening as
-  positive, but not as a lower-layer root-cause fix; longer reboot cycles,
-  dirty boot, airplane mode, and user-disabled/off-before-reboot negative cases
-  remain open.
+  positive, but not as a lower-layer root-cause fix. M8.26 validated the first
+  negative case: after `svc wifi disable`, a normal reboot preserved
+  `wifi_on=0` / `WifiState 0`, the guard logged `skip attempt=1 wifi_on=0`,
+  Wi-Fi stayed disabled, and a final `svc wifi enable` restored connection and
+  pings. Longer reboot cycles, dirty boot, and airplane mode remain open.
 - Latest speaker/AWINIC note: residual speaker output is human-audible but
   stereo quality is not closed. The `0x34` AWINIC side repeatedly fails I2C
   reads and returns all-zero registers, while the `0x37` side responds with
@@ -238,8 +240,8 @@ Open in this lane:
 - Clean-data proof for the app install directory default.
 - User-side Google Photos permission choice, backup/sync completion, and
   app-level workflows after permission grant.
-- Longer Wi-Fi guard soak and negative-case validation for user-off Wi-Fi,
-  airplane mode, dirty boot, and repeated reboot/flash cycles.
+- Longer Wi-Fi guard soak and negative-case validation for airplane mode,
+  dirty boot, and repeated reboot/flash cycles.
 - Longer and broader Play-installed app media validation, including
   suspend/resume, Bluetooth routing, and additional file/codec coverage if
   required.
@@ -250,12 +252,14 @@ Artifact directory:
 
 ```text
 /home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/wifi_boot_autoenable_20260710_080450
+/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/wifi_guard_user_off_negative_20260710_084126
 ```
 
 Milestone document:
 
 ```text
 device/lenovo/TB321FU/documents/20260710_m8.25_wifi_boot_enable_guard.md
+device/lenovo/TB321FU/documents/20260710_m8.26_wifi_guard_user_off_negative.md
 ```
 
 M8.25 validated a TB321FU-local one-shot boot guard for the post-reboot
@@ -276,15 +280,20 @@ flash/reboot work:
 - After the valid userspace-fastbootd `vendor_a` flash, the guard recovered on
   attempt 1, exited, and final state was Wi-Fi enabled/connected with `0%`
   ping loss to both `8.8.8.8` and `google.com`.
+- M8.26 validated the user-off negative case: after `svc wifi disable`,
+  `wifi_on=0` persisted across a normal reboot, the guard logged
+  `skip attempt=1 wifi_on=0`, Wi-Fi remained disabled, and final manual
+  restoration reconnected to `wirelesscable_24` with `0%` ping loss to both
+  targets.
 - The branch flashed only active-slot `vendor_a`; slot-B Recovery, userdata,
   metadata, AVB, `fstab.qcom`, boot-chain images, slot layout, preserved stock
-  images, and vendor blobs were not changed.
+  images, and vendor blobs were not changed. The M8.26 negative validation made
+  no source, build, or flash change.
 
 Open in this lane:
 
 - Longer repeated reboot/flash soak.
-- Negative validation for user-disabled Wi-Fi, Wi-Fi off before reboot,
-  airplane mode, and dirty boot.
+- Negative validation for airplane mode and dirty boot.
 - Lower-layer root-cause work only if the one-shot guard is not sufficient or
   new logs prove a narrower HAL/framework fault.
 
