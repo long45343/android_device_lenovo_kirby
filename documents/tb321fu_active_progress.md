@@ -73,6 +73,12 @@ Artifact directory:
 /home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/bluetooth_hci_hal_20260709_1600
 ```
 
+Follow-up scan artifact directory:
+
+```text
+/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/bluetooth_physical_followup_20260709_1700
+```
+
 Milestone document:
 
 ```text
@@ -93,6 +99,9 @@ slot-B userspace fastbootd path:
   `Bluetooth crashed 0 times`.
 - Human physical confirmation: the Settings Bluetooth screen shows nearby
   Bluetooth devices.
+- `dumpsys bluetooth_manager` follow-up shows `Discovering: true`,
+  `Other devices: 35`, repeated successful LE/classic inquiry cycles, and a
+  successful BR/EDR remote-name resolution for `Panasonic DIGA`.
 - `lshal` publishes `android.hardware.bluetooth@1.0` and `@1.1`
   `IBluetoothHci/default`, plus the QTI Bluetooth SAR instances.
 - `pm list features` exposes `android.hardware.bluetooth` and
