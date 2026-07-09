@@ -20,10 +20,50 @@ Recovery safe path.
 - Safe path: slot-B LineageOS Recovery bundle
   `device_info/slot_b_lineage_recovery_battery_adb_20260708`.
 - Normal Android has reached `sys.boot_completed=1` with human-observed
-  full-screen display, touch, Wi-Fi connection, battery UI, and camera preview
-  and capture.
+  full-screen display, touch, Wi-Fi connection, battery UI, camera preview and
+  capture, screen-tap audio, and MP4 playback audio.
 - Current audio lane uses ZUX Android 16 stock-family HIDL/PAL blobs, not the
   older ROW/ZUI Android 14 family.
+
+## Current Power/Folio Checkpoint
+
+Artifact directory:
+
+```text
+/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/power_folio_diag_20260709_1700
+```
+
+Milestone document:
+
+```text
+device/lenovo/TB321FU/documents/20260709_m8.7_power_folio_lid_bridge.md
+```
+
+Validated after flashing `system_ext_a` and `vendor_a` only to slot A through
+the preserved slot-B userspace fastbootd path:
+
+- `sys.boot_completed=1`, `ro.boot.slot_suffix=_a`.
+- `init.svc.tb321fu_hall_lid_bridge=running`.
+- The bridge runs as `u:r:tb321fu_hall_lid_bridge:s0`.
+- `/proc/bus/input/devices` exposes `TB321FU Folio Lid` with `SW_LID`.
+- Final idle check shows `mWakefulness=Asleep`,
+  `mHalAutoSuspendModeEnabled=true`, `mHalInteractiveModeEnabled=false`,
+  `mStayOn=false`, and `mHoldingDisplaySuspendBlocker=false`.
+- Manual `SW_LID` close injection and forced bridge inversion both produced
+  `mLastSleepReason=lid_switch`.
+- Sensor diagnostics identify `bu52053nvx Hall Effect Sensor` as type
+  `33171002`; current no-cover state reads `1.0`, so the bridge maps
+  `>0.5` to open and `<=0.5` to closed.
+
+Open in this lane:
+
+- Physical folio close/open validation is still needed when the user can check
+  the tablet.
+- Existing userdata has diagnostic `lid_behavior=1`; the framework overlay now
+  sets `config_lidControlsSleep=true`, but a clean-data default proof remains
+  useful later.
+- The service deliberately starts at `sys.boot_completed=1` to avoid stale early
+  SensorManager state; pre-boot folio state is not handled yet.
 
 ## Current Bluetooth Checkpoint
 
@@ -51,6 +91,8 @@ slot-B userspace fastbootd path:
   `/dev/block/sde7`.
 - `dumpsys bluetooth_manager` reports `enabled: true`, `state: ON`, and
   `Bluetooth crashed 0 times`.
+- Human physical confirmation: the Settings Bluetooth screen shows nearby
+  Bluetooth devices.
 - `lshal` publishes `android.hardware.bluetooth@1.0` and `@1.1`
   `IBluetoothHci/default`, plus the QTI Bluetooth SAR instances.
 - `pm list features` exposes `android.hardware.bluetooth` and
@@ -69,7 +111,8 @@ Resolved in this lane:
 
 Open in this lane:
 
-- Physical scan/pair/reconnect and Bluetooth audio routing are not yet
+- Nearby-device visibility in Settings is physically confirmed. Pairing,
+  reconnect, suspend/resume reconnect, and Bluetooth audio routing are not yet
   validated.
 - A future clean-data proof should verify the image default independently of
   the diagnostic `persist.vendor.qcom.bluetooth.soc=hastings` setting.
@@ -144,9 +187,9 @@ Open in this lane:
   `TfLiteXNNPackDelegateCreate` missing for stock `libVoiceSdk.so`. Do not mix
   that with primary speaker causality unless logs prove it blocks normal output.
 
-## Latest Source Changes To Validate
+## Current Source Checkpoints
 
-Validated source changes:
+Validated audio source changes:
 
 - `vendor/lenovo/TB321FU/audio/audio-vendor.mk`
   - packages `audioadsprpcd`
@@ -167,17 +210,34 @@ Validated source changes:
 - `device/lenovo/TB321FU/sepolicy/vendor/hal_audio_default.te`
   - allows `hal_audio_default` to read the AWINIC calibration file type
 
+Validated power/folio source changes:
+
+- `device/lenovo/TB321FU/folio/`
+  - adds the `tb321fu_hall_lid_bridge` system_ext binary
+- `device/lenovo/TB321FU/init/tb321fu_folio_init.rc`
+  - starts the bridge after `sys.boot_completed=1`
+- `device/lenovo/TB321FU/overlay/FrameworksResOverlayTB321FU/res/values/config.xml`
+  - sets `config_lidControlsSleep=true`
+- `device/lenovo/TB321FU/sepolicy/system_ext/private/`
+  - labels and confines the bridge domain
+- `device/lenovo/TB321FU/BoardConfig.mk`
+  - includes the system_ext private policy directory
+
 ## Next Steps
 
 1. Preserve the `audioadsprpcd` vendor-only fix as the current speaker baseline.
-2. Investigate the residual AWINIC `5-0034` I2C/start failure with narrow
+2. Preserve the M8.7 power/folio bridge as the current system-side
+   suspend/lid-switch baseline.
+3. Validate Bluetooth physical scan, pair, reconnect, suspend/resume reconnect,
+   and Bluetooth audio routing with real external devices.
+4. Investigate the residual AWINIC `5-0034` I2C/start failure with narrow
    diagnostics first: sysfs/i2c inventory, mixer path left/right mapping,
    stock ZUX smartpa init expectations, and physical left/right sound checks
    when the user is available.
-3. Classify the `aw882xx_cali get_spkr_st` segfault before using Awinic's tool
+5. Classify the `aw882xx_cali get_spkr_st` segfault before using Awinic's tool
    output as validation evidence.
-4. Continue the remaining queue: suspend/power, folio-case sleep, Bluetooth
-   physical pairing/audio validation, then polish/regression documentation.
+6. Validate physical folio close/open mapping, then continue camera and
+   external-accessory polish.
 
 ## Deferred Low-Priority Queue
 
@@ -197,3 +257,4 @@ Validated source changes:
 - `device/lenovo/TB321FU/documents/20260708_m8.4_camera_preview_capture.md`
 - `device/lenovo/TB321FU/documents/20260709_m8.5_speaker_audioadsprpcd.md`
 - `device/lenovo/TB321FU/documents/20260709_m8.6_bluetooth_hci_ssg.md`
+- `device/lenovo/TB321FU/documents/20260709_m8.7_power_folio_lid_bridge.md`

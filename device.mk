@@ -100,6 +100,7 @@ PRODUCT_PACKAGES += \
     fstab.qcom \
     init.target.rc \
     tb321fu_bluetooth_init.rc \
+    tb321fu_folio_init.rc \
     tb321fu_power_init.rc \
     tb321fu_wifi_init.rc \
     tb321fu_keymint_ready_gate.sh \
@@ -162,6 +163,10 @@ PRODUCT_BUILD_VENDOR_DLKM_IMAGE := false
 # Power
 PRODUCT_PACKAGES += \
     android.hardware.power-service-qti
+
+# Folio case
+PRODUCT_PACKAGES += \
+    tb321fu_hall_lid_bridge
 
 # Properties
 $(call inherit-product, $(LOCAL_PATH)/product.prop)

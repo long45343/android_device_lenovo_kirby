@@ -1,0 +1,17 @@
+// Copyright (C) 2026 The LineageOS Project
+// SPDX-License-Identifier: Apache-2.0
+
+cc_binary {
+    name: "tb321fu_hall_lid_bridge",
+    system_ext_specific: true,
+    srcs: ["tb321fu_hall_lid_bridge.cpp"],
+    shared_libs: [
+        "libandroid",
+        "liblog",
+    ],
+    cflags: [
+        "-Wall",
+        "-Werror",
+        "-Wextra",
+    ],
+}

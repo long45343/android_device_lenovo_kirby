@@ -26,4 +26,7 @@
 
     <!-- Large screen / tablet layout -->
     <bool name="config_fillMainWindowByDefault">true</bool>
+
+    <!-- Folio Hall sensor is bridged to the standard Linux lid switch path. -->
+    <bool name="config_lidControlsSleep">true</bool>
 </resources>

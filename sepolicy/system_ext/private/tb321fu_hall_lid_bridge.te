@@ -1,0 +1,12 @@
+type tb321fu_hall_lid_bridge, domain, coredomain;
+type tb321fu_hall_lid_bridge_exec, system_file_type, exec_type, file_type;
+
+init_daemon_domain(tb321fu_hall_lid_bridge)
+
+binder_use(tb321fu_hall_lid_bridge)
+binder_call(tb321fu_hall_lid_bridge, system_server)
+
+allow tb321fu_hall_lid_bridge fwk_sensor_service:service_manager find;
+allow tb321fu_hall_lid_bridge sensorservice_service:service_manager find;
+allow tb321fu_hall_lid_bridge virtual_device_native_service:service_manager find;
+allow tb321fu_hall_lid_bridge uhid_device:chr_file { w_file_perms ioctl };

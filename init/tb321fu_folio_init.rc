@@ -1,0 +1,10 @@
+on property:sys.boot_completed=1
+    start tb321fu_hall_lid_bridge
+
+service tb321fu_hall_lid_bridge /system_ext/bin/tb321fu_hall_lid_bridge --threshold=0.5
+    class late_start
+    disabled
+    user system
+    group input uhid
+    seclabel u:r:tb321fu_hall_lid_bridge:s0
+    restart_period 5
