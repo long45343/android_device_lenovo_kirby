@@ -35,3 +35,14 @@ on property:init.svc.vendor.wifi_hal_legacy=running && property:sys.boot_complet
     mkdir /data/vendor/log/wifi 0770 wifi wifi
     restorecon_recursive /data/vendor/wifi
     restorecon_recursive /data/vendor/log/wifi
+
+on property:sys.boot_completed=1
+    start tb321fu_wifi_boot_enable_guard
+
+service tb321fu_wifi_boot_enable_guard /system/bin/sh /vendor/bin/tb321fu_wifi_boot_enable_guard.sh
+    class late_start
+    disabled
+    oneshot
+    user shell
+    group shell wifi inet
+    seclabel u:r:shell:s0

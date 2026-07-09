@@ -57,9 +57,19 @@ Recovery safe path.
   reproduced a narrower reboot/flash boundary: after two `vendor_a`
   flash/reboot cycles, Android booted with `settings_wifi_on=1` but
   `cmd wifi status` reported `Wifi is disabled`; a scoped `svc wifi enable`
-  quickly reconnected to `wirelesscable_24`. Treat this as the next Wi-Fi
-  hardening/regression item if it recurs; preserve boot logs before adding an
-  automatic restart or policy guard.
+  quickly reconnected to `wirelesscable_24`. M8.25 reproduced that boundary
+  under a controlled normal slot-A reboot and narrowed it to
+  `CMD_STA_START_FAILURE` leaving SettingsStore at `WifiState 1` while
+  WifiController fell to `DisabledState`. A TB321FU-local one-shot vendor boot
+  guard now runs after `sys.boot_completed=1`, waits for the boot window to
+  settle, and invokes `svc wifi enable` only when `wifi_on=1` and Android still
+  reports `Wifi is disabled`. After a valid userspace-fastbootd `vendor_a`
+  flash, the guard recovered Wi-Fi on attempt 1, exited, connected to
+  `wirelesscable_24`, and passed pings to `8.8.8.8` and `google.com` with
+  `0%` loss. Treat the immediate Wi-Fi boot auto-enable hardening as
+  positive, but not as a lower-layer root-cause fix; longer reboot cycles,
+  dirty boot, airplane mode, and user-disabled/off-before-reboot negative cases
+  remain open.
 - Latest speaker/AWINIC note: residual speaker output is human-audible but
   stereo quality is not closed. The `0x34` AWINIC side repeatedly fails I2C
   reads and returns all-zero registers, while the `0x37` side responds with
@@ -228,9 +238,55 @@ Open in this lane:
 - Clean-data proof for the app install directory default.
 - User-side Google Photos permission choice, backup/sync completion, and
   app-level workflows after permission grant.
+- Longer Wi-Fi guard soak and negative-case validation for user-off Wi-Fi,
+  airplane mode, dirty boot, and repeated reboot/flash cycles.
 - Longer and broader Play-installed app media validation, including
   suspend/resume, Bluetooth routing, and additional file/codec coverage if
   required.
+
+## Current Wi-Fi Boot Guard Checkpoint
+
+Artifact directory:
+
+```text
+/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/wifi_boot_autoenable_20260710_080450
+```
+
+Milestone document:
+
+```text
+device/lenovo/TB321FU/documents/20260710_m8.25_wifi_boot_enable_guard.md
+```
+
+M8.25 validated a TB321FU-local one-shot boot guard for the post-reboot
+Wi-Fi-disabled boundary exposed during the Google Photos `vendor_a`
+flash/reboot work:
+
+- Before the fix, a controlled normal slot-A reboot reached
+  `sys.boot_completed=1` with `settings_wifi_on=1` but `cmd wifi status`
+  reported `Wifi is disabled`.
+- `dumpsys wifi` showed `SettingsStore: WifiState 1`,
+  `Current wifi mode: DisabledState`, and
+  `what=CMD_STA_START_FAILURE` from the boot-time Settings Wi-Fi start.
+- A normal `svc wifi enable` recovered Wi-Fi and reconnected to
+  `wirelesscable_24`, proving the lower interface path was recoverable.
+- The persistent fix adds `tb321fu_wifi_boot_enable_guard.sh` under
+  `/vendor/bin` and starts it from `tb321fu_wifi_init.rc` after
+  `sys.boot_completed=1`.
+- After the valid userspace-fastbootd `vendor_a` flash, the guard recovered on
+  attempt 1, exited, and final state was Wi-Fi enabled/connected with `0%`
+  ping loss to both `8.8.8.8` and `google.com`.
+- The branch flashed only active-slot `vendor_a`; slot-B Recovery, userdata,
+  metadata, AVB, `fstab.qcom`, boot-chain images, slot layout, preserved stock
+  images, and vendor blobs were not changed.
+
+Open in this lane:
+
+- Longer repeated reboot/flash soak.
+- Negative validation for user-disabled Wi-Fi, Wi-Fi off before reboot,
+  airplane mode, and dirty boot.
+- Lower-layer root-cause work only if the one-shot guard is not sufficient or
+  new logs prove a narrower HAL/framework fault.
 
 ## Current App Media / Codec2 Checkpoint
 

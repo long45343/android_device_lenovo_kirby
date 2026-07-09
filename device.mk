@@ -104,6 +104,7 @@ PRODUCT_PACKAGES += \
     tb321fu_folio_init.rc \
     tb321fu_power_init.rc \
     tb321fu_wifi_init.rc \
+    tb321fu_wifi_boot_enable_guard.sh \
     tb321fu_keymint_ready_gate.sh \
     tb321fu_stall_watch.sh \
     ueventd.qcom.rc \

@@ -22,6 +22,12 @@ prebuilt_etc {
     vendor: true,
 }
 
+sh_binary {
+    name: "tb321fu_wifi_boot_enable_guard.sh",
+    src: "tb321fu_wifi_boot_enable_guard.sh",
+    vendor: true,
+}
+
 prebuilt_etc {
     name: "tb321fu_bluetooth_init.rc",
     src: "tb321fu_bluetooth_init.rc",
