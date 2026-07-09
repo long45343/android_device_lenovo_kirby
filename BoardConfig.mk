@@ -132,6 +132,11 @@ BOARD_SUPER_PARTITION_GROUPS := qti_dynamic_partitions
 BOARD_QTI_DYNAMIC_PARTITIONS_PARTITION_LIST := odm product system system_dlkm system_ext vendor vendor_dlkm
 BOARD_QTI_DYNAMIC_PARTITIONS_SIZE := 13954449408    # SUPER_SIZE - 4 MiB overhead
 
+# Slot-A runtime headroom required by MindTheGapps 16.0 sideload.
+BOARD_SYSTEMIMAGE_PARTITION_SIZE := 1258291200      # 1200 MiB (0x4B000000)
+BOARD_PRODUCTIMAGE_PARTITION_SIZE := 1610612736     # 1536 MiB (0x60000000)
+BOARD_SYSTEM_EXTIMAGE_PARTITION_SIZE := 671088640   # 640 MiB  (0x28000000)
+
 # Filesystem types (match stock: vendor/odm use erofs, system uses ext4)
 BOARD_ODMIMAGE_FILE_SYSTEM_TYPE := erofs
 BOARD_PRODUCTIMAGE_FILE_SYSTEM_TYPE := ext4

@@ -312,6 +312,16 @@ Validated Bluetooth headset routing source changes:
 - `vendor/lenovo/TB321FU/TB321FU-vendor.mk`
   - includes the new QTI Bluetooth audio prebuilts in the vendor image
 
+Validated GApps/headroom source changes:
+
+- `device/lenovo/TB321FU/BoardConfig.mk`
+  - sets explicit slot-A-sized ext4 image sizes for future builds:
+    `BOARD_SYSTEMIMAGE_PARTITION_SIZE=1258291200`,
+    `BOARD_PRODUCTIMAGE_PARTITION_SIZE=1610612736`, and
+    `BOARD_SYSTEM_EXTIMAGE_PARTITION_SIZE=671088640`
+  - these values match the runtime fastbootd resize used to install
+    `MindTheGapps-16.0.0-arm64-20260409_073023.zip` on slot A
+
 ## Next Steps
 
 1. Preserve the `audioadsprpcd` vendor-only fix as the current speaker baseline.
@@ -349,3 +359,5 @@ Validated Bluetooth headset routing source changes:
 - `device/lenovo/TB321FU/documents/20260709_m8.5_speaker_audioadsprpcd.md`
 - `device/lenovo/TB321FU/documents/20260709_m8.6_bluetooth_hci_ssg.md`
 - `device/lenovo/TB321FU/documents/20260709_m8.7_power_folio_lid_bridge.md`
+- `device/lenovo/TB321FU/documents/20260709_m8.8_bluetooth_headset_audio_routing.md`
+- `device/lenovo/TB321FU/documents/20260709_m8.9_gapps_partition_headroom.md`
