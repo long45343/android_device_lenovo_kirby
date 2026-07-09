@@ -41,6 +41,22 @@ on boot
     chown system system /mnt/vendor/persist/factory/audio/aw_cali.bin
     chmod 0777 /dev/aw882xx_smartpa
 
+on property:sys.boot_completed=1
+    # Guard the app install path if the generic encrypted-data mkdir block did
+    # not complete on a repaired userdata image.
+    mkdir /data/app-private 0771 system system
+    mkdir /data/app-ephemeral 0771 system system
+    mkdir /data/app-asec 0700 root root
+    mkdir /data/app-lib 0771 system system
+    mkdir /data/app 0771 system system
+    mkdir /data/app-metadata 0700 system system
+    restorecon /data/app-private
+    restorecon /data/app-ephemeral
+    restorecon /data/app-asec
+    restorecon /data/app-lib
+    restorecon /data/app
+    restorecon /data/app-metadata
+
 on property:vendor.display.lcd_density=*
     setprop ro.sf.lcd_density ${vendor.display.lcd_density}
 

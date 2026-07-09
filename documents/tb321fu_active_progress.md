@@ -31,6 +31,47 @@ Recovery safe path.
   a normal full reboot reconnect are also system-positive.
 - Current audio lane uses ZUX Android 16 stock-family HIDL/PAL blobs, not the
   older ROW/ZUI Android 14 family.
+- Google Play app installation is system-positive after repairing the standard
+  `/data/app*` directory set. YouTube and Gboard are installed with
+  `installerPackageName=com.android.vending`, and a small slot-A `vendor_a`
+  init guard now recreates/relabels the app install directories after
+  `sys.boot_completed=1`.
+
+## Current Google Play Checkpoint
+
+Artifact directory:
+
+```text
+/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/play_install_dirs_guard_20260709_1907
+```
+
+Milestone document:
+
+```text
+device/lenovo/TB321FU/documents/20260709_m8.11_play_store_install_dirs.md
+```
+
+Validated after flashing `vendor_a` only to slot A through fastbootd:
+
+- `sys.boot_completed=1` and `init.svc.bootanim=stopped`.
+- `/data/app`, `/data/app-private`, `/data/app-ephemeral`, `/data/app-asec`,
+  `/data/app-lib`, and `/data/app-metadata` exist with expected labels and
+  permissions.
+- Direct APK install works after the directory repair; the AOSP
+  `BluetoothSnippet.apk` helper was installed successfully.
+- Google Play Store installed `com.google.android.youtube` and
+  `com.google.android.inputmethod.latin`; both package records list
+  `installerPackageName=com.android.vending`.
+- Home screencap shows YouTube and Gboard icons.
+- Bluetooth headset state after the user restarted the headset remains
+  positive: WH-1000XM6 connected with A2DP/HFP active, AVRCP/HID connected, and
+  media routes selecting BT A2DP.
+
+Open in this lane:
+
+- Clean-data proof for the app install directory default.
+- App-level media validation through YouTube/VLC or equivalent, including
+  hardware-assisted decode/render/audio routing.
 
 ## Current Power/Folio Checkpoint
 
