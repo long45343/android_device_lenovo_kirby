@@ -25,7 +25,9 @@ Recovery safe path.
   visibility.
 - Bluetooth headset routing is system-positive: a WH-1000XM6 reaches active
   A2DP/HFP and AudioPolicy selects `AUDIO_DEVICE_OUT_BLUETOOTH_A2DP` for media.
-  Physical headset sound still needs human confirmation after this routing fix.
+  Bluetooth OFF/ON reconnect and a 30-second screen-off route-retention check
+  are also system-positive. Physical headset sound still needs human
+  confirmation after this routing fix.
 - Current audio lane uses ZUX Android 16 stock-family HIDL/PAL blobs, not the
   older ROW/ZUI Android 14 family.
 
@@ -89,6 +91,12 @@ Headset routing artifact directory:
 /home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/bluetooth_headset_routing_20260709_1800
 ```
 
+Headset reconnect/screen-off artifact directory:
+
+```text
+/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/bluetooth_reconnect_20260709_1730
+```
+
 Milestone document:
 
 ```text
@@ -123,6 +131,13 @@ slot-B userspace fastbootd path:
   connected/active, `A2dpStateMachine state=Connected`, and LDAC negotiation.
 - `dumpsys media.audio_policy` lists `BT A2DP Out` for WH-1000XM6 and selects
   `AUDIO_DEVICE_OUT_BLUETOOTH_A2DP` for `STRATEGY_MEDIA`.
+- After `cmd bluetooth_manager disable`/`enable`, WH-1000XM6 returned to
+  A2DP/HFP active at the first successful 2-second poll and AudioPolicy selected
+  BT A2DP for media again.
+- During a 30-second screen-off window, PowerManager reached
+  `mWakefulness=Asleep`, `mHalAutoSuspendModeEnabled=true`, and
+  `mHoldingDisplaySuspendBlocker=false`; WH-1000XM6 stayed A2DP/HFP active and
+  media stayed routed to BT A2DP both while asleep and after wake.
 
 Resolved in this lane:
 
@@ -143,9 +158,9 @@ Open in this lane:
 - Nearby-device visibility in Settings is physically confirmed. Bluetooth
   headset routing is system-positive, but physical audible output from the
   headset still needs human confirmation after the routing fix.
-- Reconnect after reboot, Bluetooth toggle, suspend/resume route retention,
-  headset buttons/AVRCP, headset microphone/SCO, and A2DP offload policy still
-  need follow-up validation.
+- Reconnect after full reboot, deeper/longer suspend/resume beyond the
+  30-second screen-off check, headset buttons/AVRCP, headset microphone/SCO, and
+  A2DP offload policy still need follow-up validation.
 - A future clean-data proof should verify the image default independently of
   the diagnostic `persist.vendor.qcom.bluetooth.soc=hastings` setting.
 
@@ -268,8 +283,8 @@ Validated Bluetooth headset routing source changes:
 2. Preserve the M8.7 power/folio bridge as the current system-side
    suspend/lid-switch baseline.
 3. Ask for/record physical confirmation that media now plays through the
-   Bluetooth headset, then validate reconnect, suspend/resume route retention,
-   AVRCP buttons, and SCO microphone behavior.
+   Bluetooth headset, then validate full-reboot reconnect, deeper/longer
+   suspend/resume route retention, AVRCP buttons, and SCO microphone behavior.
 4. Investigate the residual AWINIC `5-0034` I2C/start failure with narrow
    diagnostics first: sysfs/i2c inventory, mixer path left/right mapping,
    stock ZUX smartpa init expectations, and physical left/right sound checks
