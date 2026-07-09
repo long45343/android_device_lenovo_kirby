@@ -203,6 +203,12 @@ PRODUCT_SOONG_NAMESPACES += \
 PRODUCT_COPY_FILES += \
     frameworks/native/data/etc/android.software.verified_boot.xml:$(TARGET_COPY_OUT_PRODUCT)/etc/permissions/android.software.verified_boot.xml
 
+# Core hardware feature baseline.  Do not copy full handheld_core_hardware.xml:
+# it declares android.software.telecom and currently watchdogs system_server
+# through Telecom -> AudioSystem.listAudioPorts() during boot.
+PRODUCT_COPY_FILES += \
+    $(LOCAL_PATH)/configs/tb321fu_core_hardware.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/tb321fu_core_hardware.xml
+
 # Tablet software features
 PRODUCT_COPY_FILES += \
     frameworks/native/data/etc/android.software.app_widgets.xml:$(TARGET_COPY_OUT_PRODUCT)/etc/permissions/android.software.app_widgets.xml

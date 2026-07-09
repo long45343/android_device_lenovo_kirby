@@ -53,7 +53,13 @@ Recovery safe path.
   post-wake pings to `8.8.8.8` and `google.com` again had `0%` loss. A
   subsequent no-touch 20-minute USB-attached explicit sleep watch stayed asleep
   for the full window, kept Wi-Fi `ok` on `wlan0`, and again resumed with
-  validated connectivity plus `0%` ping loss to both targets.
+  validated connectivity plus `0%` ping loss to both targets. M8.24 later
+  reproduced a narrower reboot/flash boundary: after two `vendor_a`
+  flash/reboot cycles, Android booted with `settings_wifi_on=1` but
+  `cmd wifi status` reported `Wifi is disabled`; a scoped `svc wifi enable`
+  quickly reconnected to `wirelesscable_24`. Treat this as the next Wi-Fi
+  hardening/regression item if it recurs; preserve boot logs before adding an
+  automatic restart or policy guard.
 - Latest speaker/AWINIC note: residual speaker output is human-audible but
   stereo quality is not closed. The `0x34` AWINIC side repeatedly fails I2C
   reads and returns all-zero registers, while the `0x37` side responds with
@@ -166,15 +172,18 @@ Artifact directory:
 
 ```text
 /home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/play_install_dirs_guard_20260709_1907
+/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/google_photos_play_visibility_20260710_072419
 ```
 
-Milestone document:
+Milestone documents:
 
 ```text
 device/lenovo/TB321FU/documents/20260709_m8.11_play_store_install_dirs.md
+device/lenovo/TB321FU/documents/20260710_m8.24_google_photos_play_store_support.md
 ```
 
-Validated after flashing `vendor_a` only to slot A through fastbootd:
+M8.11 validated the Play app-install directory repair after flashing `vendor_a`
+only to slot A through fastbootd:
 
 - `sys.boot_completed=1` and `init.svc.bootanim=stopped`.
 - `/data/app`, `/data/app-private`, `/data/app-ephemeral`, `/data/app-asec`,
@@ -190,17 +199,38 @@ Validated after flashing `vendor_a` only to slot A through fastbootd:
   positive: WH-1000XM6 connected with A2DP/HFP active, AVRCP/HID connected, and
   media routes selecting BT A2DP.
 
+M8.24 validates Google Photos Play Store support on the current slot-A lane:
+
+- Initial Google Photos listing showed
+  `This app is available only for your other devices`, and
+  `com.google.android.apps.photos` was not installed.
+- A TB321FU non-Telecom core feature XML is now copied into
+  `/vendor/etc/permissions/`; it declares runtime-backed tablet/core features
+  while still omitting `android.software.telecom`,
+  `android.hardware.location.gps`, telephony, and low-latency audio.
+- The final `pm list features` includes location/network location, microphone,
+  accelerometer, compass, gyroscope, light, proximity, and expected tablet
+  software features.
+- `check_boot_chain.py --checks all` passed before flashing the final
+  `vendor_a`.
+- After GMS check-in refresh and Play Store restart, the Google Photos listing
+  changed to an `Install` button for the tablet.
+- Play Store installed Google Photos:
+  `versionName=7.82.0.937646388`,
+  `versionCode=51926932`,
+  `installerPackageName=com.android.vending`.
+- Explicit launch reached Google Photos first-run UI and the Android
+  photos/videos permission dialog. Automation stopped there because permission
+  scope is a user privacy choice.
+
 Open in this lane:
 
 - Clean-data proof for the app install directory default.
+- User-side Google Photos permission choice, backup/sync completion, and
+  app-level workflows after permission grant.
 - Longer and broader Play-installed app media validation, including
   suspend/resume, Bluetooth routing, and additional file/codec coverage if
   required.
-- Promoted next-priority Play catalog compatibility triage for Google Photos:
-  reproduce the Play Store search/listing behavior, capture PackageManager
-  features and Play/GMS logs, then compare Google Photos requirements against
-  the current OS feature XML, permissions, SDK, screen, camera/media, and GMS
-  configuration.
 
 ## Current App Media / Codec2 Checkpoint
 
@@ -699,19 +729,21 @@ Validated GApps/headroom source changes:
    headset media baseline; M8.23 closes the immediate 5-minute VLC audio over
    BT A2DP screen-off gate, while deeper/longer route retention, AVRCP buttons,
    SCO microphone behavior, and additional codecs or headset models remain.
-4. Promoted next priority: make Google Photos usable. Reproduce Play Store
-   visibility/listing behavior, capture PackageManager features and Play/GMS
-   compatibility logs, then compare against Google Photos requirements and the
-   current camera/media/screen/GMS feature declarations before making changes.
+4. Preserve the M8.24 Google Photos baseline: Play Store now offers Install on
+   TB321FU, installed `com.google.android.apps.photos` via
+   `com.android.vending`, and explicit launch reaches the user permission
+   dialog. Do not automate the Photos media permission choice.
 5. Preserve the M8.11 Play Store app-install baseline, then prove the
-   `/data/app*` init guard on clean userdata after the Google Photos pass.
+   `/data/app*` init guard on clean userdata when safe to do so.
 6. Investigate why the residual AWINIC `0x34` side keeps reset GPIO120 low
    while the responding `0x37` side has GPIO128 high. Keep the next pass narrow:
    read-only reset/pinctrl/probe/log comparison first, then explicitly approve
    any runtime GPIO toggle or vendor-module branch before doing it.
-7. Monitor Wi-Fi for recurrence. The first scoped slot-A reboot check after the
-   report did not reproduce `CMD_STA_START_FAILURE`; do not add an automatic
-   restart/policy guard unless the disabled state recurs with fresh logs.
+7. Next hardening/regression priority: capture the Wi-Fi-disabled-at-boot
+   recurrence if it appears again. The M8.24 flash/reboot passes showed
+   `settings_wifi_on=1` with `Wifi is disabled`, recoverable by
+   `svc wifi enable`; collect early boot Wi-Fi/WifiService logs before adding
+   any automatic restart or policy guard.
 8. Classify the `aw882xx_cali get_spkr_st` segfault before using Awinic's tool
    output as validation evidence.
 9. Validate physical folio close/open mapping, then continue camera and
