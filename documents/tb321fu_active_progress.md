@@ -40,6 +40,9 @@ Recovery safe path.
   lazy QTI video Codec2 HAL. Glimpse playback of the local MP4 uses
   `c2.qti.avc.decoder` at 1920x1080 with ResourceManager reporting
   `VideoDec[ HW: 1 ]`.
+- Play-installed YouTube playback is also system-positive on the same image:
+  YouTube renders the Big Buck Bunny stream, uses `c2.qti.avc.decoder`, and
+  reports speaker output with zero AudioTrack underruns.
 
 ## Current Google Play Checkpoint
 
@@ -114,10 +117,42 @@ path:
 
 Open in this lane:
 
-- YouTube/VLC app-level playback and audio routing on the same QTI Codec2
-  vendor image.
+- VLC or equivalent local media app playback on the same QTI Codec2 vendor
+  image.
 - BT A2DP media route validation on this image after WH-1000XM6 reconnects.
 - Long playback/suspend/resume and thermal stability checks.
+
+## Current YouTube App Playback Checkpoint
+
+Artifact directory:
+
+```text
+/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/youtube_qti_codec2_20260709_2250
+```
+
+Milestone document:
+
+```text
+device/lenovo/TB321FU/documents/20260709_m8.13_youtube_qti_codec2_playback.md
+```
+
+Validated without building or flashing a new image:
+
+- Wi-Fi default network was validated before launch.
+- YouTube launched through an Android `VIEW` intent and rendered video content.
+- ResourceManager recorded YouTube using `c2.qti.avc.decoder` and
+  `VideoDec[ HW: 1 ]`.
+- Post-stop media metrics reported YouTube `codec:c2.qti.avc.decoder`,
+  `mime:video/avc`, `width:854`, `height:480`, and
+  `playback_duration_seconds:67`.
+- YouTube audio metrics reported `devices:SPEAKER`, `sample_rate:48000`,
+  `encoding:PCM_16_BIT`, and `underrun_frames:0`.
+
+Open in this lane:
+
+- Bluetooth A2DP routing for YouTube on this same image.
+- VLC or equivalent Play-installed app validation.
+- Long playback plus screen-off/resume validation.
 
 ## Current Power/Folio Checkpoint
 
