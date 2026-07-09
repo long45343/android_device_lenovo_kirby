@@ -21,7 +21,11 @@ Recovery safe path.
   `device_info/slot_b_lineage_recovery_battery_adb_20260708`.
 - Normal Android has reached `sys.boot_completed=1` with human-observed
   full-screen display, touch, Wi-Fi connection, battery UI, camera preview and
-  capture, screen-tap audio, and MP4 playback audio.
+  capture, screen-tap audio, MP4 playback audio, and Settings Bluetooth device
+  visibility.
+- Bluetooth headset routing is system-positive: a WH-1000XM6 reaches active
+  A2DP/HFP and AudioPolicy selects `AUDIO_DEVICE_OUT_BLUETOOTH_A2DP` for media.
+  Physical headset sound still needs human confirmation after this routing fix.
 - Current audio lane uses ZUX Android 16 stock-family HIDL/PAL blobs, not the
   older ROW/ZUI Android 14 family.
 
@@ -79,10 +83,17 @@ Follow-up scan artifact directory:
 /home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/bluetooth_physical_followup_20260709_1700
 ```
 
+Headset routing artifact directory:
+
+```text
+/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/bluetooth_headset_routing_20260709_1800
+```
+
 Milestone document:
 
 ```text
 device/lenovo/TB321FU/documents/20260709_m8.6_bluetooth_hci_ssg.md
+device/lenovo/TB321FU/documents/20260709_m8.8_bluetooth_headset_audio_routing.md
 ```
 
 Validated after flashing `vendor_a` only to slot A through the preserved
@@ -106,6 +117,12 @@ slot-B userspace fastbootd path:
   `IBluetoothHci/default`, plus the QTI Bluetooth SAR instances.
 - `pm list features` exposes `android.hardware.bluetooth` and
   `android.hardware.bluetooth_le`.
+- Product profile properties enable A2DP source, AVRCP target, HFP AG, HID
+  host, OPP, PAN, PBAP, GATT, and BAS before the Bluetooth process starts.
+- With WH-1000XM6 connected, `dumpsys bluetooth_manager` reports A2DP and HFP
+  connected/active, `A2dpStateMachine state=Connected`, and LDAC negotiation.
+- `dumpsys media.audio_policy` lists `BT A2DP Out` for WH-1000XM6 and selects
+  `AUDIO_DEVICE_OUT_BLUETOOTH_A2DP` for `STRATEGY_MEDIA`.
 
 Resolved in this lane:
 
@@ -117,12 +134,18 @@ Resolved in this lane:
 - Created the generated `/vendor/bt_firmware` mount point.
 - Rejected the `kiwi` Bluetooth SoC branch; `hastings` is the working SoC
   selector for TB321FU Bluetooth.
+- Added product Bluetooth profile properties so Android 16's Bluetooth module
+  starts classic audio/accessory profile services instead of defaulting them
+  off.
 
 Open in this lane:
 
-- Nearby-device visibility in Settings is physically confirmed. Pairing,
-  reconnect, suspend/resume reconnect, and Bluetooth audio routing are not yet
-  validated.
+- Nearby-device visibility in Settings is physically confirmed. Bluetooth
+  headset routing is system-positive, but physical audible output from the
+  headset still needs human confirmation after the routing fix.
+- Reconnect after reboot, Bluetooth toggle, suspend/resume route retention,
+  headset buttons/AVRCP, headset microphone/SCO, and A2DP offload policy still
+  need follow-up validation.
 - A future clean-data proof should verify the image default independently of
   the diagnostic `persist.vendor.qcom.bluetooth.soc=hastings` setting.
 
@@ -232,13 +255,21 @@ Validated power/folio source changes:
 - `device/lenovo/TB321FU/BoardConfig.mk`
   - includes the system_ext private policy directory
 
+Validated Bluetooth headset routing source changes:
+
+- `device/lenovo/TB321FU/product.prop`
+  - enables the Android 16 Bluetooth module's A2DP source, AVRCP target,
+    HFP AG, HID host, OPP, PAN, PBAP, GATT, BAS, and AVRCP 1.6 profile
+    properties at product-image startup
+
 ## Next Steps
 
 1. Preserve the `audioadsprpcd` vendor-only fix as the current speaker baseline.
 2. Preserve the M8.7 power/folio bridge as the current system-side
    suspend/lid-switch baseline.
-3. Validate Bluetooth physical scan, pair, reconnect, suspend/resume reconnect,
-   and Bluetooth audio routing with real external devices.
+3. Ask for/record physical confirmation that media now plays through the
+   Bluetooth headset, then validate reconnect, suspend/resume route retention,
+   AVRCP buttons, and SCO microphone behavior.
 4. Investigate the residual AWINIC `5-0034` I2C/start failure with narrow
    diagnostics first: sysfs/i2c inventory, mixer path left/right mapping,
    stock ZUX smartpa init expectations, and physical left/right sound checks
