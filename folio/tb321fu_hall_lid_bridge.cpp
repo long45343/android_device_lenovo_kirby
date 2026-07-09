@@ -30,6 +30,7 @@ constexpr int kHallSensorType = 33171002;
 constexpr int kSensorIdent = 1;
 constexpr float kDefaultThreshold = 0.5f;
 constexpr useconds_t kUinputRegistrationDelayUs = 300000;
+constexpr useconds_t kSensorRetryDelayUs = 5000000;
 
 std::atomic_bool gStop(false);
 
@@ -78,6 +79,34 @@ const ASensor* FindHallSensor(ASensorManager* manager) {
     }
 
     return fallback;
+}
+
+ASensorManager* WaitForSensorManager() {
+    while (!gStop) {
+        ASensorManager* manager = ASensorManager_getInstanceForPackage("android");
+        if (manager != nullptr) {
+            return manager;
+        }
+
+        __android_log_print(ANDROID_LOG_WARN, LOG_TAG,
+                            "ASensorManager unavailable; retrying");
+        usleep(kSensorRetryDelayUs);
+    }
+    return nullptr;
+}
+
+const ASensor* WaitForHallSensor(ASensorManager* manager) {
+    while (!gStop) {
+        const ASensor* sensor = FindHallSensor(manager);
+        if (sensor != nullptr) {
+            return sensor;
+        }
+
+        __android_log_print(ANDROID_LOG_WARN, LOG_TAG,
+                            "Hall sensor unavailable; retrying");
+        usleep(kSensorRetryDelayUs);
+    }
+    return nullptr;
 }
 
 class UinputLid {
@@ -175,16 +204,14 @@ Config ParseConfig(int argc, char** argv) {
 }
 
 int RunBridge(const Config& config) {
-    ASensorManager* manager = ASensorManager_getInstanceForPackage("android");
+    ASensorManager* manager = WaitForSensorManager();
     if (manager == nullptr) {
-        __android_log_print(ANDROID_LOG_ERROR, LOG_TAG, "ASensorManager unavailable");
-        return 1;
+        return 0;
     }
 
-    const ASensor* hallSensor = FindHallSensor(manager);
+    const ASensor* hallSensor = WaitForHallSensor(manager);
     if (hallSensor == nullptr) {
-        __android_log_print(ANDROID_LOG_ERROR, LOG_TAG, "Hall sensor unavailable");
-        return 1;
+        return 0;
     }
 
     UinputLid uinput;

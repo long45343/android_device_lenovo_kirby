@@ -1,6 +1,6 @@
 # TB321FU Active Progress
 
-Last updated: 2026-07-09 JST
+Last updated: 2026-07-10 JST
 
 This is the short handoff log for new sessions. Read `AGENTS.md` first, then
 this file, then the referenced milestone documents and artifact directories.
@@ -43,6 +43,21 @@ Recovery safe path.
 - Play-installed YouTube playback is also system-positive on the same image:
   YouTube renders the Big Buck Bunny stream, uses `c2.qti.avc.decoder`, and
   reports speaker output with zero AudioTrack underruns.
+- Sensor/folio recovery is system-positive after the M8.14 early-ADSP branch:
+  ADSP reaches `running` before SensorService starts, SensorService exposes
+  42 hardware sensors including both ROHM `bu52053nvx` Hall sensors, and
+  `tb321fu_hall_lid_bridge` subscribes to the Hall wakeup sensor without a
+  crash loop.
+- Latest Bluetooth route regression note: after a framework boot-audio guard
+  left AudioService in device-restore wait, connected A2DP devices were
+  remembered but not published to AudioPolicy and media stayed on speaker. A
+  TB321FU-only `AudioService.onAudioServerDied()` retry fix was pushed to the
+  running slot-A system overlay and built into `system.img`. The follow-up boot
+  reached `sys.boot_completed=1` with `sys.system_server.start_count=1`, and
+  AudioService now runs `AudioDeviceInventory.onRestoreDevices` and clears
+  `setWaitingForDeviceRestore false`. The WH-1000XM6 did not reconnect after
+  that reboot, so physical A2DP media-route confirmation is pending until the
+  headset is available again.
 
 ## Current Google Play Checkpoint
 
@@ -79,6 +94,11 @@ Open in this lane:
 - Clean-data proof for the app install directory default.
 - Play-installed app media validation through YouTube/VLC or equivalent,
   including hardware-assisted decode/render/audio routing.
+- Low-priority Play catalog compatibility triage for Google Photos: reproduce
+  the Play Store search/listing behavior, capture PackageManager features and
+  Play/GMS logs, then compare Google Photos app requirements against the
+  current OS feature XML, permissions, SDK, screen, camera/media, and GMS
+  configuration.
 
 ## Current App Media / Codec2 Checkpoint
 
@@ -159,14 +179,29 @@ Open in this lane:
 Artifact directory:
 
 ```text
+/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/sensor_folio_early_adsp_vendor_20260710_010515
 /home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/power_folio_diag_20260709_1700
 ```
 
 Milestone document:
 
 ```text
+device/lenovo/TB321FU/documents/20260710_m8.14_early_adsp_sensors_folio.md
 device/lenovo/TB321FU/documents/20260709_m8.7_power_folio_lid_bridge.md
 ```
+
+Current validated state after the M8.14 early-ADSP branch:
+
+- `sys.boot_completed=1`, `sys.system_server.start_count=1`.
+- `TB321FU_EARLY_ADSP_BOOT_BEGIN` runs before SensorService; ADSP is up before
+  `StartSensorService`.
+- SensorService reports `Total 42 h/w sensors`.
+- Both `bu52053nvx Hall Effect Sensor Non-wakeup` and
+  `bu52053nvx Hall Effect Sensor Wakeup` are present.
+- `tb321fu_hall_lid_bridge` remains running and has an active registration
+  against the Hall wakeup sensor.
+- The 5-minute stability watch preserved system_server, SystemUI, Launcher,
+  bridge PID, and the 42-sensor state.
 
 Validated after flashing `system_ext_a` and `vendor_a` only to slot A through
 the preserved slot-B userspace fastbootd path:
@@ -238,6 +273,12 @@ Post-GApps Bluetooth audio quality artifact directory:
 
 ```text
 /home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/bt_post_gapps_quality_20260709_184347
+```
+
+Bluetooth AudioService restore-retry artifact directory:
+
+```text
+/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/bluetooth_audio_restore_retry_system_20260710_005041
 ```
 
 Milestone document:
@@ -324,6 +365,10 @@ Resolved in this lane:
 
 Open in this lane:
 
+- Reconnect WH-1000XM6 after the AudioService restore-retry fix, then validate
+  that AudioPolicy lists the active A2DP device as available and selects
+  `AUDIO_DEVICE_OUT_BLUETOOTH_A2DP` for media. The current post-reboot state has
+  Bluetooth enabled and bonded but `A2DP Connected: 0`.
 - Deeper/longer suspend/resume beyond the 90-second screen-off check, headset
   buttons/AVRCP, headset microphone call/loopback quality, broader codec/device
   coverage, longer A2DP offload playback stability, and the SCO-clear
@@ -392,6 +437,10 @@ Open in this lane:
   `5-0034` and `aw882xx_start_pa: start failed`, while sound is audible. Treat
   this as a residual stereo/secondary-amplifier quality issue until left/right
   output and all smartpa devices are validated.
+- User observation on 2026-07-10 JST: TB321FU has stereo speakers, but current
+  playback sounds mono. Add an explicit stereo-speaker investigation covering
+  left/right channel separation, mixer path routing, AWINIC secondary amplifier
+  state, ACDB/PAL speaker device selection, and media-policy channel masks.
 - `aw882xx_cali get_spkr_st` currently segfaults after the audioadsprpcd fix.
   Do not use that tool alone as the speaker health gate.
 - AGM still logs ATS/DIAG initialization retry failures. These did not block
@@ -474,12 +523,9 @@ Validated GApps/headroom source changes:
    headset media baseline, then validate deeper/longer suspend/resume route
    retention, AVRCP buttons, SCO microphone behavior, and additional codecs or
    headset models.
-4. Next promoted item after the current Bluetooth Audio checkpoint: make Google
-   Play app installs work. Current evidence shows `/data/app` and several
-   related standard app directories were missing from userdata; recreating and
-   `restorecon`ing them allowed `adb install` of `BluetoothSnippet.apk` to
-   succeed. Finish this as a persistent clean-data fix and confirm Play Store
-   installs, not only shell installs.
+4. Preserve the M8.11 Play Store app-install baseline, then prove the
+   `/data/app*` init guard on clean userdata and continue app-level catalog
+   compatibility checks such as VLC and Google Photos.
 5. Investigate the residual AWINIC `5-0034` I2C/start failure with narrow
    diagnostics first: sysfs/i2c inventory, mixer path left/right mapping,
    stock ZUX smartpa init expectations, and physical left/right sound checks
@@ -504,6 +550,16 @@ Validated GApps/headroom source changes:
   this separate from local `/sdcard/Movies` playback so app framework,
   codec-selection, DRM/non-DRM, and network-streaming issues are not hidden by
   the simpler local-file path.
+- Google Photos Play visibility: after the current Play compatibility branch is
+  stable, investigate why searching Google Play on this device does not expose
+  Google Photos as an install target. Capture Play Store/GMS compatibility logs
+  and `pm list features`, then compare against Google Photos requirements and
+  the device OS declarations for camera, media, screen, SDK, form factor, and
+  GMS components.
+- Stereo speaker separation: investigate the user-observed mono-like speaker
+  output on a stereo TB321FU. Validate left/right channel separation with test
+  media, inspect AudioPolicy channel masks and PAL/ACDB speaker device routing,
+  and confirm both AWINIC smart-amplifier paths are initialized.
 
 ## Reference Milestones
 

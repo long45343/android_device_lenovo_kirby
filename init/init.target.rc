@@ -20,6 +20,14 @@ on post-fs
     # Set RLIMIT_MEMLOCK to 64MB
     setrlimit 8 67108864 67108864
 
+on property:sys.tb321fu.deferred_late_mount_timeout=1
+    write /dev/kmsg "<0>TB321FU_BOOTMARK:TB321FU_EARLY_ADSP_BOOT_BEGIN"
+    start vendor.pd_mapper
+    wait /sys/kernel/boot_adsp/boot 5
+    write /sys/kernel/boot_adsp/boot 1
+    exec -- /system/bin/sleep 1
+    write /dev/kmsg "<0>TB321FU_BOOTMARK:TB321FU_EARLY_ADSP_BOOT_DONE"
+
 on post-fs-data
     # Enable WLAN cold boot calibration.
     write /sys/kernel/cnss/fs_ready 1
