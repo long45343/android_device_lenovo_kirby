@@ -2813,6 +2813,27 @@ change USB role, build, flash, reboot, or touch partitions, AVB, `fstab.qcom`,
 userdata/metadata, vendor blobs, or slot-B Recovery. See
 `device/lenovo/TB321FU/documents/20260711_m8.103_bluetooth_current_after_awinic_debugfs.md`.
 
+M8.105 extends the AWINIC static/runtime collectors and closes the current
+non-mutating static/blob-selection branch for the residual speaker problem.
+Current, built, stock ZUX, and stock ZUI DTBO AWINIC nodes are equivalent for
+the active two-speaker entry; the built `vendor_boot` base DTB matches stock
+ZUI; and the live merged FDT maps `5-0034` to GPIO120 and `5-0037` to GPIO128
+as expected. Runtime ACF is the ROW/ZUX `e68eaaa7...` file, while stock ZUI ACF
+differs; runtime `aw882xx_dlkm.ko` matches stock ROW. The current runtime still
+shows both AWINIC I2C nodes bound and both reset lines requested as
+`"aw882xx_rst"` active-high outputs, but GPIO120 remains `out low` while
+GPIO128 remains `out high`; pinctrl reports both mux-unclaimed. The live
+AWINIC nodes do not expose explicit `*-supply` regulator properties, and the
+focused regulator capture does not show an AWINIC-named consumer; this does not
+prove the physical `0x34` rail is healthy. Claude read-only review agreed to
+defer both the stock ZUI ACF branch and module/vendor_dlkm swap because the
+observed failure is below ACF tuning and channel 1 already works with the
+current module. M8.105 made no GPIO writes/exports, raw I2C access, AWINIC
+`rw` sysfs access, calibration run, playback/volume change, build, flash,
+reboot, USB-role, partition, AVB, `fstab.qcom`, userdata/metadata, vendor blob,
+or slot-B Recovery change. See
+`device/lenovo/TB321FU/documents/20260711_m8.105_awinic_static_acf_gpio_boundary.md`.
+
 M8.104 cleanly isolates, preflights, flashes, and boots the M8.83 USB
 host-role guard as a `system_a`-only runtime branch. The previous mixed
 device dirty state was parked in a stash, the minimal build-unblock commit
@@ -2847,14 +2868,15 @@ slot layout, preserved stock image, or slot-B Recovery change was made. See
 
 Next speaker work should stay narrow: prove why GPIO120 remains low on the
 `0x34` side despite being requested as `"aw882xx_rst"` and despite `5-0034`
-having reached initial soft-reset/init. The likely classes are now a post-probe
+having reached initial soft-reset/init. The likely classes remain a post-probe
 outside actor, lower-level pinctrl/electrical state, power/regulator,
 I2C/physical hardware, or an effective-reset-state mismatch rather than simple
-one_rst sharing between the two speaker nodes. Do not change global audio
-feature properties again. The remaining non-mutating comparison is a stock run
-with explicit GPIO120/GPIO128 state capture. Do not toggle GPIO, issue raw I2C
-writes, instrument reset behavior, or start a vendor blob / `vendor_dlkm_a`
-branch without explicit approval.
+DTBO, ACF, module, or one_rst sharing between the two speaker nodes. The
+highest-value comparison is still a stock run with explicit GPIO120/GPIO128
+state capture; if stock runtime is not immediately available, continue with a
+narrow read-only power/regulator/GPIO ownership capture. Do not spend the next
+speaker iteration on broad audio properties, ZUI ACF replacement, or AWINIC
+module swapping unless new lower-layer evidence changes this boundary.
 
 ## Reference Milestones
 

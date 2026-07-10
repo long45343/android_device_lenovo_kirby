@@ -212,6 +212,28 @@ def collect_runtime(serial: str, out_dir: Path) -> None:
             60,
         ),
         (
+            "live_fdt_awinic_focus.txt",
+            "echo '=== fdt hash ==='; "
+            "ls -lZ /sys/firmware/fdt /proc/device-tree 2>&1 || true; "
+            "sha256sum /sys/firmware/fdt 2>&1 || true; "
+            "echo '=== model compatible ==='; "
+            "printf 'model='; tr '\\0' '\\n' < /proc/device-tree/model 2>/dev/null || true; "
+            "printf 'compatible='; tr '\\0' ' ' < /proc/device-tree/compatible 2>/dev/null || true; echo; "
+            "echo '=== aliases focus ==='; "
+            "for f in /proc/device-tree/aliases/*; do "
+            "b=$(basename \"$f\"); "
+            "case \"$b\" in qupv3*|i2c*|i3c*|serial0|hsuart0) printf '%s=' \"$b\"; tr '\\0' '\\n' < \"$f\" 2>/dev/null; esac; "
+            "done | sort; "
+            "echo '=== live awinic of_node props ==='; "
+            "for d in /sys/bus/i2c/drivers/aw882xx_smartpa/*-*; do "
+            "[ -e \"$d/of_node\" ] || continue; echo ===$d===; readlink -f \"$d/of_node\" 2>&1 || true; "
+            "for f in name compatible reg sound-channel one_rst_flag reset-gpio status aw-cali-mode aw-re-min aw-re-max rename-flag sync-load; do "
+            "[ -e \"$d/of_node/$f\" ] && echo ---$f--- && od -An -tx1 -v \"$d/of_node/$f\" 2>&1; "
+            "done; "
+            "done",
+            45,
+        ),
+        (
             "awinic_module_firmware.txt",
             "echo '=== proc modules focus ==='; "
             "cat /proc/modules 2>&1 | grep -Ei 'aw882|snd|audio|q6|pinctrl|gpio' || true; "
@@ -251,7 +273,22 @@ def collect_runtime(serial: str, out_dir: Path) -> None:
             "echo '=== regulator focus ==='; "
             "if [ -r /sys/kernel/debug/regulator/regulator_summary ]; then "
             "cat /sys/kernel/debug/regulator/regulator_summary 2>&1 | grep -Ei 'aw882|spkr|speaker|audio|vdd|pmic|swr|wsa' || true; "
-            "else ls -l /sys/kernel/debug/regulator/regulator_summary 2>&1 || true; fi",
+            "else ls -l /sys/kernel/debug/regulator/regulator_summary 2>&1 || true; fi; "
+            "echo '=== class regulator focus ==='; "
+            "for r in /sys/class/regulator/regulator*; do "
+            "[ -d \"$r\" ] || continue; name=$(cat \"$r/name\" 2>/dev/null || true); "
+            "case \"$name\" in *aw*|*AW*|*spk*|*SPK*|*speaker*|*audio*|*vdd*|*VDD*|*swr*|*wsa*|*pm*|*PM*) "
+            "echo ===$r:$name===; "
+            "for f in name state status microvolts min_microvolts max_microvolts microamps num_users type; do "
+            "[ -e \"$r/$f\" ] && printf '%s=' \"$f\" && cat \"$r/$f\" 2>&1; "
+            "done;; "
+            "esac; "
+            "done; "
+            "echo '=== awinic device power sysfs ==='; "
+            "for d in /sys/bus/i2c/drivers/aw882xx_smartpa/*-*; do "
+            "[ -e \"$d\" ] || continue; echo ===$d===; "
+            "find \"$d/power\" -maxdepth 1 -type f -print -exec cat {} \\; 2>&1 | head -120; "
+            "done",
             45,
         ),
         (
@@ -340,9 +377,17 @@ def summarize(
     lines.extend(grep_lines(out_dir / "awinic_i2c_inventory.txt", AWINIC_FOCUS_RE, 220))
     lines.append("")
 
+    lines.append("## live_fdt_awinic_focus")
+    lines.extend(grep_lines(out_dir / "live_fdt_awinic_focus.txt", AWINIC_FOCUS_RE, 220))
+    lines.append("")
+
     lines.append("## gpio_pinctrl_focus")
     for path in [out_dir / "gpio_debugfs_focus.txt", out_dir / "pinctrl_debugfs_focus.txt"]:
         lines.extend(grep_lines(path, AWINIC_FOCUS_RE, 180))
+    lines.append("")
+
+    lines.append("## power_regulator_focus")
+    lines.extend(grep_lines(out_dir / "power_irq_regulator_focus.txt", AWINIC_FOCUS_RE, 180))
     lines.append("")
 
     lines.append("## module_firmware_focus")

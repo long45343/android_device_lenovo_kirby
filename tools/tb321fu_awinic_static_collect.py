@@ -79,6 +79,8 @@ def repo_paths(root: Path) -> dict[str, Path]:
         "stock_zux_dtbo": root
         / "stock_rom/extracted_20260613_TB321FU_ZUX_1.5.10.106_Tool/"
         / "TB321FU_ZUX_1.5.10.106_Tool/image/dtbo.img",
+        "stock_zui_dtbo": root
+        / "stock_images/TB321FU_ZUI_16.1.11.187_UNOFFICAL/image/dtbo.img",
         "current_acf": root / "vendor/lenovo/TB321FU/proprietary/vendor/firmware/aw882xx_acf.bin",
         "built_acf": root / "out/target/product/TB321FU/vendor/firmware/aw882xx_acf.bin",
         "stock_zux_acf": root / "stock_rom/unpacked_20260706_ZUX_1.5.10.106/tree_vendor/firmware/aw882xx_acf.bin",
@@ -372,7 +374,7 @@ def main() -> int:
     write(out_dir / "file_inventory.tsv", file_inventory(paths))
 
     hit_dts: dict[str, list[Path]] = {}
-    for label in ["current_dtbo", "stock_zux_dtbo"]:
+    for label in ["current_dtbo", "built_dtbo", "stock_zux_dtbo", "stock_zui_dtbo"]:
         if paths[label].exists():
             hit_dts[label] = dump_dtbo(root, out_dir, label, paths[label], mkdtimg, dtc)
     write(out_dir / "dtbo_node_table.tsv", dtbo_node_table(hit_dts))
