@@ -255,6 +255,19 @@ Recovery safe path.
   comparison or a deliberate vendor_dlkm/kernel instrumentation branch, not a
   repeated casual `5-0034` unbind. See
   `device/lenovo/TB321FU/documents/20260711_m8.122_awinic_remove_path_static_boundary.md`.
+- M8.123 adds `tools/tb321fu_usb_accessory_wifi_watch.py`, a gated helper for
+  the next human-confirmed physical USB accessory window. The helper opens a
+  temporary IPv4-only root Wi-Fi ADB lane on `192.168.200.205:37099`, samples
+  USB/Type-C/HID/input/storage state over the TCP target, captures focused
+  log tails, then unroots over TCP before switching ADB back to USB mode. Two
+  no-accessory smoke runs verified that the helper opens the lane, collects
+  samples, and closes cleanup back to shell/non-root USB ADB with TCP ADB
+  37099/5555 refused. This is not a new physical accessory result; it is the
+  reproducible watch path for the next HID or mass-storage attempt. The final
+  runtime has `service.adb.root=0`, `service.adb.tcp.port=0`, USB ADB present,
+  Wi-Fi IPv4 `192.168.200.205/24`, TCP ADB closed, and IPv6 disabled on the
+  current runtime Wi-Fi lane. See
+  `device/lenovo/TB321FU/documents/20260711_m8.123_usb_accessory_wifi_watch_tool.md`.
 - M8.31 external accessory read-only baseline captured that the proprietary
   QTI USB HAL and gadget HAL blobs/rc/VINTF in the vendor tree match stock ZUX,
   the ADB peripheral lane is coherent on `a600000.dwc3`, `card0-DP-1` is
@@ -3253,3 +3266,4 @@ pinctrl branch unless new lower-layer evidence changes this boundary.
 - `device/lenovo/TB321FU/documents/20260711_m8.120_wifi_adb_hid_observation_window.md`
 - `device/lenovo/TB321FU/documents/20260711_m8.121_awinic_5_0034_unbind_hang_boundary.md`
 - `device/lenovo/TB321FU/documents/20260711_m8.122_awinic_remove_path_static_boundary.md`
+- `device/lenovo/TB321FU/documents/20260711_m8.123_usb_accessory_wifi_watch_tool.md`
