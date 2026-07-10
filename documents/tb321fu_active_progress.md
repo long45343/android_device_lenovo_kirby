@@ -104,6 +104,19 @@ Recovery safe path.
   retention, not unplugged suspend, overnight drain, physical folio, or
   headset route retention. See
   `device/lenovo/TB321FU/documents/20260710_m8.37_current_lane_20min_watch.md`.
+- M8.38 is positive for four consecutive autonomous screen-on VLC local MP4
+  playback cycles on the current QTI Codec2 image. VLC 3.7.1 launched the
+  existing `/sdcard/Movies/BEATMANIAIIDX-20260414-2145.mp4` as four cold
+  starts and each cycle reached a complete `c2.qti.avc.decoder` 1920x1080 AVC
+  metric with 149 seconds of playback and 8998 frames. Representative
+  screenshots show rendered MP4 frames; final runtime stayed boot-complete with
+  system_server start count 1, Wi-Fi connected/validated/routable, Bluetooth
+  ON with zero crashes, and Hall/folio exposure preserved. This strengthens the
+  screen-on app-media decode/render path, but it is not an audio-quality
+  closure: each cycle still reported one speaker xrun at file-end teardown, and
+  VLC raised speaker MUSIC volume from 0 to 3 during cycle 2. The pass restored
+  current and persistent speaker MUSIC volume to 0 afterward. See
+  `device/lenovo/TB321FU/documents/20260710_m8.38_vlc_repeated_screenon_playback.md`.
 - Latest Wi-Fi regression note: the user reported Wi-Fi not working on
   2026-07-10 JST. Runtime triage found Wi-Fi disabled with
   `wlan.driver.status=unloaded` after an earlier boot/start
