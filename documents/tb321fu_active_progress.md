@@ -2164,6 +2164,30 @@ for the new tool, not backup/sync, account-dependent behavior, manual
 browsing, screen-off long retention, or a >60-minute test. The M8.64 longer
 Photos process-retention boundary remains open.
 
+M8.76 adds `device/lenovo/TB321FU/tools/tb321fu_camera_health_collect.py`, a
+reusable read-only camera service/capability health collector. It does not
+launch a camera app, capture photo/video, change permissions/settings, use
+root, open ADB TCP, change USB role, build, flash, or touch partitions. A
+current idle-state collection at `21:01 JST` kept slot A boot-complete,
+system_server start count 1, non-root `adbd`, and ADB TCP/TLS empty.
+PackageManager and `cmd package has-feature` expose camera, any, front,
+autofocus, flash, concurrent, full, raw, manual-sensor, and
+manual-post-processing features. Camera services publish
+CameraService/default, `android.hardware.camera.provider.ICameraProvider/
+vendor_qti/0`, `media.camera`, `media.camera.proxy`, AON, and offline-camera
+services. Processes show `cameraserver`, MediaProvider, and
+`vendor.qti.camera.provider-service_64` alive, with the provider running under
+`u:r:hal_camera_default:s0` from
+`/vendor/bin/hw/vendor.qti.camera.provider-service_64`. `dumpsys
+media.camera` reports two normal/public devices: device 0 back-facing,
+flash-capable, orientation 90; device 1 front-facing, no-flash, orientation
+270. The M8.4 qseg/BitML closure remains present with 100 `bm*.bin` models and
+matching selected BitML/NSP hashes; the M8.4 JPEG remains visible in
+MediaStore under `DCIM/Camera`. The collection-window strict camera crash/
+fatal/qseg regression filter had line count 0. This is idle service/capability
+health, not a new front-camera, video, torch/flash, long-duration, Photos
+camera-permission, or capture validation.
+
 Next speaker work should stay narrow: prove why GPIO120 remains low on the
 `0x34` side despite being requested as `"aw882xx_rst"` and despite `5-0034`
 having reached initial soft-reset/init. The likely classes are now a post-probe
