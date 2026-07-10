@@ -62,6 +62,20 @@ Recovery safe path.
   root ADB was used only for the harness path and was restored to shell/non-root
   at cleanup; slot-B Recovery was untouched. See
   `device/lenovo/TB321FU/documents/20260711_m8.128_qti_audio_codec2_aac_direct_smoke.md`.
+- M8.129 checks and rejects the focused ZUX qc2audio generation candidate for
+  the M8.128 QTI AAC boundary. The live DSP `aac_dec_module.so.1` already
+  matched ZUX stock, while the current six `libqc2audio_*` runtime libraries
+  matched ROW/ZUI. Replacing those six libraries with ZUX stock, rebuilding,
+  and flashing only active `vendor_a` kept c2audio/default2 published but did
+  not improve direct AAC: QTI MP4 AAC-LC and ADTS AAC-LC still exited rc 137,
+  while the AOSP MP4 AAC control passed. The candidate was then reverted:
+  the six source blobs were restored to ROW/ZUI/HEAD hashes, `vendor.img` was
+  rebuilt, `vendor_a` was restored through fastbootd, and final live hashes
+  match ROW/ZUI with slot `_a`, `sys.boot_completed=1`, c2audio running,
+  shell/non-root ADB, and slot-B Recovery untouched. Do not repeat the
+  six-library ZUX qc2audio swap by default; the next QTI AAC work should target
+  PAL/GSL/RFSA/shared-memory or stock-runtime comparison. See
+  `device/lenovo/TB321FU/documents/20260711_m8.129_qti_audio_zux_qc2audio_generation.md`.
 - M8.109 applies the tracefs GPIO/I2C method to a deliberate muted VLC
   speaker-start stimulus. The first GPIO/I2C run captured an AWINIC
   `5-0034`/I2C address `0x34` failure flood with `ret=-107` and
