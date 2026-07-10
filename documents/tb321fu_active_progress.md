@@ -143,6 +143,28 @@ Recovery safe path.
   reset, ACF replacement, broad audio policy swaps, or unsupported AWINIC
   `*-supply` patches. See
   `device/lenovo/TB321FU/documents/20260711_m8.115_awinic_bus4_speaker_start_trace.md`.
+- M8.116 performs a normal hook-free slot-A reboot after M8.115 and captures
+  fresh AWINIC early-boot evidence without source/build/flash changes. The
+  default 60-second transport watch did not see scoped ADB, but the extended
+  watch saw ADB at 2026-07-11 03:00:25 JST; early capture began at uptime
+  about 58-60 seconds before `sys.boot_completed` flipped to `1` at
+  03:00:31 JST. The early `logcat -b kernel` buffer retains both AWINIC
+  devices as `5-0034` and `5-0037` on the same stable
+  `8c0000.qcom,qupv3_2_geni_se/880000.i2c` controller path. This differs from
+  M8.115's `4-0034`/`4-0037` trace, so future AWINIC trace tooling must
+  auto-detect the live adapter number instead of hardcoding bus 4 or 5. Both
+  devices reached codec probe, ACF parse success, soft reset done, and
+  `aw882xx_device_init: init done`; later control reads reproduced the same
+  asymmetry with `5-0034` `error=-107` / voltage offset 0 and `5-0037`
+  voltage offset 6. The lower reset details remain missing: no retained
+  `aw882xx_i2c_probe()`, reset-gpio/`one_rst`, or `aw882xx_hw_reset()` marker.
+  Runtime read-only debugfs after reboot still shows GPIO120/GPIO128
+  AWINIC-owned active-high reset lines with GPIO120 `out low`, GPIO128
+  `out high`, and both pins mux-unclaimed. A follow-up explicit `adb unroot`
+  restored shell/non-root ADB; final state is boot-complete, Wi-Fi
+  `192.168.200.205`, MUSIC volume 8, TCP ADB 5555/37099 closed, and slot-B
+  Recovery untouched. See
+  `device/lenovo/TB321FU/documents/20260711_m8.116_awinic_hookfree_reboot_coldprobe.md`.
 - M8.31 external accessory read-only baseline captured that the proprietary
   QTI USB HAL and gadget HAL blobs/rc/VINTF in the vendor tree match stock ZUX,
   the ADB peripheral lane is coherent on `a600000.dwc3`, `card0-DP-1` is
