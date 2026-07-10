@@ -2266,6 +2266,30 @@ not a completed router reservation, Android static IP, Wi-Fi ADB session,
 persistent fixed port, Wireless Debugging pairing, or physical accessory
 validation.
 
+M8.80 adds
+`device/lenovo/TB321FU/tools/tb321fu_awinic_static_collect.py`, a reusable
+offline/static AWINIC reset/DT/module evidence collector. It does not issue
+ADB, fastboot, GPIO, I2C, reset, playback, root, build, flash, partition,
+USB-role, userdata, metadata, AVB, `fstab.qcom`, vendor blob, or slot-B
+Recovery commands. `py_compile` passed, and the final host-only artifact at
+`/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/awinic_static_current_20260710_213130`
+contains focused DTBO node tables, AWINIC GPIO hit focus, stock module
+metadata/section hashes, source focus, prior/current log focus, and manifest.
+Current prebuilt DTBO and stock ZUX DTBO still match for the active AWINIC
+pair: `@34` channel 0 / `one_rst_flag <0x1>` / reset GPIO `0x78`
+(GPIO120), and `@37` channel 1 / `one_rst_flag <0x2>` / reset GPIO `0x80`
+(GPIO128). The alternate AWINIC DTBO entry also matches current-vs-stock ZUX.
+Focused module section hashes show stock ROW and ZUX matching across
+`.text`, `.rodata`, `.rodata.str1.1`, `.data`, and `__versions`, while stock
+ZUI differs in `.text`, `.data`, and `.rodata.str1.1`. The log focus preserves
+older positive `[4-0034]`/`[4-0037]` chip-ID/voltage evidence separately from
+current Lineage evidence where `[5-0034]` and `[5-0037]` reach soft-reset/init,
+then `[5-0034]` gets I2C `error=-107`, with final GPIO120 low and GPIO128
+high. This strengthens the boundary that the `0x34` / channel-0 /
+GPIO120-low issue is not a simple current-vs-stock-ZUX AWINIC DTBO mismatch
+or ROW-vs-ZUX AWINIC module executable-code mismatch. It is not stock runtime
+GPIO proof, a reset/I2C/playback/calibration run, or an image-lane change.
+
 Next speaker work should stay narrow: prove why GPIO120 remains low on the
 `0x34` side despite being requested as `"aw882xx_rst"` and despite `5-0034`
 having reached initial soft-reset/init. The likely classes are now a post-probe
@@ -2300,3 +2324,4 @@ branch without explicit approval.
 - `device/lenovo/TB321FU/documents/20260710_m8.77_speaker_route_collector.md`
 - `device/lenovo/TB321FU/documents/20260710_m8.78_bluetooth_audio_collector.md`
 - `device/lenovo/TB321FU/documents/20260710_m8.79_wifi_adb_transport_preflight.md`
+- `device/lenovo/TB321FU/documents/20260710_m8.80_awinic_static_collector.md`
