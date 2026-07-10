@@ -2459,6 +2459,27 @@ partition, USB-role, AVB, `fstab.qcom`, userdata/metadata, vendor blob,
 preserved stock image, or slot-B Recovery command was issued. See
 `device/lenovo/TB321FU/documents/20260710_m8.87_awinic_reset_code_analysis.md`.
 
+M8.88 refreshes the current Bluetooth advanced-audio boundary with the
+existing read-only collector. Bluetooth remains ON and crash-free with
+`A2dpOffloadEnabled: true`, WH-1000XM6 remains bonded with normal
+A2DP/HEADSET/HID_HOST policy and optional codec support enabled, and
+AudioPolicy still advertises BT A2DP encoded formats LDAC/APTX/APTX_HD/AAC/SBC.
+At capture time WH-1000XM6 was not actively connected: A2DP connected 0,
+HFP connected 0, `mCurrentDevice: null`, `NotConnected`, and offload handle 0.
+Therefore this is not live LDAC playback/offload evidence and not a reconnect
+or retention proof. Current Dolby/DAX/DMS/DVS runtime evidence remains
+negative for media/audio support: no package, feature, service, or property
+was published; only `/vendor/lib64/libdolbyottcameracontrol.so` and an
+unrelated Vim `dax.vim` syntax file matched the broad filename search. Wi-Fi
+remained connected/validated on `192.168.200.205`, pings to `8.8.8.8` and
+`google.com` had `0%` loss, the strict Bluetooth/audio filter was empty, and
+the final post-capture state stayed shell ADB, TCP closed, boot-complete,
+system_server count 1, Wi-Fi ON, and Bluetooth ON. No connection attempt,
+playback, volume/setting change, root, ADB TCP, USB-role, build, flash,
+partition, AVB, `fstab.qcom`, userdata/metadata, vendor blob, preserved stock
+image, or slot-B Recovery state changed. See
+`device/lenovo/TB321FU/documents/20260710_m8.88_bluetooth_advanced_audio_current_refresh.md`.
+
 Next speaker work should stay narrow: prove why GPIO120 remains low on the
 `0x34` side despite being requested as `"aw882xx_rst"` and despite `5-0034`
 having reached initial soft-reset/init. The likely classes are now a post-probe
@@ -2501,3 +2522,4 @@ branch without explicit approval.
 - `device/lenovo/TB321FU/documents/20260710_m8.85_usb_host_guard_image_preflight.md`
 - `device/lenovo/TB321FU/documents/20260710_m8.86_google_photos_sync_account_collector.md`
 - `device/lenovo/TB321FU/documents/20260710_m8.87_awinic_reset_code_analysis.md`
+- `device/lenovo/TB321FU/documents/20260710_m8.88_bluetooth_advanced_audio_current_refresh.md`
