@@ -23,6 +23,21 @@ Recovery safe path.
   full-screen display, touch, Wi-Fi connection, battery UI, camera preview and
   capture, screen-tap audio, MP4 playback audio, and Settings Bluetooth device
   visibility.
+- Google Photos basic post-permission launch, media-access, and short stability
+  is positive after the user-selected media permission state was present:
+  Photos HomeActivity stays focused, media permissions/appops are granted,
+  MediaStore has image/video rows, Wi-Fi remains routable, and no Photos
+  fatal/ANR/process-death evidence appeared in the capture. Backup/sync,
+  account-dependent behavior, notification/camera permissions, manual browsing,
+  and long-duration sync remain open.
+- External accessory current read-only baseline is captured: QTI USB HAL and
+  gadget HAL binaries/rc/VINTF match stock ZUX, the ADB peripheral lane is
+  coherent on `a600000.dwc3`, `card0-DP-1` is exposed, and stock-equivalent
+  `/storage/usbotg` fstab remains. PackageManager does not currently advertise
+  `android.hardware.usb.host` or `android.hardware.usb.accessory`, and current
+  ueventd/vendor packaging is missing several stock Type-C/USB/HID accessory
+  declarations. Physical accessories are not validated by this baseline. See
+  `device/lenovo/TB321FU/documents/20260710_m8.31_external_accessory_readonly_baseline.md`.
 - Latest Wi-Fi regression note: the user reported Wi-Fi not working on
   2026-07-10 JST. Runtime triage found Wi-Fi disabled with
   `wlan.driver.status=unloaded` after an earlier boot/start
@@ -318,15 +333,31 @@ M8.24 validates Google Photos Play Store support on the current slot-A lane:
   both `8.8.8.8` and `google.com` had `0%` loss. This is a short stability
   checkpoint only; it does not replace the user permission-dependent Photos
   workflow validation.
+- M8.32 validates the basic post-permission Photos workflow after the
+  user-selected permission state was present. PermissionController was no
+  longer foreground and Launcher was focused before validation; Codex did not
+  send a tap or permission choice. `READ_MEDIA_IMAGES`, `READ_MEDIA_VIDEO`,
+  `READ_MEDIA_VISUAL_USER_SELECTED`, and `ACCESS_MEDIA_LOCATION` were
+  user-set/granted, and AppOps showed those operations as `allow`. Launching
+  `com.google.android.apps.photos/.home.HomeActivity` succeeded with
+  `Status: ok` / `LaunchState: HOT`; Photos stayed focused through four
+  15-second samples and final capture, Photos and its media metadata process
+  remained alive, MediaStore exposed existing image/video rows by ID only,
+  system_server stayed at start count `1`, Wi-Fi stayed connected/routable,
+  and Photos-focused logcat had no fatal exception, ANR, or process death.
+  Evidence and document:
+
+  ```text
+  /home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/google_photos_post_permission_basic_20260710_111013
+  device/lenovo/TB321FU/documents/20260710_m8.32_google_photos_post_permission_basic.md
+  ```
 
 Open in this lane:
 
-- Next priority after M8.30, per user request: Google Photos workflows after
-  the user chooses the desired Android media permission scope. Do not automate
-  the permission choice.
+- Google Photos backup/sync completion, account-dependent behavior,
+  notification/camera permissions, manual browsing gestures, and long-duration
+  background sync remain open. Do not automate user/account choices.
 - Clean-data proof for the app install directory default.
-- Google Photos backup/sync completion and app-level photo/video workflows
-  after permission grant.
 - Longer Wi-Fi guard soak and negative-case validation for dirty boot and
   repeated flash/reboot cycles.
 - Longer and broader Play-installed app media validation, including
@@ -936,9 +967,9 @@ Validated GApps/headroom source changes:
 
 ## Next Steps
 
-1. Next priority after M8.30: help the user finish Google Photos' permission
-   choice and validate basic Photos workflows. Do not automate or preselect the
-   Android photos/videos permission scope.
+1. Preserve the M8.32 Google Photos baseline: post-permission launch,
+   media-access, and short foreground stability are positive. Backup/sync and
+   account-dependent choices remain open and must not be automated.
 2. Preserve the `audioadsprpcd` vendor-only fix as the current speaker baseline.
 3. Preserve the M8.7/M8.29 power/folio bridge as the current system-side
    suspend/lid-switch baseline; M8.29 confirms the bridge, Hall wakeup
@@ -948,10 +979,9 @@ Validated GApps/headroom source changes:
    headset media baseline; M8.23 closes the immediate 5-minute VLC audio over
    BT A2DP screen-off gate, while deeper/longer route retention, AVRCP buttons,
    SCO microphone behavior, and additional codecs or headset models remain.
-5. Preserve the M8.24 Google Photos baseline: Play Store now offers Install on
-   TB321FU, installed `com.google.android.apps.photos` via
-   `com.android.vending`, and explicit launch reaches the user permission
-   dialog. Do not automate the Photos media permission choice.
+5. Preserve the M8.24/M8.32 Google Photos baseline: Play Store install and
+   first launch are positive, and post-permission basic Photos operation is now
+   positive on the current slot-A lane.
 6. Preserve the M8.30 A/B boot-successful baseline: normal Android packages the
    QTI boot HAL, `update_verifier`, and `bootctl`; slot A is successful and not
    unbootable from bootloader fastboot after two normal reboots.
@@ -969,8 +999,10 @@ Validated GApps/headroom source changes:
     the old segfault is classified as stock-identical parser fragility, and
     correctly shaped per-device `get_spkr_st` still fails inside Awinic
     status/DSP collection.
-11. Validate physical folio close/open mapping, then continue camera and
-   external-accessory polish.
+11. Preserve the M8.31 external-accessory read-only baseline, then validate
+   physical folio close/open mapping and continue camera/external-accessory
+   polish. For external accessories, start from stock USB host/accessory
+   feature parity or ueventd Type-C/HID parity before physical attach tests.
 
 ## Deferred Low-Priority Queue
 
