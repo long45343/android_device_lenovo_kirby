@@ -19,6 +19,24 @@ DEFAULT_SERIAL = "HA2C5K1V"
 DEFAULT_MARKER = "INIT_USB_DIRECT_MODE_PERIPHERAL_SKIP_HOST"
 DEFAULT_REQUIRED_SYSTEM_CORE_COMMIT = "011eba2d1"
 
+PROTECTED_TOPOLOGY_TEXT_MARKERS = {
+    "Android.bp": [
+        "partition_name: \"pvmfw\"",
+    ],
+    "BoardConfig.mk": [
+        "BOARD_PVMFWIMAGE_PARTITION_SIZE",
+        "BOARD_PREBUILT_SYSTEM_DLKMIMAGE",
+        "BOARD_PREBUILT_VENDOR_DLKMIMAGE",
+        "BOARD_AVB_VBMETA_SYSTEM := system system_ext product pvmfw",
+    ],
+}
+
+PROTECTED_TOPOLOGY_PREBUILTS = [
+    "prebuilt/pvmfw_slot_a_ZUXOS_1.5.10.106.img",
+    "prebuilt/system_dlkm_ROW_ZUI_16.1.10.147.img",
+    "prebuilt/vendor_dlkm_ROW_ZUI_16.1.10.147.img",
+]
+
 
 @dataclass
 class Check:
@@ -100,6 +118,23 @@ def status_paths(status: str) -> list[str]:
 def non_doc_tool_dirty(status: str) -> list[str]:
     ignored_prefixes = ("documents/", "tools/")
     return [path for path in status_paths(status) if not path.startswith(ignored_prefixes)]
+
+
+def protected_topology_hits(root: Path) -> list[str]:
+    device_root = root / "device/lenovo/TB321FU"
+    hits: list[str] = []
+    for rel_path, markers in PROTECTED_TOPOLOGY_TEXT_MARKERS.items():
+        path = device_root / rel_path
+        if not path.exists():
+            continue
+        content = path.read_text(encoding="utf-8", errors="replace")
+        for marker in markers:
+            if marker in content:
+                hits.append(f"{rel_path}: {marker}")
+    for rel_path in PROTECTED_TOPOLOGY_PREBUILTS:
+        if (device_root / rel_path).exists():
+            hits.append(rel_path)
+    return hits
 
 
 def stat_line(path: Path) -> str:
@@ -265,6 +300,14 @@ def main() -> int:
             "device_repo_image_affecting_clean",
             not device_image_dirty,
             "clean" if not device_image_dirty else "dirty: " + ", ".join(device_image_dirty[:40]),
+        )
+    )
+    topology_hits = protected_topology_hits(root)
+    checks.append(
+        Check(
+            "protected_avb_dlkm_topology_absent",
+            not topology_hits,
+            "absent" if not topology_hits else "present: " + ", ".join(topology_hits[:40]),
         )
     )
 
