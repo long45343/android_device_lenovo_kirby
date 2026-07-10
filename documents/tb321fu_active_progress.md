@@ -141,6 +141,15 @@ Recovery safe path.
   than segfaulting. Treat the old crash as stock-identical argument-parser
   fragility, not Lineage binary drift, and do not use `aw882xx_cali` output as
   positive speaker validation while the `0x34`/GPIO120-low boundary remains.
+- A static reset-source narrowing pass also avoided the device: the reviewed
+  AWINIC probe path requests reset GPIOs as `GPIOF_OUT_INIT_LOW`, then
+  `aw882xx_hw_reset()` drives low then high before chip-id read and device init.
+  With `5-0034` already known to reach `aw882xx_device_init: init done`,
+  post-boot `GPIO120 out low` is not explained by the normal reset helper, the
+  active current/stock DT node table, or a `aw882xx_cali` binary mismatch. The
+  remaining low-risk comparison is still stock runtime GPIO120/GPIO128
+  gpioinfo/debugfs and early AWINIC logs before any manual GPIO/I2C
+  manipulation.
 - Bluetooth headset routing is system-positive and human-audible: WH-1000XM6
   reaches active A2DP/HFP, AudioPolicy selects
   `AUDIO_DEVICE_OUT_BLUETOOTH_A2DP` for media, A2DP offload is enabled from the
@@ -940,9 +949,10 @@ Validated GApps/headroom source changes:
 7. Preserve the M8.11 Play Store app-install baseline, then prove the
    `/data/app*` init guard on clean userdata when safe to do so.
 8. Investigate why the residual AWINIC `0x34` side keeps reset GPIO120 low
-   while the responding `0x37` side has GPIO128 high. Keep the next pass narrow:
-   read-only reset/pinctrl/probe/log comparison first, then explicitly approve
-   any runtime GPIO toggle or vendor-module branch before doing it.
+   while the responding `0x37` side has GPIO128 high. Current source/DT review
+   does not explain the low final state; keep the next pass narrow with stock
+   runtime GPIO/log comparison first, then explicitly approve any runtime GPIO
+   toggle, reset instrumentation, or vendor-module branch before doing it.
 9. Continue Wi-Fi guard hardening after Google Photos: dirty boot,
    repeated flash/reboot, and any fresh `CMD_STA_START_FAILURE` recurrence.
 10. Keep `aw882xx_cali` out of positive speaker validation until the
