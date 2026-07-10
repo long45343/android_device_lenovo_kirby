@@ -76,6 +76,21 @@ Recovery safe path.
   six-library ZUX qc2audio swap by default; the next QTI AAC work should target
   PAL/GSL/RFSA/shared-memory or stock-runtime comparison. See
   `device/lenovo/TB321FU/documents/20260711_m8.129_qti_audio_zux_qc2audio_generation.md`.
+- M8.130 hardens app-level AAC decode by disabling the known-broken
+  `c2.qti.aac.hw.decoder` entry in `media_codecs_c2_audio.xml`. This is not a
+  QTI AAC hardware fix: a fresh direct QTI AAC reproduction still failed at
+  the AudioReach PAL/GSL shared-memory boundary with `ar_shmem_map failed with
+  error 18`, `gsl_graph_write` rc `18`, and `pal_stream_write` status `-12`.
+  Static review showed that this boundary is in `libar-gsl.so`, which already
+  matches the ZUX AudioReach generation; a display/GPU `libgsl.so`-only swap
+  was therefore rejected. After flashing only active `vendor_a`, runtime XML
+  carries `enabled="false"`, `dumpsys media.player` no longer lists
+  `c2.qti.aac.hw.decoder`, and automatic AAC decode selects
+  `c2.android.aac.decoder` and passes the AAC-LC MP4 smoke
+  (`output_buffers=188`, `output_bytes=770048`, EOS true). Final state is
+  slot `_a`, `sys.boot_completed=1`, c2audio running, shell/non-root ADB, and
+  slot-B Recovery untouched. See
+  `device/lenovo/TB321FU/documents/20260711_m8.130_qti_aac_decoder_disable_hardening.md`.
 - M8.109 applies the tracefs GPIO/I2C method to a deliberate muted VLC
   speaker-start stimulus. The first GPIO/I2C run captured an AWINIC
   `5-0034`/I2C address `0x34` failure flood with `ret=-107` and
