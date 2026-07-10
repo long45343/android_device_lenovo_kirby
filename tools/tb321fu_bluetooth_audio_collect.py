@@ -214,8 +214,19 @@ def capture_device(serial: str, out_dir: Path) -> None:
         ("dumpsys_media_player.txt", "dumpsys media.player 2>&1", 60),
         (
             "media_player_advanced_audio_focus.txt",
-            "dumpsys media.player 2>&1 | grep -Ei 'c2\\.qti\\..*audio|audio/|dolby|dax|dms|dvs|ldac|aptx|aac|sbc|codec2::software' | head -700 || true",
+            "dumpsys media.player 2>&1 | grep -Ei 'c2\\.qti\\..*audio|audio/|dolby|dax|dms|dvs|ldac|aptx|aac|sbc|codec2::software|codec2::default2|default2' | head -900 || true",
             60,
+        ),
+        (
+            "codec2_hidl_focus.txt",
+            "echo '===lshal media c2==='; "
+            "lshal --all 2>/dev/null | grep -Ei 'media\\.c2|IComponentStore|default2|c2audio|codec' || true; "
+            "echo '===c2audio processes==='; "
+            "ps -A -o USER,PID,PPID,NAME,ARGS 2>/dev/null | grep -E 'c2audio|media\\.c2|codec2|vendor\\.qti\\.media' | grep -v grep || true; "
+            "echo '===c2audio manifests==='; "
+            "ls -l /vendor/etc/vintf/manifest/*c2* 2>&1; "
+            "cat /vendor/etc/vintf/manifest/c2_manifest_vendor_audio.xml 2>&1",
+            40,
         ),
         ("dolby_current_runtime_absence.txt", dolby_absence_script(), 40),
         ("connectivity_power_focus.txt", connectivity_focus_script(), 50),
@@ -230,7 +241,8 @@ def capture_device(serial: str, out_dir: Path) -> None:
     focus_re = re.compile(
         r"bluetooth|btif|btm|bta_|a2dp|avrcp|headset|hfp|sco|hid|ldac|aptx|aac|sbc|"
         r"AudioPolicy|AudioFlinger|audioserver|audio.bluetooth|PAL_DEVICE_OUT_BLUETOOTH_A2DP|"
-        r"WH-1000XM6|dolby|dax|dms|dvs",
+        r"qti\.media\.c2audio|vendor-qti-media-c2audio|c2audio|libqc2audio|"
+        r"CANNOT LINK EXECUTABLE|WH-1000XM6|dolby|dax|dms|dvs",
         re.I,
     )
     strict_re = re.compile(
@@ -241,7 +253,9 @@ def capture_device(serial: str, out_dir: Path) -> None:
         r"crash_dump.*(bluetooth|bt|a2dp|headset|audioserver|audio)|"
         r"Bluetooth crashed [1-9][0-9]* times|"
         r"(bluetooth|btif|a2dp|headset|audioserver|audio\.bluetooth).*(died|crash|fatal)|"
-        r"a2dp handle is not identified|PAL_DEVICE_OUT_BLUETOOTH_A2DP.*failed",
+        r"a2dp handle is not identified|PAL_DEVICE_OUT_BLUETOOTH_A2DP.*failed|"
+        r"CANNOT LINK EXECUTABLE.*(c2audio|libqc2audio)|"
+        r"(vendor-qti-media-c2audio|vendor\.qti\.media\.c2audio|libqc2audio).*(crash|died|exited|failed|fatal|not found|restarting)",
         re.I,
     )
     focus: list[str] = []
@@ -299,6 +313,7 @@ def summarize(out_dir: Path) -> str:
         ("audio_flinger_bt_focus", out_dir / "audio_flinger_bt_focus.txt", 220),
         ("media_session_focus", out_dir / "media_session_focus.txt", 140),
         ("media_player_advanced_audio_focus", out_dir / "media_player_advanced_audio_focus.txt", 200),
+        ("codec2_hidl_focus", out_dir / "codec2_hidl_focus.txt", 160),
         ("dolby_current_runtime_absence", out_dir / "dolby_current_runtime_absence.txt", 160),
         ("connectivity_power_focus", out_dir / "connectivity_power_focus.txt", 160),
     ]
@@ -329,6 +344,22 @@ def summarize(out_dir: Path) -> str:
             r"AUDIO_FORMAT_LDAC|AUDIO_FORMAT_APTX|AUDIO_FORMAT_APTX_HD|AUDIO_FORMAT_AAC|AUDIO_FORMAT_SBC|"
             r"BT A2DP Out|AUDIO_DEVICE_OUT_BLUETOOTH_A2DP|Encoded formats|STRATEGY_MEDIA|Selected Device",
             220,
+        )
+    )
+    media_player = out_dir / "dumpsys_media_player.txt"
+    lines.extend(
+        grep_file(
+            media_player,
+            r"c2\.qti\..*(audio|decoder|encoder)|codec2::default2|IComponentStore/default2",
+            220,
+        )
+    )
+    hidl = out_dir / "codec2_hidl_focus.txt"
+    lines.extend(
+        grep_file(
+            hidl,
+            r"android\.hardware\.media\.c2|IComponentStore/default2|media\.audio\.qc\.codec|c2audio|libqc2audio",
+            120,
         )
     )
     lines.append("")

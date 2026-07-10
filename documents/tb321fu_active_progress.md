@@ -37,6 +37,19 @@ Recovery safe path.
   Wi-Fi regression still makes Wi-Fi ADB fixed-port and external-accessory
   cable-swap transport worth validating before relying on that lane, but the
   current runtime is not missing IPv4 connectivity.
+- M8.126 closes the current QTI c2audio publication gap. Stock ROW/ZUI
+  `libqc2audio*` dependencies, c2audio seccomp policies, and
+  `c2_manifest_vendor_audio.xml` were packaged into the current `vendor_a`
+  lane. The first `vendor_a` flash fixed the missing
+  `libqc2audio_base.so` linker crash and brought
+  `vendor-qti-media-c2audio-hal-1-0` to `running`; the second `vendor_a`
+  flash published `android.hardware.media.c2@1.0::IComponentStore/default2`.
+  Final M8.127 collector evidence shows QTI audio codecs in
+  `dumpsys media.player` with `owner: "codec2::default2"`, c2audio strict
+  filter count 0, Bluetooth ON/crash 0, Wi-Fi routable, battery 99, and
+  slot-B Recovery untouched. No active WH-1000XM6 playback/LDAC negotiation
+  or Dolby support is claimed by this pass. See
+  `device/lenovo/TB321FU/documents/20260711_m8.126_c2audio_default2_publication.md`.
 - M8.109 applies the tracefs GPIO/I2C method to a deliberate muted VLC
   speaker-start stimulus. The first GPIO/I2C run captured an AWINIC
   `5-0034`/I2C address `0x34` failure flood with `ret=-107` and
@@ -3267,3 +3280,4 @@ pinctrl branch unless new lower-layer evidence changes this boundary.
 - `device/lenovo/TB321FU/documents/20260711_m8.121_awinic_5_0034_unbind_hang_boundary.md`
 - `device/lenovo/TB321FU/documents/20260711_m8.122_awinic_remove_path_static_boundary.md`
 - `device/lenovo/TB321FU/documents/20260711_m8.123_usb_accessory_wifi_watch_tool.md`
+- `device/lenovo/TB321FU/documents/20260711_m8.126_c2audio_default2_publication.md`
