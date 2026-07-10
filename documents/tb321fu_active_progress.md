@@ -170,8 +170,14 @@ Recovery safe path.
   bounded gap: every one-minute sample through minute 20 stayed
   `mWakefulness=Asleep`, system_server start count stayed `1`, Hall bridge and
   Wi-Fi stayed running, post-wake SensorService still exposed 42 hardware
-  sensors, and post-wake Wi-Fi/ping checks remained positive. Unplugged,
-  overnight, battery-drain, and physical folio validation remain open.
+  sensors, and post-wake Wi-Fi/ping checks remained positive. A later
+  post-M8.28 read-only health check confirmed there was no folio/Hall regression
+  from the Google Photos and Wi-Fi guard/airplane work: the native bridge was
+  still `running` as `u:r:tb321fu_hall_lid_bridge:s0`, SensorService still
+  exposed 42 sensors with the Hall wakeup connection owned by bridge PID 3146,
+  and `getevent -lp` still exposed `TB321FU Folio Lid` with `SW_LID`.
+  Unplugged, overnight, battery-drain, and physical folio validation remain
+  open.
 - Latest Bluetooth route regression note: after a framework boot-audio guard
   left AudioService in device-restore wait, connected A2DP devices were
   remembered but not published to AudioPolicy and media stayed on speaker. A
@@ -454,6 +460,7 @@ Artifact directory:
 /home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/power_folio_diag_20260709_1700
 /home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/power_wifi_sensor_screenoff_20260710_051916
 /home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/power_wifi_sensor_20min_uninterrupted_20260710_063604
+/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/folio_hall_current_readonly_20260710_091822
 ```
 
 Milestone document:
@@ -463,6 +470,7 @@ device/lenovo/TB321FU/documents/20260710_m8.14_early_adsp_sensors_folio.md
 device/lenovo/TB321FU/documents/20260709_m8.7_power_folio_lid_bridge.md
 device/lenovo/TB321FU/documents/20260710_m8.18_screenoff_wifi_sensor_resume.md
 device/lenovo/TB321FU/documents/20260710_m8.22_power_wifi_sensor_20min_uninterrupted.md
+device/lenovo/TB321FU/documents/20260710_m8.29_folio_hall_current_health.md
 ```
 
 Current validated state after the M8.14 early-ADSP branch:
@@ -485,6 +493,12 @@ Current validated state after the M8.14 early-ADSP branch:
   start count `1`, `tb321fu_hall_lid_bridge=running`, Wi-Fi `ok` on `wlan0`,
   SensorService still exposing 42 hardware sensors, battery level `81`,
   temperature 28.5 C, and Thermal Status `0`.
+- A post-M8.28 current read-only health check found the bridge still running as
+  PID `3146` in `u:r:tb321fu_hall_lid_bridge:s0`, SensorService still exposing
+  the ROHM Hall wakeup/non-wakeup sensors, active Hall wakeup connection
+  `0x000003fe` owned by PID `3146`, and `getevent -lp` still exposing
+  `TB321FU Folio Lid` with `SW_LID`. This check made no source, build, flash,
+  or partition change.
 
 Validated after flashing `system_ext_a` and `vendor_a` only to slot A through
 the preserved slot-B userspace fastbootd path:
@@ -811,8 +825,10 @@ Validated GApps/headroom source changes:
 ## Next Steps
 
 1. Preserve the `audioadsprpcd` vendor-only fix as the current speaker baseline.
-2. Preserve the M8.7 power/folio bridge as the current system-side
-   suspend/lid-switch baseline.
+2. Preserve the M8.7/M8.29 power/folio bridge as the current system-side
+   suspend/lid-switch baseline; M8.29 confirms the bridge, Hall wakeup
+   registration, and generated `SW_LID` input survived the later Google Photos
+   and Wi-Fi guard work.
 3. Preserve the M8.8 Bluetooth profile + A2DP offload route as the current
    headset media baseline; M8.23 closes the immediate 5-minute VLC audio over
    BT A2DP screen-off gate, while deeper/longer route retention, AVRCP buttons,
