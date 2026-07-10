@@ -479,6 +479,26 @@ Recovery safe path.
   router/DHCP reservation for MAC `20:36:d0:4e:0f:e3`, ideally retaining
   `192.168.200.205`. See
   `device/lenovo/TB321FU/documents/20260710_m8.58_wifi_adb_transport_method.md`.
+- M8.59 is positive for a post-M8.55 20-minute USB-powered, ADB-attached
+  explicit screen-off watch. The pass started slot A boot-complete with
+  system_server count 1, Wi-Fi connected to `wirelesscable_24` at
+  `192.168.200.205`, Bluetooth ON, battery level 92 on USB power, ROHM Hall
+  sensors present, `tb321fu_hall_lid_bridge=running`, and `TB321FU Folio Lid`
+  / `SW_LID` exposed. After `KEYCODE_SLEEP`, samples 0-10 from
+  `2026-07-10T17:24:14+09:00` through `17:44:17+09:00` all kept ADB `device`,
+  `sys.boot_completed=1`, `sys.system_server.start_count=1`,
+  `mWakefulness=Asleep`, Wi-Fi connected to `wirelesscable_24` at
+  `192.168.200.205`, `wificond=running`, Bluetooth ON, Hall bridge running,
+  and `0%` loss to `8.8.8.8`; battery rose from 92 to 94 while charging. Wake
+  returned Android to `mWakefulness=Awake`; post-wake pings to `8.8.8.8` and
+  `google.com` both had `0%` loss, Bluetooth still had zero framework crashes,
+  the Hall input was still exposed, USB host/accessory features stayed true,
+  Google Photos remained installed, and post-watch `dumpsys wifi` kept
+  `EnabledState` with all HAL/wificond/supplicant setup-interface failure
+  counters at 0. No source, build, flash, partition, userdata, metadata, fstab,
+  AVB, slot-B Recovery, slot, ADB TCP, Wi-Fi setting, or physical-accessory
+  action was made. See
+  `device/lenovo/TB321FU/documents/20260710_m8.59_post_wifi_earlyprep_power_watch.md`.
 - Latest Wi-Fi regression note: the user reported Wi-Fi not working on
   2026-07-10 JST. Runtime triage found Wi-Fi disabled with
   `wlan.driver.status=unloaded` after an earlier boot/start
@@ -1081,6 +1101,7 @@ Artifact directory:
 /home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/power_wifi_sensor_screenoff_20260710_051916
 /home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/power_wifi_sensor_20min_uninterrupted_20260710_063604
 /home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/folio_hall_current_readonly_20260710_091822
+/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/power_wifi_bt_hall_post_wifi_earlyprep_20260710_1722
 ```
 
 Milestone document:
@@ -1091,6 +1112,7 @@ device/lenovo/TB321FU/documents/20260709_m8.7_power_folio_lid_bridge.md
 device/lenovo/TB321FU/documents/20260710_m8.18_screenoff_wifi_sensor_resume.md
 device/lenovo/TB321FU/documents/20260710_m8.22_power_wifi_sensor_20min_uninterrupted.md
 device/lenovo/TB321FU/documents/20260710_m8.29_folio_hall_current_health.md
+device/lenovo/TB321FU/documents/20260710_m8.59_post_wifi_earlyprep_power_watch.md
 ```
 
 Current validated state after the M8.14 early-ADSP branch:
@@ -1119,6 +1141,11 @@ Current validated state after the M8.14 early-ADSP branch:
   `0x000003fe` owned by PID `3146`, and `getevent -lp` still exposing
   `TB321FU Folio Lid` with `SW_LID`. This check made no source, build, flash,
   or partition change.
+- M8.59 adds a post-M8.55 Wi-Fi early-prep regression watch: 20 minutes
+  USB-powered/ADB-attached explicit screen-off, all samples asleep with ADB,
+  Wi-Fi, Bluetooth, Hall bridge, and `SW_LID` exposure preserved, then a clean
+  wake with Wi-Fi pings at `0%` loss. This is still USB-powered and
+  ADB-attached, not unplugged/overnight validation.
 
 Validated after flashing `system_ext_a` and `vendor_a` only to slot A through
 the preserved slot-B userspace fastbootd path:
@@ -1454,7 +1481,9 @@ Validated GApps/headroom source changes:
 3. Preserve the M8.7/M8.29 power/folio bridge as the current system-side
    suspend/lid-switch baseline; M8.29 confirms the bridge, Hall wakeup
    registration, and generated `SW_LID` input survived the later Google Photos
-   and Wi-Fi guard work.
+   and Wi-Fi guard work. M8.59 confirms the same lane also survives the M8.55
+   Wi-Fi early-prep vendor image through a 20-minute USB-powered/ADB-attached
+   screen-off watch.
 4. Preserve the M8.8 Bluetooth profile + A2DP offload route as the current
    headset media baseline; M8.23 closes the immediate 5-minute VLC audio over
    BT A2DP screen-off gate, while deeper/longer route retention, AVRCP buttons,
