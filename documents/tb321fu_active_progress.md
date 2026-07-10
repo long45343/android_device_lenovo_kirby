@@ -611,6 +611,21 @@ Recovery safe path.
   `/proc/bus/input/devices`. This is tooling plus no-accessory baseline only,
   not a physical accessory positive. See
   `device/lenovo/TB321FU/documents/20260710_m8.66_usb_accessory_collector.md`.
+- M8.67 checks the deferred Settings Accessibility crash report on the current
+  runtime and does not reproduce it. Direct
+  `android.settings.ACCESSIBILITY_SETTINGS` launch returned `Status: ok`,
+  focused `com.android.settings/.Settings$AccessibilitySettingsActivity`, and
+  kept Settings alive. The top-level Settings tap path also stayed positive:
+  UIAutomator found the Japanese `ユーザー補助` row after one scroll, a tap at
+  `800,2319` opened `com.android.settings/.SubSettings`, logcat showed
+  `AccessibilitySettings` fragment launch and fully drawn reporting, and
+  Settings stayed alive as pid `2662`. Strict crash/ANR/process-death filters
+  for the direct launch and tap windows both had 0 lines. No source/build/
+  flash/config, root, ADB TCP, USB role, Wi-Fi, Bluetooth, userdata, metadata,
+  partition, AVB, `fstab.qcom`, vendor blob, or slot-B Recovery state changed.
+  Treat the old report as non-reproducible unless a fresh human-observed path
+  and Settings fatal/ANR/process-death trace appears. See
+  `device/lenovo/TB321FU/documents/20260710_m8.67_settings_accessibility_current.md`.
 - Latest Wi-Fi regression note: the user reported Wi-Fi not working on
   2026-07-10 JST. Runtime triage found Wi-Fi disabled with
   `wlan.driver.status=unloaded` after an earlier boot/start
@@ -1727,9 +1742,6 @@ Validated GApps/headroom source changes:
 
 ## Deferred Low-Priority Queue
 
-- Settings crash: opening Settings -> Accessibility currently crashes Settings.
-  Investigate with focused `logcat` around the click path and fix after higher
-  priority speaker/Bluetooth/power/accessory work is stable.
 - Hardware-assisted media playback: implement and validate video and audio
   hardware decode/offload support after the primary speaker/Bluetooth/power and
   external accessory paths are stable. Use the MP4 files placed under
