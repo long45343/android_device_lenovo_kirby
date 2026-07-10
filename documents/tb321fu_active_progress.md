@@ -2813,6 +2813,20 @@ change USB role, build, flash, reboot, or touch partitions, AVB, `fstab.qcom`,
 userdata/metadata, vendor blobs, or slot-B Recovery. See
 `device/lenovo/TB321FU/documents/20260711_m8.103_bluetooth_current_after_awinic_debugfs.md`.
 
+M8.108 validates a narrow tracefs GPIO/I2C observation path and applies it to
+the camera-open path. The run temporarily enabled tracefs filters for
+GPIO120/GPIO128 value/direction events and I2C bus 5 address `0x34`/`0x37`
+events, briefly launched Aperture, then force-stopped Aperture and restored
+HOME. Filter configuration succeeded, but the filtered trace buffer stayed
+empty (`entries-in-buffer/entries-written: 0/0`). This means the current
+camera-open path did not write GPIO120/GPIO128 or issue I2C traffic to AWINIC
+`5-0034`/`5-0037` during that window. Tracefs tracing/events were disabled,
+filters cleared to `none`, the trace buffer cleared, and adbd restored to
+shell/non-root with TCP ADB closed. This does not exercise speaker playback,
+but it provides the bounded tracefs pattern for a later speaker-start trace.
+See
+`device/lenovo/TB321FU/documents/20260711_m8.108_tracefs_gpio_i2c_camera.md`.
+
 M8.107 briefly launched Aperture to test whether current camera open causes
 CCI2 or camera pinctrl to claim AWINIC GPIO120. With
 `org.lineageos.aperture/.CameraActivity` foregrounded and camera services
@@ -2901,13 +2915,13 @@ having reached initial soft-reset/init. The likely classes remain a post-probe
 outside actor, lower-level pinctrl/electrical state, power/regulator,
 I2C/physical hardware, or an effective-reset-state mismatch rather than simple
 DTBO, ACF, module, or one_rst sharing between the two speaker nodes. The
-highest-value comparison is still a stock run with explicit GPIO120/GPIO128
-and camera-open pinmux state capture, or a separately staged AWINIC reset-line
-instrumentation branch that explains why gpiolib reports GPIO120 low after the
-driver should have deasserted it. Do not spend the next speaker iteration on
-broad audio properties, ZUI ACF replacement, AWINIC module swapping, or a broad
-camera/CCI pinctrl branch unless new lower-layer evidence changes this
-boundary.
+highest-value comparison is still a stock run with explicit GPIO120/GPIO128,
+camera-open pinmux, and speaker-start trace comparison; if staying on current
+Lineage runtime, the next useful branch is a deliberately staged
+speaker-start trace using the M8.108 GPIO/I2C filters. Do not spend the next
+speaker iteration on broad audio properties, ZUI ACF replacement, AWINIC
+module swapping, or a broad camera/CCI pinctrl branch unless new lower-layer
+evidence changes this boundary.
 
 ## Reference Milestones
 
