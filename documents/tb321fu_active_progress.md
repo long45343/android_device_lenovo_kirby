@@ -461,6 +461,24 @@ Recovery safe path.
   userdata, metadata, fstab, AVB, slot-B Recovery, slot, ADB TCP, or
   physical-accessory action was made. See
   `device/lenovo/TB321FU/documents/20260710_m8.57_wifi_earlyprep_reboot_soak.md`.
+- M8.58 refines the higher-priority Wi-Fi ADB transport prerequisite without
+  changing runtime configuration. Current state remains USB-only ADB, Wi-Fi on
+  `wirelesscable_24` at `192.168.200.205/24`, MAC `20:36:d0:4e:0f:e3`, host
+  `enp0s31f6` on `192.168.200.18/24`, direct host route, ARP/neighbor match,
+  and host ping `0%` loss. Saved Wi-Fi config is still DHCP; `cmd wifi` has no
+  static-IP option; framework Wi-Fi config XML supports static
+  `IpConfiguration` only through a framework/API/UI or elevated data-store
+  path. Raw ADB TCP remains closed on `:5555` and `:37099`;
+  `service.adb.tcp.port` and `persist.adb.tcp.port` are empty. Wireless
+  Debugging/TLS support is present (`cmd adb is-wifi-supported=true`,
+  `is-wifi-qr-supported=true`) but disabled (`adb_wifi_enabled=0`,
+  empty `service.adb.tls.port`). Because `ro.adb.secure=0`, raw
+  `adb tcpip <port>` must remain an explicitly approved, runtime-only proof
+  with USB fallback and immediate `adb usb` close verification; persistent
+  `persist.adb.tcp.port` remains not default. Preferred address pinning is
+  router/DHCP reservation for MAC `20:36:d0:4e:0f:e3`, ideally retaining
+  `192.168.200.205`. See
+  `device/lenovo/TB321FU/documents/20260710_m8.58_wifi_adb_transport_method.md`.
 - Latest Wi-Fi regression note: the user reported Wi-Fi not working on
   2026-07-10 JST. Runtime triage found Wi-Fi disabled with
   `wlan.driver.status=unloaded` after an earlier boot/start
@@ -1469,15 +1487,19 @@ Validated GApps/headroom source changes:
     correctly shaped per-device `get_spkr_st` still fails inside Awinic
     status/DSP collection.
 11. Before reopening physical external-accessory validation, establish the
-    M8.49 transport prerequisite: pin the Wi-Fi address, select a deterministic
-    Wi-Fi ADB port/path, prove Wi-Fi ADB while USB ADB is still available, and
-    document whether the path survives reboot or requires a deterministic USB
-    re-enable recipe. M8.50 proves host-to-tablet IP reachability on the
-    current DHCP address; remaining work is address reservation and an
-    explicitly approved runtime-only ADB TCP proof with USB fallback still
-    attached. This transport-prerequisite item is intentionally prioritized
-    just above physical external-accessory attach validation so cable/role
-    experiments do not remove the only observation path.
+    M8.49/M8.58 transport prerequisite: pin the Wi-Fi address, select a
+    deterministic Wi-Fi ADB port/path, prove Wi-Fi ADB while USB ADB is still
+    available, and document whether the path survives reboot or requires a
+    deterministic USB re-enable recipe. M8.50 proves host-to-tablet IP
+    reachability on the current DHCP address; M8.58 narrows the safe method to
+    router/DHCP reservation first, Wireless Debugging/TLS as the safer
+    longer-lived option when pairing is available, and explicitly approved
+    runtime-only raw `adb tcpip <port>` only for short fixed-port proof with
+    USB fallback and an immediate `adb usb` close check. Persistent raw ADB TCP
+    remains not default on the current `ro.adb.secure=0` runtime. This
+    transport-prerequisite item is intentionally prioritized just above
+    physical external-accessory attach validation so cable/role experiments do
+    not remove the only observation path.
 12. Preserve the M8.31/M8.52/M8.53 external-accessory baselines, then validate
     physical folio close/open mapping and continue camera/external-accessory
     polish. M8.33 closes USB host/accessory feature parity; M8.35 shows the
