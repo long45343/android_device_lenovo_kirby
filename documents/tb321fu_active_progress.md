@@ -389,6 +389,19 @@ Recovery safe path.
   HAL, or kernel-module change was made. Physical accessory behavior remains
   unvalidated. See
   `device/lenovo/TB321FU/documents/20260710_m8.53_typec_ueventd_parity.md`.
+- M8.54 confirms M8.53 survives one normal Android reboot. A scoped
+  `adb -s HA2C5K1V reboot` returned to slot-A boot-complete in 78 seconds with
+  `sys.system_server.start_count=1`. Runtime `/vendor/etc/ueventd.rc` kept
+  hash `fad21d085550973730a363b5631f837be2e1601174b151d75735582ce2a5cbcd` and
+  the M8.53 `port0`/`port1` Type-C rules; USB host/accessory features stayed
+  true. The Wi-Fi boot guard again did real recovery work and logged
+  `recovered attempt=1`; final Wi-Fi was connected/validated/routable with
+  `0%` loss to `8.8.8.8` and `google.com`. Bluetooth stayed ON. USB remained
+  no-accessory ADB peripheral state with `port0` `ufp/sink/device`, `port1`
+  disconnected, and `UsbHostManager num_connects=0`. No build, flash,
+  partition, userdata, metadata, fstab, AVB, slot-B Recovery, ADB TCP, or
+  physical accessory action was made in this pass. See
+  `device/lenovo/TB321FU/documents/20260710_m8.54_post_typec_ueventd_normal_reboot.md`.
 - Latest Wi-Fi regression note: the user reported Wi-Fi not working on
   2026-07-10 JST. Runtime triage found Wi-Fi disabled with
   `wlan.driver.status=unloaded` after an earlier boot/start
