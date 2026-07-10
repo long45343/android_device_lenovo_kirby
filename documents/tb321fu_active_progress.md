@@ -50,6 +50,18 @@ Recovery safe path.
   slot-B Recovery untouched. No active WH-1000XM6 playback/LDAC negotiation
   or Dolby support is claimed by this pass. See
   `device/lenovo/TB321FU/documents/20260711_m8.126_c2audio_default2_publication.md`.
+- M8.128 completes the first direct QTI audio Codec2 AAC smoke after the
+  default2 publication. `c2.qti.aac.hw.decoder` is creatable for both MP4
+  AAC-LC and ADTS AAC-LC, PAL opens, and
+  `/vendor/dsp/adsp/./aac_dec_module.so.1` is found, but input queueing then
+  fails through the PAL/DSP path with `pal_stream_write` status `-12`,
+  `qc2status=0xc`, MediaCodec `UNKNOWN_ERROR` in STARTED state, and process
+  rc `137`. The same MP4 input passes through `c2.android.aac.decoder`
+  (`output_buffers=188`, `output_bytes=770048`, EOS true), so the boundary is
+  QTI AAC hardware decode rather than the harness or input file. Temporary
+  root ADB was used only for the harness path and was restored to shell/non-root
+  at cleanup; slot-B Recovery was untouched. See
+  `device/lenovo/TB321FU/documents/20260711_m8.128_qti_audio_codec2_aac_direct_smoke.md`.
 - M8.109 applies the tracefs GPIO/I2C method to a deliberate muted VLC
   speaker-start stimulus. The first GPIO/I2C run captured an AWINIC
   `5-0034`/I2C address `0x34` failure flood with `ret=-107` and
@@ -2073,13 +2085,13 @@ Validated GApps/headroom source changes:
     downstream VID/PID, hidraw, and InputReader evidence.
     Physical attach tests stay pending until the Wi-Fi ADB transport
     prerequisite and physical preparation are satisfied.
-13. Preserve the M8.68 media/audio boundary: QTI video Codec2 remains
-    runtime-positive, current QTI audio Codec2 is blocked by the c2audio service
-    path mismatch, and Dolby/DAX/DMS/DVS remains unsupported by current runtime
-    evidence. The c2audio Soong path fix is build-positive but intentionally
-    unflashed because the vendor tree is dirty with unrelated work; the next
-    gate is a clean/reviewed `vendor_a`-only flash of only that packaging hunk
-    plus baseline content, followed by the M8.68 collector.
+13. Preserve the M8.126/M8.128 media/audio boundary: QTI video Codec2 remains
+    runtime-positive, and QTI audio Codec2 is now service/publication-positive
+    under `codec2::default2`, but direct QTI AAC hardware decode is negative at
+    the PAL/DSP input-queue path. Dolby/DAX/DMS/DVS remains unsupported by
+    current runtime evidence. The next QTI audio gate should be a stock/current
+    runtime or static dependency comparison around c2audio, PAL, RFSA, DSP
+    modules, XML/properties, and seccomp/config before any broad blob swap.
 
 ## Deferred Low-Priority Queue
 
@@ -2096,14 +2108,14 @@ Validated GApps/headroom source changes:
   result.
 - Advanced audio feature parity: Dolby Atmos / DAX / Dolby Vision / Dolby
   media C2 are not supported by the current runtime evidence and should be
-  handled only as a reviewed feature branch. M8.68 confirms the current
-  runtime has no Dolby package/service/property/codec support beyond an
-  unrelated `libdolbyottcameracontrol.so`. LDAC is basically route-positive,
-  but longer LDAC/AAC/aptX/aptX HD codec-quality, reconnect-persistence,
-  codec-switch, and UI/developer-option validation remains open. QTI audio
-  Codec2 now has a build-positive c2audio service path fix, but it remains
-  unflashed and not runtime-positive until a clean vendor lane verifies service
-  start and codec publication.
+  handled only as a reviewed feature branch. M8.68 confirms the runtime had no
+  Dolby package/service/property/codec support beyond an unrelated
+  `libdolbyottcameracontrol.so`; M8.126/M8.127 subsequently made QTI audio
+  Codec2 service/publication positive under `codec2::default2`, but M8.128
+  shows direct `c2.qti.aac.hw.decoder` AAC decode is still negative at the
+  PAL/DSP input-queue path. LDAC is basically route-positive, but longer
+  LDAC/AAC/aptX/aptX HD codec-quality, reconnect-persistence, codec-switch,
+  and UI/developer-option validation remains open.
 - Stock Lenovo power/performance app parity: add a low-priority reviewed
   branch to identify and, if useful, port the Stock ROM USB bypass-power
   feature (direct SoC supply without routing through the battery) and the
