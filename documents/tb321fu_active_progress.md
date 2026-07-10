@@ -576,6 +576,23 @@ Recovery safe path.
   filter itself was empty. Per user direction, no >60-minute extension was
   run. See
   `device/lenovo/TB321FU/documents/20260710_m8.64_photos_power_wifi_bt_hall_60min.md`.
+- M8.65 implements deterministic Wi-Fi ADB transport tooling for the
+  external-accessory prerequisite:
+  `device/lenovo/TB321FU/tools/tb321fu_wifi_adb_transport.py`. The default
+  `preflight` path is read-only and captures scoped USB ADB state, Wi-Fi
+  IP/MAC, Wireless Debugging capability/state, host route/neighbor/ping, raw
+  TCP port probes, and a method verdict. The optional `raw-tcp-proof` path is
+  gated by `--allow-raw-tcp`; on the current `ro.adb.secure=0` runtime it also
+  requires `--ack-insecure-ro-adb-secure0`, supports `--expected-ip`, verifies
+  `ro.boot.serialno` over TCP, closes with `adb usb`, and never writes
+  persistent ADB TCP properties. `py_compile` and `diff --check` passed. A
+  read-only preflight confirmed current Wi-Fi `192.168.200.205` / MAC
+  `20:36:d0:4e:0f:e3`, host ping `0%` loss, Wireless Debugging supported but
+  disabled, raw TCP `37099` and `5555` closed, and ADB TCP/TLS properties
+  empty. A guard run without `--allow-raw-tcp` failed before opening TCP, and
+  post-guard properties stayed empty. This does not pin the address or run the
+  raw TCP proof yet. See
+  `device/lenovo/TB321FU/documents/20260710_m8.65_wifi_adb_transport_tooling.md`.
 - Latest Wi-Fi regression note: the user reported Wi-Fi not working on
   2026-07-10 JST. Runtime triage found Wi-Fi disabled with
   `wlan.driver.status=unloaded` after an earlier boot/start
@@ -1670,10 +1687,13 @@ Validated GApps/headroom source changes:
     longer-lived option when pairing is available, and explicitly approved
     runtime-only raw `adb tcpip <port>` only for short fixed-port proof with
     USB fallback and an immediate `adb usb` close check. Persistent raw ADB TCP
-    remains not default on the current `ro.adb.secure=0` runtime. This
-    transport-prerequisite item is intentionally prioritized just above
-    physical external-accessory attach validation so cable/role experiments do
-    not remove the only observation path.
+    remains not default on the current `ro.adb.secure=0` runtime. M8.65 adds
+    the helper tool for read-only preflight and later explicitly approved
+    runtime-only raw TCP proof; the current preflight keeps raw TCP closed and
+    confirms port `37099` / `5555` are refused. This transport-prerequisite
+    item is intentionally prioritized just above physical external-accessory
+    attach validation so cable/role experiments do not remove the only
+    observation path.
 12. Preserve the M8.31/M8.52/M8.53 external-accessory baselines, then validate
     physical folio close/open mapping and continue camera/external-accessory
     polish. M8.33 closes USB host/accessory feature parity; M8.35 shows the
