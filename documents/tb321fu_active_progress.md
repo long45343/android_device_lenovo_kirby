@@ -514,6 +514,20 @@ Recovery safe path.
   A2DP track. No connection attempt, playback, volume change, source, build,
   flash, ADB TCP, USB role, or physical-accessory action was made. See
   `device/lenovo/TB321FU/documents/20260710_m8.60_bluetooth_a2dp_current_boundary.md`.
+- M8.61 adds five more scoped normal Android reboot cycles on the M8.55 Wi-Fi
+  early-prep image without source/build/flash/config changes. All five cycles
+  reached slot-A boot-complete in 79-80 seconds with system_server count 1.
+  Cycle 1 sampled network too early: immediately after boot-complete Wi-Fi was
+  enabled but not yet connected and ping failed, but a late settle check on the
+  same boot showed `wirelesscable_24` at `192.168.200.205` with `0%` loss to
+  both `8.8.8.8` and `google.com`. Cycles 2-5 used an explicit Wi-Fi settle
+  wait and were positive: Wi-Fi wait was 1/0/19/1 seconds, both ping targets
+  had `0%` loss, and setup failure counters stayed 0. Artifact search found no
+  `CMD_STA_START_FAILURE`, non-zero setup failure counter, Wi-Fi wait failure,
+  ping failure, or boot timeout. Final state kept Wi-Fi connected, Bluetooth
+  ON with zero crashes, ADB TCP disabled, USB host/accessory features true, and
+  Google Photos installed from Play with media permissions granted. See
+  `device/lenovo/TB321FU/documents/20260710_m8.61_wifi_earlyprep_additional_reboot_soak.md`.
 - Latest Wi-Fi regression note: the user reported Wi-Fi not working on
   2026-07-10 JST. Runtime triage found Wi-Fi disabled with
   `wlan.driver.status=unloaded` after an earlier boot/start
@@ -1544,10 +1558,12 @@ Validated GApps/headroom source changes:
    runtime GPIO/log comparison first, then explicitly approve any runtime GPIO
    toggle, reset instrumentation, or vendor-module branch before doing it.
 9. Preserve the M8.55 early `wificond`/Wi-Fi data-prep fix and keep the guard
-   as a fail-safe. M8.56/M8.57 add three consecutive normal reboot proofs.
-   Remaining Wi-Fi hardening is dirty boot, longer high-cycle/overnight
-   reboot and flash-including soak, and any fresh `CMD_STA_START_FAILURE`
-   recurrence.
+   as a fail-safe. M8.56/M8.57 add three consecutive normal reboot proofs, and
+   M8.61 adds five more normal reboots. M8.61 also records that network checks
+   must wait for Wi-Fi settle after `sys.boot_completed=1`: one immediate
+   sample was too early, while the bounded settle path was positive. Remaining
+   Wi-Fi hardening is dirty boot, longer high-cycle/overnight reboot,
+   flash-including soak, and any fresh `CMD_STA_START_FAILURE` recurrence.
 10. Keep `aw882xx_cali` out of positive speaker validation until the
     `0x34`/GPIO120-low boundary is fixed or stock runtime behavior is captured:
     the old segfault is classified as stock-identical parser fragility, and
