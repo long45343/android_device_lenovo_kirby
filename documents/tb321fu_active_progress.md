@@ -2813,6 +2813,36 @@ change USB role, build, flash, reboot, or touch partitions, AVB, `fstab.qcom`,
 userdata/metadata, vendor blobs, or slot-B Recovery. See
 `device/lenovo/TB321FU/documents/20260711_m8.103_bluetooth_current_after_awinic_debugfs.md`.
 
+M8.104 cleanly isolates, preflights, flashes, and boots the M8.83 USB
+host-role guard as a `system_a`-only runtime branch. The previous mixed
+device dirty state was parked in a stash, the minimal build-unblock commit
+`28b0c4e device: use stock sound trigger prebuilt` was made, `m systemimage`
+produced `system.img` SHA-256
+`cca614f5d5f23d2594d771de91fdb0d69bfdb571aab531b3120f9fe709e86742`, and the
+clean preflight reported `flash_candidate_ready=1` / `failure_count=0`.
+`tools/tb321fu/check_boot_chain.py --checks all` passed with zero failures and
+warnings; the image-extracted `/system/bin/init` hash
+`326546e2337d53c07da64c56848a53dd47e1558d190a4ebb9c3f9bfbabc7cfd8` matched the
+built init and contains `INIT_USB_DIRECT_MODE_PERIPHERAL_SKIP_HOST`. Only
+active-slot `system_a` was flashed; slot A returned to ADB at 55 seconds and
+boot-complete with system_server count 1, verified boot orange, Wi-Fi
+connected to `wirelesscable_24` at `192.168.200.205`, and the runtime init hash
+and marker verified under root. A temporary approved IPv4-only root Wi-Fi ADB
+observation lane is open on `192.168.200.205:37099` with IPv6 disabled/flushed
+for `all/default/wlan0`; close it after the accessory capture with `adb usb`,
+`adb unroot`, and `adb disconnect` unless the user explicitly keeps it open.
+The current post-flash no-accessory baseline was captured while port0 still
+had the USB ADB cable: USB host/accessory features are true, but
+`UsbHostManager num_connects=0`, `/sys/bus/usb/devices` is empty,
+`/dev/bus/usb` and `/dev/hidraw*` are absent, and no USB input device is
+present. `INIT_USB_DIRECT_MODE_PERIPHERAL_SET` in that baseline is expected
+for USB ADB device-role operation; the real gate is the next physical swap to
+Apple USB-C adapter plus HID mouse over Wi-Fi ADB observation. No boot,
+init_boot, vendor_boot, dtbo, vbmeta, vbmeta_system, vendor, product,
+system_ext, odm, DLKM, pvmfw, userdata, metadata, `fstab.qcom`, AVB topology,
+slot layout, preserved stock image, or slot-B Recovery change was made. See
+`device/lenovo/TB321FU/documents/20260711_m8.104_usb_host_guard_clean_flash.md`.
+
 Next speaker work should stay narrow: prove why GPIO120 remains low on the
 `0x34` side despite being requested as `"aw882xx_rst"` and despite `5-0034`
 having reached initial soft-reset/init. The likely classes are now a post-probe
@@ -2868,3 +2898,7 @@ branch without explicit approval.
 - `device/lenovo/TB321FU/documents/20260710_m8.98_apex_postmount_replay_candidate.md`
 - `device/lenovo/TB321FU/documents/20260710_m8.99_usb_host_guard_preflight_ancestry.md`
 - `device/lenovo/TB321FU/documents/20260710_m8.100_usb_host_guard_protected_topology.md`
+- `device/lenovo/TB321FU/documents/20260711_m8.101_usb_host_layer_synthesis.md`
+- `device/lenovo/TB321FU/documents/20260711_m8.102_awinic_gpio_level_collector.md`
+- `device/lenovo/TB321FU/documents/20260711_m8.103_bluetooth_current_after_awinic_debugfs.md`
+- `device/lenovo/TB321FU/documents/20260711_m8.104_usb_host_guard_clean_flash.md`
