@@ -677,6 +677,26 @@ Recovery safe path.
   reviewed rc alignment on a clean isolated vendor image. No dirty vendor image
   should be flashed for this evidence. See
   `device/lenovo/TB321FU/documents/20260710_m8.69_usb_hal_packaging_static_review.md`.
+- M8.70 closes the first-pass USB/eUSB2/SSUSB/repeater module static review
+  without physical USB attach, role switch, ADB TCP, root, build, flash, reboot,
+  vendor blob edit, partition, AVB, `fstab.qcom`, userdata, metadata, long test,
+  slot, or slot-B Recovery change. Reviewed host/accessory path modules in
+  device prebuilt and current output match each other and stock
+  ZUI 16.1.11.187 by size, SHA-256, `modinfo` name, `depends`, and `vermagic`
+  for the selected module set: `dwc3-msm`, `phy-msm-snps-eusb2`,
+  `phy-msm-ssusb-qmp`, `ucsi_glink`, `repeater`, both eUSB2 repeater modules,
+  `redriver`, `ps5169`, both FSA4480 modules, `altmode-glink`,
+  USB function modules, and `snd-usb-audio-qmi`. They intentionally differ
+  from older ZUX/ROW hashes, so this is a baseline-version difference rather
+  than a missing-package finding. The focused `modules.load` order matches the
+  ZUI selected baseline, and current runtime already has the lower-layer
+  modules loaded in `/proc/modules`. The current no-accessory state still has
+  empty `/sys/bus/usb/devices`, port0 ADB peripheral, port1 disconnected, and
+  non-root `dmesg` permission denied. Therefore a broad USB module swap is not
+  the next default branch; remaining M8.35 classes stay host-mode lifetime,
+  VBUS/source power, HAL role orchestration, adapter timing, and possibly
+  DT/controller state. See
+  `device/lenovo/TB321FU/documents/20260710_m8.70_usb_module_static_review.md`.
 - Latest Wi-Fi regression note: the user reported Wi-Fi not working on
   2026-07-10 JST. Runtime triage found Wi-Fi disabled with
   `wlan.driver.status=unloaded` after an earlier boot/start
@@ -1790,11 +1810,13 @@ Validated GApps/headroom source changes:
     composition/QVR files are a separate extraction/package branch. M8.35
     layer-read evidence now narrows the observed failure to initial host role
     without xHCI/root-hub activation, followed later by transient xHCI/root
-    hubs with no downstream mouse VID/PID and no VBUS evidence. Remaining
-    external-accessory software branches are read-only USB/eUSB/SSUSB/repeater
-    module placement/hash review and, only after that evidence justifies it, a
-    reviewed build-only host USB HAL prebuilt packaging patch. Both are
-    reviewed rather than default physical-accessory work.
+    hubs with no downstream mouse VID/PID and no VBUS evidence. M8.70 shows
+    the selected USB/eUSB/SSUSB/repeater module set is packaged, loaded, and
+    ZUI 16.1.11.187-matching, so a broad module swap is not the next default
+    branch. The remaining reviewed software branch is host USB HAL prebuilt
+    packaging if the host-restart hypothesis is selected; physical attach tests
+    still need simultaneous Type-C role, DWC3/xHCI lifetime, VBUS, root-hub,
+    downstream VID/PID, hidraw, and InputReader evidence.
     Physical attach tests stay pending until the Wi-Fi ADB transport
     prerequisite and physical preparation are satisfied.
 13. Preserve the M8.68 media/audio boundary: QTI video Codec2 remains
