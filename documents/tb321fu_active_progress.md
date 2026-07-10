@@ -313,6 +313,23 @@ Recovery safe path.
   setting, ADB property, source, build, flash, partition, userdata, metadata,
   runtime USB role, or slot-B Recovery state changed. See
   `device/lenovo/TB321FU/documents/20260710_m8.49_wifi_adb_transport_prereq.md`.
+- M8.50 advances the Wi-Fi ADB prerequisite with a read-only host reachability
+  check. The build host has `enp0s31f6` on `192.168.200.18/24`; route to the
+  tablet's current Wi-Fi IP `192.168.200.205` is direct through that interface;
+  host ping returned 4/4 replies with `0%` packet loss; and host neighbor
+  cache resolves `192.168.200.205` to `20:36:d0:4e:0f:e3`, matching the tablet
+  `wlan0` MAC. Tablet Wi-Fi remained connected to `wirelesscable_24` and
+  ConnectivityService-validated. ADB TCP remains intentionally disabled:
+  host ADB sees USB transport only, selected ADB TCP/TLS properties are empty,
+  on-device sockets show no TCP ADB listener, and host probes to ports `5555`
+  and `37099` returned connection refused from the reachable tablet IP. This
+  proves the current LAN path is suitable for a future runtime-only Wi-Fi ADB
+  proof, but does not yet open ADB on the LAN. Because current runtime has
+  `ro.adb.secure=0`, enabling ADB TCP remains security-sensitive and should be
+  explicit, runtime-only first, and done while USB fallback is still attached.
+  No runtime Wi-Fi setting, ADB property, source, build, flash, partition,
+  userdata, metadata, runtime USB role, or slot-B Recovery state changed. See
+  `device/lenovo/TB321FU/documents/20260710_m8.50_wifi_adb_host_reachability.md`.
 - Latest Wi-Fi regression note: the user reported Wi-Fi not working on
   2026-07-10 JST. Runtime triage found Wi-Fi disabled with
   `wlan.driver.status=unloaded` after an earlier boot/start
@@ -1295,7 +1312,10 @@ Validated GApps/headroom source changes:
     M8.49 transport prerequisite: pin the Wi-Fi address, select a deterministic
     Wi-Fi ADB port/path, prove Wi-Fi ADB while USB ADB is still available, and
     document whether the path survives reboot or requires a deterministic USB
-    re-enable recipe.
+    re-enable recipe. M8.50 proves host-to-tablet IP reachability on the
+    current DHCP address; remaining work is address reservation and an
+    explicitly approved runtime-only ADB TCP proof with USB fallback still
+    attached.
 12. Preserve the M8.31 external-accessory read-only baseline, then validate
     physical folio close/open mapping and continue camera/external-accessory
     polish. M8.33 closes USB host/accessory feature parity; next external
