@@ -2813,6 +2813,20 @@ change USB role, build, flash, reboot, or touch partitions, AVB, `fstab.qcom`,
 userdata/metadata, vendor blobs, or slot-B Recovery. See
 `device/lenovo/TB321FU/documents/20260711_m8.103_bluetooth_current_after_awinic_debugfs.md`.
 
+M8.107 briefly launched Aperture to test whether current camera open causes
+CCI2 or camera pinctrl to claim AWINIC GPIO120. With
+`org.lineageos.aperture/.CameraActivity` foregrounded and camera services
+active, debugfs pinmux showed CCI0 using GPIO113/GPIO114 plus primary camera
+GPIO11/GPIO100, and CCI1 using GPIO117/GPIO118. GPIO119 was owned by `4-005b`
+as a GPIO. GPIO120 and GPIO128 both remained `(MUX UNCLAIMED)`, and GPIO debugfs
+still showed `gpio120 : out low` / `gpio128 : out high`. Aperture was
+force-stopped and HOME restored after the capture. The run mounted debugfs
+read-only only during the camera-open capture and ended shell/non-root with TCP
+ADB closed and debugfs unmounted. M8.107 makes the CCI2/GPIO120 static overlap
+even less likely as the current Lineage camera-open explanation for AWINIC
+GPIO120 low. See
+`device/lenovo/TB321FU/documents/20260711_m8.107_camera_open_gpio120_pinctrl.md`.
+
 M8.106 checks the live-FDT CCI2/GPIO120 static overlap against current runtime
 debugfs pinctrl. The live FDT does define `qcom,cci2@ac17000` M1 pinctrl
 states using `cci_i2c_scl5` on GPIO120, and CCI2 is bound at runtime. However,
@@ -2888,11 +2902,12 @@ outside actor, lower-level pinctrl/electrical state, power/regulator,
 I2C/physical hardware, or an effective-reset-state mismatch rather than simple
 DTBO, ACF, module, or one_rst sharing between the two speaker nodes. The
 highest-value comparison is still a stock run with explicit GPIO120/GPIO128
-and CCI2 pinmux state capture; if stock runtime is not immediately available,
-use a narrow current-runtime transition capture only around suspected actors
-such as camera open/close. Do not spend the next speaker iteration on broad
-audio properties, ZUI ACF replacement, or AWINIC module swapping unless new
-lower-layer evidence changes this boundary.
+and camera-open pinmux state capture, or a separately staged AWINIC reset-line
+instrumentation branch that explains why gpiolib reports GPIO120 low after the
+driver should have deasserted it. Do not spend the next speaker iteration on
+broad audio properties, ZUI ACF replacement, AWINIC module swapping, or a broad
+camera/CCI pinctrl branch unless new lower-layer evidence changes this
+boundary.
 
 ## Reference Milestones
 
