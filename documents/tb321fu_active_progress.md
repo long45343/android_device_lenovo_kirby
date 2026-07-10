@@ -2700,6 +2700,25 @@ dirty changes and the device repo image-affecting dirty paths are still mixed
 into or adjacent to the candidate. See
 `device/lenovo/TB321FU/documents/20260710_m8.97_usb_host_guard_mixed_systemimage_preflight.md`.
 
+M8.98 commits the unrelated `system/core` APEX/deferred-post-mount replay
+change as its own build/static-validated lane at
+`17406a39f init: replay APEX config after TB321FU data mount`. The change
+adds `perform_apex_config` to the TB321FU deferred post-mount replay after
+real `/data` and `/data/misc/apexdata` are available, wraps it with
+`TB321FU_POST_MOUNT_APEX_CONFIG_BEGIN/DONE` bootmarks, widens the replay
+`restorecon_recursive` to `/data/misc/apexdata`, and makes
+`GetApexListFrom()` handle `DT_UNKNOWN` real directories via
+`fstatat(..., AT_SYMLINK_NOFOLLOW)` while preserving symlink-skip semantics.
+Validation passed for `check_boot_chain.py --checks all`, `git diff --check`,
+`m systemimage` from the same source diff, and `m init CtsInitTestCases`.
+External read-only review classified the change as coherent and separate from
+M8.83, with the explicit caveat that runtime is unvalidated. This removes the
+`system/core` source dirty blocker from the M8.97 state, but it does not make
+the mixed `system.img` flashable: the device repo still has image-affecting
+dirty paths, and APEX replay needs a clean system flash/boot gate before being
+trusted. See
+`device/lenovo/TB321FU/documents/20260710_m8.98_apex_postmount_replay_candidate.md`.
+
 Next speaker work should stay narrow: prove why GPIO120 remains low on the
 `0x34` side despite being requested as `"aw882xx_rst"` and despite `5-0034`
 having reached initial soft-reset/init. The likely classes are now a post-probe
@@ -2752,3 +2771,4 @@ branch without explicit approval.
 - `device/lenovo/TB321FU/documents/20260710_m8.95_usb_accessory_no_accessory_refresh.md`
 - `device/lenovo/TB321FU/documents/20260710_m8.96_wifi_adb_ipv4_root_proof_helper.md`
 - `device/lenovo/TB321FU/documents/20260710_m8.97_usb_host_guard_mixed_systemimage_preflight.md`
+- `device/lenovo/TB321FU/documents/20260710_m8.98_apex_postmount_replay_candidate.md`
