@@ -2392,6 +2392,29 @@ userdata/metadata, vendor blob, preserved stock image, or slot-B Recovery state
 changed. See
 `device/lenovo/TB321FU/documents/20260710_m8.84_awinic_runtime_collector.md`.
 
+M8.85 adds
+`device/lenovo/TB321FU/tools/tb321fu_usb_host_guard_image_preflight.py`, a
+host-side preflight for the M8.83 USB host-role guard runtime gate. It
+sparse-converts `system.img`, extracts `/system/bin/init` with `debugfs`, and
+compares the extracted binary against the standalone M8.83 `m init` output and
+required `INIT_USB_DIRECT_MODE_PERIPHERAL_SKIP_HOST` marker. It also records
+focused git status, image stats, boot-chain sanity, and scoped read-only device
+state. Current verdict is `flash_candidate_ready=0`: `system/core` is dirty,
+the device tree has image-affecting dirty paths, the current `system.img` is
+older than the standalone M8.83 init, the extracted `/system/bin/init` hash is
+`702b02f3ec1feeb813ef17ffdd5a51ee0a961be26e55deff15975e0aaf85aa02`, and the
+skip marker is absent from that extracted binary. The standalone built init is
+still marker-positive with hash
+`326546e2337d53c07da64c56848a53dd47e1558d190a4ebb9c3f9bfbabc7cfd8`.
+Boot-chain sanity remains `failures=0 warnings=0`, and final device state
+remained shell USB ADB with TCP closed, boot-complete, and system_server start
+count 1. No flash, reboot, ADB TCP, USB-role, partition, AVB, `fstab.qcom`,
+userdata/metadata, vendor blob, preserved stock image, or slot-B Recovery state
+changed. Do not flash a `system_a` candidate for M8.83 until this preflight
+returns `flash_candidate_ready=1` or an explicit reviewer-approved exception is
+made. See
+`device/lenovo/TB321FU/documents/20260710_m8.85_usb_host_guard_image_preflight.md`.
+
 Next speaker work should stay narrow: prove why GPIO120 remains low on the
 `0x34` side despite being requested as `"aw882xx_rst"` and despite `5-0034`
 having reached initial soft-reset/init. The likely classes are now a post-probe
@@ -2431,3 +2454,4 @@ branch without explicit approval.
 - `device/lenovo/TB321FU/documents/20260710_m8.82_usb_peripheral_force_boundary.md`
 - `device/lenovo/TB321FU/documents/20260710_m8.83_usb_direct_host_guard_build.md`
 - `device/lenovo/TB321FU/documents/20260710_m8.84_awinic_runtime_collector.md`
+- `device/lenovo/TB321FU/documents/20260710_m8.85_usb_host_guard_image_preflight.md`
