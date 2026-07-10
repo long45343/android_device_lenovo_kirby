@@ -2632,6 +2632,30 @@ observation lane with explicit acknowledgement, USB fallback still attached,
 and immediate `adb usb` closure. See
 `device/lenovo/TB321FU/documents/20260710_m8.94_wifi_adb_transport_preflight_refresh.md`.
 
+M8.95 refreshes the current no-accessory USB/Type-C baseline with the existing
+read-only accessory collector. `py_compile` passed. The current slot-A runtime
+stayed boot-complete with system_server count 1, shell/non-root USB ADB, ADB
+TCP closed, Wi-Fi ON, and Bluetooth ON. PackageManager still advertises
+`android.hardware.usb.host` and `android.hardware.usb.accessory`, while
+`com.android.future.usb.accessory` remains false. `dumpsys usb` shows the
+current physical state as ADB peripheral/no-accessory: connected/configured,
+`host_connected=false`, `audio_accessory_connected=false`,
+`source_power=false`, `sink_power=true`, `num_connects=0`, and USB HAL AIDL
+version 20. `port0` is connected as `ufp/sink/device`; `port1` is disconnected
+as `none/no-power/no-data`. `/sys/class/typec` remains permission-denied to
+shell, which is a valid boundary for this non-root pass. `/sys/bus/usb/devices`
+is empty; `/dev/bus/usb` now exists with empty `001` and `002` bus
+directories; `/dev/hidraw*` is absent; `lsusb` prints no devices; and
+InputReader/EventHub show no USB mouse/HID input device. The `/dev/bus/usb`
+presence differs from the older M8.66 absence, but downstream accessory
+enumeration is still negative because the bus directories, sysfs, `lsusb`, and
+input surfaces remain empty for USB devices. This pass did not connect or
+validate a physical accessory, change USB role, open Wi-Fi ADB, run
+`adb tcpip`, use root, change settings, build, flash, reboot, or touch
+partitions, AVB, `fstab.qcom`, userdata/metadata, vendor blobs, preserved
+stock images, or slot-B Recovery. See
+`device/lenovo/TB321FU/documents/20260710_m8.95_usb_accessory_no_accessory_refresh.md`.
+
 Next speaker work should stay narrow: prove why GPIO120 remains low on the
 `0x34` side despite being requested as `"aw882xx_rst"` and despite `5-0034`
 having reached initial soft-reset/init. The likely classes are now a post-probe
@@ -2681,3 +2705,4 @@ branch without explicit approval.
 - `device/lenovo/TB321FU/documents/20260710_m8.92_speaker_route_current_refresh.md`
 - `device/lenovo/TB321FU/documents/20260710_m8.93_google_photos_sync_current_refresh.md`
 - `device/lenovo/TB321FU/documents/20260710_m8.94_wifi_adb_transport_preflight_refresh.md`
+- `device/lenovo/TB321FU/documents/20260710_m8.95_usb_accessory_no_accessory_refresh.md`
