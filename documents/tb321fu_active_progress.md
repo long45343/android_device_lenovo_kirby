@@ -2440,6 +2440,25 @@ flash, or touch partitions, AVB, `fstab.qcom`, userdata, metadata, vendor
 blobs, preserved stock images, or slot-B Recovery. See
 `device/lenovo/TB321FU/documents/20260710_m8.86_google_photos_sync_account_collector.md`.
 
+M8.87 records a host-side, read-only AWINIC reset source/evidence correlation
+for the residual `0x34` / GPIO120-low speaker boundary. The open reference
+AWINIC driver source matches the earlier module-disassembly model:
+`one_rst_request`, `one_rst_dts`, and `one_rst_hw` are separate four-entry
+arrays keyed by `one_rst_flag`; `one_rst_flag` is copied directly into each
+device's `rst_flag`; reset GPIO request uses `GPIOF_OUT_INIT_LOW` and consumer
+name `"aw882xx_rst"`; probe then calls `aw882xx_hw_reset()`, which writes the
+reset GPIO low then high and sets `one_rst_hw[rst_flag]` for nonzero flags.
+`aw_dev_soft_reset: soft reset done` is a later AWINIC register-level reset in
+`aw882xx_device_init()`, not proof that the GPIO reset line remained high. The
+active nodes still use different reset-sharing indexes: `5-0034` is channel 0
+/ `one_rst_flag=1` / GPIO120, while `5-0037` is channel 1 /
+`one_rst_flag=2` / GPIO128. This strengthens the conclusion that ordinary
+one_rst sharing between the active nodes does not explain only GPIO120 being
+low. No ADB, fastboot, GPIO, I2C, reset, playback, root, build, flash,
+partition, USB-role, AVB, `fstab.qcom`, userdata/metadata, vendor blob,
+preserved stock image, or slot-B Recovery command was issued. See
+`device/lenovo/TB321FU/documents/20260710_m8.87_awinic_reset_code_analysis.md`.
+
 Next speaker work should stay narrow: prove why GPIO120 remains low on the
 `0x34` side despite being requested as `"aw882xx_rst"` and despite `5-0034`
 having reached initial soft-reset/init. The likely classes are now a post-probe
@@ -2481,3 +2500,4 @@ branch without explicit approval.
 - `device/lenovo/TB321FU/documents/20260710_m8.84_awinic_runtime_collector.md`
 - `device/lenovo/TB321FU/documents/20260710_m8.85_usb_host_guard_image_preflight.md`
 - `device/lenovo/TB321FU/documents/20260710_m8.86_google_photos_sync_account_collector.md`
+- `device/lenovo/TB321FU/documents/20260710_m8.87_awinic_reset_code_analysis.md`
