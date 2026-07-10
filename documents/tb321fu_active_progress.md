@@ -2415,6 +2415,31 @@ returns `flash_candidate_ready=1` or an explicit reviewer-approved exception is
 made. See
 `device/lenovo/TB321FU/documents/20260710_m8.85_usb_host_guard_image_preflight.md`.
 
+M8.86 adds
+`device/lenovo/TB321FU/tools/tb321fu_google_photos_sync_collect.py`, a
+reusable read-only Google Photos account/sync collector with redaction for
+email-like strings, account names, and token-like values. `py_compile` passed
+and the final artifact grep found no raw email pattern. The current collection
+kept slot A boot-complete, system_server count 1, non-root `adbd`, ADB TCP
+closed, Wi-Fi ON, Bluetooth ON, and strict Photos crash/ANR/process-death line
+count 0 for the collection window. Photos remains Play-installed at
+`versionName=7.82.0.937646388` with media images/video/selected-media and
+media-location permissions/appops allowed; `POST_NOTIFICATIONS`, `CAMERA`, and
+`READ_MEDIA_AUDIO` remain not granted. AccountManager has one redacted
+`com.google` account visible to Photos. ContentService reports `Auto sync:
+u0=true`, no active or pending sync, and 10 periodic Google sync jobs with
+recent successful GMS sync history, but no explicit Photos ContentSync
+authority or cloud upload completion is proven. JobScheduler exposes
+`Media Cloud Providers: {0=com.google.android.apps.photos}` and Photos
+schedule/timeout counters. Notification state exposes the remaining
+user-choice boundary: `AppSettings: com.google.android.apps.photos ...
+importance=NONE userSet=true`, while Photos backup notification channels are
+present. This pass did not launch Photos, tap UI, change account/sync/
+permission/settings state, use root, open ADB TCP, change USB role, build,
+flash, or touch partitions, AVB, `fstab.qcom`, userdata, metadata, vendor
+blobs, preserved stock images, or slot-B Recovery. See
+`device/lenovo/TB321FU/documents/20260710_m8.86_google_photos_sync_account_collector.md`.
+
 Next speaker work should stay narrow: prove why GPIO120 remains low on the
 `0x34` side despite being requested as `"aw882xx_rst"` and despite `5-0034`
 having reached initial soft-reset/init. The likely classes are now a post-probe
@@ -2455,3 +2480,4 @@ branch without explicit approval.
 - `device/lenovo/TB321FU/documents/20260710_m8.83_usb_direct_host_guard_build.md`
 - `device/lenovo/TB321FU/documents/20260710_m8.84_awinic_runtime_collector.md`
 - `device/lenovo/TB321FU/documents/20260710_m8.85_usb_host_guard_image_preflight.md`
+- `device/lenovo/TB321FU/documents/20260710_m8.86_google_photos_sync_account_collector.md`
