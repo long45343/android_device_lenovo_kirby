@@ -87,6 +87,27 @@ Recovery safe path.
   by `aw882xx_i2c_remove()`. A post-boot sysfs unbind/bind is therefore not
   cold-probe proof and was not run. See
   `device/lenovo/TB321FU/documents/20260711_m8.112_awinic_boot_probe_retention_boundary.md`.
+- M8.113 makes one slot-A `vendor_a` diagnostic flash from the full current
+  dirty vendor baseline plus a temporary AWINIC boot tracefs init hook. The
+  trace branch is negative/inconclusive: only
+  `tb321fu_awinic_boot_trace_start` was retained, no useful GPIO/I2C/module
+  events were captured, and the later `vendor.all.modules.ready=1` marker write
+  failed with `Bad file descriptor`. The same boot did retain AWINIC cold-probe
+  logs and moves the active devices to I2C bus 4 under the current full vendor
+  baseline. Both `4-0034` and `4-0037` reached ACF parse success,
+  `aw_dev_soft_reset: soft reset done`, and `aw882xx_device_init: init done`.
+  The later control/read path remains asymmetric: `4-0034` repeatedly reports
+  I2C `error=-107` and voltage offset `0`, while `4-0037` returns voltage
+  offset `6` without retained `-107`. Follow-up root/debugfs capture confirms
+  both nodes bound, live FDT maps `4-0034` to channel 0 / `one_rst_flag=1` /
+  GPIO120 and `4-0037` to channel 1 / `one_rst_flag=2` / GPIO128, both reset
+  lines are AWINIC-owned active-high outputs, GPIO120 is still `out low`, and
+  GPIO128 is `out high`. This narrows the speaker boundary to post-probe or
+  post-init behavior on the `0x34` side; it still does not prove the actual
+  reset GPIO transition. The current runtime is diagnostic and still contains
+  the temporary failed trace hook; remove or replace it before the next steady
+  vendor flash. See
+  `device/lenovo/TB321FU/documents/20260711_m8.113_awinic_cold_probe_trace_boundary.md`.
 - M8.31 external accessory read-only baseline captured that the proprietary
   QTI USB HAL and gadget HAL blobs/rc/VINTF in the vendor tree match stock ZUX,
   the ADB peripheral lane is coherent on `a600000.dwc3`, `card0-DP-1` is
