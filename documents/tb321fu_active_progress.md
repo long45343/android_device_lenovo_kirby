@@ -30,14 +30,16 @@ Recovery safe path.
   fatal/ANR/process-death evidence appeared in the capture. Backup/sync,
   account-dependent behavior, notification/camera permissions, manual browsing,
   and long-duration sync remain open.
-- M8.31 external accessory read-only baseline captured that QTI USB HAL and
-  gadget HAL binaries/rc/VINTF match stock ZUX, the ADB peripheral lane is
-  coherent on `a600000.dwc3`, `card0-DP-1` is exposed, and stock-equivalent
-  `/storage/usbotg` fstab remains. At that boundary, PackageManager did not
-  advertise `android.hardware.usb.host` or `android.hardware.usb.accessory`,
-  and current ueventd/vendor packaging was missing several stock
-  Type-C/USB/HID accessory declarations. Physical accessories are not
-  validated by this baseline. See
+- M8.31 external accessory read-only baseline captured that the proprietary
+  QTI USB HAL and gadget HAL blobs/rc/VINTF in the vendor tree match stock ZUX,
+  the ADB peripheral lane is coherent on `a600000.dwc3`, `card0-DP-1` is
+  exposed, and stock-equivalent `/storage/usbotg` fstab remains. At that
+  boundary, PackageManager did not advertise `android.hardware.usb.host` or
+  `android.hardware.usb.accessory`, and current ueventd/vendor packaging was
+  missing several stock Type-C/USB/HID accessory declarations. Physical
+  accessories are not validated by this baseline. M8.52 later distinguishes
+  those stock-matching proprietary blobs from the currently built USB HAL
+  output. See
   `device/lenovo/TB321FU/documents/20260710_m8.31_external_accessory_readonly_baseline.md`.
 - M8.33 closes the app-visible USB host/accessory feature declaration gap from
   M8.31: standard AOSP `android.hardware.usb.host.xml` and
@@ -347,6 +349,25 @@ Recovery safe path.
   flash, partition, userdata, metadata, runtime USB, ADB TCP, or slot-B
   Recovery state changed. See
   `device/lenovo/TB321FU/documents/20260710_m8.51_bluetooth_advanced_audio_current_disconnected.md`.
+- M8.52 completes a read-only post-M8.35 external-accessory static parity
+  review. Current build output still packages the M8.33 USB host/accessory
+  feature XML, system `com.android.future.usb.accessory`, `lsusb`, and the
+  stock-equivalent `/storage/usbotg` fstab path. Current ueventd already keeps
+  the QVR `/dev/bus/usb/*` and `/dev/hidraw*` rules, so those are not missing
+  parity items. Remaining static gaps are narrower: current Type-C ueventd
+  still lacks stock `system usb` role ownership, `port_type`,
+  partner `accessory_mode`, and `port1` rules; stock Lenovo/Olympia keyboard
+  LED rules are absent; the stock-matching proprietary USB HAL blobs are
+  present in the vendor tree but the current `out/vendor/bin/hw` uses
+  source-built `vendor/qcom/opensource/usb/hal` modules from `device.mk`; and
+  external-accessory-related modules are packaged in `vendor_ramdisk` with
+  hashes differing from ZUX/ROW stock `vendor_dlkm` references. No root cause,
+  new accessory positive, software fix, runtime USB role change, ADB TCP
+  enablement, build, flash, partition, userdata, metadata, AVB, or slot-B
+  Recovery change was made. The next autonomous branch should start with a
+  reviewed device-owned Type-C ueventd parity change; USB HAL packaging and
+  module/vendor_dlkm work require stronger review. See
+  `device/lenovo/TB321FU/documents/20260710_m8.52_external_accessory_static_parity_after_m835.md`.
 - Latest Wi-Fi regression note: the user reported Wi-Fi not working on
   2026-07-10 JST. Runtime triage found Wi-Fi disabled with
   `wlan.driver.status=unloaded` after an earlier boot/start
@@ -1337,12 +1358,15 @@ Validated GApps/headroom source changes:
     current DHCP address; remaining work is address reservation and an
     explicitly approved runtime-only ADB TCP proof with USB fallback still
     attached.
-12. Preserve the M8.31 external-accessory read-only baseline, then validate
+12. Preserve the M8.31/M8.52 external-accessory static baselines, then validate
     physical folio close/open mapping and continue camera/external-accessory
-    polish. M8.33 closes USB host/accessory feature parity; next external
-    accessory gates are ueventd Type-C/HID parity review and physical attach
-    tests for one accessory class at a time, after the Wi-Fi ADB transport
-    prerequisite is satisfied.
+    polish. M8.33 closes USB host/accessory feature parity; M8.35 shows the
+    first mouse attempt reached Type-C host role but not downstream USB/HID
+    enumeration; M8.52 narrows remaining static gaps to Type-C ueventd parity,
+    actual USB HAL packaging versus stock-matching prebuilts, and USB/eUSB/
+    SSUSB/repeater module placement/hash differences. Physical attach tests
+    stay pending until the Wi-Fi ADB transport prerequisite and physical
+    preparation are satisfied.
 
 ## Deferred Low-Priority Queue
 
