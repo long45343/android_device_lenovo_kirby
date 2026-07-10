@@ -2719,6 +2719,21 @@ dirty paths, and APEX replay needs a clean system flash/boot gate before being
 trusted. See
 `device/lenovo/TB321FU/documents/20260710_m8.98_apex_postmount_replay_candidate.md`.
 
+M8.99 fixes the USB host-guard image preflight's `system/core` commit check
+after M8.98. The M8.83 guard commit `011eba2d1 init: guard TB321FU USB
+peripheral force in host role` is now an ancestor of HEAD rather than HEAD
+itself, so `tb321fu_usb_host_guard_image_preflight.py` now checks required
+commit ancestry instead of exact HEAD prefix. The old
+`--expected-system-core-commit` argument remains as a compatibility alias for
+`--required-system-core-commit`. `py_compile` and `git diff --check` passed.
+A post-fix read-only preflight reduced the current M8.83 flash-candidate
+failures from two to one: `system_core_required_commit`, `system_core_clean`,
+the marker-positive built/extracted init, image freshness, and boot-chain
+checks all pass; only `device_repo_image_affecting_clean` remains failing.
+This did not build, flash, reboot, open Wi-Fi ADB, change USB role, or touch
+safe-path state. See
+`device/lenovo/TB321FU/documents/20260710_m8.99_usb_host_guard_preflight_ancestry.md`.
+
 Next speaker work should stay narrow: prove why GPIO120 remains low on the
 `0x34` side despite being requested as `"aw882xx_rst"` and despite `5-0034`
 having reached initial soft-reset/init. The likely classes are now a post-probe
@@ -2772,3 +2787,4 @@ branch without explicit approval.
 - `device/lenovo/TB321FU/documents/20260710_m8.96_wifi_adb_ipv4_root_proof_helper.md`
 - `device/lenovo/TB321FU/documents/20260710_m8.97_usb_host_guard_mixed_systemimage_preflight.md`
 - `device/lenovo/TB321FU/documents/20260710_m8.98_apex_postmount_replay_candidate.md`
+- `device/lenovo/TB321FU/documents/20260710_m8.99_usb_host_guard_preflight_ancestry.md`
