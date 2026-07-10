@@ -2313,6 +2313,28 @@ redriver/eUSB2/SSPHY lifetime. No source, build, flash, partition, AVB,
 slot-B Recovery state changed. See
 `device/lenovo/TB321FU/documents/20260710_m8.81_wifi_adb_external_accessories.md`.
 
+M8.82 narrows the post-M8.81 external-accessory failure to a stronger
+role/lifetime suspect. After the user reported the USB mass-storage LED lit, a
+live focused capture still showed no downstream storage enumeration and, at
+that capture instant, Android had returned to `port0` `ufp/sink/device` with
+`host_connected=false`, `source_power=false`, `UsbHostManager num_connects=0`,
+no public vold disk, no downstream USB descriptors, and no removable external
+block device. Temporary root ADB was used only for the capture and was restored
+to `uid=2000(shell)`; raw TCP `192.168.200.205:37099` remained closed. Static
+source review found that current TB321FU `system/core/init` direct USB code
+and device rc/helper paths repeatedly write `a600000.ssusb/mode=peripheral`
+for the ADB gadget lane, including on `sys.usb.ffs.ready=1` /
+`sys.usb.config` ADB property transitions. M8.81 logs correlate
+`INIT_USB_DIRECT_MODE_PERIPHERAL_SET` with host-to-device role collapse and
+xHCI root-bus deregistration after only Linux root hubs appeared. Stock
+ZUX/ROW `init.qcom.usb.sh` only writes `peripheral` for Automotive `SA` and
+only from mode `none`, so the current repeated tablet peripheral forcing is a
+local bring-up behavior. This is not root-cause proof, but the next first
+branch should be a reviewed, build-only guard that skips TB321FU peripheral
+forcing while Type-C/USB is already in host/source/DFP accessory mode, while
+preserving normal no-accessory USB ADB. See
+`device/lenovo/TB321FU/documents/20260710_m8.82_usb_peripheral_force_boundary.md`.
+
 Next speaker work should stay narrow: prove why GPIO120 remains low on the
 `0x34` side despite being requested as `"aw882xx_rst"` and despite `5-0034`
 having reached initial soft-reset/init. The likely classes are now a post-probe
@@ -2349,3 +2371,4 @@ branch without explicit approval.
 - `device/lenovo/TB321FU/documents/20260710_m8.79_wifi_adb_transport_preflight.md`
 - `device/lenovo/TB321FU/documents/20260710_m8.80_awinic_static_collector.md`
 - `device/lenovo/TB321FU/documents/20260710_m8.81_wifi_adb_external_accessories.md`
+- `device/lenovo/TB321FU/documents/20260710_m8.82_usb_peripheral_force_boundary.md`
