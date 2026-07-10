@@ -152,6 +152,22 @@ Recovery safe path.
   supersedes M8.133 for any future live candidate, but still does not apply
   patches, build, flash, reboot, or prove AWINIC reset/probe behavior. See
   `device/lenovo/TB321FU/documents/20260711_m8.134_awinic_boot_trace_selinux_hardening.md`.
+- M8.135 live-tests the M8.134 AWINIC cold-probe trace candidate and then
+  restores a hook-free active `vendor_a`. The diagnostic trace did not overrun
+  (`168/168`) and captured `aw882xx_dlkm` module load, `aw882xx_i2c_probe`,
+  `aw882xx_hw_reset`, and the first I2C write/read transactions for both
+  `4-0034` and `4-0037`; both probe-time I2C read transactions completed with
+  `ret=2`. This proves the current Lineage speaker boundary is later than
+  cold probe/reset entry and initial I2C reachability for the `0x34` side.
+  The post-boot boundary remains: both nodes are bound, GPIO120 is still
+  AWINIC-owned active-high but `out low`, GPIO128 is AWINIC-owned active-high
+  and `out high`, and the later `4-0034` path still falls into I2C `-107`.
+  GPIO value/direction trace events were not retained for GPIO120/GPIO128, so
+  the actual reset-line transition is still unproven. The temporary helper and
+  trace sepolicy were removed, a hook-free cleanup `vendor_a` was flashed, and
+  final state is slot `_a`, `sys.boot_completed=1`, shell/non-root ADB, helper
+  absent, and slot-B Recovery untouched. See
+  `device/lenovo/TB321FU/documents/20260711_m8.135_awinic_cold_probe_trace.md`.
 - M8.109 applies the tracefs GPIO/I2C method to a deliberate muted VLC
   speaker-start stimulus. The first GPIO/I2C run captured an AWINIC
   `5-0034`/I2C address `0x34` failure flood with `ret=-107` and
@@ -2117,14 +2133,16 @@ Validated GApps/headroom source changes:
    unbootable from bootloader fastboot after two normal reboots.
 7. Preserve the M8.11 Play Store app-install baseline, then prove the
    `/data/app*` init guard on clean userdata when safe to do so.
-8. Investigate why the residual AWINIC `0x34` side keeps reset GPIO120 low
-   while the responding `0x37` side has GPIO128 high. Current source/DT review
-   does not explain the low final state, and M8.62 confirms the same boundary
-   after M8.61: GPIO120 remains AWINIC-owned but low while `5-0034` returns
-   all-zero registers / I2C `-107`, and GPIO128 remains high while `5-0037`
-   returns `0x2308`. Keep the next pass narrow with stock runtime GPIO/log
-   comparison first, then explicitly approve any runtime GPIO toggle, reset
-   instrumentation, or vendor-module branch before doing it.
+8. Investigate why the residual AWINIC `0x34` side falls from successful
+   cold-probe/reset-entry and initial I2C reachability into the later
+   GPIO120-low / I2C `-107` state while the responding `0x37` side has
+   GPIO128 high. M8.135 proves both `4-0034` and `4-0037` reach
+   `aw882xx_i2c_probe()`, `aw882xx_hw_reset()`, and a probe-time I2C read
+   returning `ret=2`; it does not prove the GPIO120/GPIO128 reset-line
+   transition. Keep the next pass narrow with stock runtime GPIO/log
+   comparison or deliberately reviewed reset-line instrumentation, then
+   explicitly approve any runtime GPIO toggle or vendor-module branch before
+   doing it.
 9. Preserve the M8.55 early `wificond`/Wi-Fi data-prep fix and keep the guard
    as a fail-safe. M8.56/M8.57 add three consecutive normal reboot proofs, and
    M8.61 adds five more normal reboots. M8.61 also records that network checks
@@ -2300,6 +2318,7 @@ Artifact directories:
 /home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/speaker_awinic_current_readonly_after_m830_20260710_1038
 /home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/speaker_stereo_route_static_after_m830_20260710_1120
 /home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/speaker_awinic_current_after_m861_20260710_181023
+/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/awinic_boot_trace_live_m8135_20260711_064229
 ```
 
 Milestone/narrowing document:
@@ -2307,6 +2326,7 @@ Milestone/narrowing document:
 ```text
 device/lenovo/TB321FU/documents/20260710_m8.15_speaker_awinic_i2c_narrow.md
 device/lenovo/TB321FU/documents/20260710_m8.62_speaker_awinic_current_after_m861.md
+device/lenovo/TB321FU/documents/20260711_m8.135_awinic_cold_probe_trace.md
 ```
 
 Validated/rejected during the 2026-07-10 speaker stereo follow-up:
@@ -2330,6 +2350,14 @@ Validated/rejected during the 2026-07-10 speaker stereo follow-up:
   ACF parse success, `aw_dev_soft_reset`, register update, stop, and
   `aw882xx_device_init: init done` during early boot. The current boundary is
   therefore post-init reset/power/I2C state, not missing initial bind/probe.
+- M8.135 supersedes the earlier inconclusive boot-hook attempts for
+  Lineage-side cold-probe tracing. A non-overrun trace captured
+  `aw882xx_i2c_probe()`, `aw882xx_hw_reset()`, and a successful probe-time
+  I2C write/read transaction (`ret=2`) for both `4-0034` and `4-0037`. The
+  remaining speaker boundary is therefore later than cold probe/reset entry
+  and initial I2C reachability. M8.135 did not capture GPIO120/GPIO128
+  `gpio_value` or `gpio_direction` events, so the actual reset-line
+  transition remains unproven.
 - Current DTBO and stock ZUX DTBO AWINIC speaker nodes are identical:
   `0x34` is `sound-channel=<0>`, `one_rst_flag=<1>`, reset GPIO 120; `0x37`
   is `sound-channel=<1>`, `one_rst_flag=<2>`, reset GPIO 128.
