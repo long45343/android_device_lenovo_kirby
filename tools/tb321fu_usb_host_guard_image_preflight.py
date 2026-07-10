@@ -17,7 +17,7 @@ from pathlib import Path
 
 DEFAULT_SERIAL = "HA2C5K1V"
 DEFAULT_MARKER = "INIT_USB_DIRECT_MODE_PERIPHERAL_SKIP_HOST"
-DEFAULT_SYSTEM_CORE_COMMIT = "011eba2d1"
+DEFAULT_REQUIRED_SYSTEM_CORE_COMMIT = "011eba2d1"
 
 
 @dataclass
@@ -73,6 +73,16 @@ def git_info(root: Path, repo: str, out_dir: Path) -> tuple[str, str]:
     write(out_dir / f"git_{repo.replace('/', '_')}_status.txt", status)
     write(out_dir / f"git_{repo.replace('/', '_')}_head.txt", head)
     return head, status
+
+
+def git_commit_is_ancestor(root: Path, repo: str, commit: str) -> tuple[bool, str]:
+    repo_path = root / repo
+    proc = run(["git", "-C", str(repo_path), "merge-base", "--is-ancestor", commit, "HEAD"], timeout=20)
+    if proc.returncode == 0:
+        return True, f"{commit} is ancestor of HEAD"
+    if proc.returncode == 1:
+        return False, f"{commit} is not ancestor of HEAD"
+    return False, f"merge-base rc={proc.returncode}: {proc.stdout.strip()}"
 
 
 def status_paths(status: str) -> list[str]:
@@ -204,7 +214,13 @@ def main() -> int:
     parser.add_argument("--system-image", type=Path, default=Path("out/target/product/TB321FU/system.img"))
     parser.add_argument("--built-init", type=Path, default=Path("out/target/product/TB321FU/system/bin/init"))
     parser.add_argument("--required-marker", default=DEFAULT_MARKER)
-    parser.add_argument("--expected-system-core-commit", default=DEFAULT_SYSTEM_CORE_COMMIT)
+    parser.add_argument(
+        "--required-system-core-commit",
+        "--expected-system-core-commit",
+        dest="required_system_core_commit",
+        default=DEFAULT_REQUIRED_SYSTEM_CORE_COMMIT,
+        help="Required system/core guard commit. It may be HEAD or an ancestor of later validated commits.",
+    )
     parser.add_argument("--skip-boot-chain-check", action="store_true")
     parser.add_argument("--skip-device-state", action="store_true")
     args = parser.parse_args()
@@ -232,11 +248,14 @@ def main() -> int:
 
     system_core_head, system_core_status = git_info(root, "system/core", out_dir)
     device_head, device_status = git_info(root, "device/lenovo/TB321FU", out_dir)
+    required_ok, required_detail = git_commit_is_ancestor(
+        root, "system/core", args.required_system_core_commit
+    )
     checks.append(
         Check(
-            "system_core_expected_commit",
-            system_core_head.startswith(args.expected_system_core_commit),
-            f"head={system_core_head} expected_prefix={args.expected_system_core_commit}",
+            "system_core_required_commit",
+            required_ok,
+            f"head={system_core_head} required={args.required_system_core_commit}: {required_detail}",
         )
     )
     checks.append(Check("system_core_clean", system_core_status.strip() == "", "clean" if not system_core_status.strip() else "dirty"))
