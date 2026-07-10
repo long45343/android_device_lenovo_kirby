@@ -2543,6 +2543,39 @@ partitions, AVB, `fstab.qcom`, userdata/metadata, vendor blobs, preserved
 stock images, or slot-B Recovery. See
 `device/lenovo/TB321FU/documents/20260710_m8.91_power_hall_current_refresh.md`.
 
+M8.92 refreshes the current idle speaker/audio/AWINIC boundary with the
+existing read-only speaker-route collector. `py_compile` passed. The capture
+kept slot A boot-complete with system_server count 1, shell/non-root ADB, ADB
+TCP closed, Wi-Fi ON, and Bluetooth ON. Audio service publication remains
+healthy for Bluetooth audio provider factory, `audio`, `media.aaudio`,
+`media.audio_flinger`, and `media.audio_policy`; audioadsprpcd, sscrpcd,
+adsprpcd, cdsprpcd, audioserver, and
+`android.hardware.audio.service_64` remain alive. `STREAM_MUSIC` is routed to
+speaker, the `AUDIO_STREAM_MUSIC` volume group records speaker index 0, and
+`mMusicActiveMs=0`; AudioFlinger speaker output threads are in standby with no
+active playback tracks. AudioPolicy still exposes `Speaker` and
+`Speaker Safe` ports plus speaker-capable primary/deep-buffer routes with
+stereo channel mask `0x0003`. Runtime modules include `aw882xx_dlkm` with use
+count 2, and the AWINIC driver still binds `5-0034` and `5-0037`. The readable
+runtime hashes are unchanged for `/vendor/bin/aw882xx_cali`
+`43d36efe45664ba3601f6c035749746552fce54e899a5c6f995083dfadb58c9c` and
+`/vendor_dlkm/lib/modules/aw882xx_dlkm.ko`
+`1dd815cd42e32280b534d1cd58dc16910e1701815c81dad776589b77ddbc4e3c`;
+`/vendor/firmware/aw882xx_acf.bin` remains permission-denied to shell in this
+non-root pass. Wi-Fi stayed connected to `wirelesscable_24` at
+`192.168.200.205`, Bluetooth stayed ON with zero crashes, WH-1000XM6 remained
+bonded but disconnected, and the strict speaker/audio/AWINIC filter had line
+count 0. The collector did not start playback or change volume; older 22:04
+JST volume-raise events in the audio dump are historical relative to this
+M8.92 read-only capture. This pass does not close physical speaker quality,
+stereo separation, channel balance, long playback, or the residual
+`5-0034`/GPIO120-low boundary. It did not use root, run calibration, read/write
+raw I2C, toggle GPIO/reset, change settings, open ADB TCP, change USB role,
+build, flash, reboot, or touch partitions, AVB, `fstab.qcom`,
+userdata/metadata, vendor blobs, preserved stock images, or slot-B Recovery.
+See
+`device/lenovo/TB321FU/documents/20260710_m8.92_speaker_route_current_refresh.md`.
+
 Next speaker work should stay narrow: prove why GPIO120 remains low on the
 `0x34` side despite being requested as `"aw882xx_rst"` and despite `5-0034`
 having reached initial soft-reset/init. The likely classes are now a post-probe
@@ -2589,3 +2622,4 @@ branch without explicit approval.
 - `device/lenovo/TB321FU/documents/20260710_m8.89_usb_host_guard_preflight_refresh.md`
 - `device/lenovo/TB321FU/documents/20260710_m8.90_camera_health_current_refresh.md`
 - `device/lenovo/TB321FU/documents/20260710_m8.91_power_hall_current_refresh.md`
+- `device/lenovo/TB321FU/documents/20260710_m8.92_speaker_route_current_refresh.md`
