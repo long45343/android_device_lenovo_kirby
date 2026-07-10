@@ -2793,6 +2793,26 @@ USB-role, partition, AVB, `fstab.qcom`, userdata/metadata, vendor blob, or
 slot-B Recovery change. See
 `device/lenovo/TB321FU/documents/20260711_m8.102_awinic_gpio_level_collector.md`.
 
+M8.103 refreshes the current Bluetooth/advanced-audio boundary after the M8.102
+temporary root/debugfs AWINIC capture. The existing read-only Bluetooth
+collector keeps slot A boot-complete with shell ADB, Wi-Fi ON, and Bluetooth
+ON. Bluetooth remains enabled and crash-free with A2DP offload advertisement
+enabled. WH-1000XM6 remains bonded with A2DP/HEADSET/HID_HOST policy `100` and
+optional codec support enabled, but it is still not actively connected:
+`ConnectionState: STATE_DISCONNECTED`, A2DP/HFP connected counts `0`,
+`mActiveDevice: null`, `WH-1000XM6: NotConnected`, and `Offload started
+handle: 0`. LDAC/AAC/aptX/aptX HD/SBC capability advertisement and AudioPolicy
+BT A2DP encoded formats remain present. Dolby/DAX/DMS/DVS runtime evidence
+remains negative except for non-feature files
+`/vendor/lib64/libdolbyottcameracontrol.so` and
+`/system_ext/usr/share/vim/syntax/dax.vim`. The collection-window strict
+Bluetooth/audio filter was empty, and Wi-Fi pings to `8.8.8.8` and
+`google.com` had `0%` loss. M8.103 did not enable/disable Bluetooth, initiate
+connection, start playback, change volume/settings, use root, open ADB TCP,
+change USB role, build, flash, reboot, or touch partitions, AVB, `fstab.qcom`,
+userdata/metadata, vendor blobs, or slot-B Recovery. See
+`device/lenovo/TB321FU/documents/20260711_m8.103_bluetooth_current_after_awinic_debugfs.md`.
+
 Next speaker work should stay narrow: prove why GPIO120 remains low on the
 `0x34` side despite being requested as `"aw882xx_rst"` and despite `5-0034`
 having reached initial soft-reset/init. The likely classes are now a post-probe
