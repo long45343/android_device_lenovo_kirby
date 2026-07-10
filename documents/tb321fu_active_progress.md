@@ -61,6 +61,22 @@ Recovery safe path.
   Wi-Fi connected/routable. This is a system route/offload smoke gate, not a
   new physical audibility or long-playback closure. See
   `device/lenovo/TB321FU/documents/20260710_m8.34_bluetooth_headset_post_usb_feature_validation.md`.
+- M8.35 is negative for the first physical USB HID mouse observation with the
+  user's setup: one USB-C port connected for ADB and the other connected to an
+  Apple USB-C adapter with a USB mouse. The Type-C/USB port layer sees `port1`
+  connected as `dfp/source/host`, but `UsbHostManager` reports
+  `num_connects=0`, descriptor dumps say no USB devices have been connected,
+  `/sys/bus/usb/devices` is empty, `/dev/bus/usb` does not exist, and
+  `getevent`/`dumpsys input` show no USB mouse/HID input device. This places
+  the current failure below Android InputReader and below USB host device
+  enumeration, not at PackageManager feature declaration. The user's follow-up
+  configurations, `port0` adapter mouse plus ADB coexisting and `port0` mouse
+  with `port1` ADB, both made ADB unobservable; after ADB returned, retained
+  logs showed only transient xHCI root-hub registration/removal and no
+  downstream mouse enumeration. Per user instruction on 2026-07-10 JST, wired
+  accessory validation is now pending additional physical preparation and must
+  not continue by default. See
+  `device/lenovo/TB321FU/documents/20260710_m8.35_usb_hid_mouse_current_observation.md`.
 - Latest Wi-Fi regression note: the user reported Wi-Fi not working on
   2026-07-10 JST. Runtime triage found Wi-Fi disabled with
   `wlan.driver.status=unloaded` after an earlier boot/start
