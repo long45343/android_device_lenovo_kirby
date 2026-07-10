@@ -212,6 +212,7 @@ Artifact directory:
 ```text
 /home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/play_install_dirs_guard_20260709_1907
 /home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/google_photos_play_visibility_20260710_072419
+/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/google_photos_permission_pending_20260710_1026
 ```
 
 Milestone documents:
@@ -261,6 +262,14 @@ M8.24 validates Google Photos Play Store support on the current slot-A lane:
 - Explicit launch reached Google Photos first-run UI and the Android
   photos/videos permission dialog. Automation stopped there because permission
   scope is a user privacy choice.
+- A follow-up preflight after M8.30 preserved that boundary: Google Photos
+  still resolves to `.home.HomeActivity`, remains installed from Play Store,
+  and the foreground window is still Android PermissionController's
+  `GrantPermissionsActivity`. `READ_MEDIA_IMAGES`,
+  `READ_MEDIA_VIDEO`, `READ_MEDIA_VISUAL_USER_SELECTED`, and
+  `ACCESS_MEDIA_LOCATION` are still ungranted. Wi-Fi is connected and routable,
+  so the next Photos gate is strictly the user permission choice, not network
+  availability.
 
 Open in this lane:
 
