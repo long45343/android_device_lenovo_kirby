@@ -239,6 +239,22 @@ Recovery safe path.
   shell/non-root ADB, Wi-Fi IPv4 `192.168.200.205/24`, and TCP ADB closed.
   See
   `device/lenovo/TB321FU/documents/20260711_m8.121_awinic_5_0034_unbind_hang_boundary.md`.
+- M8.122 reviews the AWINIC remove/stop/workqueue source path after the M8.121
+  unbind hang without touching the device. The static review does not prove a
+  single blocked call because M8.121 missed the D-state stack, but it explains
+  why post-boot unbind/rebind is a poor default path: `aw882xx_i2c_remove()`
+  removes IRQ/sysfs, calls `aw882xx_device_remove()`, then unregisters the
+  codec without first running the normal locked `aw882xx_device_stop()` path;
+  `aw882xx_device_remove()` only deinitializes monitor/cali/auth state; codec
+  remove destroys the shared `aw882xx` workqueue after profile deinit without
+  visible explicit cancellation of all delayed works; and monitor deinit can
+  wait in `cancel_delayed_work_sync()` while monitor/start/interrupt/stop
+  paths can issue I2C against the same client. The normal shutdown path does
+  call locked `aw882xx_device_stop()`, matching the fact that reboot recovered
+  while sysfs unbind blocked. Next AWINIC work should prefer stock runtime
+  comparison or a deliberate vendor_dlkm/kernel instrumentation branch, not a
+  repeated casual `5-0034` unbind. See
+  `device/lenovo/TB321FU/documents/20260711_m8.122_awinic_remove_path_static_boundary.md`.
 - M8.31 external accessory read-only baseline captured that the proprietary
   QTI USB HAL and gadget HAL blobs/rc/VINTF in the vendor tree match stock ZUX,
   the ADB peripheral lane is coherent on `a600000.dwc3`, `card0-DP-1` is
@@ -3228,3 +3244,12 @@ pinctrl branch unless new lower-layer evidence changes this boundary.
 - `device/lenovo/TB321FU/documents/20260711_m8.110_awinic_speaker_kprobe_boundary.md`
 - `device/lenovo/TB321FU/documents/20260711_m8.111_awinic_supply_enable_static_boundary.md`
 - `device/lenovo/TB321FU/documents/20260711_m8.112_awinic_boot_probe_retention_boundary.md`
+- `device/lenovo/TB321FU/documents/20260711_m8.113_awinic_cold_probe_trace_boundary.md`
+- `device/lenovo/TB321FU/documents/20260711_m8.114_awinic_trace_hook_removed_vendor.md`
+- `device/lenovo/TB321FU/documents/20260711_m8.115_awinic_bus4_speaker_start_trace.md`
+- `device/lenovo/TB321FU/documents/20260711_m8.116_awinic_hookfree_reboot_coldprobe.md`
+- `device/lenovo/TB321FU/documents/20260711_m8.117_awinic_autobus_speaker_trace_tool.md`
+- `device/lenovo/TB321FU/documents/20260711_m8.118_awinic_module_kprobe_boot_hook_boundary.md`
+- `device/lenovo/TB321FU/documents/20260711_m8.120_wifi_adb_hid_observation_window.md`
+- `device/lenovo/TB321FU/documents/20260711_m8.121_awinic_5_0034_unbind_hang_boundary.md`
+- `device/lenovo/TB321FU/documents/20260711_m8.122_awinic_remove_path_static_boundary.md`
