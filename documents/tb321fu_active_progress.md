@@ -2679,6 +2679,27 @@ remains runtime-disabled for the current IPv4-only lane as previously approved.
 See
 `device/lenovo/TB321FU/documents/20260710_m8.96_wifi_adb_ipv4_root_proof_helper.md`.
 
+M8.97 builds `systemimage` from the current mixed worktree to separate the
+stale-image failure from the remaining clean-isolation blockers for the M8.83
+USB host-role guard. `m systemimage` completed successfully in 03:05. The
+post-build preflight improved from the M8.89 five failures to two:
+`flash_candidate_ready=0`, `failure_count=2`, with only
+`system_core_clean` and `device_repo_image_affecting_clean` still failing.
+The stale image failures are now resolved for the mixed output:
+`system.img` exists with SHA-256
+`403f4d15d49f92e8a8eb9aa3e11fc01ce6edba2029f3fbce87f39b7e39cb9450`, the
+extracted `/system/bin/init` from `system.img` has SHA-256
+`326546e2337d53c07da64c56848a53dd47e1558d190a4ebb9c3f9bfbabc7cfd8`, matches
+the standalone built init hash, contains
+`INIT_USB_DIRECT_MODE_PERIPHERAL_SKIP_HOST`, and is not older than the built
+init. Boot-chain sanity passed with `failures=0 warnings=0`, and final scoped
+device state stayed shell USB ADB, TCP closed, boot-complete, system_server
+count 1, `sys.usb.config=adb`, and `sys.usb.state=adb`. This output remains
+not flashable by default because the `system/core` APEX/deferred-post-mount
+dirty changes and the device repo image-affecting dirty paths are still mixed
+into or adjacent to the candidate. See
+`device/lenovo/TB321FU/documents/20260710_m8.97_usb_host_guard_mixed_systemimage_preflight.md`.
+
 Next speaker work should stay narrow: prove why GPIO120 remains low on the
 `0x34` side despite being requested as `"aw882xx_rst"` and despite `5-0034`
 having reached initial soft-reset/init. The likely classes are now a post-probe
@@ -2730,3 +2751,4 @@ branch without explicit approval.
 - `device/lenovo/TB321FU/documents/20260710_m8.94_wifi_adb_transport_preflight_refresh.md`
 - `device/lenovo/TB321FU/documents/20260710_m8.95_usb_accessory_no_accessory_refresh.md`
 - `device/lenovo/TB321FU/documents/20260710_m8.96_wifi_adb_ipv4_root_proof_helper.md`
+- `device/lenovo/TB321FU/documents/20260710_m8.97_usb_host_guard_mixed_systemimage_preflight.md`
