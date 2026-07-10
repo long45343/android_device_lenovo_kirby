@@ -48,7 +48,14 @@ AB_OTA_POSTINSTALL_CONFIG += \
 
 PRODUCT_PACKAGES += \
     checkpoint_gc \
-    otapreopt_script
+    otapreopt_script \
+    update_verifier
+
+# A/B slot health.  Normal Android needs the QTI boot HAL and update_verifier
+# so the current slot is marked successful after a verified boot.  Keep bootctl
+# in the system image as the local validation tool for this path.
+PRODUCT_PACKAGES += \
+    bootctl
 
 # Audio
 PRODUCT_PACKAGES += \
@@ -92,6 +99,7 @@ PRODUCT_PACKAGES += \
 
 # Health
 PRODUCT_PACKAGES += \
+    android.hardware.boot-service.qti \
     android.hardware.boot-service.qti.recovery \
     android.hardware.health-service.qti \
     android.hardware.health-service.qti_recovery

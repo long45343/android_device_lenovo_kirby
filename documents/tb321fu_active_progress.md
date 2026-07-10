@@ -81,7 +81,18 @@ Recovery safe path.
   survived a normal reboot, and the guard logged
   `skip attempt=1 wifi_on=3` without re-enabling Wi-Fi. Disabling airplane mode
   restored Wi-Fi and Bluetooth through normal framework paths, with final pings
-  at `0%` loss. Longer flash/reboot soak and dirty boot remain open.
+  at `0%` loss. A later longer Wi-Fi/Bluetooth/Hall reboot soak exposed a
+  separate A/B boot-successful regression: cycle 2 landed in bootloader
+  fastboot with slot A retry-exhausted (`slot-successful:a: no`,
+  `slot-retry-count:a: 0`, `slot-unbootable:a: yes`). M8.30 packages the
+  normal Android QTI boot HAL, `update_verifier`, and `bootctl`, then flashes
+  only active-slot `system_a` and `vendor_a`. Post-fix root `bootctl` reports
+  slot 0 current/successful/bootable, final bootloader fastboot reports
+  `slot-successful:a: yes` and `slot-unbootable:a: no` after two normal
+  reboots, and final runtime keeps Wi-Fi connected/routable, Bluetooth ON,
+  Hall bridge running, and Google Photos installed. Treat the retry-exhaustion
+  failure as closed for the current slot-A lane; longer dirty boot and broader
+  flash/reboot soak remain open.
 - Latest speaker/AWINIC note: residual speaker output is human-audible but
   stereo quality is not closed. The `0x34` AWINIC side repeatedly fails I2C
   reads and returns all-zero registers, while the `0x37` side responds with
@@ -253,9 +264,12 @@ M8.24 validates Google Photos Play Store support on the current slot-A lane:
 
 Open in this lane:
 
+- Next priority after M8.30, per user request: Google Photos workflows after
+  the user chooses the desired Android media permission scope. Do not automate
+  the permission choice.
 - Clean-data proof for the app install directory default.
-- User-side Google Photos permission choice, backup/sync completion, and
-  app-level workflows after permission grant.
+- Google Photos backup/sync completion and app-level photo/video workflows
+  after permission grant.
 - Longer Wi-Fi guard soak and negative-case validation for dirty boot and
   repeated flash/reboot cycles.
 - Longer and broader Play-installed app media validation, including
@@ -325,6 +339,44 @@ Open in this lane:
 - Negative validation for dirty boot.
 - Lower-layer root-cause work only if the one-shot guard is not sufficient or
   new logs prove a narrower HAL/framework fault.
+
+## Current A/B Boot Successful Checkpoint
+
+Artifact directory:
+
+```text
+/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/wifi_bt_hall_reboot_soak_20260710_092516
+/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/m8.30_ab_boot_successful_fix_20260710_100000
+```
+
+Milestone document:
+
+```text
+device/lenovo/TB321FU/documents/20260710_m8.30_ab_boot_successful_path.md
+```
+
+M8.30 is positive for the current slot-A A/B boot-successful path:
+
+- The longer Wi-Fi/Bluetooth/Hall reboot soak exposed a separate slot-health
+  failure: Android had been booting without slot A marked successful, and the
+  next reboot stayed in bootloader fastboot with `slot-successful:a: no`,
+  `slot-retry-count:a: 0`, and `slot-unbootable:a: yes`.
+- The slot was recovered with scoped `fastboot -s HA2C5K1V --set-active=a`.
+- Normal Android now packages `android.hardware.boot-service.qti`,
+  `update_verifier`, and `bootctl`.
+- `vendorimage systemimage` built successfully, image contents were checked,
+  and `check_boot_chain.py --checks all` passed before flash.
+- Only active-slot `system_a` and `vendor_a` were flashed through userspace
+  fastbootd.
+- Post-fix root `bootctl` reports slot 0 current/successful/bootable.
+- Final bootloader fastboot after two normal reboots reports
+  `slot-successful:a: yes`, `slot-retry-count:a: 5`, and
+  `slot-unbootable:a: no`.
+- Final runtime remains boot-complete with Wi-Fi connected/routable, Bluetooth
+  ON, Hall bridge running, and Google Photos installed.
+
+Do not deliberately clear the slot successful bit or mutate slot metadata for a
+forced unmarked-slot simulation without explicit approval.
 
 ## Current App Media / Codec2 Checkpoint
 
@@ -824,33 +876,36 @@ Validated GApps/headroom source changes:
 
 ## Next Steps
 
-1. Preserve the `audioadsprpcd` vendor-only fix as the current speaker baseline.
-2. Preserve the M8.7/M8.29 power/folio bridge as the current system-side
+1. Next priority after M8.30: help the user finish Google Photos' permission
+   choice and validate basic Photos workflows. Do not automate or preselect the
+   Android photos/videos permission scope.
+2. Preserve the `audioadsprpcd` vendor-only fix as the current speaker baseline.
+3. Preserve the M8.7/M8.29 power/folio bridge as the current system-side
    suspend/lid-switch baseline; M8.29 confirms the bridge, Hall wakeup
    registration, and generated `SW_LID` input survived the later Google Photos
    and Wi-Fi guard work.
-3. Preserve the M8.8 Bluetooth profile + A2DP offload route as the current
+4. Preserve the M8.8 Bluetooth profile + A2DP offload route as the current
    headset media baseline; M8.23 closes the immediate 5-minute VLC audio over
    BT A2DP screen-off gate, while deeper/longer route retention, AVRCP buttons,
    SCO microphone behavior, and additional codecs or headset models remain.
-4. Preserve the M8.24 Google Photos baseline: Play Store now offers Install on
+5. Preserve the M8.24 Google Photos baseline: Play Store now offers Install on
    TB321FU, installed `com.google.android.apps.photos` via
    `com.android.vending`, and explicit launch reaches the user permission
    dialog. Do not automate the Photos media permission choice.
-5. Preserve the M8.11 Play Store app-install baseline, then prove the
+6. Preserve the M8.30 A/B boot-successful baseline: normal Android packages the
+   QTI boot HAL, `update_verifier`, and `bootctl`; slot A is successful and not
+   unbootable from bootloader fastboot after two normal reboots.
+7. Preserve the M8.11 Play Store app-install baseline, then prove the
    `/data/app*` init guard on clean userdata when safe to do so.
-6. Investigate why the residual AWINIC `0x34` side keeps reset GPIO120 low
+8. Investigate why the residual AWINIC `0x34` side keeps reset GPIO120 low
    while the responding `0x37` side has GPIO128 high. Keep the next pass narrow:
    read-only reset/pinctrl/probe/log comparison first, then explicitly approve
    any runtime GPIO toggle or vendor-module branch before doing it.
-7. Next hardening/regression priority: capture the Wi-Fi-disabled-at-boot
-   recurrence if it appears again. The M8.24 flash/reboot passes showed
-   `settings_wifi_on=1` with `Wifi is disabled`, recoverable by
-   `svc wifi enable`; collect early boot Wi-Fi/WifiService logs before adding
-   any automatic restart or policy guard.
-8. Classify the `aw882xx_cali get_spkr_st` segfault before using Awinic's tool
+9. Continue Wi-Fi guard hardening after Google Photos: dirty boot,
+   repeated flash/reboot, and any fresh `CMD_STA_START_FAILURE` recurrence.
+10. Classify the `aw882xx_cali get_spkr_st` segfault before using Awinic's tool
    output as validation evidence.
-9. Validate physical folio close/open mapping, then continue camera and
+11. Validate physical folio close/open mapping, then continue camera and
    external-accessory polish.
 
 ## Deferred Low-Priority Queue
