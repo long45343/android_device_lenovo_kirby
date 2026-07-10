@@ -330,6 +330,23 @@ Recovery safe path.
   No runtime Wi-Fi setting, ADB property, source, build, flash, partition,
   userdata, metadata, runtime USB role, or slot-B Recovery state changed. See
   `device/lenovo/TB321FU/documents/20260710_m8.50_wifi_adb_host_reachability.md`.
+- M8.51 records the current Bluetooth advanced-audio boundary after the M8.49
+  / M8.50 external-accessory transport work. Bluetooth is still ON, WH-1000XM6
+  remains the only bonded device with A2DP/HEADSET/HID_HOST policy `100` and
+  optional codec support enabled, A2DP offload remains enabled, A2DP codec
+  priorities still include SBC/AAC/aptX/aptX HD/LDAC, and AudioPolicy still
+  advertises BT A2DP encoded formats LDAC/APTX/APTX_HD/AAC/SBC. The current
+  headset state is disconnected rather than active: adapter connection state is
+  `STATE_DISCONNECTED`, A2DP connected count is `0`, A2DP active device is
+  `null`, HFP connected count is `0`, HID Host is `HIDH_DEV_NO_CONN`, native
+  A2DP reports connected audio channels `0` and offload started handle `0`,
+  and AVRCP volume memory marks WH-1000XM6 `NotConnected`. AudioPolicy selects
+  speaker for MUSIC, AudioFlinger has no active output tracks, MUSIC volume is
+  `0`, and no Bluetooth/audio tombstone or recent crash-buffer evidence was
+  found. No connection attempt, playback, volume change, reboot, source, build,
+  flash, partition, userdata, metadata, runtime USB, ADB TCP, or slot-B
+  Recovery state changed. See
+  `device/lenovo/TB321FU/documents/20260710_m8.51_bluetooth_advanced_audio_current_disconnected.md`.
 - Latest Wi-Fi regression note: the user reported Wi-Fi not working on
   2026-07-10 JST. Runtime triage found Wi-Fi disabled with
   `wlan.driver.status=unloaded` after an earlier boot/start
@@ -1288,6 +1305,10 @@ Validated GApps/headroom source changes:
    headset media baseline; M8.23 closes the immediate 5-minute VLC audio over
    BT A2DP screen-off gate, while deeper/longer route retention, AVRCP buttons,
    SCO microphone behavior, and additional codecs or headset models remain.
+   M8.51 confirms the current framework/codec advertisement is still healthy,
+   but WH-1000XM6 is presently disconnected; the next active LDAC/A2DP proof
+   should wait for a connected headset or explicit approval to initiate a
+   connection attempt.
 5. Preserve the M8.24/M8.32 Google Photos baseline: Play Store install and
    first launch are positive, and post-permission basic Photos operation is now
    positive on the current slot-A lane.
