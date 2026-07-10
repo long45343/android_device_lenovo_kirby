@@ -90,6 +90,20 @@ Recovery safe path.
   AVB, `fstab.qcom`, userdata, metadata, runtime USB role, or slot-B Recovery
   state changed. See
   `device/lenovo/TB321FU/documents/20260710_m8.36_wifi_guard_post_usb_normal_reboot.md`.
+- M8.37 is positive for an autonomous 20-minute current-lane watch after
+  M8.36. The pass sent one sleep keyevent, sampled every two minutes, then sent
+  one wake keyevent and final pings. Sample 0 reached Dozing; samples 1-10
+  stayed Asleep. ADB remained available, Android stayed boot-complete with
+  system_server start count 1, Wi-Fi stayed enabled/connected to
+  `wirelesscable_24` with each sample pinging `8.8.8.8` at `0%` loss,
+  Bluetooth stayed ON with zero crashes, SensorService kept 42 hardware sensors
+  including both ROHM Hall sensors, and `getevent -lp` kept
+  `TB321FU Folio Lid` / `SW_LID`. Final wake restored Awake state, final Wi-Fi
+  remained ConnectivityService-validated, and pings to `8.8.8.8` and
+  `google.com` had `0%` loss. This is USB-powered/ADB-attached sleep
+  retention, not unplugged suspend, overnight drain, physical folio, or
+  headset route retention. See
+  `device/lenovo/TB321FU/documents/20260710_m8.37_current_lane_20min_watch.md`.
 - Latest Wi-Fi regression note: the user reported Wi-Fi not working on
   2026-07-10 JST. Runtime triage found Wi-Fi disabled with
   `wlan.driver.status=unloaded` after an earlier boot/start
