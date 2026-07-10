@@ -2576,6 +2576,38 @@ userdata/metadata, vendor blobs, preserved stock images, or slot-B Recovery.
 See
 `device/lenovo/TB321FU/documents/20260710_m8.92_speaker_route_current_refresh.md`.
 
+M8.93 closes the current Google Photos app-use gate as PASS based on explicit
+human confirmation on 2026-07-10 JST that Google Photos works from the user
+side. The supporting read-only redacting collector also passed `py_compile`,
+and a host-side email-pattern grep over the artifact returned no raw email
+matches. The capture kept slot A boot-complete with system_server count 1,
+shell/non-root ADB, ADB TCP closed, Wi-Fi ON, and Bluetooth ON. Photos remains
+Play-installed from `com.android.vending` at
+`versionName=7.82.0.937646388` and alive as pid 14973. Media permissions and
+appops remain suitable for current Photos browsing: `READ_MEDIA_IMAGES`,
+`READ_MEDIA_VIDEO`, `READ_MEDIA_VISUAL_USER_SELECTED`, and
+`ACCESS_MEDIA_LOCATION` are granted/allowed; `POST_NOTIFICATIONS`, `CAMERA`,
+and `READ_MEDIA_AUDIO` remain user-choice/not-granted boundaries rather than
+platform blockers. AccountManager still exposes one redacted `com.google`
+account with Photos visibility `2`; ContentService has `Auto sync: u0=true`,
+no active syncs, no pending syncs, and 10 periodic Google sync jobs. Recent
+Google/GMS sync history is still successful for multiple authorities, with the
+latest captured chromesync success at 2026-07-10 20:10:48 JST. JobScheduler
+still lists `Media Cloud Providers: {0=com.google.android.apps.photos}` and
+Photos schedule/timeout counters. MediaStore image/video rows, `/sdcard/DCIM`,
+`/sdcard/Pictures`, and `/sdcard/Movies` remain visible; Wi-Fi stayed
+connected to `wirelesscable_24`, ConnectivityService-validated, and routable
+to `8.8.8.8` and `google.com` with 0% packet loss. The strict Photos
+crash/ANR/process-death filter had line count 0. This pass did not launch
+Photos, tap UI, dump UI hierarchy, take screenshots, change account/sync/
+permission/settings state, use root, open ADB TCP, change USB role, build,
+flash, reboot, or touch partitions, AVB, `fstab.qcom`, userdata/metadata,
+vendor blobs, preserved stock images, or slot-B Recovery. The document
+intentionally does not record private cloud content; future Photos work should
+reopen only for a concrete app regression or explicit user request around
+notification, camera, backup preference, or cloud-side account behavior. See
+`device/lenovo/TB321FU/documents/20260710_m8.93_google_photos_sync_current_refresh.md`.
+
 Next speaker work should stay narrow: prove why GPIO120 remains low on the
 `0x34` side despite being requested as `"aw882xx_rst"` and despite `5-0034`
 having reached initial soft-reset/init. The likely classes are now a post-probe
@@ -2623,3 +2655,4 @@ branch without explicit approval.
 - `device/lenovo/TB321FU/documents/20260710_m8.90_camera_health_current_refresh.md`
 - `device/lenovo/TB321FU/documents/20260710_m8.91_power_hall_current_refresh.md`
 - `device/lenovo/TB321FU/documents/20260710_m8.92_speaker_route_current_refresh.md`
+- `device/lenovo/TB321FU/documents/20260710_m8.93_google_photos_sync_current_refresh.md`
