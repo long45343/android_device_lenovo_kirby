@@ -134,6 +134,7 @@ def render_script() -> str:
             log_state_path "$reason" "$TRACE/tracing_on"
             log_state_path "$reason" "$TRACE/current_tracer"
             log_state_path "$reason" "$TRACE/buffer_size_kb"
+            log_state_path "$reason" "$TRACE/buffer_total_size_kb"
             log_state_path "$reason" "$TRACE/kprobe_events"
             for f in \
                 "$TRACE/events/gpio/gpio_value/filter" \
@@ -153,7 +154,12 @@ def render_script() -> str:
                 "$TRACE/events/tb321fu_awboot/aw_dev_parse_acf/enable" \
                 "$TRACE/events/tb321fu_awboot/aw_device_init/enable" \
                 "$TRACE/events/tb321fu_awboot/aw_device_stop/enable" \
-                "$TRACE/events/tb321fu_awboot/aw_start_pa/enable"; do
+                "$TRACE/events/tb321fu_awboot/aw_start_pa/enable" \
+                "$TRACE/events/tb321fu_awboot/aw_hw_reset_ret/enable" \
+                "$TRACE/events/tb321fu_awboot/gpiod_raw_set/enable" \
+                "$TRACE/events/tb321fu_awboot/gpiod_direction_output/enable" \
+                "$TRACE/events/tb321fu_awboot/gpiod_direction_output_raw/enable" \
+                "$TRACE/events/tb321fu_awboot/devm_gpio_request/enable"; do
                 log_state_path "$reason" "$f"
             done
             log "dump_state_done reason=$reason"
@@ -169,11 +175,13 @@ def render_script() -> str:
             write_file "$TRACE/events/enable" 0
             write_file "$TRACE/kprobe_events" ""
             write_file "$TRACE/current_tracer" nop
-            write_file "$TRACE/buffer_size_kb" 65536
+            write_file "$TRACE/buffer_size_kb" 8192
             write_file "$TRACE/trace" ""
 
-            write_file "$TRACE/events/gpio/gpio_value/filter" "(gpio == 120) || (gpio == 128)"
-            write_file "$TRACE/events/gpio/gpio_direction/filter" "(gpio == 120) || (gpio == 128)"
+            # The TLMM gpiochip base maps local GPIO120/128 to global 359/367.
+            # Keep both forms so the filter remains explicit in captured state.
+            write_file "$TRACE/events/gpio/gpio_value/filter" "(gpio == 120) || (gpio == 128) || (gpio == 359) || (gpio == 367)"
+            write_file "$TRACE/events/gpio/gpio_direction/filter" "(gpio == 120) || (gpio == 128) || (gpio == 359) || (gpio == 367)"
             write_file "$TRACE/events/i2c/i2c_read/filter" "((adapter_nr >= 3) && (adapter_nr <= 8)) && ((addr == 0x34) || (addr == 0x37))"
             write_file "$TRACE/events/i2c/i2c_write/filter" "((adapter_nr >= 3) && (adapter_nr <= 8)) && ((addr == 0x34) || (addr == 0x37))"
             write_file "$TRACE/events/i2c/i2c_result/filter" "(adapter_nr >= 3) && (adapter_nr <= 8)"
@@ -185,6 +193,11 @@ def render_script() -> str:
             append_file "$TRACE/kprobe_events" "p:tb321fu_awboot/aw_device_init aw882xx_dlkm:aw882xx_device_init"
             append_file "$TRACE/kprobe_events" "p:tb321fu_awboot/aw_device_stop aw882xx_dlkm:aw882xx_device_stop"
             append_file "$TRACE/kprobe_events" "p:tb321fu_awboot/aw_start_pa aw882xx_dlkm:aw882xx_start_pa"
+            append_file "$TRACE/kprobe_events" "r:tb321fu_awboot/aw_hw_reset_ret aw882xx_dlkm:aw882xx_hw_reset retval=\$retval:s32"
+            append_file "$TRACE/kprobe_events" "p:tb321fu_awboot/gpiod_raw_set gpiod_set_raw_value_cansleep desc=\$arg1:x64 value=\$arg2:s32 caller=%x30:symstr"
+            append_file "$TRACE/kprobe_events" "p:tb321fu_awboot/gpiod_direction_output gpiod_direction_output desc=\$arg1:x64 value=\$arg2:s32 caller=%x30:symstr"
+            append_file "$TRACE/kprobe_events" "p:tb321fu_awboot/gpiod_direction_output_raw gpiod_direction_output_raw desc=\$arg1:x64 value=\$arg2:s32 caller=%x30:symstr"
+            append_file "$TRACE/kprobe_events" "p:tb321fu_awboot/devm_gpio_request devm_gpio_request_one dev=\$arg1:x64 gpio=\$arg2:u32 flags=\$arg3:x64 label=+0(\$arg4):string caller=%x30:symstr"
 
             write_file "$TRACE/events/gpio/gpio_value/enable" 1
             write_file "$TRACE/events/gpio/gpio_direction/enable" 1
@@ -199,8 +212,14 @@ def render_script() -> str:
             enable_if_present "$TRACE/events/tb321fu_awboot/aw_device_init/enable"
             enable_if_present "$TRACE/events/tb321fu_awboot/aw_device_stop/enable"
             enable_if_present "$TRACE/events/tb321fu_awboot/aw_start_pa/enable"
+            enable_if_present "$TRACE/events/tb321fu_awboot/aw_hw_reset_ret/enable"
+            enable_if_present "$TRACE/events/tb321fu_awboot/gpiod_raw_set/enable"
+            enable_if_present "$TRACE/events/tb321fu_awboot/gpiod_direction_output/enable"
+            enable_if_present "$TRACE/events/tb321fu_awboot/gpiod_direction_output_raw/enable"
+            enable_if_present "$TRACE/events/tb321fu_awboot/devm_gpio_request/enable"
             dump_state start
             write_file "$TRACE/tracing_on" 1
+            write_file "$TRACE/trace_marker" "tb321fu_awtrace start"
             log "start_done"
         }
 
@@ -210,10 +229,31 @@ def render_script() -> str:
                 log "stop_failed tracefs_missing reason=$reason"
                 return 1
             }
+            write_file "$TRACE/trace_marker" "tb321fu_awtrace stop reason=$reason"
             write_file "$TRACE/tracing_on" 0
             dump_state "$reason"
             log "trace_capture_required reason=$reason path=$TRACE/trace"
             log "stop_done reason=$reason"
+        }
+
+        rearm_trace() {
+            reason="$1"
+            find_tracefs || {
+                log "rearm_failed tracefs_missing reason=$reason"
+                return 1
+            }
+            log_state_path "$reason-pre" "$TRACE/tracing_on"
+            write_file "$TRACE/tracing_on" 1
+            write_file "$TRACE/trace_marker" "tb321fu_awtrace rearm reason=$reason"
+            log_state_path "$reason-post" "$TRACE/tracing_on"
+            log "rearm_done reason=$reason"
+        }
+
+        checkpoint_state() {
+            reason="$1"
+            rearm_trace "$reason" || return 1
+            dump_state "$reason"
+            log "checkpoint_done reason=$reason"
         }
 
         cleanup_runtime() {
@@ -235,11 +275,17 @@ def render_script() -> str:
             stop)
                 stop_and_snapshot "${2:-manual}"
                 ;;
+            checkpoint)
+                checkpoint_state "${2:-manual}"
+                ;;
+            rearm)
+                rearm_trace "${2:-manual}"
+                ;;
             cleanup)
                 cleanup_runtime
                 ;;
             *)
-                log "usage start|stop|cleanup"
+                log "usage start|rearm|checkpoint|stop|cleanup"
                 exit 2
                 ;;
         esac
@@ -258,11 +304,22 @@ def patch_vendor_rc(original: str) -> str:
             # reset and I2C activity.
             exec u:r:vendor_qti_init_shell:s0 -- /vendor/bin/sh /vendor/bin/tb321fu_awinic_boot_trace.sh start
 
+        on late-init && property:ro.boot.fastboot.boottrace=
+            # frameworks/native atrace normally disables top-level tracing on
+            # this trigger. Vendor rc is parsed later; re-arm immediately after.
+            exec u:r:vendor_qti_init_shell:s0 -- /vendor/bin/sh /vendor/bin/tb321fu_awinic_boot_trace.sh rearm late-init-after-atrace
+
+        on early-fs
+            # Ordering fallback in case another late-init action runs afterward.
+            exec u:r:vendor_qti_init_shell:s0 -- /vendor/bin/sh /vendor/bin/tb321fu_awinic_boot_trace.sh rearm early-fs
+
         on property:vendor.all.modules.ready=1
-            exec_background u:r:vendor_qti_init_shell_bg:s0 -- /vendor/bin/sh /vendor/bin/tb321fu_awinic_boot_trace.sh stop modules-ready
+            # Keep tracing through the first audio HAL control enumeration. In
+            # M8.135 the first 0x34 I2C -107 occurred after modules-ready.
+            exec_background u:r:vendor_qti_init_shell:s0 -- /vendor/bin/sh /vendor/bin/tb321fu_awinic_boot_trace.sh checkpoint modules-ready
 
         on property:sys.boot_completed=1
-            exec_background u:r:vendor_qti_init_shell_bg:s0 -- /vendor/bin/sh /vendor/bin/tb321fu_awinic_boot_trace.sh stop boot-completed
+            exec_background u:r:vendor_qti_init_shell:s0 -- /vendor/bin/sh /vendor/bin/tb321fu_awinic_boot_trace.sh stop boot-completed
         """
     )
     if insert.strip() in original:
@@ -311,11 +368,11 @@ def patch_vendor_qti_init_shell_te(original: str) -> str:
           # Temporary TB321FU AWINIC cold-probe trace helper. Keep this tied to
           # the short diagnostic vendor_a lane generated by
           # tb321fu_awinic_boot_trace_prepare.py, then remove it with the lane.
-          allow { vendor_qti_init_shell vendor_qti_init_shell_bg } kmsg_device:chr_file w_file_perms;
-          allow { vendor_qti_init_shell vendor_qti_init_shell_bg } debugfs_tracing:dir r_dir_perms;
-          allow { vendor_qti_init_shell vendor_qti_init_shell_bg } debugfs_tracing:file rw_file_perms;
-          allow { vendor_qti_init_shell vendor_qti_init_shell_bg } debugfs_tracing_debug:dir r_dir_perms;
-          allow { vendor_qti_init_shell vendor_qti_init_shell_bg } debugfs_tracing_debug:file rw_file_perms;
+          allow vendor_qti_init_shell kmsg_device:chr_file w_file_perms;
+          allow vendor_qti_init_shell debugfs_tracing:dir r_dir_perms;
+          allow vendor_qti_init_shell debugfs_tracing:file rw_file_perms;
+          allow vendor_qti_init_shell debugfs_tracing_debug:dir r_dir_perms;
+          allow vendor_qti_init_shell debugfs_tracing_debug:file rw_file_perms;
         ')
         """
     )
@@ -376,12 +433,14 @@ def main() -> int:
 
         design:
         - run blocking in early-init before vendor module loading
-        - configure tracefs GPIO120/GPIO128, I2C adapter 3-8 address 0x34/0x37, and deferred AWINIC module kprobes
+        - configure tracefs local GPIO120/GPIO128 and global GPIO359/GPIO367, I2C adapter 3-8 address 0x34/0x37, deferred AWINIC module kprobes, and preflighted reset-line gpiod/devm-gpio request kprobes
         - use >> for kprobe_events so events are appended
         - log every command rc to /dev/kmsg with tb321fu_awtrace prefix
-        - snapshot trace/state at vendor.all.modules.ready=1 and sys.boot_completed=1
+        - use an 8192 KiB per-CPU trace buffer and retain start/checkpoint/stop markers in the trace itself
+        - re-arm top-level tracing on late-init and early-fs after Android's normal atrace disable, with vendor.all.modules.ready=1 as a final checkpoint/re-arm
+        - checkpoint state without stopping at vendor.all.modules.ready=1, then stop at sys.boot_completed=1 so the first later audio HAL 0x34 failure remains in the same trace
         - leave /sys/kernel/tracing/trace for immediate post-boot root ADB capture
-        - include a temporary userdebug_or_eng sepolicy patch for the QTI init shell domains that run the helper
+        - include a temporary userdebug_or_eng sepolicy patch for the QTI init shell domain that runs the helper
         - do not write diagnostic files under /metadata
         """
     )
