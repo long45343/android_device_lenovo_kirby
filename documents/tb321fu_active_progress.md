@@ -297,6 +297,22 @@ Recovery safe path.
   flash, partition, userdata, metadata, runtime USB, or slot-B Recovery state
   changed. See
   `device/lenovo/TB321FU/documents/20260710_m8.48_photos_foreground_screenoff_30min.md`.
+- M8.49 adds a higher-priority external-accessory prerequisite: before
+  reopening physical USB/Type-C accessory validation, stabilize the observation
+  transport by pinning the Wi-Fi address and selecting a deterministic Wi-Fi
+  ADB port/path. The read-only capture found slot A boot-complete with Wi-Fi
+  connected to `wirelesscable_24` on `wlan0`, MAC `20:36:d0:4e:0f:e3`,
+  IPv4 `192.168.200.205/24`, ConnectivityService `VALIDATED`, and the saved
+  Wi-Fi config still using `IP assignment: DHCP`. Host ADB currently sees
+  `HA2C5K1V` over USB only; `service.adb.tcp.port`,
+  `persist.adb.tcp.port`, and `persist.sys.adb.tcp.port` are empty, and no
+  ADB TCP listener was observed. Preferred low-risk address pinning is a
+  router/DHCP reservation for the observed MAC; Android static-IP UI and
+  persistent `persist.adb.tcp.port` remain reviewed choices because either can
+  break or expose remote transport if configured incorrectly. No runtime Wi-Fi
+  setting, ADB property, source, build, flash, partition, userdata, metadata,
+  runtime USB role, or slot-B Recovery state changed. See
+  `device/lenovo/TB321FU/documents/20260710_m8.49_wifi_adb_transport_prereq.md`.
 - Latest Wi-Fi regression note: the user reported Wi-Fi not working on
   2026-07-10 JST. Runtime triage found Wi-Fi disabled with
   `wlan.driver.status=unloaded` after an earlier boot/start
@@ -1275,11 +1291,17 @@ Validated GApps/headroom source changes:
     the old segfault is classified as stock-identical parser fragility, and
     correctly shaped per-device `get_spkr_st` still fails inside Awinic
     status/DSP collection.
-11. Preserve the M8.31 external-accessory read-only baseline, then validate
-   physical folio close/open mapping and continue camera/external-accessory
-   polish. M8.33 closes USB host/accessory feature parity; next external
-   accessory gates are ueventd Type-C/HID parity review and physical attach
-   tests for one accessory class at a time.
+11. Before reopening physical external-accessory validation, establish the
+    M8.49 transport prerequisite: pin the Wi-Fi address, select a deterministic
+    Wi-Fi ADB port/path, prove Wi-Fi ADB while USB ADB is still available, and
+    document whether the path survives reboot or requires a deterministic USB
+    re-enable recipe.
+12. Preserve the M8.31 external-accessory read-only baseline, then validate
+    physical folio close/open mapping and continue camera/external-accessory
+    polish. M8.33 closes USB host/accessory feature parity; next external
+    accessory gates are ueventd Type-C/HID parity review and physical attach
+    tests for one accessory class at a time, after the Wi-Fi ADB transport
+    prerequisite is satisfied.
 
 ## Deferred Low-Priority Queue
 
