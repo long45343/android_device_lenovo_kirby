@@ -1858,6 +1858,15 @@ Validated GApps/headroom source changes:
   framework hooks, change charging/power HAL behavior, tune clocks, or ship
   thermal/performance policy changes until the stock package/service/property
   dependencies and safety impact are reviewed.
+- Display feature parity: track HDR10 support, Dolby Vision display support,
+  165 Hz panel drive, and a user-facing display refresh-rate/drive-speed
+  switching menu as low-priority post-essentials work. Treat this as a
+  reviewed display/HWC/SurfaceFlinger/panel-policy branch, not a cosmetic
+  Settings-only item. Do not advertise HDR/Dolby Vision capabilities, add
+  high-refresh modes, alter panel timing, or expose a refresh-rate menu until
+  stock mode tables, DRM/display modes, color/HDR metadata paths,
+  SurfaceFlinger configuration, thermal/power impact, and fallback behavior
+  are understood.
 - App-level hardware media acceleration: after Google Play app installs work,
   install YouTube, VLC, or equivalent real-world media apps and validate/fix
   hardware decode, render, and audio offload behavior from those apps. Keep
