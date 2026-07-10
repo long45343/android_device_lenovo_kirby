@@ -226,6 +226,19 @@ Recovery safe path.
   lane but wait for explicit human readiness before starting the HID or mass
   storage watch. See
   `device/lenovo/TB321FU/documents/20260711_m8.120_wifi_adb_hid_observation_window.md`.
+- M8.121 attempts a no-image-change AWINIC module reload trace to capture
+  lower cold-probe/reset evidence, but the run blocks at the first sysfs
+  unbind: `echo 5-0034 > /sys/bus/i2c/drivers/aw882xx_smartpa/unbind`.
+  Separate root capture shows the writing shell in `Ds` state, `5-0034`
+  absent from the driver directory but still present as an I2C device node,
+  `5-0037` still bound, and `aw882xx_dlkm` still live with refcnt `2`.
+  The deferred kprobe reload phase was never reached, so this is not
+  cold-probe reset evidence. It is a new boundary that post-boot unbind/rebind
+  or module reload is not a safe default investigation path for the `0x34`
+  side. Tracefs was stopped and a normal reboot restored both AWINIC nodes,
+  shell/non-root ADB, Wi-Fi IPv4 `192.168.200.205/24`, and TCP ADB closed.
+  See
+  `device/lenovo/TB321FU/documents/20260711_m8.121_awinic_5_0034_unbind_hang_boundary.md`.
 - M8.31 external accessory read-only baseline captured that the proprietary
   QTI USB HAL and gadget HAL blobs/rc/VINTF in the vendor tree match stock ZUX,
   the ADB peripheral lane is coherent on `a600000.dwc3`, `card0-DP-1` is
