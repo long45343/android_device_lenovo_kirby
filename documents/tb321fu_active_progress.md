@@ -77,6 +77,19 @@ Recovery safe path.
   accessory validation is now pending additional physical preparation and must
   not continue by default. See
   `device/lenovo/TB321FU/documents/20260710_m8.35_usb_hid_mouse_current_observation.md`.
+- M8.36 adds an autonomous post-M8.35 normal reboot check of the Wi-Fi boot
+  guard. A scoped `adb -s HA2C5K1V reboot` did not return inside the default
+  60-second transport watch, matching the existing M8.27/M8.28 timing
+  boundary, but later ADB returned. `/proc/uptime` and boot reason
+  `reboot,shell` validate a fresh normal reboot. The guard logged
+  `recovered attempt=1`, final Wi-Fi was enabled, connected to
+  `wirelesscable_24`, ConnectivityService-validated, and pings to `8.8.8.8`
+  and `google.com` had `0%` loss. Bluetooth stayed ON with zero crashes,
+  SensorService still exposed both ROHM Hall sensors, and `getevent -lp` still
+  exposed `TB321FU Folio Lid` / `SW_LID`. No source, build, flash, partition,
+  AVB, `fstab.qcom`, userdata, metadata, runtime USB role, or slot-B Recovery
+  state changed. See
+  `device/lenovo/TB321FU/documents/20260710_m8.36_wifi_guard_post_usb_normal_reboot.md`.
 - Latest Wi-Fi regression note: the user reported Wi-Fi not working on
   2026-07-10 JST. Runtime triage found Wi-Fi disabled with
   `wlan.driver.status=unloaded` after an earlier boot/start
