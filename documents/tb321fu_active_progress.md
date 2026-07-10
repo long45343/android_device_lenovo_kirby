@@ -213,6 +213,7 @@ Artifact directory:
 /home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/play_install_dirs_guard_20260709_1907
 /home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/google_photos_play_visibility_20260710_072419
 /home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/google_photos_permission_pending_20260710_1026
+/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/health_watch_photos_permission_pending_20260710_1030
 ```
 
 Milestone documents:
@@ -270,6 +271,14 @@ M8.24 validates Google Photos Play Store support on the current slot-A lane:
   `ACCESS_MEDIA_LOCATION` are still ungranted. Wi-Fi is connected and routable,
   so the next Photos gate is strictly the user permission choice, not network
   availability.
+- While waiting for that user choice, a no-touch 5-minute health watch kept the
+  permission dialog foreground, slot-A Android boot-complete, system_server
+  start count `1`, Wi-Fi enabled and connected to `wirelesscable_24`,
+  Bluetooth Manager ON, `tb321fu_hall_lid_bridge=running`, SensorService at
+  42 hardware sensors, and ThermalService status `0`. Start and end pings to
+  both `8.8.8.8` and `google.com` had `0%` loss. This is a short stability
+  checkpoint only; it does not replace the user permission-dependent Photos
+  workflow validation.
 
 Open in this lane:
 
