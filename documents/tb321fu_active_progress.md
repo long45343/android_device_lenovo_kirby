@@ -2290,6 +2290,29 @@ GPIO120-low issue is not a simple current-vs-stock-ZUX AWINIC DTBO mismatch
 or ROW-vs-ZUX AWINIC module executable-code mismatch. It is not stock runtime
 GPIO proof, a reset/I2C/playback/calibration run, or an image-lane change.
 
+M8.81 validates the temporary Wi-Fi root ADB observation lane for physical
+external-accessory tests, then closes it again. Per explicit user approval,
+IPv6 was runtime-disabled/flushed for `wlan0`, `adbd` was restarted as root,
+and raw IPv4 ADB TCP was opened on `192.168.200.205:37099`; final cleanup ran
+`adb usb`, disconnected the Wi-Fi transport, and host `nc -4` reported
+`tcp_37099_closed`. The physical accessory result is negative below
+downstream USB enumeration: direct USB-C audio, reversed USB-C audio, Apple
+USB-C adapter plus HID mouse, and Apple USB-C adapter plus mass storage all
+reach some combination of Type-C `dfp/source/host` and source-power/VBUS
+evidence, but `UsbHostManager` remains `num_connects=0`. Kernel logs show
+transient xHCI root buses and only Linux root hubs `1d6b:0002` / `1d6b:0003`,
+then host-to-device role collapse and xHCI bus deregistration. No USB audio
+card, `snd-usb-audio` bind, HID/input node, downstream mouse VID/PID,
+external storage VID/PID, `usb-storage`/`uas`/SCSI disk, public vold disk, or
+removable external block device was captured. The user's mass-storage LED
+being lit is consistent with VBUS/source-power being present, but not enough
+for enumeration. This places the next wired-accessory branch below app,
+InputReader, AudioPolicy, and vold, focused on role-switch/UCSI/DWC3/xHCI/
+redriver/eUSB2/SSPHY lifetime. No source, build, flash, partition, AVB,
+`fstab.qcom`, userdata, metadata, vendor blob, preserved stock image, or
+slot-B Recovery state changed. See
+`device/lenovo/TB321FU/documents/20260710_m8.81_wifi_adb_external_accessories.md`.
+
 Next speaker work should stay narrow: prove why GPIO120 remains low on the
 `0x34` side despite being requested as `"aw882xx_rst"` and despite `5-0034`
 having reached initial soft-reset/init. The likely classes are now a post-probe
@@ -2325,3 +2348,4 @@ branch without explicit approval.
 - `device/lenovo/TB321FU/documents/20260710_m8.78_bluetooth_audio_collector.md`
 - `device/lenovo/TB321FU/documents/20260710_m8.79_wifi_adb_transport_preflight.md`
 - `device/lenovo/TB321FU/documents/20260710_m8.80_awinic_static_collector.md`
+- `device/lenovo/TB321FU/documents/20260710_m8.81_wifi_adb_external_accessories.md`
