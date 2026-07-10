@@ -2124,6 +2124,28 @@ strict filter still contains historical Photos process deaths at `19:00:08`
 (`fg TPSL`) and `19:40:22` (`prev LAST`), so process retention remains open;
 no fatal exception or ANR is concluded from this pass.
 
+M8.74 adds `device/lenovo/TB321FU/tools/tb321fu_power_hall_collect.py`, a
+reusable read-only power, battery, Hall, and folio current-state collector. It
+does not sleep/wake the device, use root, change settings, open ADB TCP,
+change USB role, build, flash, or touch partitions. A current short collection
+at `20:48 JST` kept slot A boot-complete, system_server start count 1,
+non-root `adbd`, ADB TCP/TLS empty, Wi-Fi ON, and Bluetooth ON. PowerManager
+reported the current awake USB-powered state (`mWakefulness=Awake`,
+`mIsPowered=true`, `mPlugType=2`, `mBatteryLevel=99`, `mStayOn=true`);
+battery was USB powered/charging at 99%, health 2, 4417 mV, and 29.3 C.
+`tb321fu_hall_lid_bridge` stayed `running` and was visible as
+`u:r:tb321fu_hall_lid_bridge:s0`; SensorService exposed both ROHM
+`bu52053nvx` Hall sensors, with the wakeup Hall sensor active for
+`unknown_package_pid_3042` / uid 1000. InputReader/EventHub exposed
+`TB321FU Folio Lid` on `/dev/input/event10` as an enabled `SWITCH` device with
+`SW_LID` and `SwState (pressed): <none>`. Wi-Fi stayed connected to
+`wirelesscable_24` at `192.168.200.205` with `0%` loss to `8.8.8.8` and
+`google.com`; Bluetooth stayed ON with zero crashes, while WH-1000XM6 was
+bonded but disconnected. ThermalService status remained 0, and the strict
+crash/ANR filter had line count 0. This is a current awake snapshot, not a
+sleep/resume, unplugged suspend, long-duration power, physical folio, headset
+retention, or external-accessory validation.
+
 Next speaker work should stay narrow: prove why GPIO120 remains low on the
 `0x34` side despite being requested as `"aw882xx_rst"` and despite `5-0034`
 having reached initial soft-reset/init. The likely classes are now a post-probe
