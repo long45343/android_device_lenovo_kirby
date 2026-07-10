@@ -212,6 +212,20 @@ Recovery safe path.
   tablet-to-gateway and host-to-tablet ping, and TCP ADB 5555 closed by
   refusal. See
   `device/lenovo/TB321FU/documents/20260711_m8.118_awinic_module_kprobe_boot_hook_boundary.md`.
+- M8.120 revalidates the current IPv4-only root Wi-Fi ADB observation lane and
+  attempts two USB HID watch windows. The Wi-Fi ADB lane is positive:
+  `192.168.200.205:37099` opened as root with IPv6 disabled/flushed, host TCP
+  connected, and cleanup restored shell/non-root USB ADB with TCP ADB 37099
+  and 5555 closed. The HID window is no-event/pending, not a platform-negative
+  accessory conclusion: pre-swap baseline and both 180-sample/150-sample watch
+  windows stayed at `current_mode=ufp`, `power_role=sink`, `data_role=device`,
+  `host_connected=false`, `num_connects=0`, with no downstream VID/PID,
+  `/dev/bus/usb`, `/dev/hidraw*`, or USB mouse/input device. The evidence is
+  consistent with the USB ADB cable remaining attached or the physical swap
+  missing the watch window. Future accessory work should use the same Wi-Fi
+  lane but wait for explicit human readiness before starting the HID or mass
+  storage watch. See
+  `device/lenovo/TB321FU/documents/20260711_m8.120_wifi_adb_hid_observation_window.md`.
 - M8.31 external accessory read-only baseline captured that the proprietary
   QTI USB HAL and gadget HAL blobs/rc/VINTF in the vendor tree match stock ZUX,
   the ADB peripheral lane is coherent on `a600000.dwc3`, `card0-DP-1` is
