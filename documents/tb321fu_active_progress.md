@@ -593,6 +593,24 @@ Recovery safe path.
   post-guard properties stayed empty. This does not pin the address or run the
   raw TCP proof yet. See
   `device/lenovo/TB321FU/documents/20260710_m8.65_wifi_adb_transport_tooling.md`.
+- M8.66 adds a read-only USB/Type-C/HID accessory state collector:
+  `device/lenovo/TB321FU/tools/tb321fu_usb_accessory_collect.py`. The tool
+  scopes ADB to `HA2C5K1V`, writes an explicit artifact directory, and captures
+  current Android state, `dumpsys usb`, USB feature declarations/properties,
+  `cmd usb`, Type-C sysfs visibility, USB bus/device nodes, UDC/configfs,
+  `lsusb`, input-device state, Bluetooth/Wi-Fi heads, and USB-focused logcat.
+  It does not root `adbd`, switch USB roles, open ADB TCP, or change Wi-Fi,
+  Bluetooth, userdata, metadata, partition, image, AVB, `fstab.qcom`, vendor
+  blob, or slot-B Recovery state. `py_compile`, `--help`, and `diff --check`
+  passed. A no-accessory baseline completed with `rc=0`: USB host/accessory
+  features are true; `dumpsys usb` shows the current ADB peripheral state with
+  `port0` `ufp/sink/device`, `port1` disconnected, `num_connects=0`,
+  `host_connected=false`, `source_power=false`, and `sink_power=true`;
+  `/sys/bus/usb/devices` is empty; `/dev/bus/usb` and `/dev/hidraw*` are
+  absent; `lsusb` shows no devices; shell is denied for `/sys/class/typec` and
+  `/proc/bus/input/devices`. This is tooling plus no-accessory baseline only,
+  not a physical accessory positive. See
+  `device/lenovo/TB321FU/documents/20260710_m8.66_usb_accessory_collector.md`.
 - Latest Wi-Fi regression note: the user reported Wi-Fi not working on
   2026-07-10 JST. Runtime triage found Wi-Fi disabled with
   `wlan.driver.status=unloaded` after an earlier boot/start
@@ -1699,11 +1717,13 @@ Validated GApps/headroom source changes:
     polish. M8.33 closes USB host/accessory feature parity; M8.35 shows the
     first mouse attempt reached Type-C host role but not downstream USB/HID
     enumeration; M8.53 closes the device-owned Type-C ueventd permission
-    parity gap. Remaining external-accessory software branches are USB HAL
-    packaging versus stock-matching prebuilts and USB/eUSB/SSUSB/repeater
-    module placement/hash differences, both reviewed rather than default
-    physical-accessory work. Physical attach tests stay pending until the
-    Wi-Fi ADB transport prerequisite and physical preparation are satisfied.
+    parity gap; M8.66 adds a reusable read-only USB/Type-C/HID collector and
+    no-accessory baseline for the next reopened physical attempt. Remaining
+    external-accessory software branches are USB HAL packaging versus
+    stock-matching prebuilts and USB/eUSB/SSUSB/repeater module placement/hash
+    differences, both reviewed rather than default physical-accessory work.
+    Physical attach tests stay pending until the Wi-Fi ADB transport
+    prerequisite and physical preparation are satisfied.
 
 ## Deferred Low-Priority Queue
 
