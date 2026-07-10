@@ -71,7 +71,13 @@ Recovery safe path.
   negative case: after `svc wifi disable`, a normal reboot preserved
   `wifi_on=0` / `WifiState 0`, the guard logged `skip attempt=1 wifi_on=0`,
   Wi-Fi stayed disabled, and a final `svc wifi enable` restored connection and
-  pings. Longer reboot cycles, dirty boot, and airplane mode remain open.
+  pings. M8.27 then ran three normal slot-A reboot cycles with no build or
+  flash. All three returned to boot-complete Android with system_server start
+  count 1, guard stopped, Wi-Fi connected to `wirelesscable_24`, and pings to
+  `8.8.8.8` and `google.com` at `0%` loss. Cycle 1 hit the guard `ok` path;
+  cycles 2 and 3 reproduced the `CMD_STA_START_FAILURE` / `WifiState 1`
+  boundary and recovered on guard attempt 1. Longer flash/reboot soak, dirty
+  boot, and airplane mode remain open.
 - Latest speaker/AWINIC note: residual speaker output is human-audible but
   stereo quality is not closed. The `0x34` AWINIC side repeatedly fails I2C
   reads and returns all-zero registers, while the `0x37` side responds with
@@ -253,6 +259,7 @@ Artifact directory:
 ```text
 /home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/wifi_boot_autoenable_20260710_080450
 /home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/wifi_guard_user_off_negative_20260710_084126
+/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/wifi_guard_reboot_soak_20260710_085237
 ```
 
 Milestone document:
@@ -260,6 +267,7 @@ Milestone document:
 ```text
 device/lenovo/TB321FU/documents/20260710_m8.25_wifi_boot_enable_guard.md
 device/lenovo/TB321FU/documents/20260710_m8.26_wifi_guard_user_off_negative.md
+device/lenovo/TB321FU/documents/20260710_m8.27_wifi_guard_reboot_soak.md
 ```
 
 M8.25 validated a TB321FU-local one-shot boot guard for the post-reboot
@@ -285,14 +293,18 @@ flash/reboot work:
   `skip attempt=1 wifi_on=0`, Wi-Fi remained disabled, and final manual
   restoration reconnected to `wirelesscable_24` with `0%` ping loss to both
   targets.
+- M8.27 validated a short three-cycle normal reboot soak. Cycle 1 logged guard
+  `ok attempt=1`; cycles 2 and 3 reproduced the start race and logged
+  `recovered attempt=1`. All three ended boot-complete with system_server start
+  count 1, guard stopped, Wi-Fi connected, and `0%` ping loss to both targets.
 - The branch flashed only active-slot `vendor_a`; slot-B Recovery, userdata,
   metadata, AVB, `fstab.qcom`, boot-chain images, slot layout, preserved stock
-  images, and vendor blobs were not changed. The M8.26 negative validation made
-  no source, build, or flash change.
+  images, and vendor blobs were not changed. The M8.26 and M8.27 runtime
+  validations made no source, build, or flash change.
 
 Open in this lane:
 
-- Longer repeated reboot/flash soak.
+- Longer and flash-including reboot soak.
 - Negative validation for airplane mode and dirty boot.
 - Lower-layer root-cause work only if the one-shot guard is not sufficient or
   new logs prove a narrower HAL/framework fault.
