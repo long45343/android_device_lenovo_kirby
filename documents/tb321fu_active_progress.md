@@ -91,6 +91,21 @@ Recovery safe path.
   slot `_a`, `sys.boot_completed=1`, c2audio running, shell/non-root ADB, and
   slot-B Recovery untouched. See
   `device/lenovo/TB321FU/documents/20260711_m8.130_qti_aac_decoder_disable_hardening.md`.
+- M8.131 hardens app-level FLAC decode by disabling the broken
+  `c2.qti.flac.sw.decoder` entry in `media_codecs_c2_audio.xml`. A valid
+  Matroska FLAC input selected `c2.android.flac.decoder` and decoded to EOS
+  in both auto and direct AOSP paths (`output_buffers=42`,
+  `output_bytes=768000`), while direct QTI FLAC selected
+  `c2.qti.flac.sw.decoder` but failed during STARTING with
+  `QC2AudioComp: [flacSwD_34] failed to init codec !` and MediaCodec
+  `UNKNOWN_ERROR`. After flashing only active `vendor_a`, runtime XML hash is
+  `d6ea65f3f152c8607053fb5fe82503765c161a2962c86873b90b5e0f2d9f9948`,
+  `dumpsys media.player` lists only `c2.android.flac.decoder` for
+  `audio/flac`, auto FLAC still decodes to EOS, and by-name QTI FLAC creation
+  reports `NAME_NOT_FOUND` in logcat. Final state is slot `_a`,
+  `sys.boot_completed=1`, c2audio running, shell/non-root ADB, and slot-B
+  Recovery untouched. See
+  `device/lenovo/TB321FU/documents/20260711_m8.131_qti_flac_decoder_disable_hardening.md`.
 - M8.109 applies the tracefs GPIO/I2C method to a deliberate muted VLC
   speaker-start stimulus. The first GPIO/I2C run captured an AWINIC
   `5-0034`/I2C address `0x34` failure flood with `ret=-107` and
