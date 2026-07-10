@@ -2105,6 +2105,25 @@ This pass made no playback, root, build, flash, settings, USB role, ADB TCP,
 partition, userdata, metadata, AVB, fstab, vendor blob, or slot-B Recovery
 change.
 
+M8.73 adds `device/lenovo/TB321FU/tools/tb321fu_google_photos_collect.py`, a
+reusable read-only Google Photos health collector. It does not launch Photos,
+tap UI, take screenshots, dump UI hierarchy, change permissions/settings, use
+root, open ADB TCP, build, flash, or touch partitions. A current short
+collection at `20:40 JST` kept slot A boot-complete, system_server start count
+1, non-root `adbd`, ADB TCP/TLS empty, Wi-Fi ON, and Bluetooth ON. Photos
+remained foreground as HomeActivity, Play-installed with
+`versionName=7.82.0.937646388` / `installer=com.android.vending`, and alive as
+pid `14973`. Appops remained allowed for `READ_MEDIA_IMAGES`,
+`READ_MEDIA_VIDEO`, `READ_MEDIA_VISUAL_USER_SELECTED`, and
+`ACCESS_MEDIA_LOCATION`; runtime permissions match the current user-choice
+boundary with images/video/selected-media/media-location granted while camera,
+notifications, and audio media are not granted. MediaStore image/video probes
+returned rows, `/sdcard/DCIM`, `/sdcard/Pictures`, and `/sdcard/Movies` were
+present, and pings to `8.8.8.8` plus `google.com` were `0%` loss. The logcat
+strict filter still contains historical Photos process deaths at `19:00:08`
+(`fg TPSL`) and `19:40:22` (`prev LAST`), so process retention remains open;
+no fatal exception or ANR is concluded from this pass.
+
 Next speaker work should stay narrow: prove why GPIO120 remains low on the
 `0x34` side despite being requested as `"aw882xx_rst"` and despite `5-0034`
 having reached initial soft-reset/init. The likely classes are now a post-probe
@@ -2132,3 +2151,4 @@ branch without explicit approval.
 - `device/lenovo/TB321FU/documents/20260710_m8.16_wifi_transient_disabled_recovery.md`
 - `device/lenovo/TB321FU/documents/20260710_m8.71_aw882xx_cali_boundary.md`
 - `device/lenovo/TB321FU/documents/20260710_m8.72_codec_matrix_tool.md`
+- `device/lenovo/TB321FU/documents/20260710_m8.73_google_photos_health_collector.md`
