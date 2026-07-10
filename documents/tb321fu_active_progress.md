@@ -121,6 +121,21 @@ Recovery safe path.
   deliberate cold-probe reset instrumentation, not post-boot unbind/rebind.
   See
   `device/lenovo/TB321FU/documents/20260711_m8.132_awinic_static_refresh.md`.
+- M8.133 prepares the next Lineage-side AWINIC cold-probe instrumentation
+  candidate without applying it to the vendor tree or touching the device. The
+  new host-side generator emits a candidate `tb321fu_awinic_boot_trace.sh`
+  plus init/Android.bp/product-package patches for a temporary reviewed
+  `vendor_a` diagnostic lane. The candidate fixes the weak shape of the
+  failed M8.113/M8.119 boot hooks by running before vendor module loading,
+  appending deferred `aw882xx_dlkm:SYMBOL` kprobes with `>>`, logging every
+  tracefs operation return code to `/dev/kmsg` under the `tb321fu_awtrace`
+  prefix, and snapshotting trace/state at `vendor.all.modules.ready=1` and
+  `sys.boot_completed=1` with optional `/metadata` files. Validation covered
+  `py_compile`, `sh -n`, `patch --dry-run -p1`, and a temp Android.bp apply
+  inspection. Next live use still requires review, boot-chain check, a scoped
+  active `vendor_a` flash, and immediate post-boot capture; stock runtime
+  comparison remains the other valid speaker path. See
+  `device/lenovo/TB321FU/documents/20260711_m8.133_awinic_boot_trace_candidate.md`.
 - M8.109 applies the tracefs GPIO/I2C method to a deliberate muted VLC
   speaker-start stimulus. The first GPIO/I2C run captured an AWINIC
   `5-0034`/I2C address `0x34` failure flood with `ret=-107` and
