@@ -1084,12 +1084,22 @@ Validated GApps/headroom source changes:
   hardware decode/offload support after the primary speaker/Bluetooth/power and
   external accessory paths are stable. Use the MP4 files placed under
   `/sdcard/Movies` as local playback evidence when this item is promoted.
+  Include a comprehensive SoC codec-capability matrix: enumerate the hardware
+  codecs exposed by current/stock media codec and Codec2 configuration, record
+  supported MIME/profile/level/resolution/bit-depth/rate boundaries, then
+  validate representative local playback for every supported hardware decode
+  class. Record expected software fallback or rejection for formats outside
+  the SoC capability set instead of treating fallback as a hardware-positive
+  result.
 - App-level hardware media acceleration: after Google Play app installs work,
   install YouTube, VLC, or equivalent real-world media apps and validate/fix
   hardware decode, render, and audio offload behavior from those apps. Keep
   this separate from local `/sdcard/Movies` playback so app framework,
   codec-selection, DRM/non-DRM, and network-streaming issues are not hidden by
-  the simpler local-file path.
+  the simpler local-file path. When promoted, carry the same SoC codec matrix
+  through app-level validation so AVC-only success does not mask missing HEVC,
+  VP9, AV1, HDR, 10-bit, high-resolution, or rate-limit coverage where the SoC
+  advertises support.
 - Stereo speaker separation: investigate the user-observed mono-like speaker
   output on a stereo TB321FU. Validate left/right channel separation with test
   media, inspect AudioPolicy channel masks and PAL/ACDB speaker device routing,
