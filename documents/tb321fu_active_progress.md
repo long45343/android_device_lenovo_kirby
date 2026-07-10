@@ -2352,6 +2352,24 @@ forcing while Type-C/USB is already in host/source/DFP accessory mode, while
 preserving normal no-accessory USB ADB. See
 `device/lenovo/TB321FU/documents/20260710_m8.82_usb_peripheral_force_boundary.md`.
 
+M8.83 implements the first narrow software branch from M8.82 as a build-only
+`system/core/init` guard. Commit `011eba2d1` changes only
+`system/core/init/init.cpp` and `system/core/init/util.cpp`: direct-FFS
+readonly paths skip writing `a600000.ssusb/mode=peripheral` only when a live
+`/sys/class/typec/portN-partner` exists and that same port's current
+`data_role` token is `host` / `[host]`. Non-direct boot/ADB fallback paths
+still write peripheral mode, preserving normal no-accessory USB ADB. The new
+marker is `INIT_USB_DIRECT_MODE_PERIPHERAL_SKIP_HOST`. `m init` completed
+successfully and the built `out/target/product/TB321FU/system/bin/init` hash is
+`326546e2337d53c07da64c56848a53dd47e1558d190a4ebb9c3f9bfbabc7cfd8`; `strings`
+contains the new skip marker. This pass did not flash, reboot, open ADB TCP,
+change runtime USB role, or touch partitions, AVB, `fstab.qcom`,
+userdata/metadata, vendor blobs, preserved stock images, or slot-B Recovery.
+Final runtime remained shell USB ADB with TCP closed. Runtime validation
+requires a clean isolated `system_a` image and same-session Wi-Fi observation
+plus physical accessory test. See
+`device/lenovo/TB321FU/documents/20260710_m8.83_usb_direct_host_guard_build.md`.
+
 Next speaker work should stay narrow: prove why GPIO120 remains low on the
 `0x34` side despite being requested as `"aw882xx_rst"` and despite `5-0034`
 having reached initial soft-reset/init. The likely classes are now a post-probe
@@ -2389,3 +2407,4 @@ branch without explicit approval.
 - `device/lenovo/TB321FU/documents/20260710_m8.80_awinic_static_collector.md`
 - `device/lenovo/TB321FU/documents/20260710_m8.81_wifi_adb_external_accessories.md`
 - `device/lenovo/TB321FU/documents/20260710_m8.82_usb_peripheral_force_boundary.md`
+- `device/lenovo/TB321FU/documents/20260710_m8.83_usb_direct_host_guard_build.md`
