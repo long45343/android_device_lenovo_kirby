@@ -59,6 +59,19 @@ Recovery safe path.
   tracefs filters, restored HOME and MUSIC volume 8, returned to shell ADB, and
   kept TCP ADB closed. See
   `device/lenovo/TB321FU/documents/20260711_m8.110_awinic_speaker_kprobe_boundary.md`.
+- M8.111 closes the current static AWINIC supply/enable branch for the residual
+  `5-0034` / GPIO120-low speaker boundary. The reviewed AWINIC reference
+  source, stock module strings, live merged FDT, and active current/built/stock
+  DTBO `entry.dtb.36` nodes do not expose an AWINIC Linux regulator,
+  `*-supply`, `vdd`, `vcc`, or `enable-gpio` hook. The active AWINIC node
+  property set is limited to status, calibration bounds/mode, rename/sync
+  flags, `sound-channel`, `one_rst_flag`, `reset-gpio`, `reg`, and
+  `compatible`. `power_supply_get_by_name` / `power_supply_get_property`
+  appear only in the AWINIC monitor path and do not represent a regulator
+  enable path in the reviewed source. This does not prove the physical
+  `5-0034` rail is healthy, but it makes an AWINIC `*-supply` DT patch an
+  unsupported default next move. See
+  `device/lenovo/TB321FU/documents/20260711_m8.111_awinic_supply_enable_static_boundary.md`.
 - M8.31 external accessory read-only baseline captured that the proprietary
   QTI USB HAL and gadget HAL blobs/rc/VINTF in the vendor tree match stock ZUX,
   the ADB peripheral lane is coherent on `a600000.dwc3`, `card0-DP-1` is
@@ -2885,6 +2898,19 @@ debugfs read-only only for capture and ended shell/non-root with TCP ADB
 closed and debugfs unmounted. See
 `device/lenovo/TB321FU/documents/20260711_m8.106_awinic_gpio120_cci2_pinctrl.md`.
 
+M8.111 closes the current static AWINIC supply/enable branch for the residual
+speaker problem. The reviewed AWINIC reference source, stock module strings,
+live merged FDT, and active current/built/stock DTBO nodes do not expose an
+AWINIC Linux regulator, `*-supply`, `vdd`, `vcc`, or `enable-gpio` hook. The
+source and module do include `power_supply_get_by_name` /
+`power_supply_get_property`, but only through the AWINIC monitor path rather
+than a PA rail enable path. This does not prove a physical board-level supply
+asymmetry is impossible, but it does make an AWINIC supply DT patch an
+unsupported next default branch. M8.111 made no source/build/flash/reboot/root,
+USB-role, partition, AVB, `fstab.qcom`, userdata/metadata, vendor blob, module
+state, or slot-B Recovery change. See
+`device/lenovo/TB321FU/documents/20260711_m8.111_awinic_supply_enable_static_boundary.md`.
+
 M8.105 extends the AWINIC static/runtime collectors and closes the current
 non-mutating static/blob-selection branch for the residual speaker problem.
 Current, built, stock ZUX, and stock ZUI DTBO AWINIC nodes are equivalent for
@@ -2940,17 +2966,21 @@ slot layout, preserved stock image, or slot-B Recovery change was made. See
 
 Next speaker work should stay narrow: prove why GPIO120 remains low on the
 `0x34` side despite being requested as `"aw882xx_rst"` and despite `5-0034`
-having reached initial soft-reset/init. The likely classes remain a post-probe
-outside actor, lower-level pinctrl/electrical state, power/regulator,
-I2C/physical hardware, or an effective-reset-state mismatch rather than simple
-DTBO, ACF, module, or one_rst sharing between the two speaker nodes. The
-highest-value comparison is still a stock run with explicit GPIO120/GPIO128,
-camera-open pinmux, and speaker-start trace comparison; if staying on current
-Lineage runtime, the next useful branch is a deliberately staged
-speaker-start trace using the M8.108 GPIO/I2C filters. Do not spend the next
-speaker iteration on broad audio properties, ZUI ACF replacement, AWINIC
-module swapping, or a broad camera/CCI pinctrl branch unless new lower-layer
-evidence changes this boundary.
+having reached initial soft-reset/init. M8.109/M8.110 show that deliberate
+speaker start retries `5-0034` through `aw882xx_start_pa()` /
+`aw882xx_device_start()` without calling `aw882xx_hw_reset()` or emitting
+GPIO120/GPIO128 gpiolib events in the retained window. M8.111 shows no simple
+AWINIC Linux `*-supply` or `enable-gpio` DT hook to add. The likely classes
+remain a boot/probe-time reset state, post-probe outside actor, lower-level
+pinctrl/electrical state, physical supply/I2C/hardware, or an effective reset
+state mismatch rather than simple DTBO, ACF, module, one_rst sharing, or
+speaker-start GPIO behavior. The highest-value comparison is still a stock run
+with explicit GPIO120/GPIO128, pinctrl, early AWINIC probe logs, and
+speaker-start comparison; if staying on current Lineage runtime, the next useful
+branch is boot/probe reset instrumentation. Do not spend the next speaker
+iteration on broad audio properties, ZUI ACF replacement, AWINIC module
+swapping, AWINIC supply-property patching, or a broad camera/CCI pinctrl branch
+unless new lower-layer evidence changes this boundary.
 
 ## Reference Milestones
 
@@ -3000,3 +3030,10 @@ evidence changes this boundary.
 - `device/lenovo/TB321FU/documents/20260711_m8.102_awinic_gpio_level_collector.md`
 - `device/lenovo/TB321FU/documents/20260711_m8.103_bluetooth_current_after_awinic_debugfs.md`
 - `device/lenovo/TB321FU/documents/20260711_m8.104_usb_host_guard_clean_flash.md`
+- `device/lenovo/TB321FU/documents/20260711_m8.105_awinic_static_acf_gpio_boundary.md`
+- `device/lenovo/TB321FU/documents/20260711_m8.106_awinic_gpio120_cci2_pinctrl.md`
+- `device/lenovo/TB321FU/documents/20260711_m8.107_camera_open_gpio120_pinctrl.md`
+- `device/lenovo/TB321FU/documents/20260711_m8.108_tracefs_gpio_i2c_camera.md`
+- `device/lenovo/TB321FU/documents/20260711_m8.109_awinic_speaker_start_trace.md`
+- `device/lenovo/TB321FU/documents/20260711_m8.110_awinic_speaker_kprobe_boundary.md`
+- `device/lenovo/TB321FU/documents/20260711_m8.111_awinic_supply_enable_static_boundary.md`
