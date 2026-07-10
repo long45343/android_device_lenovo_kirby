@@ -72,6 +72,21 @@ Recovery safe path.
   `5-0034` rail is healthy, but it makes an AWINIC `*-supply` DT patch an
   unsupported default next move. See
   `device/lenovo/TB321FU/documents/20260711_m8.111_awinic_supply_enable_static_boundary.md`.
+- M8.112 checks the current AWINIC cold boot/probe evidence boundary without
+  rebooting, rebinding, unloading modules, or writing GPIO/I2C state. Current
+  root/debugfs capture still shows both AWINIC nodes bound and both reset lines
+  requested as `"aw882xx_rst"` active-high outputs, with GPIO120 `out low`,
+  GPIO128 `out high`, and both pins mux-unclaimed. Retained dmesg/logcat
+  buffers do not include cold-probe `aw882xx_i2c_probe()`,
+  `aw882xx_hw_reset()`, reset-gpio/one_rst parsing, chip-id, or device-init
+  lines; they do retain prior speaker-start era `5-0034` I2C `-107` failures
+  and no retained `5-0037` `-107` failure. Source review shows
+  `aw882xx_i2c_probe()` does call parse-DT, GPIO request, `aw882xx_hw_reset()`,
+  chip-id read, init, IRQ, and codec registration, but `one_rst_dts[]`,
+  `one_rst_request[]`, and `one_rst_hw[]` are module-static globals not cleared
+  by `aw882xx_i2c_remove()`. A post-boot sysfs unbind/bind is therefore not
+  cold-probe proof and was not run. See
+  `device/lenovo/TB321FU/documents/20260711_m8.112_awinic_boot_probe_retention_boundary.md`.
 - M8.31 external accessory read-only baseline captured that the proprietary
   QTI USB HAL and gadget HAL blobs/rc/VINTF in the vendor tree match stock ZUX,
   the ADB peripheral lane is coherent on `a600000.dwc3`, `card0-DP-1` is
@@ -2898,6 +2913,25 @@ debugfs read-only only for capture and ended shell/non-root with TCP ADB
 closed and debugfs unmounted. See
 `device/lenovo/TB321FU/documents/20260711_m8.106_awinic_gpio120_cci2_pinctrl.md`.
 
+M8.112 checks the current AWINIC cold boot/probe evidence boundary without
+rebooting, rebinding, unloading modules, or writing GPIO/I2C state. Current
+root/debugfs capture still shows both AWINIC nodes bound and both reset lines
+requested as `"aw882xx_rst"` active-high outputs, with GPIO120 `out low`,
+GPIO128 `out high`, and both pins mux-unclaimed. Retained buffers have no
+cold-probe `aw882xx_i2c_probe()`, `aw882xx_hw_reset()`, reset-gpio/one_rst
+parsing, chip-id, or device-init lines; they only retain prior speaker-start
+era `5-0034` I2C `-107` failures and no retained `5-0037` `-107` failure.
+Source review confirms cold probe calls parse-DT, GPIO request,
+`aw882xx_hw_reset()`, chip-id read, init, IRQ, and codec registration, but
+`one_rst_dts[]`, `one_rst_request[]`, and `one_rst_hw[]` are module-static
+globals not cleared by `aw882xx_i2c_remove()`. A post-boot sysfs unbind/bind is
+therefore not cold-probe proof and was not run. M8.112 made no reboot,
+source/build/flash, TCP ADB, module unload/reload, I2C unbind/bind,
+GPIO/export/write, AWINIC `rw` sysfs, raw I2C, calibration, playback, volume,
+USB-role, partition, AVB, `fstab.qcom`, userdata/metadata, vendor blob, or
+slot-B Recovery change. See
+`device/lenovo/TB321FU/documents/20260711_m8.112_awinic_boot_probe_retention_boundary.md`.
+
 M8.111 closes the current static AWINIC supply/enable branch for the residual
 speaker problem. The reviewed AWINIC reference source, stock module strings,
 live merged FDT, and active current/built/stock DTBO nodes do not expose an
@@ -2970,17 +3004,21 @@ having reached initial soft-reset/init. M8.109/M8.110 show that deliberate
 speaker start retries `5-0034` through `aw882xx_start_pa()` /
 `aw882xx_device_start()` without calling `aw882xx_hw_reset()` or emitting
 GPIO120/GPIO128 gpiolib events in the retained window. M8.111 shows no simple
-AWINIC Linux `*-supply` or `enable-gpio` DT hook to add. The likely classes
-remain a boot/probe-time reset state, post-probe outside actor, lower-level
+AWINIC Linux `*-supply` or `enable-gpio` DT hook to add. M8.112 shows current
+buffers do not retain enough cold-probe evidence, and a post-boot sysfs
+unbind/bind is not cold-probe proof because AWINIC `one_rst_*` state is
+module-static and not cleared by remove. The likely classes remain a
+boot/probe-time reset state, post-probe outside actor, lower-level
 pinctrl/electrical state, physical supply/I2C/hardware, or an effective reset
-state mismatch rather than simple DTBO, ACF, module, one_rst sharing, or
-speaker-start GPIO behavior. The highest-value comparison is still a stock run
-with explicit GPIO120/GPIO128, pinctrl, early AWINIC probe logs, and
-speaker-start comparison; if staying on current Lineage runtime, the next useful
-branch is boot/probe reset instrumentation. Do not spend the next speaker
-iteration on broad audio properties, ZUI ACF replacement, AWINIC module
-swapping, AWINIC supply-property patching, or a broad camera/CCI pinctrl branch
-unless new lower-layer evidence changes this boundary.
+state mismatch rather than simple DTBO, ACF, module, one_rst sharing,
+speaker-start GPIO behavior, or an AWINIC supply property gap. The highest-value
+comparison is still a stock run with explicit GPIO120/GPIO128, pinctrl, early
+AWINIC probe logs, and speaker-start comparison; if staying on current Lineage
+runtime, the next useful branch is reboot-lane cold-probe instrumentation, not
+post-boot rebind. Do not spend the next speaker iteration on broad audio
+properties, ZUI ACF replacement, AWINIC module swapping, AWINIC
+supply-property patching, post-boot AWINIC unbind/bind, or a broad camera/CCI
+pinctrl branch unless new lower-layer evidence changes this boundary.
 
 ## Reference Milestones
 
@@ -3037,3 +3075,4 @@ unless new lower-layer evidence changes this boundary.
 - `device/lenovo/TB321FU/documents/20260711_m8.109_awinic_speaker_start_trace.md`
 - `device/lenovo/TB321FU/documents/20260711_m8.110_awinic_speaker_kprobe_boundary.md`
 - `device/lenovo/TB321FU/documents/20260711_m8.111_awinic_supply_enable_static_boundary.md`
+- `device/lenovo/TB321FU/documents/20260711_m8.112_awinic_boot_probe_retention_boundary.md`
