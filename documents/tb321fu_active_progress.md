@@ -2055,6 +2055,19 @@ Validated/rejected during the 2026-07-10 speaker stereo follow-up:
 - `aw882xx_cali get_spkr_st` now fails with Awinic get-status failure rather
   than the earlier segfault in this run, so its output still should not be used
   as positive speaker validation.
+- M8.71 classifies the current `aw882xx_cali` boundary more precisely:
+  current non-root shell cannot execute `/vendor/bin/aw882xx_cali`
+  (`Permission denied`, exit 126), while prior executable-state evidence shows
+  the binary is stock-identical and correctly shaped read-only commands reach
+  AGM card 100. `get_re_range` returns the broad `4000..30000 mOhms` range,
+  malformed commands can crash in stock-identical parser code, and
+  `get_spkr_st` fails with DSP/control status errors plus the existing
+  `0x34` I2C `-107` path. Treat `get_re_range` only as a weak path-alive
+  check and keep `get_spkr_st` out of positive speaker validation while the
+  `0x34` / channel-0 / GPIO120-low boundary remains unresolved. Do not run
+  `cali`, `cali_re`, `cali_f0`, `cali_f0_q`, `cali_all`, or `set_cali_re`
+  without explicit approval because those paths may write DSP/calibration or
+  persist/factory state.
 - A broad stock audio feature property restoration branch was rejected. Adding
   stock-style `custom_stereo`, `spkr_prot`, `vbat`, `wsa=false`, and stereo
   voicecall props to `device/lenovo/TB321FU/vendor.prop`, then overlay-pushing
@@ -2098,3 +2111,4 @@ branch without explicit approval.
 - `device/lenovo/TB321FU/documents/20260709_m8.10_bluetooth_post_gapps_audio_quality.md`
 - `device/lenovo/TB321FU/documents/20260710_m8.15_speaker_awinic_i2c_narrow.md`
 - `device/lenovo/TB321FU/documents/20260710_m8.16_wifi_transient_disabled_recovery.md`
+- `device/lenovo/TB321FU/documents/20260710_m8.71_aw882xx_cali_boundary.md`
