@@ -2370,6 +2370,28 @@ requires a clean isolated `system_a` image and same-session Wi-Fi observation
 plus physical accessory test. See
 `device/lenovo/TB321FU/documents/20260710_m8.83_usb_direct_host_guard_build.md`.
 
+M8.84 adds
+`device/lenovo/TB321FU/tools/tb321fu_awinic_runtime_collect.py`, a reusable
+current-runtime AWINIC reset/GPIO/I2C/log collector. The default mode is
+non-root; `--allow-root` may temporarily restart adbd as root for read-only
+debugfs/dmesg visibility and then restores shell adbd. `py_compile` passed.
+The current run used `--allow-root`, started from `uid=2000(shell)` with
+`service.adb.root=0` and `service.adb.tcp.port=0`, collected, then restored
+`uid=2000(shell)`, `service.adb.root=0`, `service.adb.tcp.port=0`,
+`sys.boot_completed=1`, and `sys.system_server.start_count=1`. Runtime still
+binds `5-0034` and `5-0037` under
+`/sys/bus/i2c/drivers/aw882xx_smartpa`; live OF-node data matches the M8.80
+static table with `5-0034` as `reg 0x34` / channel 0 / `one_rst_flag 1` /
+GPIO120 and `5-0037` as `reg 0x37` / channel 1 / `one_rst_flag 2` / GPIO128.
+`gpioinfo` sees both reset lines as `"aw882xx_rst"` active-high outputs.
+Because this tool deliberately does not mount debugfs, this pass does not
+recapture GPIO120/GPIO128 high/low levels; it captures ownership only. No GPIO
+write/export, AWINIC register `rw` sysfs read, raw I2C, calibration, playback,
+volume, ADB TCP, USB-role, build, flash, partition, AVB, `fstab.qcom`,
+userdata/metadata, vendor blob, preserved stock image, or slot-B Recovery state
+changed. See
+`device/lenovo/TB321FU/documents/20260710_m8.84_awinic_runtime_collector.md`.
+
 Next speaker work should stay narrow: prove why GPIO120 remains low on the
 `0x34` side despite being requested as `"aw882xx_rst"` and despite `5-0034`
 having reached initial soft-reset/init. The likely classes are now a post-probe
@@ -2408,3 +2430,4 @@ branch without explicit approval.
 - `device/lenovo/TB321FU/documents/20260710_m8.81_wifi_adb_external_accessories.md`
 - `device/lenovo/TB321FU/documents/20260710_m8.82_usb_peripheral_force_boundary.md`
 - `device/lenovo/TB321FU/documents/20260710_m8.83_usb_direct_host_guard_build.md`
+- `device/lenovo/TB321FU/documents/20260710_m8.84_awinic_runtime_collector.md`
