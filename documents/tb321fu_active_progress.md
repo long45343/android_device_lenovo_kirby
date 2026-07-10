@@ -2480,6 +2480,26 @@ partition, AVB, `fstab.qcom`, userdata/metadata, vendor blob, preserved stock
 image, or slot-B Recovery state changed. See
 `device/lenovo/TB321FU/documents/20260710_m8.88_bluetooth_advanced_audio_current_refresh.md`.
 
+M8.89 reruns the read-only `system_a` preflight for the M8.83 USB host-role
+guard. The result remains `flash_candidate_ready=0` with five failures:
+`system/core` is dirty, the device repo has image-affecting dirty paths, the
+current `system.img` extracted `/system/bin/init` lacks
+`INIT_USB_DIRECT_MODE_PERIPHERAL_SKIP_HOST`, the extracted init hash does not
+match the standalone marker-positive built init, and `system.img` is older than
+the standalone built init. The standalone `out/.../system/bin/init` remains
+marker-positive with hash
+`326546e2337d53c07da64c56848a53dd47e1558d190a4ebb9c3f9bfbabc7cfd8`, while
+the extracted `system.img` init remains
+`702b02f3ec1feeb813ef17ffdd5a51ee0a961be26e55deff15975e0aaf85aa02`.
+Boot-chain sanity still passes with `failures=0 warnings=0`, and final scoped
+device state stayed shell ADB, TCP closed, boot-complete, system_server count
+1, and USB ADB peripheral. No build, flash, reboot, ADB TCP, USB-role,
+partition, AVB, `fstab.qcom`, userdata/metadata, vendor blob, preserved stock
+image, or slot-B Recovery state changed. Do not flash `system_a` for M8.83
+until a clean isolated `system.img` passes this preflight or a reviewer-approved
+exception explicitly accepts the mixed dirty/stale-image risk. See
+`device/lenovo/TB321FU/documents/20260710_m8.89_usb_host_guard_preflight_refresh.md`.
+
 Next speaker work should stay narrow: prove why GPIO120 remains low on the
 `0x34` side despite being requested as `"aw882xx_rst"` and despite `5-0034`
 having reached initial soft-reset/init. The likely classes are now a post-probe
@@ -2523,3 +2543,4 @@ branch without explicit approval.
 - `device/lenovo/TB321FU/documents/20260710_m8.86_google_photos_sync_account_collector.md`
 - `device/lenovo/TB321FU/documents/20260710_m8.87_awinic_reset_code_analysis.md`
 - `device/lenovo/TB321FU/documents/20260710_m8.88_bluetooth_advanced_audio_current_refresh.md`
+- `device/lenovo/TB321FU/documents/20260710_m8.89_usb_host_guard_preflight_refresh.md`
