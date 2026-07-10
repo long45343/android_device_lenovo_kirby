@@ -1391,7 +1391,9 @@ Validated GApps/headroom source changes:
     re-enable recipe. M8.50 proves host-to-tablet IP reachability on the
     current DHCP address; remaining work is address reservation and an
     explicitly approved runtime-only ADB TCP proof with USB fallback still
-    attached.
+    attached. This transport-prerequisite item is intentionally prioritized
+    just above physical external-accessory attach validation so cable/role
+    experiments do not remove the only observation path.
 12. Preserve the M8.31/M8.52/M8.53 external-accessory baselines, then validate
     physical folio close/open mapping and continue camera/external-accessory
     polish. M8.33 closes USB host/accessory feature parity; M8.35 shows the
