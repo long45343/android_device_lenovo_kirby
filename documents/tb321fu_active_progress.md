@@ -2213,6 +2213,32 @@ speaker/audio/AWINIC filter had line count 0. This is idle route health, not
 physical stereo separation, playback, `get_spkr_st`, stock GPIO120 behavior,
 or a fix for the existing `0x34` / channel-0 / GPIO120-low boundary.
 
+M8.78 adds `device/lenovo/TB321FU/tools/tb321fu_bluetooth_audio_collect.py`, a
+reusable read-only Bluetooth and advanced-audio current-state collector. It
+does not enable/disable Bluetooth, initiate pairing or connection, disconnect
+devices, start playback, change volume/settings, use root, open ADB TCP,
+change USB role, build, flash, or touch partitions. A current collection at
+`21:13 JST` kept slot A boot-complete, system_server start count 1, non-root
+`adbd`, ADB TCP/TLS empty, Wi-Fi ON, and Bluetooth ON. Bluetooth/audio service
+publication remained present, including
+`android.hardware.bluetooth.audio.IBluetoothAudioProviderFactory/default`,
+`bluetooth_manager`, `media.audio_flinger`, `media.audio_policy`,
+`audioadsprpcd`, `android.hardware.bluetooth@1.1-service-qti`, `audioserver`,
+`android.hardware.audio.service_64`, and `com.android.bluetooth`. Bluetooth
+reported `enabled: true`, `state: ON`, and `Bluetooth crashed 0 times`.
+WH-1000XM6 remains bonded with normal A2DP/HEADSET/HID_HOST policy 100 and
+optional codec support enabled, but it is currently not connected:
+`A2DP Connected: 0`, `HFP Connected: 0`, `mCurrentDevice: null`, and
+`Offload started handle: 0`. Advanced A2DP advertisement remains present:
+`A2dpOffloadEnabled: true`, codec priorities for SBC/AAC/aptX/aptX HD/LDAC,
+and AudioPolicy BT A2DP encoded formats LDAC/APTX/APTX_HD/AAC/SBC. Current
+Dolby/DAX/DMS/DVS runtime evidence remains negative for media/audio feature
+support; keep Dolby as a reviewed feature-parity ToDo. Wi-Fi pings to
+`8.8.8.8` and `google.com` were `0%` loss, and the collection-window strict
+Bluetooth/audio filter line count was 0. This is tooling plus current boundary
+evidence, not an active headset route, live LDAC playback/offload, codec
+switching, AVRCP/HFP, long playback, or Dolby implementation validation.
+
 Next speaker work should stay narrow: prove why GPIO120 remains low on the
 `0x34` side despite being requested as `"aw882xx_rst"` and despite `5-0034`
 having reached initial soft-reset/init. The likely classes are now a post-probe
@@ -2241,3 +2267,8 @@ branch without explicit approval.
 - `device/lenovo/TB321FU/documents/20260710_m8.71_aw882xx_cali_boundary.md`
 - `device/lenovo/TB321FU/documents/20260710_m8.72_codec_matrix_tool.md`
 - `device/lenovo/TB321FU/documents/20260710_m8.73_google_photos_health_collector.md`
+- `device/lenovo/TB321FU/documents/20260710_m8.74_power_hall_collector.md`
+- `device/lenovo/TB321FU/documents/20260710_m8.75_google_photos_passive_watch.md`
+- `device/lenovo/TB321FU/documents/20260710_m8.76_camera_health_collector.md`
+- `device/lenovo/TB321FU/documents/20260710_m8.77_speaker_route_collector.md`
+- `device/lenovo/TB321FU/documents/20260710_m8.78_bluetooth_audio_collector.md`
