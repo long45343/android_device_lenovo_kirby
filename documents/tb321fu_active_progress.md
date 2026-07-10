@@ -44,6 +44,21 @@ Recovery safe path.
   observed window. The run restored HOME, MUSIC volume 8, tracefs disabled
   with filters `none`, shell/non-root ADB, and TCP ADB closed. See
   `device/lenovo/TB321FU/documents/20260711_m8.109_awinic_speaker_start_trace.md`.
+- M8.110 adds a temporary tracefs kprobe speaker-start boundary on top of
+  M8.109. The current kernel accepted AWINIC kprobes for `aw882xx_start_pa`,
+  `aw882xx_device_start`, `aw882xx_device_stop`, and `aw882xx_hw_reset`; it did
+  not accept direct `aw_dev_pwd` or `gpio_set_value_cansleep` probes. During a
+  muted VLC speaker-start run, the non-overrun trace (`52/52`, zero
+  overrun/drop) recorded two `aw882xx_start_pa` hits and six
+  `aw882xx_device_start` hits. It recorded no `aw882xx_hw_reset`, no
+  `aw882xx_device_stop`, and no GPIO120/GPIO128 value/direction events, while
+  dmesg again showed the `5-0034` I2C failure and `aw882xx_start_pa: start
+  failed, cnt:4`. This moves the default speaker investigation earlier than
+  playback start: boot/probe reset observation, stock runtime comparison, or
+  `5-0034` supply/enable asymmetry. The run deleted kprobe events, cleared
+  tracefs filters, restored HOME and MUSIC volume 8, returned to shell ADB, and
+  kept TCP ADB closed. See
+  `device/lenovo/TB321FU/documents/20260711_m8.110_awinic_speaker_kprobe_boundary.md`.
 - M8.31 external accessory read-only baseline captured that the proprietary
   QTI USB HAL and gadget HAL blobs/rc/VINTF in the vendor tree match stock ZUX,
   the ADB peripheral lane is coherent on `a600000.dwc3`, `card0-DP-1` is
