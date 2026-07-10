@@ -124,6 +124,25 @@ Recovery safe path.
   `out high`. Final state is shell/non-root ADB, Wi-Fi `192.168.200.205`
   routable, TCP ADB 5555/37099 closed, and slot-B Recovery untouched. See
   `device/lenovo/TB321FU/documents/20260711_m8.114_awinic_trace_hook_removed_vendor.md`.
+- M8.115 applies the temporary tracefs/kprobe speaker-start method to the
+  hook-free M8.114 runtime and corrects the I2C target to bus 4. A muted VLC
+  silent-WAV run reached audio focus, an AudioTrack, `PLAYING`, and speaker
+  routing. The trace did not overrun (`9334/9334`) and recorded two
+  `aw882xx_start_pa` hits plus initial `aw882xx_device_start` hits for both
+  channels. Immediately after start, `4-0034` transactions on bus 4 returned
+  `ret=-107`, while adjacent `4-0037` reads/writes returned normal success
+  values; the failing side then retried `aw882xx_device_start` four more
+  times. The same trace recorded no `aw882xx_hw_reset()` hit and no
+  GPIO120/GPIO128 `gpio_value` or `gpio_direction` event during the
+  speaker-start window. Cleanup restored HOME, MUSIC volume 8, tracefs filters
+  `none`, deleted kprobe events, shell/non-root ADB, Wi-Fi
+  `192.168.200.205`, TCP ADB 5555/37099 closed, and slot-B Recovery untouched.
+  The next speaker branch should be stock runtime comparison, corrected
+  cold-probe/module instrumentation with bus-4 retention proof, or lower
+  physical/electrical/power/I2C investigation for `4-0034`, not playback-start
+  reset, ACF replacement, broad audio policy swaps, or unsupported AWINIC
+  `*-supply` patches. See
+  `device/lenovo/TB321FU/documents/20260711_m8.115_awinic_bus4_speaker_start_trace.md`.
 - M8.31 external accessory read-only baseline captured that the proprietary
   QTI USB HAL and gadget HAL blobs/rc/VINTF in the vendor tree match stock ZUX,
   the ADB peripheral lane is coherent on `a600000.dwc3`, `card0-DP-1` is
