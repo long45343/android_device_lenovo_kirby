@@ -197,6 +197,23 @@ Recovery safe path.
   count 1, speaker MUSIC volume 0, Wi-Fi connected/routable, Bluetooth ON with
   zero crashes, and Hall/folio exposure preserved. See
   `device/lenovo/TB321FU/documents/20260710_m8.43_av1_mediacodec_surface_smoke.md`.
+- M8.44 is positive for a 60-minute USB-powered, ADB-attached explicit
+  screen-off retention watch. The pass sent one sleep keyevent, sampled every
+  five minutes from 13:36:06 to 14:36:58 JST, then sent one wake keyevent and
+  captured final awake state at 14:37:23 JST. All 13 sleep samples stayed
+  `mWakefulness=Asleep` with `mHoldingDisplaySuspendBlocker=false`; final
+  awake returned to `mWakefulness=Awake`. Across pre, sleep samples, and final
+  awake, ADB stayed available, Android stayed boot-complete with system_server
+  start count 1, Wi-Fi stayed connected to `wirelesscable_24`,
+  ConnectivityService-validated, and routable with `0%` packet loss to
+  `8.8.8.8` and `google.com`, Bluetooth stayed ON with zero crashes, and both
+  ROHM Hall sensors plus `TB321FU Folio Lid` / `SW_LID` stayed exposed. Battery
+  level rose from 84 to 89 under USB power. No source, build, flash,
+  partition, AVB, `fstab.qcom`, userdata, metadata, vendor blob, runtime USB
+  role, or slot-B Recovery state changed. This strengthens USB/ADB-attached
+  current-lane retention evidence but does not close unplugged suspend,
+  overnight drain, physical folio close/open, or headset route retention. See
+  `device/lenovo/TB321FU/documents/20260710_m8.44_power_wifi_bt_hall_60min_watch.md`.
 - Latest Wi-Fi regression note: the user reported Wi-Fi not working on
   2026-07-10 JST. Runtime triage found Wi-Fi disabled with
   `wlan.driver.status=unloaded` after an earlier boot/start
