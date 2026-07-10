@@ -426,6 +426,24 @@ Recovery safe path.
   vbmeta, fstab, userdata, metadata, slot-B Recovery, vendor blob, USB HAL,
   kernel-module, ADB TCP, or physical-accessory change was made. See
   `device/lenovo/TB321FU/documents/20260710_m8.55_wifi_wificond_earlyprep.md`.
+- M8.56 confirms M8.55 survives one normal Android reboot without falling back
+  to guard recovery. A scoped `adb -s HA2C5K1V reboot` returned to slot-A
+  boot-complete at `2026-07-10T17:05:53+09:00`, about 79 seconds after the
+  reboot command, with `sys.system_server.start_count=1`. Runtime
+  `/vendor/etc/init/tb321fu_wifi_init.rc` hash stayed
+  `cf3cceb31c0acb162fb54367617305119c04f7cdd6d468e33699eeec43c42f9f`.
+  Post-reboot `dumpsys wifi` again had no `CMD_STA_START_FAILURE`, all
+  HAL/wificond/supplicant setup-interface failure counters were 0, the first
+  Settings Wi-Fi start reached `WIFI_ENABLED` /
+  `CMD_IP_CONFIGURATION_SUCCESSFUL`, and the guard logged
+  `ok attempt=1` rather than `recovered attempt=1`. Final Wi-Fi was connected
+  to `wirelesscable_24` at `192.168.200.205`, ConnectivityService-validated,
+  and externally routable with `0%` packet loss to `8.8.8.8` and `google.com`.
+  Bluetooth stayed ON with zero framework crashes, USB host/accessory features
+  stayed true, Google Photos remained installed, and ADB TCP remained disabled.
+  No source, build, flash, partition, userdata, metadata, fstab, AVB,
+  slot-B Recovery, slot, ADB TCP, or physical-accessory action was made. See
+  `device/lenovo/TB321FU/documents/20260710_m8.56_wifi_earlyprep_normal_reboot.md`.
 - Latest Wi-Fi regression note: the user reported Wi-Fi not working on
   2026-07-10 JST. Runtime triage found Wi-Fi disabled with
   `wlan.driver.status=unloaded` after an earlier boot/start
@@ -779,6 +797,7 @@ Artifact directory:
 /home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/wifi_guard_reboot_soak_20260710_085237
 /home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/wifi_guard_airplane_negative_20260710_090537
 /home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/wifi_boot_wificond_race_readonly_20260710_164256
+/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/wifi_earlyprep_normal_reboot_20260710_1709
 ```
 
 Milestone document:
@@ -789,6 +808,7 @@ device/lenovo/TB321FU/documents/20260710_m8.26_wifi_guard_user_off_negative.md
 device/lenovo/TB321FU/documents/20260710_m8.27_wifi_guard_reboot_soak.md
 device/lenovo/TB321FU/documents/20260710_m8.28_wifi_guard_airplane_negative.md
 device/lenovo/TB321FU/documents/20260710_m8.55_wifi_wificond_earlyprep.md
+device/lenovo/TB321FU/documents/20260710_m8.56_wifi_earlyprep_normal_reboot.md
 ```
 
 M8.25 validated a TB321FU-local one-shot boot guard for the post-reboot
@@ -835,10 +855,14 @@ flash/reboot work:
   counters stayed 0, the first Settings-requested start connected, and the
   guard logged `ok attempt=1 status=Wifi is enabled`. The guard remains as a
   fail-safe rather than being removed immediately.
+- M8.56 validated one normal Android reboot on the M8.55 image. Boot returned
+  in about 79 seconds, Wi-Fi connected and validated, `dumpsys wifi` again had
+  no `CMD_STA_START_FAILURE`, all setup-interface failure counters stayed 0,
+  and the guard again logged `ok attempt=1` rather than recovery.
 
 Open in this lane:
 
-- Longer reboot and flash-including soak on the early-prep image.
+- Longer multi-cycle reboot and flash-including soak on the early-prep image.
 - Negative validation for dirty boot.
 - New lower-layer root-cause work only if the guard again performs real
   recovery or fresh logs prove a different HAL/framework fault.
@@ -1412,8 +1436,9 @@ Validated GApps/headroom source changes:
    runtime GPIO/log comparison first, then explicitly approve any runtime GPIO
    toggle, reset instrumentation, or vendor-module branch before doing it.
 9. Preserve the M8.55 early `wificond`/Wi-Fi data-prep fix and keep the guard
-   as a fail-safe. Remaining Wi-Fi hardening is dirty boot, longer repeated
-   reboot/flash soak, and any fresh `CMD_STA_START_FAILURE` recurrence.
+   as a fail-safe. M8.56 adds one normal reboot persistence proof. Remaining
+   Wi-Fi hardening is dirty boot, longer repeated reboot/flash soak, and any
+   fresh `CMD_STA_START_FAILURE` recurrence.
 10. Keep `aw882xx_cali` out of positive speaker validation until the
     `0x34`/GPIO120-low boundary is fixed or stock runtime behavior is captured:
     the old segfault is classified as stock-identical parser fragility, and
