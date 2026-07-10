@@ -76,8 +76,12 @@ Recovery safe path.
   count 1, guard stopped, Wi-Fi connected to `wirelesscable_24`, and pings to
   `8.8.8.8` and `google.com` at `0%` loss. Cycle 1 hit the guard `ok` path;
   cycles 2 and 3 reproduced the `CMD_STA_START_FAILURE` / `WifiState 1`
-  boundary and recovered on guard attempt 1. Longer flash/reboot soak, dirty
-  boot, and airplane mode remain open.
+  boundary and recovered on guard attempt 1. M8.28 validated the airplane-mode
+  negative case: airplane mode set `wifi_on=3`, disabled Wi-Fi and Bluetooth,
+  survived a normal reboot, and the guard logged
+  `skip attempt=1 wifi_on=3` without re-enabling Wi-Fi. Disabling airplane mode
+  restored Wi-Fi and Bluetooth through normal framework paths, with final pings
+  at `0%` loss. Longer flash/reboot soak and dirty boot remain open.
 - Latest speaker/AWINIC note: residual speaker output is human-audible but
   stereo quality is not closed. The `0x34` AWINIC side repeatedly fails I2C
   reads and returns all-zero registers, while the `0x37` side responds with
@@ -246,8 +250,8 @@ Open in this lane:
 - Clean-data proof for the app install directory default.
 - User-side Google Photos permission choice, backup/sync completion, and
   app-level workflows after permission grant.
-- Longer Wi-Fi guard soak and negative-case validation for airplane mode,
-  dirty boot, and repeated reboot/flash cycles.
+- Longer Wi-Fi guard soak and negative-case validation for dirty boot and
+  repeated flash/reboot cycles.
 - Longer and broader Play-installed app media validation, including
   suspend/resume, Bluetooth routing, and additional file/codec coverage if
   required.
@@ -260,6 +264,7 @@ Artifact directory:
 /home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/wifi_boot_autoenable_20260710_080450
 /home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/wifi_guard_user_off_negative_20260710_084126
 /home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/wifi_guard_reboot_soak_20260710_085237
+/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/wifi_guard_airplane_negative_20260710_090537
 ```
 
 Milestone document:
@@ -268,6 +273,7 @@ Milestone document:
 device/lenovo/TB321FU/documents/20260710_m8.25_wifi_boot_enable_guard.md
 device/lenovo/TB321FU/documents/20260710_m8.26_wifi_guard_user_off_negative.md
 device/lenovo/TB321FU/documents/20260710_m8.27_wifi_guard_reboot_soak.md
+device/lenovo/TB321FU/documents/20260710_m8.28_wifi_guard_airplane_negative.md
 ```
 
 M8.25 validated a TB321FU-local one-shot boot guard for the post-reboot
@@ -297,15 +303,20 @@ flash/reboot work:
   `ok attempt=1`; cycles 2 and 3 reproduced the start race and logged
   `recovered attempt=1`. All three ended boot-complete with system_server start
   count 1, guard stopped, Wi-Fi connected, and `0%` ping loss to both targets.
+- M8.28 validated airplane-mode behavior: `cmd connectivity airplane-mode
+  enable` changed `wifi_on` to `3`, disabled Wi-Fi and Bluetooth, survived a
+  normal reboot, and the guard skipped without overriding airplane mode.
+  `cmd connectivity airplane-mode disable` restored Wi-Fi and Bluetooth without
+  manual `svc` fallback.
 - The branch flashed only active-slot `vendor_a`; slot-B Recovery, userdata,
   metadata, AVB, `fstab.qcom`, boot-chain images, slot layout, preserved stock
-  images, and vendor blobs were not changed. The M8.26 and M8.27 runtime
+  images, and vendor blobs were not changed. The M8.26-M8.28 runtime
   validations made no source, build, or flash change.
 
 Open in this lane:
 
 - Longer and flash-including reboot soak.
-- Negative validation for airplane mode and dirty boot.
+- Negative validation for dirty boot.
 - Lower-layer root-cause work only if the one-shot guard is not sufficient or
   new logs prove a narrower HAL/framework fault.
 
