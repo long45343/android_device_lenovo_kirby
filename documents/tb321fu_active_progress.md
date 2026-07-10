@@ -2146,6 +2146,24 @@ crash/ANR filter had line count 0. This is a current awake snapshot, not a
 sleep/resume, unplugged suspend, long-duration power, physical folio, headset
 retention, or external-accessory validation.
 
+M8.75 adds `device/lenovo/TB321FU/tools/tb321fu_google_photos_watch.py`, a
+bounded passive Google Photos process/power watch. It enforces
+`--duration-seconds <= 3600` and does not launch Photos, tap UI, sleep/wake the
+device, clear logcat, change permissions/settings, use root, open ADB TCP,
+change USB role, build, flash, or touch partitions. The tool records a watch
+start epoch, static Photos/runtime/MediaStore state, sampled boot/process/
+focus/power/Wi-Fi ping state, `samples.tsv`, and logcat `-v epoch` entries at
+or after the watch start. A 60-second smoke at `20:53-20:54 JST` kept slot A
+boot-complete, system_server start count 1, non-root `adbd`, ADB TCP/TLS
+empty, and Photos Play-installed at `versionName=7.82.0.937646388`. Samples
+at 0/30/60 seconds all kept Photos pid `14973`, `focus_has_photos=1`,
+`mWakefulness=Awake`, Wi-Fi connected, and `0%` ping loss to `8.8.8.8`.
+MediaStore image/video probes returned rows and the watch-window strict Photos
+crash/ANR/process-death filter had line count 0. This is a short awake smoke
+for the new tool, not backup/sync, account-dependent behavior, manual
+browsing, screen-off long retention, or a >60-minute test. The M8.64 longer
+Photos process-retention boundary remains open.
+
 Next speaker work should stay narrow: prove why GPIO120 remains low on the
 `0x34` side despite being requested as `"aw882xx_rst"` and despite `5-0034`
 having reached initial soft-reset/init. The likely classes are now a post-probe
