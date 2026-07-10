@@ -2500,6 +2500,28 @@ until a clean isolated `system.img` passes this preflight or a reviewer-approved
 exception explicitly accepts the mixed dirty/stale-image risk. See
 `device/lenovo/TB321FU/documents/20260710_m8.89_usb_host_guard_preflight_refresh.md`.
 
+M8.90 refreshes the current idle camera-service boundary with the existing
+read-only camera health collector. `py_compile` passed. The current capture
+kept slot A boot-complete with system_server count 1, shell/non-root ADB, ADB
+TCP closed, Wi-Fi ON, and Bluetooth ON. PackageManager and `cmd package
+has-feature` still expose camera, front camera, autofocus, flash, concurrent,
+full-level, raw, manual sensor, and manual post-processing features.
+`cameraserver` is running, QTI camera provider / media.camera /
+media.camera.proxy / AON / offline-camera services are published, and the QTI
+provider process is alive as
+`/vendor/bin/hw/vendor.qti.camera.provider-service_64` under
+`u:r:hal_camera_default:s0`. `dumpsys media.camera` still reports two
+normal/public camera devices: device 0 back-facing, flash-capable,
+orientation 90, and device 1 front-facing, no-flash, orientation 270, both
+with Camera2 stream/FPS/zoom/capability/hardware-level metadata. The prior
+M8.4 still image remains MediaStore-visible under `DCIM/Camera`, and the
+collection-window strict camera crash/fatal/qseg filter had line count 0.
+This pass did not launch a camera app, capture media, change permissions or
+settings, use root, open ADB TCP, change USB role, build, flash, or touch
+partitions, AVB, `fstab.qcom`, userdata/metadata, vendor blobs, preserved
+stock images, or slot-B Recovery. See
+`device/lenovo/TB321FU/documents/20260710_m8.90_camera_health_current_refresh.md`.
+
 Next speaker work should stay narrow: prove why GPIO120 remains low on the
 `0x34` side despite being requested as `"aw882xx_rst"` and despite `5-0034`
 having reached initial soft-reset/init. The likely classes are now a post-probe
@@ -2544,3 +2566,4 @@ branch without explicit approval.
 - `device/lenovo/TB321FU/documents/20260710_m8.87_awinic_reset_code_analysis.md`
 - `device/lenovo/TB321FU/documents/20260710_m8.88_bluetooth_advanced_audio_current_refresh.md`
 - `device/lenovo/TB321FU/documents/20260710_m8.89_usb_host_guard_preflight_refresh.md`
+- `device/lenovo/TB321FU/documents/20260710_m8.90_camera_health_current_refresh.md`
