@@ -150,6 +150,15 @@ Recovery safe path.
   remaining low-risk comparison is still stock runtime GPIO120/GPIO128
   gpioinfo/debugfs and early AWINIC logs before any manual GPIO/I2C
   manipulation.
+- A post-M8.30 static/read-only stereo route refresh kept the Google Photos
+  permission dialog foreground and confirmed the active `pineapple` audio
+  policy and mixer files are byte-identical to stock ZUX. AudioPolicy still
+  exposes `Speaker`, `primary output`, and `deep_buffer` as stereo. The active
+  mixer file maps `left-speaker` to `aw_dev_0_switch` and `right-speaker` to
+  `aw_dev_1_switch`, matching stock. The mono-like physical report is therefore
+  not explained by current-vs-stock active audio XML drift or framework speaker
+  channel-mask collapse; it remains aligned with the failed `aw_dev_0` /
+  channel-0 / `0x34` side.
 - Bluetooth headset routing is system-positive and human-audible: WH-1000XM6
   reaches active A2DP/HFP, AudioPolicy selects
   `AUDIO_DEVICE_OUT_BLUETOOTH_A2DP` for media, A2DP offload is enabled from the
@@ -1044,6 +1053,7 @@ Artifact directories:
 /home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/speaker_awinic_earlyboot_resetlog_20260710_042549
 /home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/speaker_awinic_onerst_static_20260710_043836
 /home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/speaker_awinic_current_readonly_after_m830_20260710_1038
+/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/speaker_stereo_route_static_after_m830_20260710_1120
 ```
 
 Milestone/narrowing document:
@@ -1056,6 +1066,10 @@ Validated/rejected during the 2026-07-10 speaker stereo follow-up:
 
 - AudioPolicy exposes speaker as stereo; the mono-like physical report is not
   explained by a simple framework channel-mask collapse.
+- A post-M8.30 refresh confirms the active `pineapple`
+  `audio_policy_configuration.xml` and `mixer_paths_pineapple_qrd.xml` are
+  byte-identical to stock ZUX. This further rejects active audio XML drift as
+  the mono-like output cause.
 - Runtime mixer paths are ZUX stock-family `sku_pineapple` paths using AWINIC
   `left-speaker` / `right-speaker` custom controls, not the stock `qrd_sku2`
   WSA speaker path.
