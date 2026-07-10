@@ -649,6 +649,34 @@ Recovery safe path.
   running slot-A image still has the old c2audio path and QTI audio Codec2 is
   not runtime-positive. See
   `device/lenovo/TB321FU/documents/20260710_m8.68_media_audio_collector_c2audio_path.md`.
+- M8.69 continues the external-accessory lane with a read-only USB HAL
+  packaging static review, without physical USB attach, role switch, ADB TCP,
+  root, build, flash, reboot, or vendor blob changes. Current `device.mk`
+  explicitly packages source-built QCOM USB HAL modules and init scripts from
+  `vendor/qcom/opensource/usb`; the stock ZUX-matching USB HAL/gadget binaries,
+  service rc files, and VINTF fragments exist under
+  `vendor/lenovo/TB321FU/proprietary`, but current vendor Soong definitions do
+  not define prebuilt modules for them. Output USB HAL hashes therefore differ
+  from stock/proprietary, while direct `NEEDED` libraries match. The source-vs-
+  stock differences are real: host HAL strings differ around host restart,
+  analog audio, USB PD, UDC, autosuspend, and controller handling; gadget and
+  `init.qcom.usb.rc/sh` differences are larger and mostly composition/ReadyFor/
+  UVC/AOA/VID/PID/QVR-related. Current output and vendor proprietary tree are
+  also missing stock `usb_compositions.conf`, USB audio policy, and QVR USB/HID
+  list files. This makes stock USB HAL prebuilt packaging a well-defined future
+  build-only branch, but still not proven as the direct fix for the M8.35
+  generic HID mouse no-enumeration symptom. A follow-up M8.35 layer read found
+  that the initial 11:41 host-role window had no host-restart, DWC3 host, xHCI,
+  root-hub, downstream VID/PID, HID, or VBUS kernel evidence, while the later
+  11:48-11:49 replug window showed only transient xHCI/root-hub registration
+  and immediate removal, with no downstream mouse enumeration. This makes the
+  next physical capture target DWC3/xHCI lifetime, VBUS/source power, root hubs,
+  downstream VID/PID, hidraw, and InputReader together. Claude read-only review
+  agreed that host HAL prebuilt packaging is plausible but premature while
+  physical validation is paused; if attempted later, scope it to host HAL plus
+  reviewed rc alignment on a clean isolated vendor image. No dirty vendor image
+  should be flashed for this evidence. See
+  `device/lenovo/TB321FU/documents/20260710_m8.69_usb_hal_packaging_static_review.md`.
 - Latest Wi-Fi regression note: the user reported Wi-Fi not working on
   2026-07-10 JST. Runtime triage found Wi-Fi disabled with
   `wlan.driver.status=unloaded` after an earlier boot/start
@@ -1756,10 +1784,17 @@ Validated GApps/headroom source changes:
     first mouse attempt reached Type-C host role but not downstream USB/HID
     enumeration; M8.53 closes the device-owned Type-C ueventd permission
     parity gap; M8.66 adds a reusable read-only USB/Type-C/HID collector and
-    no-accessory baseline for the next reopened physical attempt. Remaining
-    external-accessory software branches are USB HAL packaging versus
-    stock-matching prebuilts and USB/eUSB/SSUSB/repeater module placement/hash
-    differences, both reviewed rather than default physical-accessory work.
+    no-accessory baseline for the next reopened physical attempt. M8.69 narrows
+    USB HAL packaging: stock ZUX-matching HAL prebuilts are present but not
+    selected by Soong, current output is source-built, and missing stock USB
+    composition/QVR files are a separate extraction/package branch. M8.35
+    layer-read evidence now narrows the observed failure to initial host role
+    without xHCI/root-hub activation, followed later by transient xHCI/root
+    hubs with no downstream mouse VID/PID and no VBUS evidence. Remaining
+    external-accessory software branches are read-only USB/eUSB/SSUSB/repeater
+    module placement/hash review and, only after that evidence justifies it, a
+    reviewed build-only host USB HAL prebuilt packaging patch. Both are
+    reviewed rather than default physical-accessory work.
     Physical attach tests stay pending until the Wi-Fi ADB transport
     prerequisite and physical preparation are satisfied.
 13. Preserve the M8.68 media/audio boundary: QTI video Codec2 remains
