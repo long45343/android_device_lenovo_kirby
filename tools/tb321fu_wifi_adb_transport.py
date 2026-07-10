@@ -87,6 +87,18 @@ def require_usb_device(serial: str) -> None:
         raise StepError(f"{serial} is not available as USB adb device: {state!r}")
 
 
+def wait_for_usb_device(serial: str, timeout_sec: int = 30) -> str:
+    deadline = time.monotonic() + timeout_sec
+    last = ""
+    while time.monotonic() < deadline:
+        proc = adb(serial, ["get-state"], timeout=10)
+        last = proc.stdout.strip()
+        if last == "device":
+            return last
+        time.sleep(1)
+    raise StepError(f"timed out waiting for USB adb device {serial}: last_state={last!r}")
+
+
 def collect_preflight(serial: str, port: int) -> tuple[list[str], dict[str, str]]:
     require_usb_device(serial)
     data: dict[str, str] = {}
@@ -225,6 +237,14 @@ def summary(lines: list[str]) -> str:
         ("Host TCP probes", 10),
         ("Wireless Debugging support", 20),
         ("ADB manager", 40),
+        ("IPv4 root proof start", 10),
+        ("Root USB state", 20),
+        ("Disable IPv6 for wlan0 lane", 60),
+        ("TCP target", 10),
+        ("Wi-Fi root verify", 60),
+        ("Host IPv4 TCP probe", 10),
+        ("IPv4 root proof error", 20),
+        ("Cleanup", 60),
     ]:
         body = section(lines, title)
         if not body:
@@ -296,6 +316,145 @@ def run_raw_tcp_proof(args: argparse.Namespace) -> int:
     return 0
 
 
+def disable_ipv6_for_ipv4_root_lane(serial: str) -> str:
+    command = (
+        "set -x; "
+        "for node in all default wlan0; do "
+        "  echo 1 > /proc/sys/net/ipv6/conf/$node/disable_ipv6; "
+        "  echo /proc/sys/net/ipv6/conf/$node/disable_ipv6=$(cat /proc/sys/net/ipv6/conf/$node/disable_ipv6); "
+        "done; "
+        "ip -6 addr flush dev wlan0 2>&1 || true; "
+        "ip -6 route flush dev wlan0 2>&1 || true; "
+        "sleep 1; "
+        "echo '===ip4==='; ip -4 addr show wlan0 2>&1; "
+        "echo '===ip6==='; ip -6 addr show wlan0 2>&1; "
+        "echo '===route6==='; ip -6 route show 2>&1; "
+        "echo '===disable_flags==='; "
+        "for node in all default wlan0; do "
+        "  echo /proc/sys/net/ipv6/conf/$node/disable_ipv6=$(cat /proc/sys/net/ipv6/conf/$node/disable_ipv6); "
+        "done"
+    )
+    return shell(serial, command, timeout=20, check=True)
+
+
+def run_ipv4_root_proof(args: argparse.Namespace) -> int:
+    lines, data = collect_preflight(args.serial, args.port)
+    ip_addr = data.get("wifi_ip", "")
+    if not ip_addr:
+        raise StepError("no Wi-Fi IPv4 address found")
+    if args.expected_ip and ip_addr != args.expected_ip:
+        raise StepError(f"current Wi-Fi IP {ip_addr} does not match --expected-ip {args.expected_ip}")
+    if not args.allow_raw_tcp:
+        raise StepError("IPv4 root proof requires --allow-raw-tcp")
+    if not args.allow_root:
+        raise StepError("IPv4 root proof requires --allow-root")
+    if not args.allow_disable_ipv6:
+        raise StepError("IPv4 root proof requires --allow-disable-ipv6")
+    if data.get("ro_adb_secure") == "0" and not args.ack_insecure_ro_adb_secure0:
+        raise StepError("ro.adb.secure=0 requires --ack-insecure-ro-adb-secure0")
+
+    proof_lines = list(lines)
+    tcp_target = f"{ip_addr}:{args.port}"
+    connected_target = ""
+    error: BaseException | None = None
+
+    try:
+        emit(proof_lines, "IPv4 root proof start", f"opening temporary root adb on {tcp_target}")
+        emit(proof_lines, "adb root", adb(args.serial, ["root"], timeout=20, check=True).stdout)
+        wait_for_usb_device(args.serial, timeout_sec=30)
+        root_state = shell(
+            args.serial,
+            "echo id=$(id); "
+            "echo root=$(getprop service.adb.root); "
+            "echo tcp=$(getprop service.adb.tcp.port); "
+            "echo boot=$(getprop sys.boot_completed); "
+            "echo ss=$(getprop sys.system_server.start_count)",
+            timeout=20,
+            check=True,
+        )
+        emit(proof_lines, "Root USB state", root_state)
+        if "uid=0(root)" not in root_state:
+            raise StepError("adb root did not produce uid=0(root)")
+
+        emit(proof_lines, "Disable IPv6 for wlan0 lane", disable_ipv6_for_ipv4_root_lane(args.serial))
+        emit(proof_lines, "adb tcpip", adb(args.serial, ["tcpip", str(args.port)], timeout=20, check=True).stdout)
+        connected_target = wait_for_tcp(args.serial, ip_addr, args.port, args.connect_timeout)
+        emit(proof_lines, "TCP target", connected_target)
+        verify = adb(
+            connected_target,
+            [
+                "shell",
+                "echo id=$(id); "
+                "echo serial=$(getprop ro.boot.serialno); "
+                "echo root=$(getprop service.adb.root); "
+                "echo tcp=$(getprop service.adb.tcp.port); "
+                "echo tls=$(getprop service.adb.tls.port); "
+                "echo boot=$(getprop sys.boot_completed); "
+                "echo ss=$(getprop sys.system_server.start_count); "
+                "echo '===ip4==='; ip -4 addr show wlan0 2>&1; "
+                "echo '===ip6==='; ip -6 addr show wlan0 2>&1; "
+                "echo '===listen==='; ss -ltnp 2>&1 | grep ':%d' || true" % args.port,
+            ],
+            timeout=20,
+            check=True,
+        ).stdout
+        emit(proof_lines, "Wi-Fi root verify", verify)
+        emit(proof_lines, "Host IPv4 TCP probe", f"{tcp_target} {tcp_probe(ip_addr, args.port)}")
+    except BaseException as exc:
+        error = exc
+        emit(proof_lines, "IPv4 root proof error", f"{exc.__class__.__name__}: {exc}")
+    finally:
+        cleanup_lines: list[str] = []
+        if connected_target:
+            cleanup_lines.append("===close via tcp target===")
+            cleanup_lines.append(adb(connected_target, ["usb"], timeout=20, check=False).stdout.strip())
+        else:
+            cleanup_lines.append("===close via tcp target skipped===")
+        time.sleep(3)
+        cleanup_lines.append("===post-close tcp probe===")
+        cleanup_lines.append(f"{tcp_target} {tcp_probe(ip_addr, args.port)}")
+        try:
+            wait_for_usb_device(args.serial, timeout_sec=30)
+            cleanup_lines.append("===adb unroot===")
+            cleanup_lines.append(adb(args.serial, ["unroot"], timeout=20, check=False).stdout.strip())
+            time.sleep(3)
+            wait_for_usb_device(args.serial, timeout_sec=30)
+            cleanup_lines.append("===final usb state===")
+            cleanup_lines.append(
+                shell(
+                    args.serial,
+                    "echo id=$(id); "
+                    "echo root=$(getprop service.adb.root); "
+                    "echo tcp=$(getprop service.adb.tcp.port); "
+                    "echo tls=$(getprop service.adb.tls.port); "
+                    "echo boot=$(getprop sys.boot_completed); "
+                    "echo ss=$(getprop sys.system_server.start_count); "
+                    "echo ipv6_all=$(cat /proc/sys/net/ipv6/conf/all/disable_ipv6 2>&1); "
+                    "echo ipv6_default=$(cat /proc/sys/net/ipv6/conf/default/disable_ipv6 2>&1); "
+                    "echo ipv6_wlan0=$(cat /proc/sys/net/ipv6/conf/wlan0/disable_ipv6 2>&1); "
+                    "ip -6 addr show wlan0 2>&1 | head -20",
+                    timeout=20,
+                    check=False,
+                )
+            )
+        except BaseException as cleanup_exc:
+            cleanup_lines.append("===cleanup error===")
+            cleanup_lines.append(f"{cleanup_exc.__class__.__name__}: {cleanup_exc}")
+            if error is None:
+                error = cleanup_exc
+        cleanup_lines.append("===adb disconnect===")
+        cleanup_lines.append(run(["adb", "disconnect", tcp_target], timeout=10).stdout.strip())
+        cleanup_lines.append("===final tcp probe===")
+        cleanup_lines.append(f"{tcp_target} {tcp_probe(ip_addr, args.port)}")
+        emit(proof_lines, "Cleanup", cleanup_lines)
+        write_artifact(args.artifact_dir, proof_lines)
+        print("\n".join(proof_lines))
+
+    if error is not None:
+        raise error
+    return 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--serial", default=DEFAULT_SERIAL)
@@ -311,6 +470,17 @@ def main() -> int:
     raw.add_argument("--expected-ip")
     raw.add_argument("--connect-timeout", type=int, default=20)
 
+    root = subparsers.add_parser(
+        "ipv4-root-proof",
+        help="temporary IPv4-only root adb tcpip proof, then close and unroot",
+    )
+    root.add_argument("--allow-raw-tcp", action="store_true")
+    root.add_argument("--allow-root", action="store_true")
+    root.add_argument("--allow-disable-ipv6", action="store_true")
+    root.add_argument("--ack-insecure-ro-adb-secure0", action="store_true")
+    root.add_argument("--expected-ip")
+    root.add_argument("--connect-timeout", type=int, default=20)
+
     args = parser.parse_args()
     if args.command is None:
         args.command = "preflight"
@@ -323,6 +493,8 @@ def main() -> int:
             return 0
         if args.command == "raw-tcp-proof":
             return run_raw_tcp_proof(args)
+        if args.command == "ipv4-root-proof":
+            return run_ipv4_root_proof(args)
     except (OSError, StepError, subprocess.TimeoutExpired) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 1

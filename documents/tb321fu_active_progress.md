@@ -2656,6 +2656,29 @@ partitions, AVB, `fstab.qcom`, userdata/metadata, vendor blobs, preserved
 stock images, or slot-B Recovery. See
 `device/lenovo/TB321FU/documents/20260710_m8.95_usb_accessory_no_accessory_refresh.md`.
 
+M8.96 extends the Wi-Fi ADB transport helper with a deterministic
+`ipv4-root-proof` subcommand for the already-approved IPv4-only root ADB
+observation lane. The new path remains gated by explicit flags:
+`--allow-raw-tcp`, `--allow-root`, `--allow-disable-ipv6`, and
+`--ack-insecure-ro-adb-secure0`; default `preflight` remains read-only, and
+the older `raw-tcp-proof` remains non-root. `py_compile`, `diff --check`, and
+subcommand help passed. A current proof on expected IP `192.168.200.205`
+started from shell/non-root USB ADB with `service.adb.tcp.port=0`, Wi-Fi ON,
+Bluetooth ON, and host probes showing `192.168.200.205:37099` and `:5555`
+closed-refused. The helper temporarily restarted `adbd` as root, set/flushed
+IPv6 for `all/default/wlan0`, opened raw IPv4 ADB TCP on `37099`, verified the
+TCP target's `ro.boot.serialno=HA2C5K1V`, `uid=0(root)`, `root=1`,
+`tcp=37099`, no `wlan0` IPv6 address lines, and `LISTEN *:37099`; the host
+IPv4 TCP probe reported `open`. Cleanup then ran `adb usb`, verified
+`37099 closed-refused`, ran `adb unroot`, and ended at `uid=2000(shell)`,
+`root=0`, `tcp=0`, `tls=`, boot-complete, system_server count 1, Wi-Fi ON, and
+Bluetooth ON. Final host probes confirmed both `37099` and `5555`
+closed-refused. This is a reproducible self-closing observation-lane proof,
+not a physical accessory validation and not a persistent ADB/IP setting. IPv6
+remains runtime-disabled for the current IPv4-only lane as previously approved.
+See
+`device/lenovo/TB321FU/documents/20260710_m8.96_wifi_adb_ipv4_root_proof_helper.md`.
+
 Next speaker work should stay narrow: prove why GPIO120 remains low on the
 `0x34` side despite being requested as `"aw882xx_rst"` and despite `5-0034`
 having reached initial soft-reset/init. The likely classes are now a post-probe
@@ -2706,3 +2729,4 @@ branch without explicit approval.
 - `device/lenovo/TB321FU/documents/20260710_m8.93_google_photos_sync_current_refresh.md`
 - `device/lenovo/TB321FU/documents/20260710_m8.94_wifi_adb_transport_preflight_refresh.md`
 - `device/lenovo/TB321FU/documents/20260710_m8.95_usb_accessory_no_accessory_refresh.md`
+- `device/lenovo/TB321FU/documents/20260710_m8.96_wifi_adb_ipv4_root_proof_helper.md`
