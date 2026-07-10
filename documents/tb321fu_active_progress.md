@@ -2734,6 +2734,23 @@ This did not build, flash, reboot, open Wi-Fi ADB, change USB role, or touch
 safe-path state. See
 `device/lenovo/TB321FU/documents/20260710_m8.99_usb_host_guard_preflight_ancestry.md`.
 
+M8.100 hardens the same preflight against protected AVB/pvmfw/DLKM topology
+mixing. The tool now fails `protected_avb_dlkm_topology_absent` if the M8.83
+USB host-role candidate contains current parked markers such as pvmfw AVB
+footer wiring, pvmfw in `BOARD_AVB_VBMETA_SYSTEM`,
+`BOARD_PVMFWIMAGE_PARTITION_SIZE`, `BOARD_PREBUILT_SYSTEM_DLKMIMAGE`,
+`BOARD_PREBUILT_VENDOR_DLKMIMAGE`, or the three current pvmfw/system_dlkm/
+vendor_dlkm prebuilt images. A post-change preflight correctly stays
+`flash_candidate_ready=0`: system/core ancestry, cleanliness, init marker,
+image freshness, and boot-chain checks pass, while
+`device_repo_image_affecting_clean` and
+`protected_avb_dlkm_topology_absent` fail. Claude read-only ToDo ordering
+review agreed that AVB/pvmfw/DLKM should be parked behind explicit review and
+kept out of M8.83, camera/DSP/sensor work should be separate, and sepolicy /
+CDSP ordering needs individual review. M8.100 did not move, stash, revert, or
+commit the existing mixed image-affecting dirty changes. See
+`device/lenovo/TB321FU/documents/20260710_m8.100_usb_host_guard_protected_topology.md`.
+
 Next speaker work should stay narrow: prove why GPIO120 remains low on the
 `0x34` side despite being requested as `"aw882xx_rst"` and despite `5-0034`
 having reached initial soft-reset/init. The likely classes are now a post-probe
@@ -2788,3 +2805,4 @@ branch without explicit approval.
 - `device/lenovo/TB321FU/documents/20260710_m8.97_usb_host_guard_mixed_systemimage_preflight.md`
 - `device/lenovo/TB321FU/documents/20260710_m8.98_apex_postmount_replay_candidate.md`
 - `device/lenovo/TB321FU/documents/20260710_m8.99_usb_host_guard_preflight_ancestry.md`
+- `device/lenovo/TB321FU/documents/20260710_m8.100_usb_host_guard_protected_topology.md`
