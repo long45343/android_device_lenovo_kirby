@@ -180,6 +180,23 @@ Recovery safe path.
   boot-complete, system_server count 1, Wi-Fi connected/routable, Bluetooth
   ON, and Hall/folio exposure preserved. See
   `device/lenovo/TB321FU/documents/20260710_m8.42_bluetooth_advanced_audio_current_boundary.md`.
+- M8.43 extends the AV1 QTI component smoke from M8.41 to a Surface consumer.
+  A diagnostic `MediaExtractor`/`MediaCodec` harness explicitly requested
+  `c2.qti.av1.decoder`, configured an `ImageReader` `ImageFormat.PRIVATE`
+  Surface, released each non-EOS output buffer with render=true, and acquired
+  120 images from the ImageReader. The run queued 120 input frames / 260025
+  bytes, rendered 120 Surface output buffers, acquired 120 Surface images,
+  saw input and output EOS, and exited rc 0 in 102 ms. This proves QTI AV1
+  ByteBuffer and Surface smoke, but not VLC app selection, physical display
+  presentation, secure / low-latency / HDR / 10-bit / high-resolution cases,
+  or long playback. The same non-fatal firmware `AV1 ERROR code 8a000000
+  obu_error 0` and root `app_process` media metrics self-record caveat remain.
+  The pass temporarily used `adbd root` only for classpath and
+  `/data/local/tmp` harness access; the jar was removed and `adbd` was restored
+  to `uid=2000(shell)`. Final state kept slot A boot-complete, system_server
+  count 1, speaker MUSIC volume 0, Wi-Fi connected/routable, Bluetooth ON with
+  zero crashes, and Hall/folio exposure preserved. See
+  `device/lenovo/TB321FU/documents/20260710_m8.43_av1_mediacodec_surface_smoke.md`.
 - Latest Wi-Fi regression note: the user reported Wi-Fi not working on
   2026-07-10 JST. Runtime triage found Wi-Fi disabled with
   `wlan.driver.status=unloaded` after an earlier boot/start
