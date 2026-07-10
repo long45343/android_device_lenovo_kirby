@@ -255,6 +255,24 @@ Recovery safe path.
   build, flash, partition, userdata, metadata, runtime USB, or slot-B Recovery
   state changed. See
   `device/lenovo/TB321FU/documents/20260710_m8.46_google_photos_post_m845_launch.md`.
+- M8.47 completes a read-only Dolby feature-parity static scope check. Current
+  runtime remains Dolby-negative for media/playback support: no Dolby/DMS/DVS
+  properties, init services, service-list entries, HAL publications, VINTF
+  files, Dolby service binaries, `c2.dolby*` libraries, `libcodec2_store_dolby`,
+  or Dolby MediaCodec entries are present; only
+  `/vendor/lib64/libdolbyottcameracontrol.so` is present, matching the existing
+  camera-vendor residue boundary. The current source/vendor tree has only five
+  Dolby-named fragments: DMS/DVS/Dolby C2 VINTF XML plus
+  `libdolbyeglcore.so` and `libdolbyottcameracontrol.so`; current packaging
+  wires QTI media C2 services, not Dolby services. Stock ZUX and ROW have a
+  much broader stack, including DMS/DVS services, Dolby media C2 audio/vision
+  services, DAX config/version properties, Dolby Vision config, Dolby audio
+  codec XML, `c2.dolby*` libraries, `libcodec2_store_dolby.so`, and sepolicy
+  contexts. Treat Dolby Atmos / DAX / Dolby Vision / Dolby media C2 as a
+  reviewed feature-parity branch, not an immediate default implementation. No
+  source, build, flash, partition, userdata, metadata, runtime USB, or slot-B
+  Recovery state changed. See
+  `device/lenovo/TB321FU/documents/20260710_m8.47_dolby_feature_parity_static_scope.md`.
 - Latest Wi-Fi regression note: the user reported Wi-Fi not working on
   2026-07-10 JST. Runtime triage found Wi-Fi disabled with
   `wlan.driver.status=unloaded` after an earlier boot/start
