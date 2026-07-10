@@ -544,6 +544,20 @@ Recovery safe path.
   useful discriminator in this pass because both nodes returned 0 / DSP read
   `-22`. See
   `device/lenovo/TB321FU/documents/20260710_m8.62_speaker_awinic_current_after_m861.md`.
+- M8.63 refreshes the Google Photos baseline after the user handled the
+  post-launch question screen. No source/build/flash/config, account choice,
+  permission choice, UI tap, screenshot, UI hierarchy dump, ADB TCP, Wi-Fi
+  setting, or USB role change was made. Google Photos still resolves to
+  `com.google.android.apps.photos/.home.HomeActivity`, remains installed from
+  Play, and keeps media appops allowed for current basic use. An explicit
+  `am start -W` returned `Status: ok` / `LaunchState: WARM`; after 60 seconds
+  `topResumedActivity`, `ResumedActivity`, and `mCurrentFocus` all remained on
+  Photos HomeActivity; the Photos process stayed alive; the strict crash/ANR/
+  process-death filter had zero lines; and pings to `8.8.8.8` and
+  `google.com` both had `0%` loss. Runtime stayed slot A boot-complete,
+  non-root `adbd`, Wi-Fi on `wirelesscable_24`, Bluetooth ON, and ADB TCP
+  disabled. See
+  `device/lenovo/TB321FU/documents/20260710_m8.63_google_photos_post_human_prompt_current.md`.
 - Latest Wi-Fi regression note: the user reported Wi-Fi not working on
   2026-07-10 JST. Runtime triage found Wi-Fi disabled with
   `wlan.driver.status=unloaded` after an earlier boot/start
@@ -875,6 +889,22 @@ M8.24 validates Google Photos Play Store support on the current slot-A lane:
   ```text
   /home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/google_photos_post_permission_basic_20260710_111013
   device/lenovo/TB321FU/documents/20260710_m8.32_google_photos_post_permission_basic.md
+  ```
+- M8.63 refreshes the same Google Photos baseline after the user handled the
+  post-launch question screen. Codex did not tap, choose account/sync options,
+  change permissions, take screenshots, or dump UI hierarchy. Photos still
+  resolves to `.home.HomeActivity`, remains installed from Play, keeps
+  `READ_MEDIA_IMAGES`, `READ_MEDIA_VIDEO`,
+  `READ_MEDIA_VISUAL_USER_SELECTED`, and `ACCESS_MEDIA_LOCATION` appops
+  allowed, and an explicit `am start -W` returned `Status: ok`. After 60
+  seconds, `topResumedActivity`, `ResumedActivity`, and `mCurrentFocus` still
+  pointed at Photos HomeActivity, the Photos process remained alive, the
+  strict crash/ANR/process-death filter was empty, Wi-Fi pings had `0%` loss,
+  and ADB TCP remained disabled. Evidence and document:
+
+  ```text
+  /home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/photos_post_human_prompt_current_20260710_181804
+  device/lenovo/TB321FU/documents/20260710_m8.63_google_photos_post_human_prompt_current.md
   ```
 
 Open in this lane:
@@ -1542,9 +1572,10 @@ Validated GApps/headroom source changes:
 
 ## Next Steps
 
-1. Preserve the M8.32 Google Photos baseline: post-permission launch,
-   media-access, and short foreground stability are positive. Backup/sync and
-   account-dependent choices remain open and must not be automated.
+1. Preserve the M8.32/M8.63 Google Photos baseline: post-permission launch,
+   media-access, post-human-prompt explicit launch, and short foreground
+   stability are positive. Backup/sync and account-dependent choices remain
+   open and must not be automated.
 2. Preserve the `audioadsprpcd` vendor-only fix as the current speaker baseline.
 3. Preserve the M8.7/M8.29 power/folio bridge as the current system-side
    suspend/lid-switch baseline; M8.29 confirms the bridge, Hall wakeup
@@ -1560,9 +1591,10 @@ Validated GApps/headroom source changes:
    but WH-1000XM6 is presently disconnected; the next active LDAC/A2DP proof
    should wait for a connected headset or explicit approval to initiate a
    connection attempt.
-5. Preserve the M8.24/M8.32 Google Photos baseline: Play Store install and
-   first launch are positive, and post-permission basic Photos operation is now
-   positive on the current slot-A lane.
+5. Preserve the M8.24/M8.32/M8.63 Google Photos baseline: Play Store install
+   and first launch are positive, post-permission basic Photos operation is
+   positive, and post-human-prompt explicit launch holds Photos foreground for
+   60 seconds on the current slot-A lane.
 6. Preserve the M8.30 A/B boot-successful baseline: normal Android packages the
    QTI boot HAL, `update_verifier`, and `bootctl`; slot A is successful and not
    unbootable from bootloader fastboot after two normal reboots.
