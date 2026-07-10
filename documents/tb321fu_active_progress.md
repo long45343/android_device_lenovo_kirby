@@ -165,6 +165,26 @@ Recovery safe path.
   `192.168.200.205`, MUSIC volume 8, TCP ADB 5555/37099 closed, and slot-B
   Recovery untouched. See
   `device/lenovo/TB321FU/documents/20260711_m8.116_awinic_hookfree_reboot_coldprobe.md`.
+- M8.117 adds `tools/tb321fu_awinic_speaker_trace.py`, a guarded host-side
+  speaker-start trace helper that auto-detects the live AWINIC I2C adapter
+  from sysfs before applying tracefs I2C filters. The helper requires explicit
+  root/tracefs/volume/playback flags, configures GPIO120/GPIO128, I2C, and
+  AWINIC kprobe events, mutes `STREAM_MUSIC`, starts the existing VLC silent
+  WAV, captures trace/log/audio focus evidence, then stops VLC, restores the
+  original MUSIC volume, clears filters/kprobes/tracefs state, runs
+  `adb unroot`, and records final TCP ADB probes. A first helper trial exposed
+  a tool bug and is not conclusion evidence; the corrected final run
+  auto-detected `5-0034`/`5-0037` on adapter 5 and retained a non-overrun
+  trace (`9378/9378`) with `aw_start_pa=2`, `aw_dev_start=6`,
+  `aw_hw_reset=0`, `aw_dev_stop=2`, `gpio_value=0`, `gpio_direction=0`,
+  `i2c-5_ret_minus_107=3080`, `i2c-5_addr_034=6160`, and
+  `i2c-5_addr_037=52`. The trace reproduces the M8.115 boundary without a
+  hardcoded bus-4 assumption: speaker-start enters both AWINIC start paths,
+  `0x34` immediately returns `ret=-107`, `0x37` responds normally, and no
+  `aw882xx_hw_reset()` or GPIO120/GPIO128 gpiolib transition appears in the
+  window. Final state is shell/non-root ADB, Wi-Fi `192.168.200.205`, MUSIC
+  volume 8, TCP ADB 5555/37099 closed, and slot-B Recovery untouched. See
+  `device/lenovo/TB321FU/documents/20260711_m8.117_awinic_autobus_speaker_trace_tool.md`.
 - M8.31 external accessory read-only baseline captured that the proprietary
   QTI USB HAL and gadget HAL blobs/rc/VINTF in the vendor tree match stock ZUX,
   the ADB peripheral lane is coherent on `a600000.dwc3`, `card0-DP-1` is
