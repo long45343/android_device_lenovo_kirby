@@ -30,6 +30,13 @@ Recovery safe path.
   media-permissioned, networked, and crash-free. Notification, camera, backup
   preference, and cloud-side account behavior are user-choice follow-ups, not
   current platform blockers.
+- Current Wi-Fi transport has a fresh M8.119 post-restore live check:
+  `wirelesscable_24` is connected, `wlan0` has IPv4 `192.168.200.205/24`,
+  the tablet can ping gateway `192.168.200.1`, the host can ping
+  `192.168.200.205`, and TCP ADB 5555 is closed by refusal. The user-reported
+  Wi-Fi regression still makes Wi-Fi ADB fixed-port and external-accessory
+  cable-swap transport worth validating before relying on that lane, but the
+  current runtime is not missing IPv4 connectivity.
 - M8.109 applies the tracefs GPIO/I2C method to a deliberate muted VLC
   speaker-start stimulus. The first GPIO/I2C run captured an AWINIC
   `5-0034`/I2C address `0x34` failure flood with `ret=-107` and
@@ -185,6 +192,26 @@ Recovery safe path.
   window. Final state is shell/non-root ADB, Wi-Fi `192.168.200.205`, MUSIC
   volume 8, TCP ADB 5555/37099 closed, and slot-B Recovery untouched. See
   `device/lenovo/TB321FU/documents/20260711_m8.117_awinic_autobus_speaker_trace_tool.md`.
+- M8.118/M8.119 confirms that runtime AWINIC kprobes and
+  `aw882xx_dlkm:SYMBOL` module-qualified kprobe syntax are accepted, then
+  tests a temporary vendor init early-boot hook intended to retain AWINIC
+  cold-probe/reset tracefs evidence. The diagnostic hook was present in the
+  built and flashed runtime, but post-boot capture showed `kprobe_events=`,
+  GPIO/I2C filters `none`, event enables `0`, no `tb321fu_awboot` event
+  directories, and trace `entries-in-buffer/entries-written: 0/0`. The same
+  boot still retained AWINIC bus-4 init logs for both `4-0034` and `4-0037`,
+  with the later asymmetric `4-0034` I2C `error=-107` behavior reproduced.
+  This means the vendor init hook lane is negative/inconclusive and must not
+  be treated as proof that reset/probe/GPIO events did not occur. The
+  temporary hook was removed, a hook-free `vendor.img`
+  (`9d11e2893a7c5f89b316e58abb565f54301beb2a2aa7b095bc7a9b3e7fe54471`) was
+  rebuilt, boot-chain checks passed, only `vendor_a` was reflashed, and slot A
+  returned to `sys.boot_completed=1` with shell/non-root ADB and TCP ADB
+  properties unset. A follow-up live Wi-Fi check in the restore artifact shows
+  `wirelesscable_24` connected, IPv4 `192.168.200.205/24`, successful
+  tablet-to-gateway and host-to-tablet ping, and TCP ADB 5555 closed by
+  refusal. See
+  `device/lenovo/TB321FU/documents/20260711_m8.118_awinic_module_kprobe_boot_hook_boundary.md`.
 - M8.31 external accessory read-only baseline captured that the proprietary
   QTI USB HAL and gadget HAL blobs/rc/VINTF in the vendor tree match stock ZUX,
   the ADB peripheral lane is coherent on `a600000.dwc3`, `card0-DP-1` is
