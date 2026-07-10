@@ -2188,6 +2188,31 @@ fatal/qseg regression filter had line count 0. This is idle service/capability
 health, not a new front-camera, video, torch/flash, long-duration, Photos
 camera-permission, or capture validation.
 
+M8.77 adds `device/lenovo/TB321FU/tools/tb321fu_speaker_route_collect.py`, a
+reusable read-only speaker/stereo-route/AWINIC current-state collector. It
+does not play audio, change volume, execute AWINIC calibration commands, use
+root, write GPIO/I2C/reset state, open ADB TCP, change USB role, build, flash,
+or touch partitions. A current idle-state collection at `21:06 JST` kept slot
+A boot-complete, system_server start count 1, non-root `adbd`, and ADB
+TCP/TLS empty. Audio services publish `audio`, `media.aaudio`,
+`media.audio_flinger`, `media.audio_policy`, and Bluetooth audio provider
+factory. Audio processes are alive: `audioadsprpcd`, `adsprpcd`, `cdsprpcd`,
+`sscrpcd`, `audioserver`, and `android.hardware.audio.service_64`. `dumpsys
+audio` keeps local streams routed to speaker, with `STREAM_MUSIC` on speaker
+at volume index 0 and `mMusicActiveMs=0`. AudioPolicy still advertises
+speaker-capable primary/deep-buffer output routes with stereo channel mask
+`0x0003`; AudioFlinger is idle/standby with no active speaker playback and
+focused mixer underrun counters at zero. Current shell cannot access `tinymix`
+or `/proc/asound/cards`, which is recorded as an observation boundary. Runtime
+modules include `aw882xx_dlkm` use count 2, AWINIC i2c driver symlinks still
+bind `5-0034` and `5-0037`, `/vendor/bin/aw882xx_cali` keeps the known
+stock-matching SHA-256, and `aw882xx_dlkm.ko` keeps the known hash; non-root
+shell is denied direct `aw882xx_acf.bin` hash. Wi-Fi stayed connected and
+Bluetooth stayed ON with zero crashes. The collection-window strict
+speaker/audio/AWINIC filter had line count 0. This is idle route health, not
+physical stereo separation, playback, `get_spkr_st`, stock GPIO120 behavior,
+or a fix for the existing `0x34` / channel-0 / GPIO120-low boundary.
+
 Next speaker work should stay narrow: prove why GPIO120 remains low on the
 `0x34` side despite being requested as `"aw882xx_rst"` and despite `5-0034`
 having reached initial soft-reset/init. The likely classes are now a post-probe
