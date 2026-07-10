@@ -14,6 +14,7 @@ from pathlib import Path
 VENDOR_RC = Path("vendor/lenovo/TB321FU/proprietary/vendor/etc/init/hw/init.qti.kernel.rc")
 VENDOR_BP = Path("vendor/lenovo/TB321FU/Android.bp")
 VENDOR_MK = Path("vendor/lenovo/TB321FU/TB321FU-vendor.mk")
+VENDOR_QTI_INIT_SHELL_TE = Path("device/lenovo/TB321FU/sepolicy/vendor/vendor_qti_init_shell.te")
 SCRIPT_REL = Path("proprietary/vendor/bin/tb321fu_awinic_boot_trace.sh")
 
 
@@ -61,23 +62,13 @@ def render_script() -> str:
         # This script is intended for a short diagnostic vendor_a lane only.
 
         TRACE=
-        LOG_FILE=/metadata/tb321fu_awinic_boot_trace.log
-        TRACE_FILE=/metadata/tb321fu_awinic_boot_trace.txt
-        STATE_FILE=/metadata/tb321fu_awinic_boot_trace_state.txt
 
         log_kmsg() {
             echo "tb321fu_awtrace: $*" > /dev/kmsg 2>/dev/null || true
         }
 
-        log_file() {
-            if [ -d /metadata ]; then
-                echo "$*" >> "$LOG_FILE" 2>/dev/null || true
-            fi
-        }
-
         log() {
             log_kmsg "$*"
-            log_file "$*"
         }
 
         find_tracefs() {
@@ -117,6 +108,20 @@ def render_script() -> str:
             fi
         }
 
+        read_compact() {
+            cat "$1" 2>&1 | tr '\n' ';'
+        }
+
+        log_state_path() {
+            reason="$1"
+            path="$2"
+            if [ -e "$path" ]; then
+                log "state reason=$reason path=$path value=$(read_compact "$path")"
+            else
+                log "state_missing reason=$reason path=$path"
+            fi
+        }
+
         dump_state() {
             reason="$1"
             if [ -z "$TRACE" ]; then
@@ -125,37 +130,32 @@ def render_script() -> str:
                     return 1
                 }
             fi
-            {
-                echo "reason=$reason"
-                echo "tracefs=$TRACE"
-                echo "tracing_on=$(cat "$TRACE/tracing_on" 2>&1)"
-                echo "current_tracer=$(cat "$TRACE/current_tracer" 2>&1)"
-                echo "buffer_size_kb=$(cat "$TRACE/buffer_size_kb" 2>&1)"
-                echo "kprobe_events:"
-                cat "$TRACE/kprobe_events" 2>&1
-                for f in \
-                    "$TRACE/events/gpio/gpio_value/filter" \
-                    "$TRACE/events/gpio/gpio_direction/filter" \
-                    "$TRACE/events/i2c/i2c_read/filter" \
-                    "$TRACE/events/i2c/i2c_write/filter" \
-                    "$TRACE/events/i2c/i2c_result/filter" \
-                    "$TRACE/events/gpio/gpio_value/enable" \
-                    "$TRACE/events/gpio/gpio_direction/enable" \
-                    "$TRACE/events/i2c/i2c_read/enable" \
-                    "$TRACE/events/i2c/i2c_write/enable" \
-                    "$TRACE/events/i2c/i2c_result/enable" \
-                    "$TRACE/events/module/module_load/enable" \
-                    "$TRACE/events/tb321fu_awboot/aw_i2c_probe/enable" \
-                    "$TRACE/events/tb321fu_awboot/aw_hw_reset/enable" \
-                    "$TRACE/events/tb321fu_awboot/aw_init/enable" \
-                    "$TRACE/events/tb321fu_awboot/aw_dev_parse_acf/enable" \
-                    "$TRACE/events/tb321fu_awboot/aw_device_init/enable" \
-                    "$TRACE/events/tb321fu_awboot/aw_device_stop/enable" \
-                    "$TRACE/events/tb321fu_awboot/aw_start_pa/enable"; do
-                    echo "--- $f ---"
-                    cat "$f" 2>&1
-                done
-            } > "$STATE_FILE.$reason" 2>/dev/null || true
+            log "state reason=$reason tracefs=$TRACE"
+            log_state_path "$reason" "$TRACE/tracing_on"
+            log_state_path "$reason" "$TRACE/current_tracer"
+            log_state_path "$reason" "$TRACE/buffer_size_kb"
+            log_state_path "$reason" "$TRACE/kprobe_events"
+            for f in \
+                "$TRACE/events/gpio/gpio_value/filter" \
+                "$TRACE/events/gpio/gpio_direction/filter" \
+                "$TRACE/events/i2c/i2c_read/filter" \
+                "$TRACE/events/i2c/i2c_write/filter" \
+                "$TRACE/events/i2c/i2c_result/filter" \
+                "$TRACE/events/gpio/gpio_value/enable" \
+                "$TRACE/events/gpio/gpio_direction/enable" \
+                "$TRACE/events/i2c/i2c_read/enable" \
+                "$TRACE/events/i2c/i2c_write/enable" \
+                "$TRACE/events/i2c/i2c_result/enable" \
+                "$TRACE/events/module/module_load/enable" \
+                "$TRACE/events/tb321fu_awboot/aw_i2c_probe/enable" \
+                "$TRACE/events/tb321fu_awboot/aw_hw_reset/enable" \
+                "$TRACE/events/tb321fu_awboot/aw_init/enable" \
+                "$TRACE/events/tb321fu_awboot/aw_dev_parse_acf/enable" \
+                "$TRACE/events/tb321fu_awboot/aw_device_init/enable" \
+                "$TRACE/events/tb321fu_awboot/aw_device_stop/enable" \
+                "$TRACE/events/tb321fu_awboot/aw_start_pa/enable"; do
+                log_state_path "$reason" "$f"
+            done
             log "dump_state_done reason=$reason"
         }
 
@@ -212,9 +212,7 @@ def render_script() -> str:
             }
             write_file "$TRACE/tracing_on" 0
             dump_state "$reason"
-            if [ -d /metadata ]; then
-                cat "$TRACE/trace" > "$TRACE_FILE.$reason" 2>/dev/null || true
-            fi
+            log "trace_capture_required reason=$reason path=$TRACE/trace"
             log "stop_done reason=$reason"
         }
 
@@ -305,6 +303,27 @@ def patch_vendor_mk(original: str) -> str:
     return original.replace(marker, replacement, 1)
 
 
+def patch_vendor_qti_init_shell_te(original: str) -> str:
+    insert = textwrap.dedent(
+        """\
+
+        userdebug_or_eng(`
+          # Temporary TB321FU AWINIC cold-probe trace helper. Keep this tied to
+          # the short diagnostic vendor_a lane generated by
+          # tb321fu_awinic_boot_trace_prepare.py, then remove it with the lane.
+          allow { vendor_qti_init_shell vendor_qti_init_shell_bg } kmsg_device:chr_file w_file_perms;
+          allow { vendor_qti_init_shell vendor_qti_init_shell_bg } debugfs_tracing:dir r_dir_perms;
+          allow { vendor_qti_init_shell vendor_qti_init_shell_bg } debugfs_tracing:file rw_file_perms;
+          allow { vendor_qti_init_shell vendor_qti_init_shell_bg } debugfs_tracing_debug:dir r_dir_perms;
+          allow { vendor_qti_init_shell vendor_qti_init_shell_bg } debugfs_tracing_debug:file rw_file_perms;
+        ')
+        """
+    )
+    if "Temporary TB321FU AWINIC cold-probe trace helper" in original:
+        return original
+    return original.rstrip() + "\n" + insert
+
+
 def manifest(out_dir: Path) -> str:
     rows = ["sha256 size path"]
     for path in sorted(out_dir.rglob("*")):
@@ -333,6 +352,9 @@ def main() -> int:
         VENDOR_RC: patch_vendor_rc((root / VENDOR_RC).read_text(encoding="utf-8", errors="replace")),
         VENDOR_BP: patch_android_bp((root / VENDOR_BP).read_text(encoding="utf-8", errors="replace")),
         VENDOR_MK: patch_vendor_mk((root / VENDOR_MK).read_text(encoding="utf-8", errors="replace")),
+        VENDOR_QTI_INIT_SHELL_TE: patch_vendor_qti_init_shell_te(
+            (root / VENDOR_QTI_INIT_SHELL_TE).read_text(encoding="utf-8", errors="replace")
+        ),
     }
 
     for rel_path, new_text in files.items():
@@ -358,7 +380,9 @@ def main() -> int:
         - use >> for kprobe_events so events are appended
         - log every command rc to /dev/kmsg with tb321fu_awtrace prefix
         - snapshot trace/state at vendor.all.modules.ready=1 and sys.boot_completed=1
-        - optionally write snapshots under /metadata when writable
+        - leave /sys/kernel/tracing/trace for immediate post-boot root ADB capture
+        - include a temporary userdebug_or_eng sepolicy patch for the QTI init shell domains that run the helper
+        - do not write diagnostic files under /metadata
         """
     )
     write(out_dir / "summary.txt", summary)

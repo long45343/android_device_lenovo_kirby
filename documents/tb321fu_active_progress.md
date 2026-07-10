@@ -136,6 +136,22 @@ Recovery safe path.
   active `vendor_a` flash, and immediate post-boot capture; stock runtime
   comparison remains the other valid speaker path. See
   `device/lenovo/TB321FU/documents/20260711_m8.133_awinic_boot_trace_candidate.md`.
+- M8.134 reviews and hardens the M8.133 AWINIC boot-trace candidate before
+  live use. Static SELinux/init review found that the M8.133 shape was likely
+  SELinux-negative if flashed as-is: the helper runs under
+  `vendor_qti_init_shell` and `vendor_qti_init_shell_bg`, but the TB321FU-local
+  policy only added configfs access to `vendor_qti_init_shell`, not tracefs,
+  kmsg, or metadata writes for either QTI init shell domain. The generator now
+  emits a M8.134 candidate that removes `/metadata` helper writes, keeps compact
+  operation/state logging in `/dev/kmsg`, leaves `/sys/kernel/tracing/trace`
+  intact for immediate post-boot root ADB capture, and adds a temporary
+  `userdebug_or_eng` sepolicy patch for both QTI init shell domains covering
+  tracefs/kmsg only. Validation covered `py_compile`, `sh -n`, all patch
+  dry-runs including the sepolicy patch, temp Android.bp/sepolicy apply
+  inspection, and a negative grep for helper-side `/metadata` paths. M8.134
+  supersedes M8.133 for any future live candidate, but still does not apply
+  patches, build, flash, reboot, or prove AWINIC reset/probe behavior. See
+  `device/lenovo/TB321FU/documents/20260711_m8.134_awinic_boot_trace_selinux_hardening.md`.
 - M8.109 applies the tracefs GPIO/I2C method to a deliberate muted VLC
   speaker-start stimulus. The first GPIO/I2C run captured an AWINIC
   `5-0034`/I2C address `0x34` failure flood with `ret=-107` and
