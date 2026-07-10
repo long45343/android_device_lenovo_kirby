@@ -168,6 +168,46 @@ Recovery safe path.
   final state is slot `_a`, `sys.boot_completed=1`, shell/non-root ADB, helper
   absent, and slot-B Recovery untouched. See
   `device/lenovo/TB321FU/documents/20260711_m8.135_awinic_cold_probe_trace.md`.
+- M8.137 closes the Lineage-side post-probe software-actor boundary with a
+  continuous, non-overrun (`791/791`) trace. AWINIC requests global GPIO359 /
+  local GPIO120 as `"aw882xx_rst"`, drives descriptor
+  `0xffffff8035bdd680` low then high in `aw882xx_hw_reset()`, returns reset rc
+  `0`, and completes its first `0x34` I2C transaction with `ret=2`.
+  `ucsi_glink` later drives that same descriptor low from
+  `ucsi_callback+0x570`; the first `0x34` I2C `-107` follows, while the paired
+  `0x37` transaction returns `ret=2`. Source and disassembly map this to the
+  Kirby-only `SWITCH_DPMD_GPIO 359` legacy write, which requests no GPIO and
+  has no DT property. This proves the software actor and ordering, not
+  physical voltage, necessary-and-sufficient causality, or final stereo
+  quality. See
+  `device/lenovo/TB321FU/documents/20260711_m8.137_awinic_ucsi_gpio120_actor.md`.
+- M8.138 removes the temporary M8.137 helper, init hooks, and trace sepolicy
+  and restores hook-free active `vendor_a`. Source hashes match the recorded
+  pre-apply state; the extracted image and live runtime contain no diagnostic
+  hook; tracefs ends with tracing off, zero kprobe events, and no AW event
+  directory; and pre/post boot-chain checks report zero failures and warnings.
+  The default 60-second ADB watch remained negative, while the separate normal
+  reboot returned during the extended check at uptime 67.32 seconds with
+  `sys.boot_completed=1`, consistent with the earlier M8.116 hook-free
+  boundary. Final state is slot `_a`, shell/non-root ADB, Wi-Fi and Bluetooth
+  enabled, TCP ADB closed, slot A successful/bootable, slot B bootable, and
+  slot-B Recovery untouched. The durable host-side generator remains only for
+  reproducibility. See
+  `device/lenovo/TB321FU/documents/20260711_m8.138_awinic_ucsi_trace_cleanup.md`.
+- M8.139 establishes a no-flash build-ownership boundary for the UCSI
+  correction. The stock/current vendor-ramdisk `ucsi_glink.ko` is clang-17,
+  modversions-enabled, and belongs to `vendor_boot`; the product forces
+  prebuilt kernel/module packaging, top-level vbmeta hashes `vendor_boot`, and
+  `kernel/lenovo/TB321FU` is neither a Git repository nor a manifest project.
+  The exact stock clang r487747c is absent. An existing clang-20 prepared
+  output matches all 47 stock UCSI imported symbol CRCs (41 kernel, 6 module;
+  zero mismatch/missing), which makes a host diagnostic control plausible but
+  does not close compiler/CFI or source reproducibility. No module was built or
+  flashed. The next lane stays blocked until source/toolchain/config ownership,
+  an unchanged-source control, an explicit module override, matching
+  `vendor_boot_a`/`vbmeta_a`, byte-for-byte failback, and safe-path review are
+  complete. See
+  `device/lenovo/TB321FU/documents/20260711_m8.139_ucsi_module_build_ownership_boundary.md`.
 - M8.109 applies the tracefs GPIO/I2C method to a deliberate muted VLC
   speaker-start stimulus. The first GPIO/I2C run captured an AWINIC
   `5-0034`/I2C address `0x34` failure flood with `ret=-107` and
@@ -2133,16 +2173,19 @@ Validated GApps/headroom source changes:
    unbootable from bootloader fastboot after two normal reboots.
 7. Preserve the M8.11 Play Store app-install baseline, then prove the
    `/data/app*` init guard on clean userdata when safe to do so.
-8. Investigate why the residual AWINIC `0x34` side falls from successful
-   cold-probe/reset-entry and initial I2C reachability into the later
-   GPIO120-low / I2C `-107` state while the responding `0x37` side has
-   GPIO128 high. M8.135 proves both `4-0034` and `4-0037` reach
-   `aw882xx_i2c_probe()`, `aw882xx_hw_reset()`, and a probe-time I2C read
-   returning `ret=2`; it does not prove the GPIO120/GPIO128 reset-line
-   transition. Keep the next pass narrow with stock runtime GPIO/log
-   comparison or deliberately reviewed reset-line instrumentation, then
-   explicitly approve any runtime GPIO toggle or vendor-module branch before
-   doing it.
+8. Explain and correct the M8.137 UCSI/AWINIC reset-descriptor collision.
+   AWINIC cold probe drives local GPIO120/global GPIO359 high and reaches
+   `0x34` I2C `ret=2`; `ucsi_glink` later drives the same descriptor low from
+   `ucsi_callback+0x570`, followed by `0x34` I2C `-107`, while `0x37` remains
+   responsive. The matching Kirby source hardcodes global GPIO359 without
+   acquiring it or reading a DT property, and the actual DP/DM selector pin is
+   unknown. M8.139 makes the current module branch no-flash: the source is not
+   revision-owned, exact stock clang is absent, and the module requires a
+   matching active-slot vendor_boot/vbmeta bundle. First close those ownership,
+   ABI, packaging, failback, and review gates, then test the smallest correction
+   that preserves USB-C behavior. Do not broadly disable UCSI, guess a
+   replacement GPIO, write GPIO120 manually, move the AWINIC reset DT pin, or
+   modify a vendor module blob without the required approval and review.
 9. Preserve the M8.55 early `wificond`/Wi-Fi data-prep fix and keep the guard
    as a fail-safe. M8.56/M8.57 add three consecutive normal reboot proofs, and
    M8.61 adds five more normal reboots. M8.61 also records that network checks
@@ -2319,6 +2362,8 @@ Artifact directories:
 /home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/speaker_stereo_route_static_after_m830_20260710_1120
 /home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/speaker_awinic_current_after_m861_20260710_181023
 /home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/awinic_boot_trace_live_m8135_20260711_064229
+/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/awinic_gapless_trace_live_m8137_20260711_075250
+/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/awinic_trace_hook_cleanup_m8138_20260711_080915
 ```
 
 Milestone/narrowing document:
@@ -2327,6 +2372,8 @@ Milestone/narrowing document:
 device/lenovo/TB321FU/documents/20260710_m8.15_speaker_awinic_i2c_narrow.md
 device/lenovo/TB321FU/documents/20260710_m8.62_speaker_awinic_current_after_m861.md
 device/lenovo/TB321FU/documents/20260711_m8.135_awinic_cold_probe_trace.md
+device/lenovo/TB321FU/documents/20260711_m8.137_awinic_ucsi_gpio120_actor.md
+device/lenovo/TB321FU/documents/20260711_m8.138_awinic_ucsi_trace_cleanup.md
 ```
 
 Validated/rejected during the 2026-07-10 speaker stereo follow-up:
@@ -2358,6 +2405,13 @@ Validated/rejected during the 2026-07-10 speaker stereo follow-up:
   and initial I2C reachability. M8.135 did not capture GPIO120/GPIO128
   `gpio_value` or `gpio_direction` events, so the actual reset-line
   transition remains unproven.
+- M8.137 closes the transition left open by M8.135. The gapless trace records
+  AWINIC raising global GPIO359/local GPIO120 and communicating with `0x34`,
+  then records `ucsi_callback+0x570` driving the exact AWINIC descriptor low
+  four times before the first `0x34/-107`; the next `0x37` transaction on the
+  same adapter still succeeds. The matching source uses the unowned hardcoded
+  global integer `SWITCH_DPMD_GPIO 359`. M8.138 removes all runtime diagnostic
+  hooks and restores hook-free `vendor_a`.
 - Current DTBO and stock ZUX DTBO AWINIC speaker nodes are identical:
   `0x34` is `sound-channel=<0>`, `one_rst_flag=<1>`, reset GPIO 120; `0x37`
   is `sound-channel=<1>`, `one_rst_flag=<2>`, reset GPIO 128.
@@ -3322,27 +3376,17 @@ system_ext, odm, DLKM, pvmfw, userdata, metadata, `fstab.qcom`, AVB topology,
 slot layout, preserved stock image, or slot-B Recovery change was made. See
 `device/lenovo/TB321FU/documents/20260711_m8.104_usb_host_guard_clean_flash.md`.
 
-Next speaker work should stay narrow: prove why GPIO120 remains low on the
-`0x34` side despite being requested as `"aw882xx_rst"` and despite `5-0034`
-having reached initial soft-reset/init. M8.109/M8.110 show that deliberate
-speaker start retries `5-0034` through `aw882xx_start_pa()` /
-`aw882xx_device_start()` without calling `aw882xx_hw_reset()` or emitting
-GPIO120/GPIO128 gpiolib events in the retained window. M8.111 shows no simple
-AWINIC Linux `*-supply` or `enable-gpio` DT hook to add. M8.112 shows current
-buffers do not retain enough cold-probe evidence, and a post-boot sysfs
-unbind/bind is not cold-probe proof because AWINIC `one_rst_*` state is
-module-static and not cleared by remove. The likely classes remain a
-boot/probe-time reset state, post-probe outside actor, lower-level
-pinctrl/electrical state, physical supply/I2C/hardware, or an effective reset
-state mismatch rather than simple DTBO, ACF, module, one_rst sharing,
-speaker-start GPIO behavior, or an AWINIC supply property gap. The highest-value
-comparison is still a stock run with explicit GPIO120/GPIO128, pinctrl, early
-AWINIC probe logs, and speaker-start comparison; if staying on current Lineage
-runtime, the next useful branch is reboot-lane cold-probe instrumentation, not
-post-boot rebind. Do not spend the next speaker iteration on broad audio
-properties, ZUI ACF replacement, AWINIC module swapping, AWINIC
-supply-property patching, post-boot AWINIC unbind/bind, or a broad camera/CCI
-pinctrl branch unless new lower-layer evidence changes this boundary.
+Next speaker work should stay on the M8.137 UCSI collision. The remaining
+engineering question is no longer which post-probe software actor lowers
+GPIO120: the trace identifies the Kirby UCSI hardcoded global-GPIO write. The
+next gate is a source-owned, ABI-matched `ucsi_glink.ko` build and reviewed
+active-slot counterfactual that prevents the unsupported literal-359 access
+without removing the C1/C2 state exports. The actual DP/DM mux pin must be
+established before a descriptor-backed DT property is added. Acceptance must
+cover both AWINIC channels and both USB-C ports. Do not spend the next speaker
+iteration on more observation-only boot traces, broad audio properties, ACF or
+AWINIC module swaps, AWINIC supply properties, post-boot unbind/rebind, moving
+the AWINIC reset DT pin, guessing another global GPIO, or forcing GPIO120 high.
 
 ## Reference Milestones
 
@@ -3411,3 +3455,7 @@ pinctrl branch unless new lower-layer evidence changes this boundary.
 - `device/lenovo/TB321FU/documents/20260711_m8.122_awinic_remove_path_static_boundary.md`
 - `device/lenovo/TB321FU/documents/20260711_m8.123_usb_accessory_wifi_watch_tool.md`
 - `device/lenovo/TB321FU/documents/20260711_m8.126_c2audio_default2_publication.md`
+- `device/lenovo/TB321FU/documents/20260711_m8.135_awinic_cold_probe_trace.md`
+- `device/lenovo/TB321FU/documents/20260711_m8.137_awinic_ucsi_gpio120_actor.md`
+- `device/lenovo/TB321FU/documents/20260711_m8.138_awinic_ucsi_trace_cleanup.md`
+- `device/lenovo/TB321FU/documents/20260711_m8.139_ucsi_module_build_ownership_boundary.md`
