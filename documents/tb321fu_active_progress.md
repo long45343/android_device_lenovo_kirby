@@ -1,6 +1,6 @@
 # TB321FU Active Progress
 
-Last updated: 2026-07-10 JST
+Last updated: 2026-07-11 JST
 
 This is the short handoff log for new sessions. Read `AGENTS.md` first, then
 this file, then the referenced milestone documents and artifact directories.
@@ -2750,6 +2750,28 @@ kept out of M8.83, camera/DSP/sensor work should be separate, and sepolicy /
 CDSP ordering needs individual review. M8.100 did not move, stash, revert, or
 commit the existing mixed image-affecting dirty changes. See
 `device/lenovo/TB321FU/documents/20260710_m8.100_usb_host_guard_protected_topology.md`.
+
+M8.101 completes a read-only synthesis of the existing M8.35/M8.81/M8.82
+external-accessory evidence. Across direct USB-C audio, reversed USB-C audio,
+Apple adapter HID mouse, and Apple adapter mass-storage attempts, Type-C/UCSI
+repeatedly reaches HOST, xHCI starts, and only Linux root hubs
+`1d6b:0002` / `1d6b:0003` appear before `HOST -> DEVICE`,
+xHCI bus deregistration, and `INIT_USB_DIRECT_MODE_PERIPHERAL_SET` in the same
+collapse window. A host search found no downstream `idVendor=` entries beyond
+the root hubs in those four physical-accessory logs. The later mass-storage LED
+live recheck still ended at `port0` `ufp/sink/device`,
+`UsbHostManager num_connects=0`, no public vold disk, no downstream USB
+descriptors, and no removable external block device, while class-driver module
+entries for `snd-usb-audio`, `usbhid`, and `usb-storage` existed. This keeps
+the strongest current boundary below app/InputReader/AudioPolicy/vold and
+prioritizes USB role/controller lifetime. It is not proof that init peripheral
+forcing is the sole root cause, but it makes the existing M8.83 host-role guard
+the correct first runtime validation branch after source isolation. M8.101 made
+no state-changing runtime, source, build, flash, transport, partition, AVB,
+`fstab.qcom`, userdata/metadata, vendor blob, or slot-B Recovery change; a
+final scoped read-only health check observed shell ADB, Wi-Fi enabled, and
+Bluetooth ON with zero crashes. See
+`device/lenovo/TB321FU/documents/20260711_m8.101_usb_host_layer_synthesis.md`.
 
 Next speaker work should stay narrow: prove why GPIO120 remains low on the
 `0x34` side despite being requested as `"aw882xx_rst"` and despite `5-0034`
