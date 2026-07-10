@@ -1,2 +1,1 @@
-genfscon proc /sys/kernel/firmware_config u:object_r:proc_firmware_config:s0
 genfscon sysfs /bus/platform/devices/a600000.ssusb/mode u:object_r:vendor_sysfs_usb_device:s0
