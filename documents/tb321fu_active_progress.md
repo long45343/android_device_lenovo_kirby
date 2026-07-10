@@ -234,6 +234,27 @@ Recovery safe path.
   folio, headset route retention, Google Photos account/sync behavior, or
   physical USB accessory validation. See
   `device/lenovo/TB321FU/documents/20260710_m8.45_normal_reboot_soak_post_m844.md`.
+- M8.46 is positive for Google Photos explicit HomeActivity launch and
+  two-minute foreground stability after the M8.45 reboot soak. A scoped
+  `am start -W -n com.google.android.apps.photos/.home.HomeActivity` returned
+  `Status: ok` for `com.google.android.apps.photos/.home.HomeActivity` with
+  `LaunchState: WARM`, `TotalTime: 200`, and `WaitTime: 201`. Focus moved from
+  Launcher to Photos by the 15-second sample and stayed on Photos through 30,
+  60, 120 seconds, and final capture. The Photos package stayed installed at
+  version `7.82.0.937646388`, the same Photos process stayed alive,
+  user-selected media permissions/appops remained granted/allowed for images,
+  video, selected visual media, and media location, and Photos-scoped logcat
+  had no fatal exception, ANR, crash, process-death, or force-finish
+  indicator. Wi-Fi stayed connected, validated, and routable; Bluetooth stayed
+  ON with zero crashes; speaker MUSIC volume stayed 0. An earlier `monkey`
+  launch attempt is classified as an invalid harness result because
+  `monkey`/`app_process` crashed with rc 134 while focus stayed on Launcher
+  and the Photos process stayed alive. This pass does not add new MediaStore
+  row evidence because a shell `content query` probe aborted; M8.32 remains
+  the media-access baseline. No account, backup, sync, permission, source,
+  build, flash, partition, userdata, metadata, runtime USB, or slot-B Recovery
+  state changed. See
+  `device/lenovo/TB321FU/documents/20260710_m8.46_google_photos_post_m845_launch.md`.
 - Latest Wi-Fi regression note: the user reported Wi-Fi not working on
   2026-07-10 JST. Runtime triage found Wi-Fi disabled with
   `wlan.driver.status=unloaded` after an earlier boot/start
