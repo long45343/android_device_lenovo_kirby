@@ -499,6 +499,21 @@ Recovery safe path.
   AVB, slot-B Recovery, slot, ADB TCP, Wi-Fi setting, or physical-accessory
   action was made. See
   `device/lenovo/TB321FU/documents/20260710_m8.59_post_wifi_earlyprep_power_watch.md`.
+- M8.60 records the post-M8.59 Bluetooth/A2DP current boundary without changing
+  runtime state. Bluetooth remains ON with zero framework crashes; WH-1000XM6
+  remains bonded with A2DP/HEADSET/HID_HOST policy `100` and optional codec
+  support enabled; A2DP offload remains enabled; A2DP codec priorities and
+  selectable configs still include SBC/AAC/aptX/aptX HD/LDAC; AudioPolicy
+  still advertises BT A2DP encoded formats LDAC/APTX/APTX_HD/AAC/SBC; and VLC
+  plus the known local media files remain present for the next proof. The
+  current headset state is disconnected rather than active:
+  `ConnectionState=STATE_DISCONNECTED`, A2DP/HFP connected counts are `0`,
+  A2DP active device is `null`, AVRCP marks WH-1000XM6 `NotConnected`, HID
+  Host is `HIDH_DEV_NO_CONN`, native A2DP connected audio channels are `0`,
+  `Offload started handle: 0`, and AudioFlinger is speaker-only with no active
+  A2DP track. No connection attempt, playback, volume change, source, build,
+  flash, ADB TCP, USB role, or physical-accessory action was made. See
+  `device/lenovo/TB321FU/documents/20260710_m8.60_bluetooth_a2dp_current_boundary.md`.
 - Latest Wi-Fi regression note: the user reported Wi-Fi not working on
   2026-07-10 JST. Runtime triage found Wi-Fi disabled with
   `wlan.driver.status=unloaded` after an earlier boot/start
@@ -644,7 +659,9 @@ Recovery safe path.
 - Advanced Bluetooth codec support is only partially closed: LDAC has been
   selected with WH-1000XM6 and A2DP offload, while longer codec-quality,
   reconnect-persistence, codec-switch, UI/developer-option, AAC, aptX, and
-  aptX HD validation remains open.
+  aptX HD validation remains open. M8.60 confirms the current disconnected
+  state still advertises LDAC/AAC/aptX/aptX HD, but it is not active playback
+  evidence.
 - Dolby Atmos / DAX / Dolby Vision / Dolby media C2 are now explicitly tracked
   as a feature-parity ToDo. Current runtime evidence has no Dolby package,
   on-device service wiring, Dolby C2 library, or Dolby MediaCodec entry; stock
@@ -1233,6 +1250,12 @@ BT A2DP VLC audio screen-off artifact directory:
 /home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/bt_a2dp_vlc_audio_screenoff_retention_20260710_070623
 ```
 
+Post-M8.59 Bluetooth/A2DP current boundary artifact directory:
+
+```text
+/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/bluetooth_a2dp_current_after_m859_20260710_1748
+```
+
 Milestone document:
 
 ```text
@@ -1240,6 +1263,9 @@ device/lenovo/TB321FU/documents/20260709_m8.6_bluetooth_hci_ssg.md
 device/lenovo/TB321FU/documents/20260709_m8.8_bluetooth_headset_audio_routing.md
 device/lenovo/TB321FU/documents/20260709_m8.10_bluetooth_post_gapps_audio_quality.md
 device/lenovo/TB321FU/documents/20260710_m8.23_bt_a2dp_vlc_audio_screenoff_retention.md
+device/lenovo/TB321FU/documents/20260710_m8.34_bluetooth_headset_post_usb_feature_validation.md
+device/lenovo/TB321FU/documents/20260710_m8.51_bluetooth_advanced_audio_current_disconnected.md
+device/lenovo/TB321FU/documents/20260710_m8.60_bluetooth_a2dp_current_boundary.md
 ```
 
 Validated after flashing `vendor_a` only to slot A through the preserved
@@ -1303,6 +1329,16 @@ slot-B userspace fastbootd path:
   audio run confirmed `A2DP Connected: 1`, WH-1000XM6 active, AudioPolicy
   selecting `AUDIO_DEVICE_OUT_BLUETOOTH_A2DP`, and one active VLC AudioFlinger
   track retained on BT A2DP through a 5-minute explicit screen-off window.
+- M8.34 reconfirmed the active route after the post-USB-feature image and a
+  user headset connection: A2DP/HFP were active, LDAC/offload remained
+  selected, VLC reached `PLAYING`, Bluetooth recorded A2DP stream
+  started/offloaded, and AudioFlinger showed an active VLC track on
+  `AUDIO_DEVICE_OUT_BLUETOOTH_A2DP`.
+- M8.60 is the latest current-state boundary: Bluetooth remains ON with zero
+  crashes and advanced A2DP advertisement intact, but WH-1000XM6 is currently
+  disconnected (`STATE_DISCONNECTED`, A2DP/HFP connected counts `0`, A2DP
+  active device `null`, AVRCP `NotConnected`, HID Host `HIDH_DEV_NO_CONN`, and
+  `Offload started handle: 0`). It is not active LDAC playback evidence.
 
 Resolved in this lane:
 
@@ -1326,7 +1362,9 @@ Open in this lane:
 - Deeper/longer suspend/resume beyond the 90-second screen-off check, headset
   buttons/AVRCP, headset microphone call/loopback quality, broader codec/device
   coverage, longer A2DP offload playback stability, and the SCO-clear
-  disconnect behavior still need follow-up validation.
+  disconnect behavior still need follow-up validation. The next active
+  LDAC/A2DP proof should wait for a physically connected headset or explicit
+  approval to initiate reconnect.
 - A future clean-data proof should verify the image default independently of
   the diagnostic `persist.vendor.qcom.bluetooth.soc=hastings` setting.
 
