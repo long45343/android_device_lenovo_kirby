@@ -30,14 +30,25 @@ Recovery safe path.
   fatal/ANR/process-death evidence appeared in the capture. Backup/sync,
   account-dependent behavior, notification/camera permissions, manual browsing,
   and long-duration sync remain open.
-- External accessory current read-only baseline is captured: QTI USB HAL and
+- M8.31 external accessory read-only baseline captured that QTI USB HAL and
   gadget HAL binaries/rc/VINTF match stock ZUX, the ADB peripheral lane is
   coherent on `a600000.dwc3`, `card0-DP-1` is exposed, and stock-equivalent
-  `/storage/usbotg` fstab remains. PackageManager does not currently advertise
-  `android.hardware.usb.host` or `android.hardware.usb.accessory`, and current
-  ueventd/vendor packaging is missing several stock Type-C/USB/HID accessory
-  declarations. Physical accessories are not validated by this baseline. See
+  `/storage/usbotg` fstab remains. At that boundary, PackageManager did not
+  advertise `android.hardware.usb.host` or `android.hardware.usb.accessory`,
+  and current ueventd/vendor packaging was missing several stock
+  Type-C/USB/HID accessory declarations. Physical accessories are not
+  validated by this baseline. See
   `device/lenovo/TB321FU/documents/20260710_m8.31_external_accessory_readonly_baseline.md`.
+- M8.33 closes the app-visible USB host/accessory feature declaration gap from
+  M8.31: standard AOSP `android.hardware.usb.host.xml` and
+  `android.hardware.usb.accessory.xml`, matching stock ZUX hashes, are now
+  packaged into vendor permissions. After `vendorimage`, boot-chain checks, and
+  a `vendor_a`-only flash, PackageManager advertises both
+  `android.hardware.usb.host` and `android.hardware.usb.accessory`, `cmd package
+  has-feature` returns `true` for both, on-device XML hashes match stock/AOSP,
+  Wi-Fi remains connected/routable, Photos permissions are preserved, Bluetooth
+  is ON, and Hall bridge/SensorService remain healthy. Physical USB/Type-C/DP
+  accessories remain unvalidated.
 - Latest Wi-Fi regression note: the user reported Wi-Fi not working on
   2026-07-10 JST. Runtime triage found Wi-Fi disabled with
   `wlan.driver.status=unloaded` after an earlier boot/start
@@ -1001,8 +1012,9 @@ Validated GApps/headroom source changes:
     status/DSP collection.
 11. Preserve the M8.31 external-accessory read-only baseline, then validate
    physical folio close/open mapping and continue camera/external-accessory
-   polish. For external accessories, start from stock USB host/accessory
-   feature parity or ueventd Type-C/HID parity before physical attach tests.
+   polish. M8.33 closes USB host/accessory feature parity; next external
+   accessory gates are ueventd Type-C/HID parity review and physical attach
+   tests for one accessory class at a time.
 
 ## Deferred Low-Priority Queue
 
