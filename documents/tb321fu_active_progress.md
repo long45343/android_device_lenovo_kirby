@@ -528,6 +528,22 @@ Recovery safe path.
   ON with zero crashes, ADB TCP disabled, USB host/accessory features true, and
   Google Photos installed from Play with media permissions granted. See
   `device/lenovo/TB321FU/documents/20260710_m8.61_wifi_earlyprep_additional_reboot_soak.md`.
+- M8.62 refreshes the speaker/AWINIC current boundary after M8.61 without
+  source/build/flash/config, playback, volume, GPIO, raw I2C, reset, USB role,
+  or vendor blob changes. `adbd` was temporarily restarted as root for
+  read-only sysfs/gpio/debugfs capture, debugfs was mounted read-only and
+  unmounted, and final state restored `uid=2000(shell)` with
+  `service.adb.root=0`. The boundary is unchanged: `5-0034` and `5-0037`
+  still bind to `aw882xx_smartpa` on `i2c-5`; `5-0034` is channel 0 /
+  `one_rst_flag=1` / reset GPIO120 and returns all-zero registers with repeated
+  I2C `-107`; `5-0037` is channel 1 / `one_rst_flag=2` / reset GPIO128 and
+  returns chip register `0x2308` with no focused `-107` lines. `gpioinfo`
+  still shows GPIO120/GPIO128 owned by `"aw882xx_rst"`, debugfs still shows
+  GPIO120 `out low` and GPIO128 `out high`, and AudioPolicy still advertises
+  stereo speaker-capable primary/deep-buffer routes. `voltage_offset` is not a
+  useful discriminator in this pass because both nodes returned 0 / DSP read
+  `-22`. See
+  `device/lenovo/TB321FU/documents/20260710_m8.62_speaker_awinic_current_after_m861.md`.
 - Latest Wi-Fi regression note: the user reported Wi-Fi not working on
   2026-07-10 JST. Runtime triage found Wi-Fi disabled with
   `wlan.driver.status=unloaded` after an earlier boot/start
@@ -1540,7 +1556,7 @@ Validated GApps/headroom source changes:
    headset media baseline; M8.23 closes the immediate 5-minute VLC audio over
    BT A2DP screen-off gate, while deeper/longer route retention, AVRCP buttons,
    SCO microphone behavior, and additional codecs or headset models remain.
-   M8.51 confirms the current framework/codec advertisement is still healthy,
+   M8.60 confirms the current framework/codec advertisement is still healthy,
    but WH-1000XM6 is presently disconnected; the next active LDAC/A2DP proof
    should wait for a connected headset or explicit approval to initiate a
    connection attempt.
@@ -1554,9 +1570,12 @@ Validated GApps/headroom source changes:
    `/data/app*` init guard on clean userdata when safe to do so.
 8. Investigate why the residual AWINIC `0x34` side keeps reset GPIO120 low
    while the responding `0x37` side has GPIO128 high. Current source/DT review
-   does not explain the low final state; keep the next pass narrow with stock
-   runtime GPIO/log comparison first, then explicitly approve any runtime GPIO
-   toggle, reset instrumentation, or vendor-module branch before doing it.
+   does not explain the low final state, and M8.62 confirms the same boundary
+   after M8.61: GPIO120 remains AWINIC-owned but low while `5-0034` returns
+   all-zero registers / I2C `-107`, and GPIO128 remains high while `5-0037`
+   returns `0x2308`. Keep the next pass narrow with stock runtime GPIO/log
+   comparison first, then explicitly approve any runtime GPIO toggle, reset
+   instrumentation, or vendor-module branch before doing it.
 9. Preserve the M8.55 early `wificond`/Wi-Fi data-prep fix and keep the guard
    as a fail-safe. M8.56/M8.57 add three consecutive normal reboot proofs, and
    M8.61 adds five more normal reboots. M8.61 also records that network checks
@@ -1691,12 +1710,14 @@ Artifact directories:
 /home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/speaker_awinic_onerst_static_20260710_043836
 /home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/speaker_awinic_current_readonly_after_m830_20260710_1038
 /home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/speaker_stereo_route_static_after_m830_20260710_1120
+/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/speaker_awinic_current_after_m861_20260710_181023
 ```
 
 Milestone/narrowing document:
 
 ```text
 device/lenovo/TB321FU/documents/20260710_m8.15_speaker_awinic_i2c_narrow.md
+device/lenovo/TB321FU/documents/20260710_m8.62_speaker_awinic_current_after_m861.md
 ```
 
 Validated/rejected during the 2026-07-10 speaker stereo follow-up:
@@ -1783,6 +1804,16 @@ Validated/rejected during the 2026-07-10 speaker stereo follow-up:
   repeated `5-0034` I2C `-107` with `5-0037` voltage offset `6`. The probe used
   no GPIO/I2C writes, no raw I2C register dump, no playback, no reboot, and no
   flash; diagnostic debugfs was mounted read-only and unmounted afterward.
+- M8.62 refreshes the same boundary after the M8.61 Wi-Fi reboot soak:
+  `5-0034` and `5-0037` still bind to `aw882xx_smartpa` on `i2c-5` with the
+  same channel/reset mapping; `5-0034` still returns all-zero registers and
+  repeated I2C `-107`, while `5-0037` still returns chip register `0x2308`
+  with no focused `-107` lines. GPIO120/GPIO128 remain owned by
+  `"aw882xx_rst"`; debugfs still shows GPIO120 low and GPIO128 high. The pass
+  used only read-only sysfs/gpio/debugfs/log capture, restored non-root adbd,
+  and made no playback, GPIO, I2C, source, build, flash, or vendor blob
+  change. `voltage_offset` was not used as positive evidence in this pass
+  because both nodes returned 0 / DSP read `-22`.
 - The `aw_int` GPIO88/GPIO92 consumers map to `aw_haptic` interrupts in
   `/proc/interrupts`, and the AWINIC speaker nodes do not expose `irq-gpio` in
   the captured `of_node` dump. Do not treat those interrupt lines as speaker
