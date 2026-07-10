@@ -86,6 +86,14 @@ def repo_paths(root: Path) -> dict[str, Path]:
         "stock_zux_acf": root / "stock_rom/unpacked_20260706_ZUX_1.5.10.106/tree_vendor/firmware/aw882xx_acf.bin",
         "stock_zui_acf": root / "stock_rom/unpacked_20260706_ZUI_16.1.11.187/tree_vendor/firmware/aw882xx_acf.bin",
         "stock_row_acf": root / "stock_rom/unpacked_20260706_ROW_ZUI_16.1.10.147/tree_vendor/firmware/aw882xx_acf.bin",
+        "current_cali": root / "vendor/lenovo/TB321FU/proprietary/vendor/bin/aw882xx_cali",
+        "built_cali": root / "out/target/product/TB321FU/vendor/bin/aw882xx_cali",
+        "stock_zux_cali": root / "stock_rom/unpacked_20260706_ZUX_1.5.10.106/tree_vendor/bin/aw882xx_cali",
+        "stock_zui_cali": root / "stock_rom/unpacked_20260706_ZUI_16.1.11.187/tree_vendor/bin/aw882xx_cali",
+        "stock_row_cali": root / "stock_rom/unpacked_20260706_ROW_ZUI_16.1.10.147/tree_vendor/bin/aw882xx_cali",
+        "current_module": root / "vendor/lenovo/TB321FU/proprietary/vendor_dlkm/lib/modules/aw882xx_dlkm.ko",
+        "built_module": root / "out/target/product/TB321FU/vendor_dlkm/lib/modules/aw882xx_dlkm.ko",
+        "built_vendor_dlkm_img": root / "out/target/product/TB321FU/vendor_dlkm.img",
         "stock_zux_module": root
         / "stock_rom/unpacked_20260706_ZUX_1.5.10.106/tree_vendor_dlkm/lib/modules/aw882xx_dlkm.ko",
         "stock_zui_module": root
@@ -134,6 +142,61 @@ def file_inventory(paths: dict[str, Path]) -> str:
         else:
             lines.append(f"{label}\t0\t\t\t{path}")
     return "\n".join(lines) + "\n"
+
+
+def identity_groups(paths: dict[str, Path], labels: list[str]) -> str:
+    rows = ["label\tpresent\tsize\tsha256\tpath"]
+    for label in labels:
+        path = paths[label]
+        if path.exists() and path.is_file():
+            rows.append(f"{label}\t1\t{path.stat().st_size}\t{sha256(path)}\t{path}")
+        else:
+            rows.append(f"{label}\t0\t\t\t{path}")
+    rows.append("")
+    rows.append("sha256\tsize\tlabels")
+    groups: dict[tuple[str, int], list[str]] = {}
+    for label in labels:
+        path = paths[label]
+        if path.exists() and path.is_file():
+            groups.setdefault((sha256(path), path.stat().st_size), []).append(label)
+    for (digest, size), group_labels in sorted(groups.items(), key=lambda item: item[0]):
+        rows.append(f"{digest}\t{size}\t{','.join(sorted(group_labels))}")
+    return "\n".join(rows) + "\n"
+
+
+def maybe_extract_built_vendor_dlkm_module(paths: dict[str, Path], out_dir: Path, fsck_erofs: str | None) -> str:
+    image = paths["built_vendor_dlkm_img"]
+    if paths["built_module"].exists():
+        return f"built_module_path_exists={paths['built_module']}\n"
+    if fsck_erofs is None:
+        return "built_vendor_dlkm_erofs_extract=skipped fsck.erofs_missing\n"
+    if not image.exists():
+        return f"built_vendor_dlkm_erofs_extract=skipped image_missing {image}\n"
+    extract_dir = out_dir / "vendor_dlkm_erofs_extract"
+    proc = run(
+        [
+            fsck_erofs,
+            f"--extract={extract_dir}",
+            "--overwrite",
+            "--no-preserve-owner",
+            "--no-preserve-perms",
+            str(image),
+        ],
+        timeout=120,
+    )
+    log = [
+        f"cmd={' '.join(proc.args)}",
+        f"rc={proc.returncode}",
+        proc.stdout,
+    ]
+    extracted = extract_dir / "lib/modules/aw882xx_dlkm.ko"
+    if extracted.exists():
+        paths["built_module"] = extracted
+        log.append(f"built_module_extracted={extracted}")
+        log.append(f"built_module_sha256={sha256(extracted)}")
+    else:
+        log.append(f"built_module_extracted_missing={extracted}")
+    return "\n".join(log) + "\n"
 
 
 def dump_dtbo(root: Path, out_dir: Path, label: str, image: Path, mkdtimg: str, dtc: str) -> list[Path]:
@@ -272,6 +335,27 @@ def module_metadata(modules: dict[str, Path]) -> str:
     return "\n".join(lines) + "\n"
 
 
+def cali_metadata(cali_bins: dict[str, Path]) -> str:
+    lines: list[str] = []
+    patterns = re.compile(r"aw882|awinic|get_spkr|get_re|cali|dev|help|version", re.I)
+    for label, path in sorted(cali_bins.items()):
+        lines.append(f"## {label}")
+        if not path.exists():
+            lines.append(f"missing: {path}")
+            lines.append("")
+            continue
+        lines.append(f"path={path}")
+        lines.append(f"sha256={sha256(path)}")
+        file_cmd = run(["file", str(path)], timeout=30).stdout.strip()
+        lines.append(file_cmd)
+        lines.append("strings_focus:")
+        strings = run(["strings", str(path)], timeout=30).stdout.splitlines()
+        focus = [line for line in strings if patterns.search(line)]
+        lines.extend(focus[:260])
+        lines.append("")
+    return "\n".join(lines) + "\n"
+
+
 def source_focus(path: Path) -> str:
     if not path.exists():
         return f"missing: {path}\n"
@@ -309,6 +393,9 @@ def log_focus(paths: dict[str, Path]) -> str:
 def summarize(out_dir: Path) -> str:
     node_table = (out_dir / "dtbo_node_table.tsv").read_text(encoding="utf-8", errors="replace")
     section_table = (out_dir / "module_section_hashes.tsv").read_text(encoding="utf-8", errors="replace")
+    acf_identity = (out_dir / "acf_identity.tsv").read_text(encoding="utf-8", errors="replace")
+    cali_identity = (out_dir / "cali_identity.tsv").read_text(encoding="utf-8", errors="replace")
+    module_identity = (out_dir / "module_identity.tsv").read_text(encoding="utf-8", errors="replace")
     log_text = (out_dir / "awinic_log_focus.txt").read_text(encoding="utf-8", errors="replace")
     lines = [f"artifact={out_dir}", ""]
     lines.append("## dtbo_node_table_awinic")
@@ -318,6 +405,15 @@ def summarize(out_dir: Path) -> str:
     for section in [".text", ".rodata", ".rodata.str1.1", ".data", "__versions"]:
         rows = [line for line in section_table.splitlines() if f"\t{section}\t" in line]
         lines.extend(rows)
+    lines.append("")
+    lines.append("## acf_identity_groups")
+    lines.extend([line for line in acf_identity.splitlines() if line and not line.startswith("label\t")][:20])
+    lines.append("")
+    lines.append("## cali_identity_groups")
+    lines.extend([line for line in cali_identity.splitlines() if line and not line.startswith("label\t")][:20])
+    lines.append("")
+    lines.append("## module_identity_groups")
+    lines.extend([line for line in module_identity.splitlines() if line and not line.startswith("label\t")][:20])
     lines.append("")
     lines.append("## log_focus_key_lines")
     for pattern in [
@@ -336,6 +432,7 @@ def summarize(out_dir: Path) -> str:
     lines.extend(
         [
             "static_dtbo_current_stock_awinic_nodes_recollected=1",
+            "acf_cali_module_identity_recollected=1",
             "module_section_hashes_recollected=1",
             "log_timeline_focus_recollected=1",
             "no_gpio_i2c_reset_playback_root_flash_or_device_command=1",
@@ -364,14 +461,22 @@ def main() -> int:
     mkdtimg = find_tool(root, "mkdtimg")
     dtc = find_tool(root, "dtc")
     objcopy = find_tool(root, "objcopy")
+    fsck_erofs = find_tool(root, "fsck.erofs")
     if mkdtimg is None or dtc is None:
         print("ERROR: mkdtimg and dtc are required", file=sys.stderr)
         return 1
 
     paths = fixed_external_paths(root)
+    acf_labels = ["current_acf", "built_acf", "stock_row_acf", "stock_zui_acf", "stock_zux_acf"]
+    cali_labels = ["current_cali", "built_cali", "stock_row_cali", "stock_zui_cali", "stock_zux_cali"]
+    module_labels = ["current_module", "built_module", "stock_row_module", "stock_zui_module", "stock_zux_module"]
     write(out_dir / "host_date.txt", run(["date", "-Is"], timeout=5).stdout)
-    write(out_dir / "tool_paths.txt", f"mkdtimg={mkdtimg}\ndtc={dtc}\nobjcopy={objcopy or ''}\n")
+    write(out_dir / "tool_paths.txt", f"mkdtimg={mkdtimg}\ndtc={dtc}\nobjcopy={objcopy or ''}\nfsck_erofs={fsck_erofs or ''}\n")
+    write(out_dir / "vendor_dlkm_erofs_extract.log", maybe_extract_built_vendor_dlkm_module(paths, out_dir, fsck_erofs))
     write(out_dir / "file_inventory.tsv", file_inventory(paths))
+    write(out_dir / "acf_identity.tsv", identity_groups(paths, acf_labels))
+    write(out_dir / "cali_identity.tsv", identity_groups(paths, cali_labels))
+    write(out_dir / "module_identity.tsv", identity_groups(paths, module_labels))
 
     hit_dts: dict[str, list[Path]] = {}
     for label in ["current_dtbo", "built_dtbo", "stock_zux_dtbo", "stock_zui_dtbo"]:
@@ -380,13 +485,11 @@ def main() -> int:
     write(out_dir / "dtbo_node_table.tsv", dtbo_node_table(hit_dts))
     write(out_dir / "dtbo_gpio_hit_focus.tsv", gpio_hit_focus(hit_dts))
 
-    modules = {
-        "stock_row": paths["stock_row_module"],
-        "stock_zui": paths["stock_zui_module"],
-        "stock_zux": paths["stock_zux_module"],
-    }
+    modules = {label.removesuffix("_module"): paths[label] for label in module_labels}
+    cali_bins = {label.removesuffix("_cali"): paths[label] for label in cali_labels}
     write(out_dir / "module_metadata.txt", module_metadata(modules))
     write(out_dir / "module_section_hashes.tsv", section_hashes(out_dir, modules, objcopy))
+    write(out_dir / "cali_metadata.txt", cali_metadata(cali_bins))
     write(out_dir / "awinic_source_focus.txt", source_focus(paths["awinic_source_ref"]))
     write(out_dir / "awinic_log_focus.txt", log_focus(paths))
     write(out_dir / "summary.txt", summarize(out_dir))

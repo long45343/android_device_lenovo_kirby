@@ -106,6 +106,21 @@ Recovery safe path.
   `sys.boot_completed=1`, c2audio running, shell/non-root ADB, and slot-B
   Recovery untouched. See
   `device/lenovo/TB321FU/documents/20260711_m8.131_qti_flac_decoder_disable_hardening.md`.
+- M8.132 refreshes the AWINIC speaker static comparison after the media/audio
+  hardening work without touching the device. The collector now records
+  current/built/stock ACF and `aw882xx_cali` identity groups, and extracts the
+  built `vendor_dlkm.img` EROFS image to compare `aw882xx_dlkm.ko` when the
+  unpacked module path is absent. The refreshed artifact shows current/built
+  active AWINIC DTBO nodes still match stock ZUI/ZUX for `0x34`/GPIO120 and
+  `0x37`/GPIO128; current/built ACF matches ROW/ZUX; current/built
+  `aw882xx_cali` matches all reviewed stock baselines; and the built AWINIC
+  module matches stock ROW, with focused executable/data sections matching
+  ROW/ZUX. This keeps ACF replacement, `aw882xx_cali`, a simple module
+  generation swap, and broad audio policy changes as weak next moves. The next
+  speaker branch should be stock runtime GPIO/pinctrl/early-log comparison or
+  deliberate cold-probe reset instrumentation, not post-boot unbind/rebind.
+  See
+  `device/lenovo/TB321FU/documents/20260711_m8.132_awinic_static_refresh.md`.
 - M8.109 applies the tracefs GPIO/I2C method to a deliberate muted VLC
   speaker-start stimulus. The first GPIO/I2C run captured an AWINIC
   `5-0034`/I2C address `0x34` failure flood with `ret=-107` and
