@@ -626,6 +626,29 @@ Recovery safe path.
   Treat the old report as non-reproducible unless a fresh human-observed path
   and Settings fatal/ANR/process-death trace appears. See
   `device/lenovo/TB321FU/documents/20260710_m8.67_settings_accessibility_current.md`.
+- M8.68 adds a read-only media/advanced-audio collector and narrows a QTI
+  c2audio packaging bug. The collector
+  `device/lenovo/TB321FU/tools/tb321fu_media_audio_collect.py` scopes ADB to
+  `HA2C5K1V` and captures media/audio services, properties, codec publication,
+  AudioPolicy/AudioFlinger, Bluetooth codec/offload state, Dolby runtime
+  evidence, QTI c2audio runtime evidence, package features, Wi-Fi head, and
+  focused logcat without root, playback, volume, Bluetooth connection, USB
+  role, ADB TCP, reboot, flash, or settings changes. The current baseline
+  keeps QTI video Codec2 entries for AV1/AVC/HEVC/VP9 plus encoders, but QTI
+  audio Codec2 is not advertised; Dolby/DAX/DMS/DVS runtime support is absent;
+  WH-1000XM6 is bonded but disconnected while LDAC/APTX/APTX_HD/AAC/SBC A2DP
+  formats remain advertised. Runtime c2audio is misinstalled at
+  `/vendor/bin/vendor.qti.media.c2audio@1.0-service` while its rc starts
+  `/vendor/bin/hw/vendor.qti.media.c2audio@1.0-service`, so
+  `vendor-qti-media-c2audio-hal-1-0` is not running. A vendor Soong packaging
+  fix adds `relative_install_path: "hw"` for that prebuilt; `m vendorimage`
+  succeeds, the built binary lands under `/vendor/bin/hw`, the old `/vendor/bin`
+  path is absent, the binary hash matches the proprietary source, and
+  `tools/tb321fu/check_boot_chain.py --checks all` passed. No flash was done
+  because the vendor tree contains unrelated dirty/untracked work, so the
+  running slot-A image still has the old c2audio path and QTI audio Codec2 is
+  not runtime-positive. See
+  `device/lenovo/TB321FU/documents/20260710_m8.68_media_audio_collector_c2audio_path.md`.
 - Latest Wi-Fi regression note: the user reported Wi-Fi not working on
   2026-07-10 JST. Runtime triage found Wi-Fi disabled with
   `wlan.driver.status=unloaded` after an earlier boot/start
@@ -1739,6 +1762,13 @@ Validated GApps/headroom source changes:
     differences, both reviewed rather than default physical-accessory work.
     Physical attach tests stay pending until the Wi-Fi ADB transport
     prerequisite and physical preparation are satisfied.
+13. Preserve the M8.68 media/audio boundary: QTI video Codec2 remains
+    runtime-positive, current QTI audio Codec2 is blocked by the c2audio service
+    path mismatch, and Dolby/DAX/DMS/DVS remains unsupported by current runtime
+    evidence. The c2audio Soong path fix is build-positive but intentionally
+    unflashed because the vendor tree is dirty with unrelated work; the next
+    gate is a clean/reviewed `vendor_a`-only flash of only that packaging hunk
+    plus baseline content, followed by the M8.68 collector.
 
 ## Deferred Low-Priority Queue
 
@@ -1755,9 +1785,14 @@ Validated GApps/headroom source changes:
   result.
 - Advanced audio feature parity: Dolby Atmos / DAX / Dolby Vision / Dolby
   media C2 are not supported by the current runtime evidence and should be
-  handled only as a reviewed feature branch. LDAC is basically route-positive,
+  handled only as a reviewed feature branch. M8.68 confirms the current
+  runtime has no Dolby package/service/property/codec support beyond an
+  unrelated `libdolbyottcameracontrol.so`. LDAC is basically route-positive,
   but longer LDAC/AAC/aptX/aptX HD codec-quality, reconnect-persistence,
-  codec-switch, and UI/developer-option validation remains open.
+  codec-switch, and UI/developer-option validation remains open. QTI audio
+  Codec2 now has a build-positive c2audio service path fix, but it remains
+  unflashed and not runtime-positive until a clean vendor lane verifies service
+  start and codec publication.
 - App-level hardware media acceleration: after Google Play app installs work,
   install YouTube, VLC, or equivalent real-world media apps and validate/fix
   hardware decode, render, and audio offload behavior from those apps. Keep
