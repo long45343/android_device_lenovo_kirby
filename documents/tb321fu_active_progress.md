@@ -368,6 +368,27 @@ Recovery safe path.
   reviewed device-owned Type-C ueventd parity change; USB HAL packaging and
   module/vendor_dlkm work require stronger review. See
   `device/lenovo/TB321FU/documents/20260710_m8.52_external_accessory_static_parity_after_m835.md`.
+- M8.53 closes that first device-owned Type-C ueventd parity branch. Only
+  `device/lenovo/TB321FU/rootdir/etc/ueventd.qcom.rc` changed: `port0` and
+  `port1` now both carry stock-shaped `data_role`, `power_role`, `port_type`,
+  and partner `accessory_mode` permissions with group `usb`. `vendorimage`
+  built successfully, `tools/tb321fu/check_boot_chain.py --checks all` passed
+  with `failures=0 warnings=0`, and only `vendor_a` was flashed through
+  userspace fastbootd while slot A stayed current. Slot A returned to
+  boot-complete in 80 seconds with `sys.system_server.start_count=1`; runtime
+  `/vendor/etc/ueventd.rc` hash
+  `fad21d085550973730a363b5631f837be2e1601174b151d75735582ce2a5cbcd` matches
+  the built/source file and contains the new Type-C rules; USB host/accessory
+  features remain true. The immediate post-boot sample briefly caught Wi-Fi
+  disabled before the existing guard completed, then the guard logged
+  `recovered attempt=1` and final Wi-Fi was connected/validated/routable with
+  `0%` loss to `8.8.8.8` and `google.com`. Bluetooth stayed ON. Current USB is
+  still no-accessory ADB peripheral state: `port0` `ufp/sink/device`, `port1`
+  disconnected, `UsbHostManager num_connects=0`. No boot/init/vendor_boot,
+  dtbo, vbmeta, fstab, userdata, metadata, slot-B Recovery, vendor blob, USB
+  HAL, or kernel-module change was made. Physical accessory behavior remains
+  unvalidated. See
+  `device/lenovo/TB321FU/documents/20260710_m8.53_typec_ueventd_parity.md`.
 - Latest Wi-Fi regression note: the user reported Wi-Fi not working on
   2026-07-10 JST. Runtime triage found Wi-Fi disabled with
   `wlan.driver.status=unloaded` after an earlier boot/start
@@ -1358,15 +1379,16 @@ Validated GApps/headroom source changes:
     current DHCP address; remaining work is address reservation and an
     explicitly approved runtime-only ADB TCP proof with USB fallback still
     attached.
-12. Preserve the M8.31/M8.52 external-accessory static baselines, then validate
+12. Preserve the M8.31/M8.52/M8.53 external-accessory baselines, then validate
     physical folio close/open mapping and continue camera/external-accessory
     polish. M8.33 closes USB host/accessory feature parity; M8.35 shows the
     first mouse attempt reached Type-C host role but not downstream USB/HID
-    enumeration; M8.52 narrows remaining static gaps to Type-C ueventd parity,
-    actual USB HAL packaging versus stock-matching prebuilts, and USB/eUSB/
-    SSUSB/repeater module placement/hash differences. Physical attach tests
-    stay pending until the Wi-Fi ADB transport prerequisite and physical
-    preparation are satisfied.
+    enumeration; M8.53 closes the device-owned Type-C ueventd permission
+    parity gap. Remaining external-accessory software branches are USB HAL
+    packaging versus stock-matching prebuilts and USB/eUSB/SSUSB/repeater
+    module placement/hash differences, both reviewed rather than default
+    physical-accessory work. Physical attach tests stay pending until the
+    Wi-Fi ADB transport prerequisite and physical preparation are satisfied.
 
 ## Deferred Low-Priority Queue
 
