@@ -23,13 +23,13 @@ Recovery safe path.
   full-screen display, touch, Wi-Fi connection, battery UI, camera preview and
   capture, screen-tap audio, MP4 playback audio, and Settings Bluetooth device
   visibility.
-- Google Photos basic post-permission launch, media-access, and short stability
-  is positive after the user-selected media permission state was present:
-  Photos HomeActivity stays focused, media permissions/appops are granted,
-  MediaStore has image/video rows, Wi-Fi remains routable, and no Photos
-  fatal/ANR/process-death evidence appeared in the capture. Backup/sync,
-  account-dependent behavior, notification/camera permissions, manual browsing,
-  and long-duration sync remain open.
+- Google Photos basic post-permission launch, media-access, account/sync
+  framework health, and user-side operation are PASS. M8.93 records explicit
+  human confirmation on 2026-07-10 JST that Google Photos works, with
+  supporting read-only evidence that Photos remains installed, account-visible,
+  media-permissioned, networked, and crash-free. Notification, camera, backup
+  preference, and cloud-side account behavior are user-choice follow-ups, not
+  current platform blockers.
 - M8.31 external accessory read-only baseline captured that the proprietary
   QTI USB HAL and gadget HAL blobs/rc/VINTF in the vendor tree match stock ZUX,
   the ADB peripheral lane is coherent on `a600000.dwc3`, `card0-DP-1` is
@@ -1730,11 +1730,13 @@ Validated GApps/headroom source changes:
 
 ## Next Steps
 
-1. Preserve the M8.32/M8.63/M8.64 Google Photos baseline: post-permission
-   launch, media-access, post-human-prompt explicit launch, short foreground
-   stability, and 60-minute screen-off system retention are positive.
-   Backup/sync and account-dependent choices remain open and must not be
-   automated; >60-minute/overnight tests wait for explicit user timing.
+1. Preserve the Google Photos PASS baseline: post-permission launch,
+   media-access, post-human-prompt explicit launch, short foreground
+   stability, account/sync-framework health, 60-minute screen-off system
+   retention, and 2026-07-10 JST human-confirmed app operation are positive.
+   Notification, camera, backup preference, and cloud-side account behavior are
+   user-choice follow-ups and must not be automated; >60-minute/overnight tests
+   wait for explicit user timing.
 2. Preserve the `audioadsprpcd` vendor-only fix as the current speaker baseline.
 3. Preserve the M8.7/M8.29 power/folio bridge as the current system-side
    suspend/lid-switch baseline; M8.29 confirms the bridge, Hall wakeup
@@ -1750,12 +1752,13 @@ Validated GApps/headroom source changes:
    but WH-1000XM6 is presently disconnected; the next active LDAC/A2DP proof
    should wait for a connected headset or explicit approval to initiate a
    connection attempt.
-5. Preserve the M8.24/M8.32/M8.63/M8.64 Google Photos baseline: Play Store
-   install and first launch are positive, post-permission basic Photos
+5. Preserve the M8.24/M8.32/M8.63/M8.64/M8.93 Google Photos baseline: Play
+   Store install and first launch are positive, post-permission basic Photos
    operation is positive, post-human-prompt explicit launch holds Photos
-   foreground for 60 seconds, and a bounded 60-minute screen-off system watch
-   is positive on the current slot-A lane. Photos process retention remains
-   open because M8.64 saw a non-fatal process death/restart during sleep.
+   foreground for 60 seconds, a bounded 60-minute screen-off system watch is
+   positive on the current slot-A lane, and the user has confirmed current
+   Google Photos behavior as PASS. Reopen Photos only for concrete regression
+   reports or explicit user/account/backup/notification/camera validation.
 6. Preserve the M8.30 A/B boot-successful baseline: normal Android packages the
    QTI boot HAL, `update_verifier`, and `bootctl`; slot A is successful and not
    unbootable from bootloader fastboot after two normal reboots.
@@ -2608,6 +2611,27 @@ reopen only for a concrete app regression or explicit user request around
 notification, camera, backup preference, or cloud-side account behavior. See
 `device/lenovo/TB321FU/documents/20260710_m8.93_google_photos_sync_current_refresh.md`.
 
+M8.94 refreshes the read-only Wi-Fi ADB transport prerequisite after M8.93.
+`py_compile` passed, and the preflight path did not open raw TCP ADB or change
+transport settings. The current slot-A runtime stayed boot-complete with
+system_server count 1, shell/non-root USB ADB, ADB TCP closed, ADB TLS empty,
+Wi-Fi ON, and Bluetooth ON. Wi-Fi remains connected to `wirelesscable_24` with
+MAC `20:36:d0:4e:0f:e3` and IPv4 `192.168.200.205/24`; DHCP still comes from
+`192.168.200.2` / `home-router`, gateway is `192.168.200.1`, and DNS is
+`192.168.200.10` plus `192.168.200.1`. ConnectivityService keeps Wi-Fi as the
+validated default network, host route/neighbor lookup still reaches the tablet
+from `192.168.200.18`, and host ping to `192.168.200.205` had 0% loss.
+Wireless Debugging capability probes return true, but `adb_wifi_enabled=0`,
+`dumpsys adb` shows only `connected_to_adb=true`, and host TCP probes report
+`192.168.200.205:37099 closed-refused` and
+`192.168.200.205:5555 closed-refused`. The current reservation candidate
+remains `20:36:d0:4e:0f:e3 -> 192.168.200.205`; router/DHCP reservation stays
+preferred before future accessory tests consume USB ADB. Because this runtime
+has `ro.adb.secure=0`, any raw TCP proof remains a deliberate short
+observation lane with explicit acknowledgement, USB fallback still attached,
+and immediate `adb usb` closure. See
+`device/lenovo/TB321FU/documents/20260710_m8.94_wifi_adb_transport_preflight_refresh.md`.
+
 Next speaker work should stay narrow: prove why GPIO120 remains low on the
 `0x34` side despite being requested as `"aw882xx_rst"` and despite `5-0034`
 having reached initial soft-reset/init. The likely classes are now a post-probe
@@ -2656,3 +2680,4 @@ branch without explicit approval.
 - `device/lenovo/TB321FU/documents/20260710_m8.91_power_hall_current_refresh.md`
 - `device/lenovo/TB321FU/documents/20260710_m8.92_speaker_route_current_refresh.md`
 - `device/lenovo/TB321FU/documents/20260710_m8.93_google_photos_sync_current_refresh.md`
+- `device/lenovo/TB321FU/documents/20260710_m8.94_wifi_adb_transport_preflight_refresh.md`
