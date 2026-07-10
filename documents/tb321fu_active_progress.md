@@ -2522,6 +2522,27 @@ partitions, AVB, `fstab.qcom`, userdata/metadata, vendor blobs, preserved
 stock images, or slot-B Recovery. See
 `device/lenovo/TB321FU/documents/20260710_m8.90_camera_health_current_refresh.md`.
 
+M8.91 refreshes the current awake USB-powered power/Hall/folio boundary with
+the existing read-only collector. `py_compile` passed. The capture kept slot A
+boot-complete with system_server count 1, shell/non-root ADB, ADB TCP closed,
+Wi-Fi ON, and Bluetooth ON. PowerManager reported `mWakefulness=Awake`,
+USB power, battery level 98, `mStayOn=true`, autosuspend support present, HAL
+autosuspend disabled while interactive, and display suspend blocker held.
+Battery service reported USB powered, charging status 2, health 2, voltage
+4409 mV, and temperature 29.7 C. `tb321fu_hall_lid_bridge` remains running as
+`u:r:tb321fu_hall_lid_bridge:s0`, SensorService still exposes both ROHM
+`bu52053nvx` Hall sensors with the wakeup sensor active for the bridge, and
+InputReader/EventHub still exposes `TB321FU Folio Lid` on `/dev/input/event10`
+with `SW_LID` enabled and current pressed state none. Wi-Fi stayed connected
+to `wirelesscable_24` at `192.168.200.205` with pings to `8.8.8.8` and
+`google.com` at `0%` loss, Bluetooth stayed ON with zero crashes, Thermal
+Status remained 0, and the strict crash/ANR filter had line count 0. This pass
+did not sleep/wake the device, validate physical folio close/open, use root,
+change settings, open ADB TCP, change USB role, build, flash, reboot, or touch
+partitions, AVB, `fstab.qcom`, userdata/metadata, vendor blobs, preserved
+stock images, or slot-B Recovery. See
+`device/lenovo/TB321FU/documents/20260710_m8.91_power_hall_current_refresh.md`.
+
 Next speaker work should stay narrow: prove why GPIO120 remains low on the
 `0x34` side despite being requested as `"aw882xx_rst"` and despite `5-0034`
 having reached initial soft-reset/init. The likely classes are now a post-probe
@@ -2567,3 +2588,4 @@ branch without explicit approval.
 - `device/lenovo/TB321FU/documents/20260710_m8.88_bluetooth_advanced_audio_current_refresh.md`
 - `device/lenovo/TB321FU/documents/20260710_m8.89_usb_host_guard_preflight_refresh.md`
 - `device/lenovo/TB321FU/documents/20260710_m8.90_camera_health_current_refresh.md`
+- `device/lenovo/TB321FU/documents/20260710_m8.91_power_hall_current_refresh.md`
