@@ -2086,6 +2086,25 @@ Validated/rejected during the 2026-07-10 speaker stereo follow-up:
   are present, and the rejected broad speaker/stereo/protection props are not
   present at runtime.
 
+M8.72 adds `device/lenovo/TB321FU/tools/tb321fu_codec_matrix_collect.py`, a
+reusable read-only MediaCodec matrix collector. It captures `dumpsys
+media.player`, `dumpsys media.codec`, media C2 `lshal`, current media-codec
+XML inventory, and readable media XML files, then writes `codec_inventory.tsv`,
+`mime_matrix.tsv`, and `summary.txt`. Offline parser validation against the
+M8.39 `dumpsys media.player` artifact reproduced the known counts
+(`total_codecs=49`, `qti_codecs=16`, `software_codecs=33`). A fresh current
+non-root slot-A collection kept `sys.boot_completed=1`,
+`sys.system_server.start_count=1`, ADB TCP/TLS empty, and reproduced the same
+runtime publication: QTI video Codec2 for AV1/AVC/HEVC/VP9 normal,
+low-latency, and secure decoders plus HEIC/AVC/HEVC encoders; still no
+`c2.qti.*` audio entries and no Dolby codec entries. The current readable
+media XML inventory now includes Google/vendor audio XML fragments, but XML
+presence alone is not runtime support; QTI audio Codec2 still waits for the
+separate c2audio service path image lane and post-flash publication evidence.
+This pass made no playback, root, build, flash, settings, USB role, ADB TCP,
+partition, userdata, metadata, AVB, fstab, vendor blob, or slot-B Recovery
+change.
+
 Next speaker work should stay narrow: prove why GPIO120 remains low on the
 `0x34` side despite being requested as `"aw882xx_rst"` and despite `5-0034`
 having reached initial soft-reset/init. The likely classes are now a post-probe
@@ -2112,3 +2131,4 @@ branch without explicit approval.
 - `device/lenovo/TB321FU/documents/20260710_m8.15_speaker_awinic_i2c_narrow.md`
 - `device/lenovo/TB321FU/documents/20260710_m8.16_wifi_transient_disabled_recovery.md`
 - `device/lenovo/TB321FU/documents/20260710_m8.71_aw882xx_cali_boundary.md`
+- `device/lenovo/TB321FU/documents/20260710_m8.72_codec_matrix_tool.md`
