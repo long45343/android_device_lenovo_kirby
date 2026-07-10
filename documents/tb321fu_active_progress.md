@@ -214,6 +214,26 @@ Recovery safe path.
   current-lane retention evidence but does not close unplugged suspend,
   overnight drain, physical folio close/open, or headset route retention. See
   `device/lenovo/TB321FU/documents/20260710_m8.44_power_wifi_bt_hall_60min_watch.md`.
+- M8.45 is positive for five consecutive normal slot-A Android reboots after
+  the M8.44 60-minute screen-off watch, followed by a scoped bootloader
+  slot-health check and return to Android. Pre, cycles 1-5, and the final
+  post-bootloader runtime all reached `sys.boot_completed=1` on slot A with
+  system_server start count 1. Each runtime kept Wi-Fi enabled, connected to
+  `wirelesscable_24`, ConnectivityService-validated, and externally routable
+  with `0%` packet loss to `8.8.8.8` and `google.com`; Bluetooth stayed ON
+  with zero crashes; Hall sensors plus `TB321FU Folio Lid` / `SW_LID` stayed
+  exposed; PackageManager USB host/accessory features remained `true true`;
+  Google Photos remained installed; and speaker MUSIC volume stayed 0. The
+  bootloader check reported `product: kirby`, `current-slot: a`,
+  `slot-successful:a: yes`, `slot-retry-count:a: 5`, and
+  `slot-unbootable:a: no`, then `fastboot reboot` returned to healthy Android.
+  No source, build, flash, partition, AVB, `fstab.qcom`, userdata, metadata,
+  vendor blob, runtime USB role, or slot-B Recovery state changed. This
+  strengthens current-lane reboot and A/B slot-successful evidence after M8.44
+  but does not close flash/dirty boot, unplugged/overnight power, physical
+  folio, headset route retention, Google Photos account/sync behavior, or
+  physical USB accessory validation. See
+  `device/lenovo/TB321FU/documents/20260710_m8.45_normal_reboot_soak_post_m844.md`.
 - Latest Wi-Fi regression note: the user reported Wi-Fi not working on
   2026-07-10 JST. Runtime triage found Wi-Fi disabled with
   `wlan.driver.status=unloaded` after an earlier boot/start
