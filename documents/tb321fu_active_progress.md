@@ -117,6 +117,21 @@ Recovery safe path.
   VLC raised speaker MUSIC volume from 0 to 3 during cycle 2. The pass restored
   current and persistent speaker MUSIC volume to 0 afterward. See
   `device/lenovo/TB321FU/documents/20260710_m8.38_vlc_repeated_screenon_playback.md`.
+- M8.39 completes a read-only media codec and advanced-audio inventory. Runtime
+  `dumpsys media.player` advertises 49 codecs, including 16 QTI hardware
+  Codec2 entries: AV1/AVC/HEVC/VP9 decoders in normal, low-latency, and secure
+  variants plus HEIC/AVC/HEVC/HEVC-CQ encoders. AOSP `codec2::software` still
+  supplies 20 software decoders and 13 software encoders. The current runtime
+  XML is a 29-component QTI subset of the 73-component stock ZUX/ROW XML, but
+  the missing stock Google XML includes do not remove runtime AOSP software
+  codecs. QTI audio Codec2 remains unadvertised/unwired in the current
+  runtime despite the XML include. LDAC is already system-positive at the basic
+  WH-1000XM6 route/offload level, but deeper LDAC/AAC/aptX codec-quality gates
+  remain open. Dolby Atmos / DAX / Dolby Vision / Dolby media C2 are not
+  supported by current runtime evidence; stock ZUX contains the broader Dolby
+  stack, so track Dolby as a reviewed feature-parity ToDo, not an immediate
+  default branch. See
+  `device/lenovo/TB321FU/documents/20260710_m8.39_media_codec_inventory_advanced_audio.md`.
 - Latest Wi-Fi regression note: the user reported Wi-Fi not working on
   2026-07-10 JST. Runtime triage found Wi-Fi disabled with
   `wlan.driver.status=unloaded` after an earlier boot/start
@@ -259,6 +274,14 @@ Recovery safe path.
   ZUX stock vendor shape, and the user physically confirmed headset sound.
   Bluetooth OFF/ON reconnect, a 30-second screen-off route-retention check, and
   a normal full reboot reconnect are also system-positive.
+- Advanced Bluetooth codec support is only partially closed: LDAC has been
+  selected with WH-1000XM6 and A2DP offload, while longer codec-quality,
+  reconnect-persistence, codec-switch, UI/developer-option, AAC, aptX, and
+  aptX HD validation remains open.
+- Dolby Atmos / DAX / Dolby Vision / Dolby media C2 are now explicitly tracked
+  as a feature-parity ToDo. Current runtime evidence has no Dolby package,
+  on-device service wiring, Dolby C2 library, or Dolby MediaCodec entry; stock
+  ZUX has the relevant Dolby services/config/libraries.
 - Current audio lane uses ZUX Android 16 stock-family HIDL/PAL blobs, not the
   older ROW/ZUI Android 14 family.
 - Google Play app installation is system-positive after repairing the standard
@@ -270,6 +293,11 @@ Recovery safe path.
   lazy QTI video Codec2 HAL. Glimpse playback of the local MP4 uses
   `c2.qti.avc.decoder` at 1920x1080 with ResourceManager reporting
   `VideoDec[ HW: 1 ]`.
+- A read-only M8.39 inventory shows the current MediaCodecList exposes QTI
+  hardware AV1/AVC/HEVC/VP9 decode variants and HEIC/AVC/HEVC encode variants,
+  plus AOSP software codecs. It does not yet prove representative playback for
+  every advertised class, and QTI audio Codec2 is not advertised in the current
+  runtime.
 - Play-installed YouTube playback is also system-positive on the same image:
   YouTube renders the Big Buck Bunny stream, uses `c2.qti.avc.decoder`, and
   reports speaker output with zero AudioTrack underruns.
@@ -1104,6 +1132,11 @@ Validated GApps/headroom source changes:
   class. Record expected software fallback or rejection for formats outside
   the SoC capability set instead of treating fallback as a hardware-positive
   result.
+- Advanced audio feature parity: Dolby Atmos / DAX / Dolby Vision / Dolby
+  media C2 are not supported by the current runtime evidence and should be
+  handled only as a reviewed feature branch. LDAC is basically route-positive,
+  but longer LDAC/AAC/aptX/aptX HD codec-quality, reconnect-persistence,
+  codec-switch, and UI/developer-option validation remains open.
 - App-level hardware media acceleration: after Google Play app installs work,
   install YouTube, VLC, or equivalent real-world media apps and validate/fix
   hardware decode, render, and audio offload behavior from those apps. Keep
