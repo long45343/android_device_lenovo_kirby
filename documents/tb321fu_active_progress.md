@@ -132,6 +132,20 @@ Recovery safe path.
   stack, so track Dolby as a reviewed feature-parity ToDo, not an immediate
   default branch. See
   `device/lenovo/TB321FU/documents/20260710_m8.39_media_codec_inventory_advanced_audio.md`.
+- M8.40 adds a short autonomous VLC non-AVC local playback smoke. Synthetic
+  640x360 4-second HEVC, VP9, and AV1 clips were pushed under
+  `/sdcard/Movies/TB321FU_CODEC_TESTS/`. VLC launched all three successfully
+  and screenshots show rendered frames. MediaCodec metrics prove HEVC through
+  `c2.qti.hevc.decoder` and VP9 through `c2.qti.vp9.decoder`, each with 120
+  input frames and about 3 seconds of playback. AV1 rendered in VLC, but this
+  pass did not produce a `c2.qti.av1.decoder` metric; VLC logcat shows the
+  AV1 decoder module as `dav1d`, so AV1 is display-positive but not QTI
+  MediaCodec/hardware-decoder-positive at this boundary. Speaker MUSIC volume
+  was kept/restored to 0, final Wi-Fi stayed connected/routable, Bluetooth
+  stayed ON with zero crashes, and Hall sensors remained exposed. No source,
+  build, flash, partition, AVB, `fstab.qcom`, userdata, metadata, runtime USB
+  role, or slot-B Recovery state changed. See
+  `device/lenovo/TB321FU/documents/20260710_m8.40_vlc_non_avc_codec_smoke.md`.
 - Latest Wi-Fi regression note: the user reported Wi-Fi not working on
   2026-07-10 JST. Runtime triage found Wi-Fi disabled with
   `wlan.driver.status=unloaded` after an earlier boot/start
