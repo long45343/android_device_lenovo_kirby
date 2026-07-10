@@ -49,6 +49,18 @@ Recovery safe path.
   Wi-Fi remains connected/routable, Photos permissions are preserved, Bluetooth
   is ON, and Hall bridge/SensorService remain healthy. Physical USB/Type-C/DP
   accessories remain unvalidated.
+- M8.34 validates the post-M8.33 Bluetooth headset route after the user
+  connected WH-1000XM6. Read-only state showed A2DP/HFP active, HID Host
+  connected, A2DP offload enabled, and LDAC selected. A short VLC playback of
+  the existing silent audio file entered `PLAYING`; Bluetooth manager recorded
+  A2DP stream started/offloaded events; AudioPolicy exposed `BT A2DP Out` for
+  WH-1000XM6; and AudioFlinger reported one active VLC track on
+  `AUDIO_DEVICE_OUT_BLUETOOTH_A2DP`. Playback was paused at the end. Final
+  health kept slot A boot-complete, system_server start count 1, USB
+  host/accessory features true, Hall bridge running, WH-1000XM6 connected, and
+  Wi-Fi connected/routable. This is a system route/offload smoke gate, not a
+  new physical audibility or long-playback closure. See
+  `device/lenovo/TB321FU/documents/20260710_m8.34_bluetooth_headset_post_usb_feature_validation.md`.
 - Latest Wi-Fi regression note: the user reported Wi-Fi not working on
   2026-07-10 JST. Runtime triage found Wi-Fi disabled with
   `wlan.driver.status=unloaded` after an earlier boot/start
@@ -266,9 +278,13 @@ Recovery safe path.
   new image flash. The M8.23 VLC audio run confirms the repaired lane can reach
   A2DP connected/active again, publish WH-1000XM6 to AudioPolicy, select
   `AUDIO_DEVICE_OUT_BLUETOOTH_A2DP` for media, and retain a VLC audio track on
-  BT A2DP through a 5-minute explicit screen-off window. Longer A2DP playback,
-  AVRCP buttons, HFP microphone quality, broader codec/device coverage, and
-  physical audibility for this silent run remain open.
+  BT A2DP through a 5-minute explicit screen-off window. M8.34 then confirms
+  the same route remains healthy after the post-USB-feature image and a fresh
+  user headset connection: VLC reaches `PLAYING`, Bluetooth records A2DP stream
+  started/offloaded, and AudioFlinger shows an active VLC track on
+  `AUDIO_DEVICE_OUT_BLUETOOTH_A2DP`. Longer A2DP playback, AVRCP buttons, HFP
+  microphone quality, broader codec/device coverage, and physical audibility
+  for these silent runs remain open.
 
 ## Current Google Play Checkpoint
 
