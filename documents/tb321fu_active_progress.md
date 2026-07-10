@@ -558,6 +558,24 @@ Recovery safe path.
   non-root `adbd`, Wi-Fi on `wirelesscable_24`, Bluetooth ON, and ADB TCP
   disabled. See
   `device/lenovo/TB321FU/documents/20260710_m8.63_google_photos_post_human_prompt_current.md`.
+- M8.64 adds a bounded 60-minute USB-powered/ADB-attached screen-off watch
+  after M8.63, without source/build/flash/config, account, permission, UI tap,
+  screenshot/UI dump, ADB TCP, Wi-Fi setting, Bluetooth connection, or USB role
+  changes. Thirteen samples from `18:23:25` through `19:23:28` JST all kept
+  `sys.boot_completed=1`, `sys.system_server.start_count=1`,
+  `mWakefulness=Asleep`, `mHoldingDisplaySuspendBlocker=false`, Wi-Fi connected
+  to `wirelesscable_24` with `0%` loss to `8.8.8.8`, Bluetooth ON with zero
+  crashes, `tb321fu_hall_lid_bridge=running`, and USB-powered battery rising
+  from 93 to 98. Wake returned to `mWakefulness=Awake`; Google Photos
+  HomeActivity was again focused/resumed; post-wake pings to `8.8.8.8` and
+  `google.com` had `0%` loss; Wi-Fi setup failure counters remained 0; final
+  runtime stayed non-root `adbd` with ADB TCP disabled. Boundary: Photos
+  process retention is not fully positive because logcat recorded
+  `Process com.google.android.apps.photos (pid 4278) has died: fg TPSL` at
+  `19:00:08`, followed by top-activity restart as pid `10884`; the fatal/ANR
+  filter itself was empty. Per user direction, no >60-minute extension was
+  run. See
+  `device/lenovo/TB321FU/documents/20260710_m8.64_photos_power_wifi_bt_hall_60min.md`.
 - Latest Wi-Fi regression note: the user reported Wi-Fi not working on
   2026-07-10 JST. Runtime triage found Wi-Fi disabled with
   `wlan.driver.status=unloaded` after an earlier boot/start
@@ -906,12 +924,31 @@ M8.24 validates Google Photos Play Store support on the current slot-A lane:
   /home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/photos_post_human_prompt_current_20260710_181804
   device/lenovo/TB321FU/documents/20260710_m8.63_google_photos_post_human_prompt_current.md
   ```
+- M8.64 adds a bounded 60-minute screen-off watch from Photos foreground after
+  M8.63. Codex did not run a >60-minute test and did not automate account or
+  permission choices. The system-side lane is positive: every sample kept
+  Android asleep, system_server count 1, Wi-Fi connected/ping-positive,
+  Bluetooth ON/zero crashes, Hall bridge running, and USB-powered battery
+  charging from 93 to 98; wake returned Photos HomeActivity to foreground and
+  post-wake pings stayed `0%` loss. The Photos app-process lane is only
+  partial: pid 4278 died at 19:00:08 JST and Photos was restarted as top
+  activity with pid 10884; there was no `FATAL EXCEPTION`, `am_crash`,
+  `am_anr`, Photos ANR, or force-finish evidence. Evidence and document:
+
+  ```text
+  /home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/photos_power_wifi_bt_hall_60min_after_m863_20260710_182317
+  device/lenovo/TB321FU/documents/20260710_m8.64_photos_power_wifi_bt_hall_60min.md
+  ```
 
 Open in this lane:
 
 - Google Photos backup/sync completion, account-dependent behavior,
   notification/camera permissions, manual browsing gestures, and long-duration
-  background sync remain open. Do not automate user/account choices.
+  background sync remain open. Do not automate user/account choices. Do not
+  run >60-minute/overnight Photos or power tests until the user asks for them.
+- Google Photos process-retention across screen-off remains open after M8.64
+  because the process died/restarted once during the 60-minute watch, even
+  though foreground recovery after wake was positive.
 - Clean-data proof for the app install directory default.
 - Longer Wi-Fi guard soak and negative-case validation for dirty boot and
   repeated flash/reboot cycles.
@@ -1572,10 +1609,11 @@ Validated GApps/headroom source changes:
 
 ## Next Steps
 
-1. Preserve the M8.32/M8.63 Google Photos baseline: post-permission launch,
-   media-access, post-human-prompt explicit launch, and short foreground
-   stability are positive. Backup/sync and account-dependent choices remain
-   open and must not be automated.
+1. Preserve the M8.32/M8.63/M8.64 Google Photos baseline: post-permission
+   launch, media-access, post-human-prompt explicit launch, short foreground
+   stability, and 60-minute screen-off system retention are positive.
+   Backup/sync and account-dependent choices remain open and must not be
+   automated; >60-minute/overnight tests wait for explicit user timing.
 2. Preserve the `audioadsprpcd` vendor-only fix as the current speaker baseline.
 3. Preserve the M8.7/M8.29 power/folio bridge as the current system-side
    suspend/lid-switch baseline; M8.29 confirms the bridge, Hall wakeup
@@ -1591,10 +1629,12 @@ Validated GApps/headroom source changes:
    but WH-1000XM6 is presently disconnected; the next active LDAC/A2DP proof
    should wait for a connected headset or explicit approval to initiate a
    connection attempt.
-5. Preserve the M8.24/M8.32/M8.63 Google Photos baseline: Play Store install
-   and first launch are positive, post-permission basic Photos operation is
-   positive, and post-human-prompt explicit launch holds Photos foreground for
-   60 seconds on the current slot-A lane.
+5. Preserve the M8.24/M8.32/M8.63/M8.64 Google Photos baseline: Play Store
+   install and first launch are positive, post-permission basic Photos
+   operation is positive, post-human-prompt explicit launch holds Photos
+   foreground for 60 seconds, and a bounded 60-minute screen-off system watch
+   is positive on the current slot-A lane. Photos process retention remains
+   open because M8.64 saw a non-fatal process death/restart during sleep.
 6. Preserve the M8.30 A/B boot-successful baseline: normal Android packages the
    QTI boot HAL, `update_verifier`, and `bootctl`; slot A is successful and not
    unbootable from bootloader fastboot after two normal reboots.
