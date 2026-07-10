@@ -108,6 +108,22 @@ Recovery safe path.
   the temporary failed trace hook; remove or replace it before the next steady
   vendor flash. See
   `device/lenovo/TB321FU/documents/20260711_m8.113_awinic_cold_probe_trace_boundary.md`.
+- M8.114 removes the failed temporary M8.113 AWINIC boot tracefs init hook and
+  flashes a hook-free `vendor_a` image built from the same full current dirty
+  vendor baseline. The built `vendor.img` hash is
+  `31e4d4c4b53db93f707f92dfd5c130343f6068d38e9254a6a1351e49a3fd4e71`; the
+  built and runtime `/vendor/etc/init/hw/init.qti.kernel.rc` hash is
+  `bf94f9a83f9281f446a190623f81a046bfb21edaf51467e2466e9971a6a4855c`, and
+  the runtime rc no longer contains `tb321fu_awinic` or the temporary trace
+  markers/filters. Pre- and post-build boot-chain checks reported zero
+  failures/warnings, only `vendor_a` was flashed, and slot A returned to
+  `sys.boot_completed=1` with `system_server.start_count=1`. Follow-up
+  read-only AWINIC root/debugfs capture shows the boundary is unchanged after
+  cleanup: both `4-0034` and `4-0037` remain bound, both reset lines are
+  AWINIC-owned active-high outputs, GPIO120 is still `out low`, and GPIO128 is
+  `out high`. Final state is shell/non-root ADB, Wi-Fi `192.168.200.205`
+  routable, TCP ADB 5555/37099 closed, and slot-B Recovery untouched. See
+  `device/lenovo/TB321FU/documents/20260711_m8.114_awinic_trace_hook_removed_vendor.md`.
 - M8.31 external accessory read-only baseline captured that the proprietary
   QTI USB HAL and gadget HAL blobs/rc/VINTF in the vendor tree match stock ZUX,
   the ADB peripheral lane is coherent on `a600000.dwc3`, `card0-DP-1` is
