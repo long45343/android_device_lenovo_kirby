@@ -2828,16 +2828,18 @@ active-slot `system_a` was flashed; slot A returned to ADB at 55 seconds and
 boot-complete with system_server count 1, verified boot orange, Wi-Fi
 connected to `wirelesscable_24` at `192.168.200.205`, and the runtime init hash
 and marker verified under root. A temporary approved IPv4-only root Wi-Fi ADB
-observation lane is open on `192.168.200.205:37099` with IPv6 disabled/flushed
-for `all/default/wlan0`; close it after the accessory capture with `adb usb`,
-`adb unroot`, and `adb disconnect` unless the user explicitly keeps it open.
-The current post-flash no-accessory baseline was captured while port0 still
-had the USB ADB cable: USB host/accessory features are true, but
+observation lane was opened on `192.168.200.205:37099` with IPv6
+disabled/flushed for `all/default/wlan0`. No physical accessory event arrived
+during the bounded wait, so the lane was closed: final state is shell/non-root
+USB ADB, `service.adb.tcp.port=0`, and host probes show `37099` and `5555`
+closed. The current post-flash no-accessory baseline was captured while port0
+still had the USB ADB cable: USB host/accessory features are true, but
 `UsbHostManager num_connects=0`, `/sys/bus/usb/devices` is empty,
 `/dev/bus/usb` and `/dev/hidraw*` are absent, and no USB input device is
 present. `INIT_USB_DIRECT_MODE_PERIPHERAL_SET` in that baseline is expected
-for USB ADB device-role operation; the real gate is the next physical swap to
-Apple USB-C adapter plus HID mouse over Wi-Fi ADB observation. No boot,
+for USB ADB device-role operation; the real gate is to reopen the short-lived
+Wi-Fi ADB lane when the user is ready for the physical swap to Apple USB-C
+adapter plus HID mouse. No boot,
 init_boot, vendor_boot, dtbo, vbmeta, vbmeta_system, vendor, product,
 system_ext, odm, DLKM, pvmfw, userdata, metadata, `fstab.qcom`, AVB topology,
 slot layout, preserved stock image, or slot-B Recovery change was made. See
