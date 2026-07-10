@@ -166,6 +166,20 @@ Recovery safe path.
   userdata erase, metadata, vendor blob, runtime USB role, or slot-B Recovery
   state changed. See
   `device/lenovo/TB321FU/documents/20260710_m8.41_av1_mediacodec_direct_smoke.md`.
+- M8.42 records the current Bluetooth advanced-audio boundary after the user's
+  headset-connect FYI. The capture was read-only and did not attempt playback,
+  connection, volume changes, reboot, build, flash, or USB-role changes. At
+  capture time Bluetooth was ON with zero crashes and WH-1000XM6 remained a
+  bonded Sony headset with A2DP/HEADSET/HID_HOST policy 100 and optional codec
+  support enabled, but A2DP reported `Connected: 0`, A2dpService
+  `mCurrentDevice: null`, WH-1000XM6 `NotConnected`, and `Offload started
+  handle: 0`. This is not an active LDAC playback/offload validation. It does
+  confirm that the framework and AudioPolicy still advertise advanced A2DP:
+  A2DP offload enabled, codec priorities SBC/AAC/aptX/aptX HD/LDAC, and BT
+  A2DP encoded formats LDAC/APTX/APTX_HD/AAC/SBC. Final state kept slot A
+  boot-complete, system_server count 1, Wi-Fi connected/routable, Bluetooth
+  ON, and Hall/folio exposure preserved. See
+  `device/lenovo/TB321FU/documents/20260710_m8.42_bluetooth_advanced_audio_current_boundary.md`.
 - Latest Wi-Fi regression note: the user reported Wi-Fi not working on
   2026-07-10 JST. Runtime triage found Wi-Fi disabled with
   `wlan.driver.status=unloaded` after an earlier boot/start
