@@ -1850,6 +1850,14 @@ Validated GApps/headroom source changes:
   Codec2 now has a build-positive c2audio service path fix, but it remains
   unflashed and not runtime-positive until a clean vendor lane verifies service
   start and codec publication.
+- Stock Lenovo power/performance app parity: add a low-priority reviewed
+  branch to identify and, if useful, port the Stock ROM USB bypass-power
+  feature (direct SoC supply without routing through the battery) and the
+  stock automatic clock-adjustment feature/APK. Treat this as post-tablet-
+  essentials polish. Do not install privileged APKs, copy proprietary
+  framework hooks, change charging/power HAL behavior, tune clocks, or ship
+  thermal/performance policy changes until the stock package/service/property
+  dependencies and safety impact are reviewed.
 - App-level hardware media acceleration: after Google Play app installs work,
   install YouTube, VLC, or equivalent real-world media apps and validate/fix
   hardware decode, render, and audio offload behavior from those apps. Keep
