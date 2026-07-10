@@ -129,6 +129,18 @@ Recovery safe path.
   `5-0037` reports voltage offset `6`. No GPIO/I2C writes, playback, reboot,
   flash, or image change was made; debugfs was mounted read-only for the
   diagnostic and unmounted afterward.
+- A follow-up static `aw882xx_cali` comparison classified the prior
+  `get_spkr_st` segfault without touching the device: current, ZUX
+  1.5.10.106, ZUI 16.1.11.187, and ROW ZUI 16.1.10.147 binaries are
+  byte-identical with SHA256
+  `43d36efe45664ba3601f6c035749746552fce54e899a5c6f995083dfadb58c9c`,
+  size `49432`, and BuildID `104f5b9f53a30d17aba5172476a70c21`. The tool's
+  usage strings require `[dev_name] cmd`; historical single/unsupported
+  invocations crash in `aw_ar_cali_exe_get_cmd_type`, while correctly shaped
+  per-device `get_spkr_st` calls fail with Awinic status/DSP errors rather
+  than segfaulting. Treat the old crash as stock-identical argument-parser
+  fragility, not Lineage binary drift, and do not use `aw882xx_cali` output as
+  positive speaker validation while the `0x34`/GPIO120-low boundary remains.
 - Bluetooth headset routing is system-positive and human-audible: WH-1000XM6
   reaches active A2DP/HFP, AudioPolicy selects
   `AUDIO_DEVICE_OUT_BLUETOOTH_A2DP` for media, A2DP offload is enabled from the
@@ -828,8 +840,11 @@ Open in this lane:
   playback sounds mono. Add an explicit stereo-speaker investigation covering
   left/right channel separation, mixer path routing, AWINIC secondary amplifier
   state, ACDB/PAL speaker device selection, and media-policy channel masks.
-- `aw882xx_cali get_spkr_st` currently segfaults after the audioadsprpcd fix.
-  Do not use that tool alone as the speaker health gate.
+- A later static/current-history pass classified the old segfault as
+  stock-identical vendor-tool argument-parser fragility: the binary requires
+  `[dev_name] cmd`, and correctly shaped per-device `get_spkr_st` calls fail
+  with Awinic status/DSP collection errors instead of segfaulting. Do not use
+  that tool alone as the speaker health gate.
 - AGM still logs ATS/DIAG initialization retry failures. These did not block
   normal speaker output in the successful run, but should be classified before
   declaring audio stack complete.
@@ -930,8 +945,11 @@ Validated GApps/headroom source changes:
    any runtime GPIO toggle or vendor-module branch before doing it.
 9. Continue Wi-Fi guard hardening after Google Photos: dirty boot,
    repeated flash/reboot, and any fresh `CMD_STA_START_FAILURE` recurrence.
-10. Classify the `aw882xx_cali get_spkr_st` segfault before using Awinic's tool
-   output as validation evidence.
+10. Keep `aw882xx_cali` out of positive speaker validation until the
+    `0x34`/GPIO120-low boundary is fixed or stock runtime behavior is captured:
+    the old segfault is classified as stock-identical parser fragility, and
+    correctly shaped per-device `get_spkr_st` still fails inside Awinic
+    status/DSP collection.
 11. Validate physical folio close/open mapping, then continue camera and
    external-accessory polish.
 
