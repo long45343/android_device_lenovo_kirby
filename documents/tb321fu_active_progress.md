@@ -120,6 +120,15 @@ Recovery safe path.
   stock/ZUX-related artifacts did not find a usable stock `gpioinfo` or
   `/sys/kernel/debug/gpio` snapshot for the AWINIC reset lines, so this
   comparison still requires a fresh stock runtime capture.
+- A post-M8.30 read-only current check, performed while preserving the Google
+  Photos permission dialog, confirmed the speaker boundary has not moved:
+  `5-0034` and `5-0037` still bind to `aw882xx_smartpa` with the same
+  `one_rst_flag`/`reset-gpio` mapping, GPIO120 is still `out low`, GPIO128 is
+  still `out high`, `gpioinfo` still shows both lines owned by
+  `"aw882xx_rst"`, and logcat still shows repeated `5-0034` I2C `-107` while
+  `5-0037` reports voltage offset `6`. No GPIO/I2C writes, playback, reboot,
+  flash, or image change was made; debugfs was mounted read-only for the
+  diagnostic and unmounted afterward.
 - Bluetooth headset routing is system-positive and human-audible: WH-1000XM6
   reaches active A2DP/HFP, AudioPolicy selects
   `AUDIO_DEVICE_OUT_BLUETOOTH_A2DP` for media, A2DP offload is enabled from the
@@ -1006,6 +1015,7 @@ Artifact directories:
 /home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/speaker_awinic_onerst_reset_readonly_20260710_041619
 /home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/speaker_awinic_earlyboot_resetlog_20260710_042549
 /home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/speaker_awinic_onerst_static_20260710_043836
+/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/speaker_awinic_current_readonly_after_m830_20260710_1038
 ```
 
 Milestone/narrowing document:
@@ -1085,6 +1095,15 @@ Validated/rejected during the 2026-07-10 speaker stereo follow-up:
   `5-0034` uses flag `1` / GPIO120 and `5-0037` uses flag `2` / GPIO128. No
   other live I2C node currently exposes `one_rst_flag=1`, so ordinary one_rst
   sharing does not explain only the `0x34` reset side remaining low.
+- A post-M8.30 read-only refresh kept the same boundary without disturbing the
+  Google Photos permission dialog: `5-0034` and `5-0037` still bind to
+  `aw882xx_smartpa` with the same DT mapping, `7-0034` is still the separate
+  PMIC GLINK debug node, `gpioinfo` still shows GPIO120/GPIO128 requested by
+  `"aw882xx_rst"`, debugfs read-only inspection still shows
+  `gpio120 : out low` and `gpio128 : out high`, and focused logcat still shows
+  repeated `5-0034` I2C `-107` with `5-0037` voltage offset `6`. The probe used
+  no GPIO/I2C writes, no raw I2C register dump, no playback, no reboot, and no
+  flash; diagnostic debugfs was mounted read-only and unmounted afterward.
 - The `aw_int` GPIO88/GPIO92 consumers map to `aw_haptic` interrupts in
   `/proc/interrupts`, and the AWINIC speaker nodes do not expose `irq-gpio` in
   the captured `of_node` dump. Do not treat those interrupt lines as speaker
