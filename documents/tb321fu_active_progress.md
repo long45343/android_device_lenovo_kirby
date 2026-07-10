@@ -2239,6 +2239,33 @@ Bluetooth/audio filter line count was 0. This is tooling plus current boundary
 evidence, not an active headset route, live LDAC playback/offload, codec
 switching, AVRCP/HFP, long playback, or Dolby implementation validation.
 
+M8.79 strengthens the existing
+`device/lenovo/TB321FU/tools/tb321fu_wifi_adb_transport.py` helper for the
+external-accessory observation prerequisite. The default `preflight` path now
+writes focused device IP state, ConnectivityService Wi-Fi link properties,
+Wi-Fi DHCP/config focus, ADB manager state, `summary.txt`, and
+`file_manifest.txt` alongside `preflight.txt`. The path remains read-only and
+does not set static IP, enable Wireless Debugging, open raw ADB TCP, set ADB
+TCP/TLS properties, change Wi-Fi config/settings, use root, change USB role,
+build, flash, or touch partitions. A current preflight at `21:19 JST` kept
+slot A boot-complete, system_server count 1, non-root `adbd`,
+`ro.adb.secure=0`, ADB TCP/TLS props empty, `adb_wifi_enabled=0`, Wi-Fi ON,
+and Bluetooth ON. Wi-Fi remained connected to `wirelesscable_24` on `wlan0`
+with MAC `20:36:d0:4e:0f:e3`, IPv4 `192.168.200.205/24`, gateway
+`192.168.200.1`, DNS `192.168.200.10` and `192.168.200.1`, DHCP server
+`192.168.200.2`, `IP assignment: DHCP`, `Proxy settings: NONE`, and
+ConnectivityService `VALIDATED` default network `100`. The host routes to
+`192.168.200.205` via `enp0s31f6`, neighbor cache maps to the tablet MAC, and
+host ping had `0%` loss. Raw TCP ports `192.168.200.205:37099` and `:5555`
+were closed-refused. The helper verdict keeps router/DHCP reservation as the
+preferred address-pinning method and records
+`20:36:d0:4e:0f:e3->192.168.200.205` as the reservation candidate. A guard
+check without `--allow-raw-tcp` failed before opening TCP with
+`ERROR: raw TCP proof requires --allow-raw-tcp`. This is preflight/tooling,
+not a completed router reservation, Android static IP, Wi-Fi ADB session,
+persistent fixed port, Wireless Debugging pairing, or physical accessory
+validation.
+
 Next speaker work should stay narrow: prove why GPIO120 remains low on the
 `0x34` side despite being requested as `"aw882xx_rst"` and despite `5-0034`
 having reached initial soft-reset/init. The likely classes are now a post-probe
@@ -2272,3 +2299,4 @@ branch without explicit approval.
 - `device/lenovo/TB321FU/documents/20260710_m8.76_camera_health_collector.md`
 - `device/lenovo/TB321FU/documents/20260710_m8.77_speaker_route_collector.md`
 - `device/lenovo/TB321FU/documents/20260710_m8.78_bluetooth_audio_collector.md`
+- `device/lenovo/TB321FU/documents/20260710_m8.79_wifi_adb_transport_preflight.md`

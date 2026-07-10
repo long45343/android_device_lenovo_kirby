@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import re
 import socket
 import subprocess
@@ -124,6 +125,37 @@ def collect_preflight(serial: str, port: int) -> tuple[list[str], dict[str, str]
     data.update({f"wifi_{key}": value for key, value in wifi_info.items()})
     emit(lines, "Wi-Fi status", wifi_status)
 
+    ip_focus = shell(
+        serial,
+        "echo '===ip addr wlan0==='; ip addr show wlan0 2>&1; "
+        "echo '===ip route==='; ip route 2>&1; "
+        "echo '===wifi props==='; getprop 2>&1 | grep -Ei 'wifi|wlan|dhcp|dns' | sort || true",
+        timeout=20,
+        check=False,
+    )
+    emit(lines, "Device IP focus", ip_focus)
+
+    connectivity_focus = shell(
+        serial,
+        "dumpsys connectivity 2>&1 | "
+        "grep -Ei 'NetworkAgentInfo\\{network\\{100\\}|VALIDATED|LinkProperties|InterfaceName: wlan0|"
+        "LinkAddresses|Routes:|DnsAddresses|ServerAddress|PrivateDns|DefaultNetwork' | head -80 || true",
+        timeout=20,
+        check=False,
+    )
+    emit(lines, "Connectivity focus", connectivity_focus)
+
+    wifi_config_focus = shell(
+        serial,
+        "dumpsys wifi 2>&1 | "
+        "grep -Ei 'Current wifi mode|curState=|mClientInterfaceName|mWifiInfo|IP assignment|"
+        "Proxy settings|DhcpResultsParcelable|CMD_IPV4_PROVISIONING_SUCCESS|"
+        "CMD_IP_CONFIGURATION_SUCCESSFUL|CMD_STA_START_FAILURE|setup failure' | head -80 || true",
+        timeout=25,
+        check=False,
+    )
+    emit(lines, "Wi-Fi config focus", wifi_config_focus)
+
     adb_wifi = shell(
         serial,
         "cmd adb is-wifi-supported; cmd adb is-wifi-qr-supported",
@@ -131,6 +163,9 @@ def collect_preflight(serial: str, port: int) -> tuple[list[str], dict[str, str]
         check=False,
     )
     emit(lines, "Wireless Debugging support", adb_wifi)
+
+    adb_manager = shell(serial, "dumpsys adb 2>&1 | head -120", timeout=20, check=False)
+    emit(lines, "ADB manager", adb_manager)
 
     ip_addr = wifi_info.get("ip", "")
     if ip_addr:
@@ -149,11 +184,64 @@ def collect_preflight(serial: str, port: int) -> tuple[list[str], dict[str, str]
     verdict.append(f"ro_adb_secure={data.get('ro_adb_secure', 'unknown')}")
     verdict.append(f"adb_tcp_service={data.get('service_adb_tcp_port', '')}")
     verdict.append(f"adb_tcp_persist={data.get('persist_adb_tcp_port', '')}")
+    verdict.append(f"adb_tls_service={data.get('service_adb_tls_port', '')}")
     verdict.append("address_pinning_preference=router/DHCP reservation")
+    if wifi_info.get("ip") and wifi_info.get("mac"):
+        verdict.append(f"dhcp_reservation_candidate={wifi_info['mac']}->{wifi_info['ip']}")
     verdict.append("raw_tcp_default=disabled")
     verdict.append("persistent_raw_tcp_default=forbidden")
+    if data.get("ro_adb_secure") == "0":
+        verdict.append("raw_tcp_requires_explicit_ack=ro.adb.secure=0")
     emit(lines, "Verdict", verdict)
     return lines, data
+
+
+def section(lines: list[str], title: str) -> list[str]:
+    marker = f"## {title}"
+    try:
+        start = lines.index(marker) + 1
+    except ValueError:
+        return []
+    out: list[str] = []
+    for line in lines[start:]:
+        if line.startswith("## "):
+            break
+        out.append(line)
+    return out
+
+
+def summary(lines: list[str]) -> str:
+    out: list[str] = ["# TB321FU Wi-Fi ADB transport preflight summary", ""]
+    for title, limit in [
+        ("Verdict", 40),
+        ("Device state", 40),
+        ("Wi-Fi status", 42),
+        ("Device IP focus", 80),
+        ("Connectivity focus", 30),
+        ("Wi-Fi config focus", 30),
+        ("Host route", 20),
+        ("Host neighbor", 20),
+        ("Host ping", 30),
+        ("Host TCP probes", 10),
+        ("Wireless Debugging support", 20),
+        ("ADB manager", 40),
+    ]:
+        body = section(lines, title)
+        if not body:
+            continue
+        out.append(f"## {title}")
+        out.extend(body[:limit])
+        out.append("")
+    return "\n".join(out).rstrip() + "\n"
+
+
+def file_manifest(path: Path) -> str:
+    rows = ["sha256 size path"]
+    for item in sorted(path.iterdir()):
+        if not item.is_file() or item.name == "file_manifest.txt":
+            continue
+        rows.append(f"{hashlib.sha256(item.read_bytes()).hexdigest()} {item.stat().st_size} {item.name}")
+    return "\n".join(rows) + "\n"
 
 
 def write_artifact(path: Path | None, lines: list[str]) -> None:
@@ -161,6 +249,8 @@ def write_artifact(path: Path | None, lines: list[str]) -> None:
         return
     path.mkdir(parents=True, exist_ok=True)
     (path / "preflight.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    (path / "summary.txt").write_text(summary(lines), encoding="utf-8")
+    (path / "file_manifest.txt").write_text(file_manifest(path), encoding="utf-8")
 
 
 def wait_for_tcp(serial: str, host: str, port: int, timeout_sec: int) -> str:
