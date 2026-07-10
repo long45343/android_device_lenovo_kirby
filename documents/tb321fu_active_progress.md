@@ -30,6 +30,20 @@ Recovery safe path.
   media-permissioned, networked, and crash-free. Notification, camera, backup
   preference, and cloud-side account behavior are user-choice follow-ups, not
   current platform blockers.
+- M8.109 applies the tracefs GPIO/I2C method to a deliberate muted VLC
+  speaker-start stimulus. The first GPIO/I2C run captured an AWINIC
+  `5-0034`/I2C address `0x34` failure flood with `ret=-107` and
+  `aw882xx_start_pa: start failed`, but the trace buffer was overwritten
+  (`1058/9337`) so GPIO absence in that run is inconclusive. A second
+  GPIO-only run launched VLC directly, again reached VLC audio focus /
+  AudioTrack state and reproduced the `5-0034` dmesg failure, while the
+  non-overrun trace (`44/44`, zero overrun/drop) had no GPIO120/GPIO128
+  gpiolib value/direction events. This narrows the speaker boundary to a
+  pre-existing/non-gpiolib reset state or lower supply/probe dependency before
+  the `5-0034` transaction, not a speaker-start gpiolib toggle during the
+  observed window. The run restored HOME, MUSIC volume 8, tracefs disabled
+  with filters `none`, shell/non-root ADB, and TCP ADB closed. See
+  `device/lenovo/TB321FU/documents/20260711_m8.109_awinic_speaker_start_trace.md`.
 - M8.31 external accessory read-only baseline captured that the proprietary
   QTI USB HAL and gadget HAL blobs/rc/VINTF in the vendor tree match stock ZUX,
   the ADB peripheral lane is coherent on `a600000.dwc3`, `card0-DP-1` is
