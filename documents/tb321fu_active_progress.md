@@ -273,6 +273,30 @@ Recovery safe path.
   source, build, flash, partition, userdata, metadata, runtime USB, or slot-B
   Recovery state changed. See
   `device/lenovo/TB321FU/documents/20260710_m8.47_dolby_feature_parity_static_scope.md`.
+- M8.48 is positive for a Google Photos foreground to explicit screen-off
+  30-minute retention watch. A scoped `am start -W` delivered Photos
+  HomeActivity to the already top-most Photos instance, then one sleep keyevent
+  moved the device from Photos foreground/`mWakefulness=Awake` into
+  `mWakefulness=Asleep`. Samples `sleep_00..sleep_06` from 15:21:20 to
+  15:51:47 JST all stayed `mWakefulness=Asleep` with
+  `mHoldingDisplaySuspendBlocker=false`; the Photos process PID stayed alive
+  throughout, with `mCurrentFocus=null` while screen-off. One wake keyevent
+  returned to `mWakefulness=Awake`, `mHoldingDisplaySuspendBlocker=true`, and
+  Photos HomeActivity foreground at 15:51:57 JST. Across all samples, slot A
+  stayed boot-complete with system_server count 1, Wi-Fi stayed enabled,
+  connected to `wirelesscable_24`, ConnectivityService-validated, and
+  externally routable with `0%` packet loss to `8.8.8.8` and `google.com`;
+  Bluetooth stayed ON with zero crashes; speaker MUSIC volume stayed 0; and
+  Photos media permissions/appops stayed granted/allowed for images, video,
+  selected visual media, and media location. The broad Photos log grep caught
+  `AnrTimerService` warning lines because the service name contains `Anr`, but
+  the stricter fatal/`am_crash`/`am_anr`/Photos process-death/force-finish
+  filter is empty. This is USB-powered/ADB-attached Photos screen-off
+  retention, not unplugged drain, overnight idle, account/sync behavior,
+  physical folio validation, or headset route retention. No source, build,
+  flash, partition, userdata, metadata, runtime USB, or slot-B Recovery state
+  changed. See
+  `device/lenovo/TB321FU/documents/20260710_m8.48_photos_foreground_screenoff_30min.md`.
 - Latest Wi-Fi regression note: the user reported Wi-Fi not working on
   2026-07-10 JST. Runtime triage found Wi-Fi disabled with
   `wlan.driver.status=unloaded` after an earlier boot/start
