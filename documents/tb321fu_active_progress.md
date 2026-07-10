@@ -2773,6 +2773,26 @@ final scoped read-only health check observed shell ADB, Wi-Fi enabled, and
 Bluetooth ON with zero crashes. See
 `device/lenovo/TB321FU/documents/20260711_m8.101_usb_host_layer_synthesis.md`.
 
+M8.102 updates the AWINIC runtime collector with an explicit
+`--allow-debugfs-mount-ro` option gated by `--allow-root`, then uses it for a
+current LineageOS read-only GPIO level refresh. The tool records debugfs mount
+state, mounts debugfs read-only only if absent, captures the existing
+GPIO/pinctrl views, and unmounts debugfs again if the tool mounted it. The run
+started from shell adbd, temporarily used root adbd, and restored shell adbd;
+debugfs was absent before and after the run. Current evidence reproduces the
+speaker reset asymmetry: `5-0034` and `5-0037` still bind to
+`aw882xx_smartpa`, GPIO120/GPIO128 are both AWINIC-owned
+`"aw882xx_rst"` active-high outputs, debugfs shows `gpio120 : out low` and
+`gpio128 : out high`, and pinctrl shows both GPIO120/GPIO128 mux-unclaimed.
+The focused kernel log ring again contains `5-0034` I2C `-107` and
+`aw882xx_start_pa: start failed` evidence, but the run did not deliberately
+start playback or change volume, so those lines are current failure evidence
+only, not a playback-quality result. M8.102 made no GPIO writes/exports, raw
+I2C access, AWINIC `rw` sysfs access, calibration run, build, flash, reboot,
+USB-role, partition, AVB, `fstab.qcom`, userdata/metadata, vendor blob, or
+slot-B Recovery change. See
+`device/lenovo/TB321FU/documents/20260711_m8.102_awinic_gpio_level_collector.md`.
+
 Next speaker work should stay narrow: prove why GPIO120 remains low on the
 `0x34` side despite being requested as `"aw882xx_rst"` and despite `5-0034`
 having reached initial soft-reset/init. The likely classes are now a post-probe

@@ -122,6 +122,46 @@ def restore_shell_adbd(serial: str, out_dir: Path) -> bool:
     return not is_root_identity(final_identity)
 
 
+def debugfs_mounts(serial: str) -> str:
+    return adb_shell(
+        serial,
+        "grep ' /sys/kernel/debug ' /proc/mounts 2>&1 || true",
+        timeout=10,
+    ).stdout
+
+
+def ensure_debugfs_ro(serial: str, out_dir: Path, allow_mount: bool) -> bool:
+    before = debugfs_mounts(serial)
+    write(out_dir / "debugfs_mount_before.txt", before)
+    if before.strip() or not allow_mount:
+        return False
+
+    mount_cmd = (
+        "mount -t debugfs -o ro,nosuid,nodev,noexec debugfs /sys/kernel/debug"
+    )
+    proc = adb_shell(serial, mount_cmd, timeout=15)
+    write(
+        out_dir / "debugfs_mount_request.txt",
+        f"$ {mount_cmd}\nreturncode={proc.returncode}\n\n{proc.stdout}",
+    )
+    after = debugfs_mounts(serial)
+    write(out_dir / "debugfs_mount_after.txt", after)
+    return proc.returncode == 0 and bool(after.strip())
+
+
+def restore_debugfs(serial: str, out_dir: Path, mounted_by_tool: bool) -> bool:
+    if not mounted_by_tool:
+        return True
+    proc = adb_shell(serial, "umount /sys/kernel/debug", timeout=15)
+    write(
+        out_dir / "debugfs_umount_request.txt",
+        f"$ umount /sys/kernel/debug\nreturncode={proc.returncode}\n\n{proc.stdout}",
+    )
+    after = debugfs_mounts(serial)
+    write(out_dir / "debugfs_mount_final.txt", after)
+    return proc.returncode == 0 and not after.strip()
+
+
 def capture_command(serial: str, out_dir: Path, filename: str, command: str, *, timeout: int = 30) -> None:
     proc = adb_shell(serial, command, timeout=timeout)
     header = f"$ adb -s {serial} shell {command}\nreturncode={proc.returncode}\n\n"
@@ -272,7 +312,15 @@ def parse_strict_lines(out_dir: Path) -> list[str]:
     return lines
 
 
-def summarize(out_dir: Path, allow_root: bool, root_changed: bool, root_restored: bool) -> str:
+def summarize(
+    out_dir: Path,
+    allow_root: bool,
+    allow_debugfs_mount_ro: bool,
+    root_changed: bool,
+    root_restored: bool,
+    debugfs_mounted_by_tool: bool,
+    debugfs_restored: bool,
+) -> str:
     lines: list[str] = [f"artifact={out_dir}", ""]
     lines.append("## runtime_initial")
     lines.extend(read_lines(out_dir / "runtime_state_initial.txt", 80))
@@ -314,8 +362,11 @@ def summarize(out_dir: Path, allow_root: bool, root_changed: bool, root_restored
 
     lines.append("## boundary")
     lines.append(f"allow_root={int(allow_root)}")
+    lines.append(f"allow_debugfs_mount_ro={int(allow_debugfs_mount_ro)}")
     lines.append(f"root_changed_by_tool={int(root_changed)}")
     lines.append(f"root_restored_by_tool={int(root_restored)}")
+    lines.append(f"debugfs_mounted_by_tool={int(debugfs_mounted_by_tool)}")
+    lines.append(f"debugfs_restored_by_tool={int(debugfs_restored)}")
     lines.append("no_gpio_write_or_export=1")
     lines.append("no_awinic_register_rw_sysfs_read=1")
     lines.append("no_raw_i2c_or_awinic_cali=1")
@@ -341,12 +392,21 @@ def main() -> int:
         action="store_true",
         help="restart adbd as root for read-only debugfs/dmesg capture, then restore shell adbd",
     )
+    parser.add_argument(
+        "--allow-debugfs-mount-ro",
+        action="store_true",
+        help="with root, mount debugfs read-only for GPIO/pinctrl capture, then unmount if mounted by this tool",
+    )
     args = parser.parse_args()
+    if args.allow_debugfs_mount_ro and not args.allow_root:
+        parser.error("--allow-debugfs-mount-ro requires --allow-root")
 
     out_dir = args.artifact_dir
     out_dir.mkdir(parents=True, exist_ok=True)
     root_changed = False
     root_restored = False
+    debugfs_mounted_by_tool = False
+    debugfs_restored = True
     rc = 0
 
     try:
@@ -357,12 +417,28 @@ def main() -> int:
 
         initial_identity = device_identity(args.serial, out_dir, "runtime_state_initial")
         root_changed = request_root_if_needed(args.serial, out_dir, initial_identity, args.allow_root)
+        debugfs_mounted_by_tool = ensure_debugfs_ro(
+            args.serial,
+            out_dir,
+            args.allow_root and args.allow_debugfs_mount_ro,
+        )
         collect_runtime(args.serial, out_dir)
     except (OSError, RuntimeError, subprocess.TimeoutExpired, IndexError) as exc:
         write(out_dir / "error.txt", f"{exc}\n")
         print(f"ERROR: {exc}", file=sys.stderr)
         rc = 1
     finally:
+        if debugfs_mounted_by_tool:
+            try:
+                debugfs_restored = restore_debugfs(args.serial, out_dir, debugfs_mounted_by_tool)
+                if not debugfs_restored:
+                    append(out_dir / "error.txt", "failed to unmount debugfs after read-only capture\n")
+                    rc = 1
+            except (OSError, RuntimeError, subprocess.TimeoutExpired) as exc:
+                debugfs_restored = False
+                append(out_dir / "error.txt", f"failed to unmount debugfs: {exc}\n")
+                print(f"ERROR: failed to unmount debugfs: {exc}", file=sys.stderr)
+                rc = 1
         if root_changed:
             try:
                 root_restored = restore_shell_adbd(args.serial, out_dir)
@@ -379,7 +455,18 @@ def main() -> int:
             pass
 
     try:
-        write(out_dir / "summary.txt", summarize(out_dir, args.allow_root, root_changed, root_restored))
+        write(
+            out_dir / "summary.txt",
+            summarize(
+                out_dir,
+                args.allow_root,
+                args.allow_debugfs_mount_ro,
+                root_changed,
+                root_restored,
+                debugfs_mounted_by_tool,
+                debugfs_restored,
+            ),
+        )
         write(out_dir / "file_manifest.txt", file_manifest(out_dir))
     except OSError as exc:
         print(f"ERROR: failed to finish artifact: {exc}", file=sys.stderr)
