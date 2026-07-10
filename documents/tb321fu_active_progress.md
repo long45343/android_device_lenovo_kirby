@@ -2813,6 +2813,21 @@ change USB role, build, flash, reboot, or touch partitions, AVB, `fstab.qcom`,
 userdata/metadata, vendor blobs, or slot-B Recovery. See
 `device/lenovo/TB321FU/documents/20260711_m8.103_bluetooth_current_after_awinic_debugfs.md`.
 
+M8.106 checks the live-FDT CCI2/GPIO120 static overlap against current runtime
+debugfs pinctrl. The live FDT does define `qcom,cci2@ac17000` M1 pinctrl
+states using `cci_i2c_scl5` on GPIO120, and CCI2 is bound at runtime. However,
+the completed read-only capture shows current pinmux ownership only for CCI0
+GPIO115/GPIO116 and CCI1 GPIO117/GPIO118; GPIO120 and GPIO128 both remain
+`(MUX UNCLAIMED)`. GPIO debugfs still shows `gpio120 : out low` and
+`gpio128 : out high`. This keeps CCI2 as a static overlap to remember, but not
+as the current owner holding AWINIC reset GPIO120 low. A first capture attempt
+aborted after `adb root` because a zero-line debugfs mount grep was treated as
+fatal; TCP ADB stayed closed, debugfs was not mounted, and shell adbd was
+immediately restored before the completed rerun. The completed run mounted
+debugfs read-only only for capture and ended shell/non-root with TCP ADB
+closed and debugfs unmounted. See
+`device/lenovo/TB321FU/documents/20260711_m8.106_awinic_gpio120_cci2_pinctrl.md`.
+
 M8.105 extends the AWINIC static/runtime collectors and closes the current
 non-mutating static/blob-selection branch for the residual speaker problem.
 Current, built, stock ZUX, and stock ZUI DTBO AWINIC nodes are equivalent for
@@ -2873,10 +2888,11 @@ outside actor, lower-level pinctrl/electrical state, power/regulator,
 I2C/physical hardware, or an effective-reset-state mismatch rather than simple
 DTBO, ACF, module, or one_rst sharing between the two speaker nodes. The
 highest-value comparison is still a stock run with explicit GPIO120/GPIO128
-state capture; if stock runtime is not immediately available, continue with a
-narrow read-only power/regulator/GPIO ownership capture. Do not spend the next
-speaker iteration on broad audio properties, ZUI ACF replacement, or AWINIC
-module swapping unless new lower-layer evidence changes this boundary.
+and CCI2 pinmux state capture; if stock runtime is not immediately available,
+use a narrow current-runtime transition capture only around suspected actors
+such as camera open/close. Do not spend the next speaker iteration on broad
+audio properties, ZUI ACF replacement, or AWINIC module swapping unless new
+lower-layer evidence changes this boundary.
 
 ## Reference Milestones
 
