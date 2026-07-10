@@ -146,6 +146,26 @@ Recovery safe path.
   build, flash, partition, AVB, `fstab.qcom`, userdata, metadata, runtime USB
   role, or slot-B Recovery state changed. See
   `device/lenovo/TB321FU/documents/20260710_m8.40_vlc_non_avc_codec_smoke.md`.
+- M8.41 closes the targeted AV1 QTI component smoke left open by M8.40. A
+  diagnostic `MediaExtractor`/`MediaCodec` harness explicitly requested
+  `c2.qti.av1.decoder` for the existing 640x360 4-second AV1 clip; Android
+  created `c2.qti.av1.decoder`, decoded to ByteBuffer output, queued 120 input
+  frames / 260025 bytes, produced 120 output frames, saw input and output EOS,
+  and exited rc 0 in 101 ms. This proves direct QTI AV1 component allocation
+  and decode, but not VLC app selection, visual Surface rendering, secure /
+  low-latency / HDR / 10-bit / high-resolution cases, or long playback. A
+  non-fatal firmware `AV1 ERROR code 8a000000 obu_error 0` line appeared
+  despite successful EOS, and root `app_process` media metrics self-recording
+  failed, so harness stdout and CCodec logcat are the primary evidence. The
+  pass temporarily restarted `adbd` as root only for classpath and
+  `/data/local/tmp` harness access; the temporary jars were removed and `adbd`
+  was restored to `uid=2000(shell)` before final health capture. Final state
+  kept slot A boot-complete, system_server start count 1, speaker MUSIC volume
+  0, Wi-Fi connected/routable, Bluetooth ON with zero crashes, and Hall/folio
+  exposure preserved. No source, build, flash, partition, AVB, `fstab.qcom`,
+  userdata erase, metadata, vendor blob, runtime USB role, or slot-B Recovery
+  state changed. See
+  `device/lenovo/TB321FU/documents/20260710_m8.41_av1_mediacodec_direct_smoke.md`.
 - Latest Wi-Fi regression note: the user reported Wi-Fi not working on
   2026-07-10 JST. Runtime triage found Wi-Fi disabled with
   `wlan.driver.status=unloaded` after an earlier boot/start
