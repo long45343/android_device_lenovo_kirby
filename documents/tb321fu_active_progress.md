@@ -199,15 +199,41 @@ Recovery safe path.
   modversions-enabled, and belongs to `vendor_boot`; the product forces
   prebuilt kernel/module packaging, top-level vbmeta hashes `vendor_boot`, and
   `kernel/lenovo/TB321FU` is neither a Git repository nor a manifest project.
-  The exact stock clang r487747c is absent. An existing clang-20 prepared
-  output matches all 47 stock UCSI imported symbol CRCs (41 kernel, 6 module;
-  zero mismatch/missing), which makes a host diagnostic control plausible but
-  does not close compiler/CFI or source reproducibility. No module was built or
-  flashed. The next lane stays blocked until source/toolchain/config ownership,
-  an unchanged-source control, an explicit module override, matching
-  `vendor_boot_a`/`vbmeta_a`, byte-for-byte failback, and safe-path review are
-  complete. See
+  The exact stock clang r487747c was not found in the active checkout during
+  that pass. An existing clang-20 prepared output matches all 47 stock UCSI
+  imported symbol CRCs (41 kernel, 6 module; zero mismatch/missing), which made
+  a host diagnostic control plausible but did not close compiler/CFI or source
+  reproducibility. No module was built or flashed. See
   `device/lenovo/TB321FU/documents/20260711_m8.139_ucsi_module_build_ownership_boundary.md`.
+- M8.140 closes the host-build part of that gate with a clean Akarin source pin
+  independently matched for the selected UCSI/config control set against the
+  Lenovo source-drop inner kernel archive and an exact clean AOSP
+  `clang-r487747c` 17.0.2 pin found elsewhere on the host. The default build
+  correctly failed parity because the source Makefile disables stack
+  protection and omitted stock import `__stack_chk_fail`. A full strict
+  `KCFLAGS=-fstack-protector-strong modules` control then completed with no
+  modpost error/warning. The final unchanged UCSI control matches all 47 stock
+  imports, all 6 exports, normalized modinfo/compiler identity, KCFI/PAC/stack
+  flags, section shapes, and stock/unstripped/stripped production depmod and
+  load-order output. The only differing named-section payloads are build ID
+  and raw `.BTF`; the complete ELF files are not byte-identical. No Android
+  image was built and no device/module/flash state changed. See
+  `device/lenovo/TB321FU/documents/20260711_m8.140_ucsi_r487_unchanged_source_control.md`.
+- M8.141 pins the BTF comparison to the exact running GKI. The active
+  device-tree `prebuilt/Image` is byte-identical to official Google build
+  12592111; matching official vmlinux, symvers, manifest/build metadata, and
+  in-toto subject hashes are retained. Its symvers matches all 41 GKI-provided
+  UCSI imports, with the expected six PMIC GLINK/QCOM IPC logging imports
+  supplied by vendor modules. Stock UCSI split BTF fails host decoding against
+  the exact GKI, local stock-vendor, and strict-control bases, while the running
+  config has `CONFIG_MODULE_ALLOW_BTF_MISMATCH=y`. Exact GKI Kconfig/source
+  therefore classifies the mismatch as unavailable module BTF debug info
+  rather than a load refusal. The `ucsi_glink` module name is loaded and the
+  packaged prebuilt is stock-identical, but live module bytes were not read.
+  This is not raw BTF parity and not a flash admission. Only scoped read-only
+  commands were issued to `HA2C5K1V`; no root, image, module load, reboot,
+  flash, or device write was used. See
+  `device/lenovo/TB321FU/documents/20260711_m8.141_ucsi_gki_btf_boundary.md`.
 - M8.109 applies the tracefs GPIO/I2C method to a deliberate muted VLC
   speaker-start stimulus. The first GPIO/I2C run captured an AWINIC
   `5-0034`/I2C address `0x34` failure flood with `ret=-107` and
@@ -2179,13 +2205,18 @@ Validated GApps/headroom source changes:
    `ucsi_callback+0x570`, followed by `0x34` I2C `-107`, while `0x37` remains
    responsive. The matching Kirby source hardcodes global GPIO359 without
    acquiring it or reading a DT property, and the actual DP/DM selector pin is
-   unknown. M8.139 makes the current module branch no-flash: the source is not
-   revision-owned, exact stock clang is absent, and the module requires a
-   matching active-slot vendor_boot/vbmeta bundle. First close those ownership,
-   ABI, packaging, failback, and review gates, then test the smallest correction
-   that preserves USB-C behavior. Do not broadly disable UCSI, guess a
-   replacement GPIO, write GPIO120 manually, move the AWINIC reset DT pin, or
-   modify a vendor module blob without the required approval and review.
+   unknown. M8.140 closes the exact-r487 unchanged-source host ABI/CFI/PAC/
+   stack-protector and depmod control; M8.141 pins the exact running GKI and
+   classifies the stock split-BTF mismatch as non-load-blocking under the
+   running config. The branch remains no-flash until the clean source pin is
+   owned by the active manifest, a TB321FU-owned source-built module override
+   preserves the original module and load order, and a reviewed unchanged
+   control is packaged with matching active-slot `vendor_boot_a`/`vbmeta_a`
+   plus byte-for-byte failback. Prove that unchanged control on the device
+   before testing the smallest correction that preserves USB-C behavior. Do
+   not broadly disable UCSI, guess a replacement GPIO, write GPIO120 manually,
+   move the AWINIC reset DT pin, or modify a vendor module blob without the
+   required approval and review.
 9. Preserve the M8.55 early `wificond`/Wi-Fi data-prep fix and keep the guard
    as a fail-safe. M8.56/M8.57 add three consecutive normal reboot proofs, and
    M8.61 adds five more normal reboots. M8.61 also records that network checks
@@ -3379,14 +3410,19 @@ slot layout, preserved stock image, or slot-B Recovery change was made. See
 Next speaker work should stay on the M8.137 UCSI collision. The remaining
 engineering question is no longer which post-probe software actor lowers
 GPIO120: the trace identifies the Kirby UCSI hardcoded global-GPIO write. The
-next gate is a source-owned, ABI-matched `ucsi_glink.ko` build and reviewed
-active-slot counterfactual that prevents the unsupported literal-359 access
-without removing the C1/C2 state exports. The actual DP/DM mux pin must be
-established before a descriptor-backed DT property is added. Acceptance must
-cover both AWINIC channels and both USB-C ports. Do not spend the next speaker
-iteration on more observation-only boot traces, broad audio properties, ACF or
-AWINIC module swaps, AWINIC supply properties, post-boot unbind/rebind, moving
-the AWINIC reset DT pin, guessing another global GPIO, or forcing GPIO120 high.
+exact-r487 unchanged-source host control and running-GKI/BTF classification are
+now complete in M8.140-M8.141. The next gate is not another host ABI build: it
+is active-manifest ownership of the clean source pin, a TB321FU-owned module
+build/override, reviewed matching `vendor_boot_a`/`vbmeta_a` packaging with
+byte-for-byte failback, and a device runtime test of the unchanged control.
+Only after that positive control should a single-variable counterfactual
+prevent the unsupported literal-359 access without removing the C1/C2 state
+exports. The actual DP/DM mux pin must be established before a
+descriptor-backed DT property is added. Acceptance must cover both AWINIC
+channels and both USB-C ports. Do not spend the next speaker iteration on more
+observation-only boot traces, broad audio properties, ACF or AWINIC module
+swaps, AWINIC supply properties, post-boot unbind/rebind, moving the AWINIC
+reset DT pin, guessing another global GPIO, or forcing GPIO120 high.
 
 ## Reference Milestones
 
@@ -3459,3 +3495,5 @@ the AWINIC reset DT pin, guessing another global GPIO, or forcing GPIO120 high.
 - `device/lenovo/TB321FU/documents/20260711_m8.137_awinic_ucsi_gpio120_actor.md`
 - `device/lenovo/TB321FU/documents/20260711_m8.138_awinic_ucsi_trace_cleanup.md`
 - `device/lenovo/TB321FU/documents/20260711_m8.139_ucsi_module_build_ownership_boundary.md`
+- `device/lenovo/TB321FU/documents/20260711_m8.140_ucsi_r487_unchanged_source_control.md`
+- `device/lenovo/TB321FU/documents/20260711_m8.141_ucsi_gki_btf_boundary.md`
