@@ -1,0 +1,1580 @@
+diff --git a/cmds/servicemanager/ServiceManager.cpp b/cmds/servicemanager/ServiceManager.cpp
+index 57a0817c19..5585c3a8df 100644
+--- a/cmds/servicemanager/ServiceManager.cpp
++++ b/cmds/servicemanager/ServiceManager.cpp
+@@ -16,9 +16,11 @@
+ 
+ #include "ServiceManager.h"
+ 
++#include <android-base/file.h>
+ #include <android-base/logging.h>
+ #include <android-base/properties.h>
+ #include <android-base/scopeguard.h>
++#include <android-base/stringprintf.h>
+ #include <android-base/strings.h>
+ #include <binder/BpBinder.h>
+ #include <binder/IPCThreadState.h>
+@@ -26,7 +28,13 @@
+ #include <binder/Stability.h>
+ #include <cutils/android_filesystem_config.h>
+ #include <cutils/multiuser.h>
++#include <atomic>
++#include <cerrno>
++#include <cstdio>
++#include <fcntl.h>
++#include <time.h>
+ #include <thread>
++#include <unistd.h>
+ 
+ #if !defined(VENDORSERVICEMANAGER) && !defined(__ANDROID_RECOVERY__)
+ #include "perfetto/public/protos/trace/android/android_track_event.pzc.h"
+@@ -49,6 +57,180 @@ using ::android::internal::Stability;
+ 
+ namespace android {
+ 
++namespace {
++
++constexpr const char* kTb321fuKeyMintService =
++        "android.hardware.security.keymint.IKeyMintDevice/default";
++constexpr off_t kTb321fuM32wRawdumpBootSlot = 0x116000;
++constexpr off_t kTb321fuM32wRawdumpAddEntrySlot = 0x116200;
++constexpr off_t kTb321fuM32wRawdumpCanAddFailSlot = 0x116400;
++constexpr off_t kTb321fuM32wRawdumpVintfFailSlot = 0x116600;
++constexpr off_t kTb321fuM32wRawdumpAddStoreSlot = 0x116800;
++constexpr off_t kTb321fuM32wRawdumpAddPropSlot = 0x116a00;
++constexpr off_t kTb321fuM32wRawdumpLookupBase = 0x117000;
++constexpr off_t kTb321fuM32wRawdumpLookupStride = 0x200;
++constexpr uint32_t kTb321fuM32wRawdumpLookupSlots = 128;
++
++std::atomic<uint32_t> gTb321fuM32wLookupSeq{0};
++std::atomic<uint32_t> gTb321fuM32wRawdumpStatusSeq{0};
++
++void BestEffortWriteTb321fuPmsgProbe(const char* marker) {
++    if (marker == nullptr) return;
++    const std::string pmsg = base::StringPrintf("TB321FU_BOOTMARK:%s\n", marker);
++    int fd = TEMP_FAILURE_RETRY(open("/dev/pmsg0", O_WRONLY | O_CLOEXEC));
++    if (fd >= 0) {
++        TEMP_FAILURE_RETRY(write(fd, pmsg.data(), pmsg.size()));
++        close(fd);
++    }
++
++    const std::string kmsg = base::StringPrintf("<3>TB321FU_BOOTMARK:%s\n", marker);
++    fd = TEMP_FAILURE_RETRY(open("/dev/kmsg", O_WRONLY | O_CLOEXEC));
++    if (fd < 0) return;
++    TEMP_FAILURE_RETRY(write(fd, kmsg.data(), kmsg.size()));
++    close(fd);
++}
++
++int64_t Tb321fuBootMs() {
++    timespec ts = {};
++    if (clock_gettime(CLOCK_BOOTTIME, &ts) != 0) return -1;
++    return static_cast<int64_t>(ts.tv_sec) * 1000 + ts.tv_nsec / 1000000;
++}
++
++std::string Tb321fuBootId() {
++    std::string bootId;
++    if (!base::ReadFileToString("/proc/sys/kernel/random/boot_id", &bootId)) {
++        return "unavailable";
++    }
++    bootId = base::Trim(bootId);
++    if (bootId.size() > 8) bootId.resize(8);
++    return bootId;
++}
++
++void BestEffortWriteTb321fuRawdumpProbe(off_t offset, const std::string& marker) {
++    const char* rawdumpPaths[] = {
++            "/dev/block/by-name/rawdump",
++            "/dev/block/sda14",
++            "/dev/block/by-name/rawdump_a",
++            "/dev/block/by-name/rawdump_b",
++    };
++    const std::string recordString = base::StringPrintf(
++            "TB321FU_M32W v=1 off=0x%06llx boot=%s ms=%lld %s",
++            static_cast<long long>(offset), Tb321fuBootId().c_str(),
++            static_cast<long long>(Tb321fuBootMs()), marker.c_str());
++    BestEffortWriteTb321fuPmsgProbe(recordString.c_str());
++    {
++        const std::string metadataRecord = recordString + "\n";
++        int fd = TEMP_FAILURE_RETRY(open("/metadata/tb321fu_servicemanager_trace.log",
++                                         O_WRONLY | O_APPEND | O_CLOEXEC));
++        if (fd >= 0) {
++            TEMP_FAILURE_RETRY(write(fd, metadataRecord.data(), metadataRecord.size()));
++            close(fd);
++        }
++    }
++
++    std::string record(256, '\0');
++    snprintf(record.data(), record.size(), "%s\n", recordString.c_str());
++    for (const char* path : rawdumpPaths) {
++        int fd = TEMP_FAILURE_RETRY(open(path, O_WRONLY | O_CLOEXEC));
++        if (fd < 0) {
++            const uint32_t statusSeq =
++                    gTb321fuM32wRawdumpStatusSeq.fetch_add(1, std::memory_order_relaxed);
++            if (statusSeq < 16) {
++                const std::string status = base::StringPrintf(
++                        "M32W_RAWDUMP_OPEN_FAIL seq=%u path=%s errno=%d", statusSeq, path, errno);
++                BestEffortWriteTb321fuPmsgProbe(status.c_str());
++            }
++            continue;
++        }
++        const ssize_t written = TEMP_FAILURE_RETRY(pwrite(fd, record.data(), record.size(), offset));
++        const int writeErrno = errno;
++        close(fd);
++        const uint32_t statusSeq =
++                gTb321fuM32wRawdumpStatusSeq.fetch_add(1, std::memory_order_relaxed);
++        if (written == static_cast<ssize_t>(record.size())) {
++            if (statusSeq < 16) {
++                const std::string status = base::StringPrintf(
++                        "M32W_RAWDUMP_WRITE_OK seq=%u path=%s bytes=%zd", statusSeq, path,
++                        written);
++                BestEffortWriteTb321fuPmsgProbe(status.c_str());
++            }
++            return;
++        }
++        if (statusSeq < 16) {
++            const std::string status = base::StringPrintf(
++                    "M32W_RAWDUMP_WRITE_FAIL seq=%u path=%s bytes=%zd errno=%d", statusSeq, path,
++                    written, writeErrno);
++            BestEffortWriteTb321fuPmsgProbe(status.c_str());
++        }
++    }
++}
++
++bool IsTb321fuKeyMintService(const std::string& name) {
++    return name == kTb321fuKeyMintService;
++}
++
++void MaybeWriteTb321fuM32wAddProbe(off_t offset, const char* event,
++                                   const Access::CallingContext& ctx,
++                                   const std::string& extra = "") {
++    const std::string marker = base::StringPrintf(
++            "M32W_SM_%s uid=%u pid=%d sid=%s %s", event, ctx.uid, ctx.debugPid,
++            ctx.sid.c_str(), extra.c_str());
++    BestEffortWriteTb321fuRawdumpProbe(offset, marker);
++}
++
++void MaybeWriteTb321fuM32wLookupProbe(const std::string& name, const char* event,
++                                      const Access::CallingContext& ctx, bool startIfNotFound,
++                                      bool present, bool canFind, bool returned) {
++    if (!IsTb321fuKeyMintService(name)) return;
++    const uint32_t seq = gTb321fuM32wLookupSeq.fetch_add(1, std::memory_order_relaxed);
++    const off_t offset = kTb321fuM32wRawdumpLookupBase +
++            static_cast<off_t>(seq % kTb321fuM32wRawdumpLookupSlots) *
++                    kTb321fuM32wRawdumpLookupStride;
++    const std::string registered =
++            base::GetProperty("servicemanager.tb321fu.keymint_registered", "unset");
++    const std::string registeredMs =
++            base::GetProperty("servicemanager.tb321fu.keymint_registered_ms", "unset");
++    const std::string marker = base::StringPrintf(
++            "M32W_SM_%s seq=%u uid=%u pid=%d start=%d present=%d canfind=%d returned=%d "
++            "prop=%s prop_ms=%s",
++            event, seq, ctx.uid, ctx.debugPid, startIfNotFound, present, canFind, returned,
++            registered.c_str(), registeredMs.c_str());
++    BestEffortWriteTb321fuRawdumpProbe(offset, marker);
++}
++
++void MaybeWriteTb321fuSecurityServiceRegistrationProbe(const std::string& name) {
++    if (IsTb321fuKeyMintService(name)) {
++        const int64_t registeredMs = Tb321fuBootMs();
++        const bool registeredOk =
++                base::SetProperty("servicemanager.tb321fu.keymint_registered", "true");
++        const bool registeredMsOk = base::SetProperty(
++                "servicemanager.tb321fu.keymint_registered_ms", std::to_string(registeredMs));
++        const std::string propMarker = base::StringPrintf(
++                "M32W_SM_ADD_PROP reg_ok=%d ms_ok=%d reg_ms=%lld prop=%s prop_ms=%s",
++                registeredOk, registeredMsOk, static_cast<long long>(registeredMs),
++                base::GetProperty("servicemanager.tb321fu.keymint_registered", "unset").c_str(),
++                base::GetProperty("servicemanager.tb321fu.keymint_registered_ms", "unset")
++                        .c_str());
++        BestEffortWriteTb321fuRawdumpProbe(kTb321fuM32wRawdumpAddPropSlot, propMarker);
++        const std::string marker = base::StringPrintf(
++                "M32T_SM_KEYMINT_REGISTERED_MS=%lld",
++                static_cast<long long>(registeredMs));
++        BestEffortWriteTb321fuPmsgProbe(marker.c_str());
++        BestEffortWriteTb321fuPmsgProbe("SM_KEYMINT_REGISTERED");
++    } else if (name == "android.hardware.security.secureclock.ISecureClock/default") {
++        base::SetProperty("servicemanager.tb321fu.secureclock_registered", "true");
++        BestEffortWriteTb321fuPmsgProbe("SM_SECURECLOCK_REGISTERED");
++    } else if (name == "android.hardware.security.sharedsecret.ISharedSecret/default") {
++        base::SetProperty("servicemanager.tb321fu.sharedsecret_registered", "true");
++        BestEffortWriteTb321fuPmsgProbe("SM_SHAREDSECRET_REGISTERED");
++    } else if (name == "android.hardware.security.rkp.IRemotelyProvisionedComponent/default") {
++        base::SetProperty("servicemanager.tb321fu.rkp_registered", "true");
++        BestEffortWriteTb321fuPmsgProbe("SM_RKP_REGISTERED");
++    }
++}
++
++}  // namespace
++
+ #if defined(VENDORSERVICEMANAGER) || defined(__ANDROID_RECOVERY__)
+ #define SM_PERFETTO_TRACE_FUNC(...)
+ #else
+@@ -362,6 +544,7 @@ ServiceManager::Service::~Service() {
+ }
+ 
+ ServiceManager::ServiceManager(std::unique_ptr<Access>&& access) : mAccess(std::move(access)) {
++    BestEffortWriteTb321fuRawdumpProbe(kTb321fuM32wRawdumpBootSlot, "M32W_SM_BOOT");
+ // TODO(b/151696835): reenable performance hack when we solve bug, since with
+ //     this hack and other fixes, it is unlikely we will see even an ephemeral
+ //     failure when the manifest parse fails. The goal is that the manifest will
+@@ -455,18 +638,24 @@ os::ServiceWithMetadata ServiceManager::tryGetBinder(const std::string& name,
+ 
+     sp<IBinder> out;
+     Service* service = nullptr;
++    const bool present = mNameToService.find(name) != mNameToService.end();
+     if (auto it = mNameToService.find(name); it != mNameToService.end()) {
+         service = &(it->second);
+ 
+         if (!service->allowIsolated && is_multiuser_uid_isolated(ctx.uid)) {
+             LOG(WARNING) << "Isolated app with UID " << ctx.uid << " requested '" << name
+                          << "', but the service is not allowed for isolated apps.";
++            MaybeWriteTb321fuM32wLookupProbe(name, "LOOKUP_ISOLATED_DENIED", ctx, startIfNotFound,
++                                             present, false, false);
+             return os::ServiceWithMetadata();
+         }
+         out = service->binder;
+     }
+ 
+-    if (!mAccess->canFind(ctx, name)) {
++    const bool canFind = mAccess->canFind(ctx, name);
++    if (!canFind) {
++        MaybeWriteTb321fuM32wLookupProbe(name, "LOOKUP_CANFIND_DENIED", ctx, startIfNotFound,
++                                         present, false, false);
+         return os::ServiceWithMetadata();
+     }
+ 
+@@ -474,6 +663,9 @@ os::ServiceWithMetadata ServiceManager::tryGetBinder(const std::string& name,
+         tryStartService(ctx, name);
+     }
+ 
++    MaybeWriteTb321fuM32wLookupProbe(name, "LOOKUP_RESULT", ctx, startIfNotFound, present, true,
++                                     out != nullptr);
++
+     if (out) {
+         // Force onClients to get sent, and then make sure the timerfd won't clear it
+         // by setting guaranteeClient again. This logic could be simplified by using
+@@ -514,6 +706,9 @@ Status ServiceManager::addService(const std::string& name, const sp<IBinder>& bi
+             PERFETTO_TE_PROTO_FIELD_CSTR(kProtoServiceName, name.c_str())));
+ 
+     auto ctx = mAccess->getCallingContext();
++    if (IsTb321fuKeyMintService(name)) {
++        MaybeWriteTb321fuM32wAddProbe(kTb321fuM32wRawdumpAddEntrySlot, "ADD_ENTRY", ctx);
++    }
+ 
+     if (multiuser_get_app_id(ctx.uid) >= AID_APP) {
+         return Status::fromExceptionCode(Status::EX_SECURITY, "App UIDs cannot add services.");
+@@ -521,6 +716,10 @@ Status ServiceManager::addService(const std::string& name, const sp<IBinder>& bi
+ 
+     std::optional<std::string> accessorName;
+     if (auto status = canAddService(ctx, name, &accessorName); !status.isOk()) {
++        if (IsTb321fuKeyMintService(name)) {
++            MaybeWriteTb321fuM32wAddProbe(kTb321fuM32wRawdumpCanAddFailSlot, "ADD_CANADD_FAIL",
++                                          ctx);
++        }
+         return status;
+     }
+ 
+@@ -536,6 +735,10 @@ Status ServiceManager::addService(const std::string& name, const sp<IBinder>& bi
+ #ifndef VENDORSERVICEMANAGER
+     if (!meetsDeclarationRequirements(ctx, binder, name)) {
+         // already logged
++        if (IsTb321fuKeyMintService(name)) {
++            MaybeWriteTb321fuM32wAddProbe(kTb321fuM32wRawdumpVintfFailSlot, "ADD_VINTF_FAIL",
++                                          ctx);
++        }
+         return Status::fromExceptionCode(Status::EX_ILLEGAL_ARGUMENT, "VINTF declaration error.");
+     }
+ #endif  // !VENDORSERVICEMANAGER
+@@ -553,6 +756,7 @@ Status ServiceManager::addService(const std::string& name, const sp<IBinder>& bi
+     }
+ 
+     auto it = mNameToService.find(name);
++    const bool replaced = it != mNameToService.end();
+     bool prevClients = false;
+     if (it != mNameToService.end()) {
+         const Service& existing = it->second;
+@@ -588,6 +792,11 @@ Status ServiceManager::addService(const std::string& name, const sp<IBinder>& bi
+             .guaranteeClient = false,
+             .ctx = ctx,
+     };
++    if (IsTb321fuKeyMintService(name)) {
++        MaybeWriteTb321fuM32wAddProbe(kTb321fuM32wRawdumpAddStoreSlot, "ADD_STORE", ctx,
++                                      base::StringPrintf("replaced=%d prev_clients=%d", replaced,
++                                                         prevClients));
++    }
+ 
+     if (auto it = mNameToRegistrationCallback.find(name); it != mNameToRegistrationCallback.end()) {
+         // If someone is currently waiting on the service, notify the service that
+@@ -602,6 +811,7 @@ Status ServiceManager::addService(const std::string& name, const sp<IBinder>& bi
+         }
+     }
+ 
++    MaybeWriteTb321fuSecurityServiceRegistrationProbe(name);
+     return Status::ok();
+ }
+ 
+diff --git a/cmds/servicemanager/servicemanager.rc b/cmds/servicemanager/servicemanager.rc
+index 6c450ab4e3..2e44026318 100644
+--- a/cmds/servicemanager/servicemanager.rc
++++ b/cmds/servicemanager/servicemanager.rc
+@@ -13,3 +13,18 @@ service servicemanager /system/bin/servicemanager
+     onrestart class_restart --only-enabled early_hal
+     task_profiles ProcessCapacityHigh
+     shutdown critical
++
++on property:servicemanager.tb321fu.keymint_registered=true
++    write /dev/kmsg <0>TB321FU_BOOTMARK:SM_KEYMINT_REGISTERED
++
++on property:servicemanager.tb321fu.secureclock_registered=true
++    write /dev/kmsg <0>TB321FU_BOOTMARK:SM_SECURECLOCK_REGISTERED
++
++on property:servicemanager.tb321fu.sharedsecret_registered=true
++    write /dev/kmsg <0>TB321FU_BOOTMARK:SM_SHAREDSECRET_REGISTERED
++
++on property:servicemanager.tb321fu.rkp_registered=true
++    write /dev/kmsg <0>TB321FU_BOOTMARK:SM_RKP_REGISTERED
++
++on property:servicemanager.ready=true
++    write /dev/kmsg <0>TB321FU_BOOTMARK:SM_READY_SEEN
+diff --git a/libs/gui/IGraphicBufferProducer.cpp b/libs/gui/IGraphicBufferProducer.cpp
+index 786a2aed2d..3534df5bc4 100644
+--- a/libs/gui/IGraphicBufferProducer.cpp
++++ b/libs/gui/IGraphicBufferProducer.cpp
+@@ -957,7 +957,9 @@ public:
+         return mBase->setDequeueTimeout(timeout);
+     }
+ 
++#if COM_ANDROID_GRAPHICS_LIBGUI_FLAGS(WB_UNLIMITED_SLOTS)
+     status_t extendSlotCount(int size) override { return mBase->extendSlotCount(size); }
++#endif
+ 
+     status_t setLegacyBufferDrop(bool drop) override {
+         return mBase->setLegacyBufferDrop(drop);
+diff --git a/services/surfaceflinger/Android.bp b/services/surfaceflinger/Android.bp
+index d39f7ad0f6..d667109354 100644
+--- a/services/surfaceflinger/Android.bp
++++ b/services/surfaceflinger/Android.bp
+@@ -55,6 +55,7 @@ cc_defaults {
+     cflags: [
+         "-DEGL_EGLEXT_PROTOTYPES",
+         "-DGL_GLEXT_PROTOTYPES",
++        "-DTB321FU_QTI_COMPOSER3_CLIENT_TARGET",
+     ] + select(soong_config_variable("qtidisplay", "headers_namespace"), {
+         any @ flag_val: ["-DQCOM_UM_FAMILY"],
+         default: [],
+@@ -107,6 +108,7 @@ cc_defaults {
+         "libsurfaceflingerflags",
+         "libtimestats",
+         "libtonemap",
++        "vendor.qti.hardware.display.composer3-V1-ndk",
+     ],
+     header_libs: [
+         "android.hardware.graphics.composer3-command-buffer",
+diff --git a/services/surfaceflinger/CompositionEngine/src/Output.cpp b/services/surfaceflinger/CompositionEngine/src/Output.cpp
+index 68092957ef..3e842fb0ac 100644
+--- a/services/surfaceflinger/CompositionEngine/src/Output.cpp
++++ b/services/surfaceflinger/CompositionEngine/src/Output.cpp
+@@ -1201,6 +1201,15 @@ void Output::prepareFrame() {
+     if (success) {
+         applyCompositionStrategy(changes);
+     }
++    if (base::GetBoolProperty("debug.sf.client_target_trace", false)) {
++        if (false) ALOGW("TB321FU_CTT prepareFrame name=%s success=%d hasChanges=%d changedTypes=%zu "
++              "usesClient=%d usesDevice=%d flipClientTarget=%d",
++              mName.c_str(), success ? 1 : 0, changes.has_value() ? 1 : 0,
++              changes ? changes->changedTypes.size() : 0,
++              outputState.usesClientComposition ? 1 : 0,
++              outputState.usesDeviceComposition ? 1 : 0,
++              outputState.flipClientTarget ? 1 : 0);
++    }
+     finishPrepareFrame();
+ }
+ 
+@@ -1316,6 +1325,16 @@ void Output::finishFrame(GpuCompositionResult&& result) {
+     std::optional<base::unique_fd> optReadyFence;
+     std::shared_ptr<renderengine::ExternalTexture> buffer;
+     base::unique_fd bufferFence;
++    if (base::GetBoolProperty("debug.sf.client_target_trace", false)) {
++        if (false) ALOGW("TB321FU_CTT finishFrame name=%s prediction=%d resultBuffer=%d resultFenceValid=%d "
++              "usesClient=%d usesDevice=%d flipClientTarget=%d",
++              mName.c_str(), static_cast<int>(outputState.strategyPrediction),
++              result.bufferAvailable() ? 1 : 0,
++              result.fence.get() >= 0 ? 1 : 0,
++              outputState.usesClientComposition ? 1 : 0,
++              outputState.usesDeviceComposition ? 1 : 0,
++              outputState.flipClientTarget ? 1 : 0);
++    }
+     if (outputState.strategyPrediction == CompositionStrategyPredictionState::SUCCESS) {
+         optReadyFence = std::move(result.fence);
+     } else {
+@@ -1333,6 +1352,10 @@ void Output::finishFrame(GpuCompositionResult&& result) {
+         optReadyFence = composeSurfaces(Region::INVALID_REGION, buffer, bufferFence);
+     }
+     if (!optReadyFence) {
++        if (base::GetBoolProperty("debug.sf.client_target_trace", false)) {
++            if (false) ALOGW("TB321FU_CTT finishFrame noReadyFence name=%s usesClient=%d",
++                  mName.c_str(), outputState.usesClientComposition ? 1 : 0);
++        }
+         return;
+     }
+     if (isPowerHintSessionEnabled() && !isPowerHintSessionGpuReportingEnabled()) {
+@@ -1341,6 +1364,11 @@ void Output::finishFrame(GpuCompositionResult&& result) {
+                 std::make_unique<FenceTime>(sp<Fence>::make(dup(optReadyFence->get()))));
+     }
+     // swap buffers (presentation)
++    if (base::GetBoolProperty("debug.sf.client_target_trace", false)) {
++        if (false) ALOGW("TB321FU_CTT finishFrame queueBuffer name=%s readyFenceFd=%d usesClient=%d",
++              mName.c_str(), optReadyFence->get(),
++              outputState.usesClientComposition ? 1 : 0);
++    }
+     mRenderSurface->queueBuffer(std::move(*optReadyFence), getHdrSdrRatio(buffer));
+ }
+ 
+@@ -1360,6 +1388,12 @@ void Output::updateProtectedContentState() {
+                     (!FlagManager::getInstance().protected_if_client() ||
+                      layer->requiresClientComposition());
+         });
++        if (needsProtected &&
++            base::GetBoolProperty("debug.sf.tb321fu_disable_protected_client_target", false)) {
++            ALOGW("TB321FU_PROTECTED_CLIENT_TARGET suppressing protected RenderSurface for %s",
++                  mName.c_str());
++            needsProtected = false;
++        }
+         if (needsProtected != mRenderSurface->isProtected()) {
+             mRenderSurface->setProtected(needsProtected);
+         }
+diff --git a/services/surfaceflinger/CompositionEngine/src/OutputLayer.cpp b/services/surfaceflinger/CompositionEngine/src/OutputLayer.cpp
+index cc3a94c6a7..63948a7e17 100644
+--- a/services/surfaceflinger/CompositionEngine/src/OutputLayer.cpp
++++ b/services/surfaceflinger/CompositionEngine/src/OutputLayer.cpp
+@@ -15,6 +15,7 @@
+  */
+ 
+ #include <DisplayHardware/Hal.h>
++#include <android-base/properties.h>
+ #include <android-base/stringprintf.h>
+ #include <compositionengine/DisplayColorProfile.h>
+ #include <compositionengine/LayerFECompositionState.h>
+@@ -441,8 +442,10 @@ void OutputLayer::updateCompositionState(
+ 
+     // These are evaluated every frame as they can potentially change at any
+     // time.
+-    if (layerFEState->forceClientComposition || !profile.isDataspaceSupported(state.dataspace) ||
+-        forceClientComposition) {
++    const bool disableHwcOverlays =
++            base::GetBoolProperty("debug.sf.disable_hwc_overlays", false);
++    if (disableHwcOverlays || layerFEState->forceClientComposition ||
++        !profile.isDataspaceSupported(state.dataspace) || forceClientComposition) {
+         state.forceClientComposition = true;
+     }
+ }
+diff --git a/services/surfaceflinger/CompositionEngine/src/RenderSurface.cpp b/services/surfaceflinger/CompositionEngine/src/RenderSurface.cpp
+index d6028bf4cf..1b0e77aea0 100644
+--- a/services/surfaceflinger/CompositionEngine/src/RenderSurface.cpp
++++ b/services/surfaceflinger/CompositionEngine/src/RenderSurface.cpp
+@@ -16,6 +16,7 @@
+ 
+ #define ATRACE_TAG ATRACE_TAG_GRAPHICS
+ 
++#include <android-base/properties.h>
+ #include <android-base/stringprintf.h>
+ #include <android/native_window.h>
+ #include <common/trace.h>
+@@ -34,6 +35,8 @@
+ #include <ui/GraphicBuffer.h>
+ #include <ui/Rect.h>
+ 
++#include <inttypes.h>
++
+ // TODO(b/129481165): remove the #pragma below and fix conversion issues
+ #pragma clang diagnostic push
+ #pragma clang diagnostic ignored "-Wconversion"
+@@ -51,6 +54,14 @@ namespace impl {
+ 
+ constexpr auto DEFAULT_USAGE = GRALLOC_USAGE_HW_RENDER | GRALLOC_USAGE_HW_TEXTURE;
+ 
++uint64_t getClientTargetProducerUsage() {
++    uint64_t usage = DEFAULT_USAGE;
++    if (base::GetBoolProperty("debug.sf.force_linear_client_target", false)) {
++        usage |= GRALLOC_USAGE_SW_READ_OFTEN | GRALLOC_USAGE_SW_WRITE_OFTEN;
++    }
++    return usage;
++}
++
+ std::unique_ptr<compositionengine::RenderSurface> createRenderSurface(
+         const compositionengine::CompositionEngine& compositionEngine,
+         compositionengine::Display& display,
+@@ -85,7 +96,10 @@ void RenderSurface::initialize() {
+     ALOGE_IF(status != NO_ERROR, "Unable to connect BQ producer: %d", status);
+     status = native_window_set_buffers_format(window, HAL_PIXEL_FORMAT_RGBA_8888);
+     ALOGE_IF(status != NO_ERROR, "Unable to set BQ format to RGBA888: %d", status);
+-    status = native_window_set_usage(window, DEFAULT_USAGE);
++    const uint64_t usage = getClientTargetProducerUsage();
++    if (false) ALOGW("TB321FU_CTT renderSurface producerUsage forceLinear=%d usage=0x%" PRIx64,
++          base::GetBoolProperty("debug.sf.force_linear_client_target", false) ? 1 : 0, usage);
++    status = native_window_set_usage(window, usage);
+     ALOGE_IF(status != NO_ERROR, "Unable to set BQ usage bits for GPU rendering: %d", status);
+ }
+ 
+@@ -112,7 +126,7 @@ void RenderSurface::setBufferPixelFormat(ui::PixelFormat pixelFormat) {
+ }
+ 
+ void RenderSurface::setProtected(bool useProtected) {
+-    uint64_t usageFlags = DEFAULT_USAGE;
++    uint64_t usageFlags = getClientTargetProducerUsage();
+     if (useProtected) {
+         usageFlags |= GRALLOC_USAGE_PROTECTED;
+     }
+@@ -141,6 +155,13 @@ void RenderSurface::prepareFrame(bool usesClientComposition, bool usesDeviceComp
+         return CompositionType::Hwc;
+     }();
+ 
++    if (base::GetBoolProperty("debug.sf.client_target_trace", false)) {
++        if (false) ALOGW("TB321FU_CTT renderSurface prepareFrame display=%s usesClient=%d usesDevice=%d "
++              "compositionType=%d",
++              mDisplay.getName().c_str(), usesClientComposition ? 1 : 0,
++              usesDeviceComposition ? 1 : 0, static_cast<int>(compositionType));
++    }
++
+     if (status_t result = mDisplaySurface->prepareFrame(compositionType); result != NO_ERROR) {
+         ALOGE("updateCompositionType failed for %s: %d (%s)", mDisplay.getName().c_str(), result,
+               strerror(-result));
+@@ -156,6 +177,10 @@ std::shared_ptr<renderengine::ExternalTexture> RenderSurface::dequeueBuffer(
+     status_t result = mNativeWindow->dequeueBuffer(mNativeWindow.get(), &buffer, &fd);
+ 
+     if (result != NO_ERROR) {
++        if (base::GetBoolProperty("debug.sf.client_target_trace", false)) {
++            if (false) ALOGW("TB321FU_CTT renderSurface dequeueBuffer display=%s result=%d",
++                  mDisplay.getName().c_str(), result);
++        }
+         ALOGE("ANativeWindow::dequeueBuffer failed for display [%s] with error: %d",
+               mDisplay.getName().c_str(), result);
+         // Return fast here as we can't do much more - any rendering we do
+@@ -167,6 +192,13 @@ std::shared_ptr<renderengine::ExternalTexture> RenderSurface::dequeueBuffer(
+              mTexture->getBuffer()->getNativeBuffer()->handle);
+ 
+     sp<GraphicBuffer> newBuffer = GraphicBuffer::from(buffer);
++    if (base::GetBoolProperty("debug.sf.client_target_trace", false)) {
++        if (false) ALOGW("TB321FU_CTT renderSurface dequeueBuffer display=%s fd=%d id=%" PRIu64
++              " size=%ux%u stride=%u format=%d usage=0x%llx",
++              mDisplay.getName().c_str(), fd, newBuffer->getId(), newBuffer->getWidth(),
++              newBuffer->getHeight(), newBuffer->getStride(), newBuffer->getPixelFormat(),
++              static_cast<unsigned long long>(newBuffer->getUsage()));
++    }
+ 
+     std::shared_ptr<renderengine::ExternalTexture> texture;
+ 
+@@ -200,6 +232,16 @@ std::shared_ptr<renderengine::ExternalTexture> RenderSurface::dequeueBuffer(
+ 
+ void RenderSurface::queueBuffer(base::unique_fd readyFence, float hdrSdrRatio) {
+     auto& state = mDisplay.getState();
++    const bool traceClientTarget = base::GetBoolProperty("debug.sf.client_target_trace", false);
++
++    if (traceClientTarget) {
++        if (false) ALOGW("TB321FU_CTT renderSurface queueBuffer entry display=%s usesClient=%d "
++              "usesDevice=%d flipClientTarget=%d texture=%p readyFenceFd=%d",
++              mDisplay.getName().c_str(), state.usesClientComposition ? 1 : 0,
++              state.usesDeviceComposition ? 1 : 0, state.flipClientTarget ? 1 : 0,
++              mTexture ? mTexture->getBuffer()->getNativeBuffer()->handle : nullptr,
++              readyFence.get());
++    }
+ 
+     if (state.usesClientComposition || state.flipClientTarget) {
+         // hasFlipClientTargetRequest could return true even if we haven't
+@@ -223,6 +265,10 @@ void RenderSurface::queueBuffer(base::unique_fd readyFence, float hdrSdrRatio) {
+             status_t result = mNativeWindow->queueBuffer(mNativeWindow.get(),
+                                                          mTexture->getBuffer()->getNativeBuffer(),
+                                                          dup(readyFence));
++            if (traceClientTarget) {
++                if (false) ALOGW("TB321FU_CTT renderSurface nativeQueue display=%s result=%d",
++                      mDisplay.getName().c_str(), result);
++            }
+             if (result != NO_ERROR) {
+                 ALOGE("Error when queueing buffer for display [%s]: %d", mDisplay.getName().c_str(),
+                       result);
+@@ -242,6 +288,10 @@ void RenderSurface::queueBuffer(base::unique_fd readyFence, float hdrSdrRatio) {
+     }
+ 
+     status_t result = mDisplaySurface->advanceFrame(hdrSdrRatio);
++    if (traceClientTarget) {
++        if (false) ALOGW("TB321FU_CTT renderSurface advanceFrame display=%s result=%d",
++              mDisplay.getName().c_str(), result);
++    }
+     if (result != NO_ERROR) {
+         ALOGE("[%s] failed pushing new frame to HWC: %d", mDisplay.getName().c_str(), result);
+     }
+diff --git a/services/surfaceflinger/DisplayHardware/AidlComposerHal.cpp b/services/surfaceflinger/DisplayHardware/AidlComposerHal.cpp
+index 0ab9a4c597..7ed89959f8 100644
+--- a/services/surfaceflinger/DisplayHardware/AidlComposerHal.cpp
++++ b/services/surfaceflinger/DisplayHardware/AidlComposerHal.cpp
+@@ -20,6 +20,8 @@
+ 
+ #include <SurfaceFlingerProperties.h>
+ #include <android-base/file.h>
++#include <android-base/properties.h>
++#include <android/binder_ibinder.h>
+ #include <android/binder_ibinder_platform.h>
+ #include <android/binder_manager.h>
+ #include <common/FlagManager.h>
+@@ -30,6 +32,11 @@
+ 
+ #include <aidl/android/hardware/graphics/composer3/BnComposerCallback.h>
+ 
++#ifdef TB321FU_QTI_COMPOSER3_CLIENT_TARGET
++#include <aidl/vendor/qti/hardware/display/composer3/IQtiComposer3Client.h>
++#include <aidl/vendor/qti/hardware/display/composer3/QtiDisplayCommand.h>
++#endif
++
+ #include <algorithm>
+ #include <cinttypes>
+ #include <string>
+@@ -46,6 +53,9 @@ using aidl::android::hardware::graphics::composer3::CommandResultPayload;
+ using aidl::android::hardware::graphics::composer3::Luts;
+ using aidl::android::hardware::graphics::composer3::PowerMode;
+ using aidl::android::hardware::graphics::composer3::VirtualDisplay;
++#ifdef TB321FU_QTI_COMPOSER3_CLIENT_TARGET
++using aidl::vendor::qti::hardware::display::composer3::QtiDisplayCommand;
++#endif
+ 
+ using AidlColorMode = aidl::android::hardware::graphics::composer3::ColorMode;
+ using AidlContentType = aidl::android::hardware::graphics::composer3::ContentType;
+@@ -248,13 +258,28 @@ bool AidlComposer::namesAnAidlComposerService(std::string_view serviceName) {
+ 
+ AidlComposer::AidlComposer(const std::string& serviceName) {
+     // This only waits if the service is actually declared
+-    mAidlComposer = AidlIComposer::fromBinder(ndk::SpAIBinder(
+-            AServiceManager_waitForService(ensureFullyQualifiedName(serviceName).c_str())));
++    ndk::SpAIBinder composerBinder(
++            AServiceManager_waitForService(ensureFullyQualifiedName(serviceName).c_str()));
++    mAidlComposer = AidlIComposer::fromBinder(composerBinder);
+     if (!mAidlComposer) {
+         LOG_ALWAYS_FATAL("Failed to get AIDL composer service");
+         return;
+     }
+ 
++#ifdef TB321FU_QTI_COMPOSER3_CLIENT_TARGET
++    AIBinder* qtiExtension = nullptr;
++    const binder_status_t qtiExtensionStatus =
++            AIBinder_getExtension(composerBinder.get(), &qtiExtension);
++    if (qtiExtensionStatus == STATUS_OK && qtiExtension) {
++        mQtiComposer3Client =
++                AidlIQtiComposer3Client::fromBinder(ndk::SpAIBinder(qtiExtension));
++        ALOGW("TB321FU_QTI3 composer extension client %s",
++              mQtiComposer3Client ? "available" : "unusable");
++    } else {
++        ALOGW("TB321FU_QTI3 composer extension unavailable status=%d", qtiExtensionStatus);
++    }
++#endif
++
+     if (!mAidlComposer->createClient(&mAidlComposerClient).isOk()) {
+         LOG_ALWAYS_FATAL("Can't create AidlComposerClient");
+         return;
+@@ -734,6 +759,27 @@ Error AidlComposer::presentDisplay(Display display, int* outPresentFence) {
+     auto writer = getWriter(display);
+     auto reader = getReader(display);
+     if (writer && reader) {
++        const bool deferValidateUntilPresent =
++                base::GetBoolProperty("debug.sf.defer_validate_until_present", false);
++        const bool validateBeforePresent =
++                base::GetBoolProperty("debug.sf.validate_before_present_same_batch", false);
++        const bool validateAcceptBeforePresent = base::GetBoolProperty(
++                "debug.sf.validate_accept_before_present_same_batch", false);
++        if (!deferValidateUntilPresent && (validateBeforePresent || validateAcceptBeforePresent)) {
++            ALOGW("TB321FU_VBP queue validateDisplay before presentDisplay display=%" PRId64
++                  " accept=%d",
++                  displayId, validateAcceptBeforePresent ? 1 : 0);
++            writer->get().validateDisplay(displayId, std::nullopt, 0);
++        }
++        if (!deferValidateUntilPresent && validateAcceptBeforePresent) {
++            ALOGW("TB321FU_VBP queue acceptDisplayChanges before presentDisplay display=%" PRId64,
++                  displayId);
++            writer->get().acceptDisplayChanges(displayId);
++        }
++        if (deferValidateUntilPresent) {
++            ALOGW("TB321FU_DVUP queue presentDisplay to execute deferred validate display=%" PRId64,
++                  displayId);
++        }
+         writer->get().presentDisplay(displayId);
+         error = execute(display);
+     } else {
+@@ -741,6 +787,11 @@ Error AidlComposer::presentDisplay(Display display, int* outPresentFence) {
+     }
+ 
+     if (error != Error::NONE) {
++        if (base::GetBoolProperty("debug.sf.validate_before_present_same_batch", false) ||
++            base::GetBoolProperty("debug.sf.validate_accept_before_present_same_batch", false)) {
++            ALOGW("TB321FU_VBP presentDisplay result display=%" PRId64 " error=%s", displayId,
++                  to_string(error).c_str());
++        }
+         mMutex.unlock_shared();
+         return error;
+     }
+@@ -867,8 +918,34 @@ Error AidlComposer::validateDisplay(Display display, nsecs_t expectedPresentTime
+     auto writer = getWriter(display);
+     auto reader = getReader(display);
+     if (writer && reader) {
++        if (base::GetBoolProperty("debug.sf.skip_validate_until_present_or_validate", false)) {
++            if (outNumTypes) {
++                *outNumTypes = 0;
++            }
++            if (outNumRequests) {
++                *outNumRequests = 0;
++            }
++            ALOGW("TB321FU_SVUP skipped validateDisplay queue/execute display=%" PRId64
++                  " expectedPresentTime=%lld frameIntervalNs=%d",
++                  displayId, static_cast<long long>(expectedPresentTime), frameIntervalNs);
++            mMutex.unlock_shared();
++            return Error::NONE;
++        }
+         writer->get().validateDisplay(displayId, ClockMonotonicTimestamp{expectedPresentTime},
+                                       frameIntervalNs);
++        if (base::GetBoolProperty("debug.sf.defer_validate_until_present", false)) {
++            if (outNumTypes) {
++                *outNumTypes = 0;
++            }
++            if (outNumRequests) {
++                *outNumRequests = 0;
++            }
++            ALOGW("TB321FU_DVUP deferred validateDisplay execute display=%" PRId64
++                  " expectedPresentTime=%lld frameIntervalNs=%d",
++                  displayId, static_cast<long long>(expectedPresentTime), frameIntervalNs);
++            mMutex.unlock_shared();
++            return Error::NONE;
++        }
+         error = execute(display);
+     } else {
+         error = Error::BAD_DISPLAY;
+@@ -897,10 +974,39 @@ Error AidlComposer::presentOrValidateDisplay(Display display, nsecs_t expectedPr
+     auto writer = getWriter(display);
+     auto reader = getReader(display);
+     if (writer && reader) {
+-        writer->get().presentOrvalidateDisplay(displayId,
+-                                               ClockMonotonicTimestamp{expectedPresentTime},
+-                                               frameIntervalNs);
++        const bool qtiPovAsPresent = base::GetBoolProperty(
++                "debug.sf.qti_pov_as_present_after_client_target", false);
++        if (qtiPovAsPresent) {
++            ALOGW("TB321FU_QTI3 presentOrValidate as presentDisplay display=%" PRId64
++                  " expectedPresentTime=%lld frameIntervalNs=%d revalidate=1 accept=1",
++                  displayId, static_cast<long long>(expectedPresentTime), frameIntervalNs);
++            writer->get().validateDisplay(displayId, ClockMonotonicTimestamp{expectedPresentTime},
++                                          frameIntervalNs);
++            writer->get().acceptDisplayChanges(displayId);
++            writer->get().presentDisplay(displayId);
++        } else {
++            writer->get().presentOrvalidateDisplay(displayId,
++                                                   ClockMonotonicTimestamp{expectedPresentTime},
++                                                   frameIntervalNs);
++        }
+         error = execute(display);
++        if (error == Error::NONE && qtiPovAsPresent) {
++            auto fence = reader->get().takePresentFence(displayId);
++            *outPresentFence = fence.get();
++            *fence.getR() = -1;
++            if (outNumTypes) {
++                *outNumTypes = 0;
++            }
++            if (outNumRequests) {
++                *outNumRequests = 0;
++            }
++            *state = translate<uint32_t>(PresentOrValidate::Result::Presented);
++            ALOGW("TB321FU_QTI3 presentOrValidate as presentDisplay result display=%" PRId64
++                  " state=%u fence=%d",
++                  displayId, *state, *outPresentFence);
++            mMutex.unlock_shared();
++            return Error::NONE;
++        }
+     } else {
+         error = Error::BAD_DISPLAY;
+     }
+@@ -1182,10 +1288,312 @@ Error AidlComposer::execute(Display display) {
+     if (commands.empty()) {
+         return Error::NONE;
+     }
++#ifdef TB321FU_QTI_COMPOSER3_CLIENT_TARGET
++    const auto makeQtiClientTargetCommand = [](const auto& command) -> std::optional<QtiDisplayCommand> {
++        if (!command.clientTarget.has_value()) {
++            return std::nullopt;
++        }
++
++        QtiDisplayCommand qtiCommand;
++        qtiCommand.display = command.display;
++        qtiCommand.clientTarget_3_1.emplace();
++        qtiCommand.clientTarget_3_1->buffer.slot = command.clientTarget->buffer.slot;
++        const int fence = command.clientTarget->buffer.fence.get();
++        if (fence >= 0) {
++            qtiCommand.clientTarget_3_1->buffer.fence = ndk::ScopedFileDescriptor(dup(fence));
++        }
++        qtiCommand.clientTarget_3_1->dataspace = command.clientTarget->dataspace;
++        qtiCommand.clientTarget_3_1->damage = command.clientTarget->damage;
++        ALOGW("TB321FU_QTI3 queue clientTarget_3_1 display=%" PRId64 " slot=%d hasFence=%d",
++              command.display, command.clientTarget->buffer.slot, fence >= 0 ? 1 : 0);
++        return std::optional<QtiDisplayCommand>(std::move(qtiCommand));
++    };
++
++    if (base::GetBoolProperty("debug.sf.qti_pov_as_present_after_client_target", false) &&
++        mQtiComposer3Client) {
++        bool hasPovAsPresentCommand = false;
++        for (const auto& command : commands) {
++            if (command.clientTarget.has_value() && command.presentDisplay) {
++                hasPovAsPresentCommand = true;
++                break;
++            }
++        }
++
++        if (hasPovAsPresentCommand) {
++            std::vector<QtiDisplayCommand> povQtiCommands;
++            decltype(commands) povPreCommands;
++            decltype(commands) povFinalCommands;
++
++            for (auto& command : commands) {
++                if (!command.clientTarget.has_value() || !command.presentDisplay) {
++                    povPreCommands.emplace_back(std::move(command));
++                    continue;
++                }
++
++                auto qtiCommand = makeQtiClientTargetCommand(command);
++                if (!qtiCommand.has_value()) {
++                    povPreCommands.emplace_back(std::move(command));
++                    continue;
++                }
++
++                const int64_t displayId = command.display;
++                auto expectedPresentTime = command.expectedPresentTime;
++                const int32_t frameIntervalNs = command.frameIntervalNs;
++                const int slot = command.clientTarget->buffer.slot;
++
++                auto preCommand = std::move(command);
++                preCommand.validateDisplay = false;
++                preCommand.acceptDisplayChanges = true;
++                preCommand.presentDisplay = false;
++                preCommand.presentOrValidateDisplay = false;
++                preCommand.expectedPresentTime.reset();
++                preCommand.frameIntervalNs = 0;
++
++                decltype(commands)::value_type finalCommand;
++                finalCommand.display = displayId;
++                finalCommand.expectedPresentTime = expectedPresentTime;
++                finalCommand.frameIntervalNs = frameIntervalNs;
++                finalCommand.validateDisplay = true;
++                finalCommand.acceptDisplayChanges = true;
++                finalCommand.presentDisplay = true;
++
++                ALOGW("TB321FU_QTI3 pov-as-present split display=%" PRId64
++                      " slot=%d frameIntervalNs=%d",
++                      displayId, slot, frameIntervalNs);
++                povQtiCommands.emplace_back(std::move(*qtiCommand));
++                povPreCommands.emplace_back(std::move(preCommand));
++                povFinalCommands.emplace_back(std::move(finalCommand));
++            }
++
++            for (size_t i = 0; i < povPreCommands.size(); ++i) {
++                const auto& command = povPreCommands[i];
++                ALOGW("TB321FU_QTI3 pov-as-present pre command index=%zu display=%" PRId64
++                      " clientTarget=%d validate=%d accept=%d present=%d presentOrValidate=%d"
++                      " layers=%zu",
++                      i, command.display, command.clientTarget.has_value() ? 1 : 0,
++                      command.validateDisplay ? 1 : 0, command.acceptDisplayChanges ? 1 : 0,
++                      command.presentDisplay ? 1 : 0, command.presentOrValidateDisplay ? 1 : 0,
++                      command.layers.size());
++            }
++
++            {
++                std::vector<CommandResultPayload> preResults;
++                const auto preStatus = mQtiComposer3Client->qtiExecuteCommands(
++                        povPreCommands, povQtiCommands, &preResults);
++                if (!preStatus.isOk()) {
++                    ALOGE("TB321FU_QTI3 pov-as-present pre qtiExecuteCommands failed %s",
++                          preStatus.getDescription().c_str());
++                    return static_cast<Error>(preStatus.getServiceSpecificError());
++                }
++                reader->get().parse(std::move(preResults));
++            }
++
++            const auto preErrors = reader->get().takeErrors();
++            for (const auto& cmdErr : preErrors) {
++                ALOGW("TB321FU_QTI3 pov-as-present pre command error index=%d code=%" PRId32,
++                      cmdErr.commandIndex, cmdErr.errorCode);
++            }
++            if (!preErrors.empty()) {
++                return translate<Error>(preErrors[0].errorCode);
++            }
++
++            for (size_t i = 0; i < povFinalCommands.size(); ++i) {
++                const auto& command = povFinalCommands[i];
++                ALOGW("TB321FU_QTI3 pov-as-present final command index=%zu display=%" PRId64
++                      " clientTarget=%d validate=%d accept=%d present=%d presentOrValidate=%d"
++                      " layers=%zu",
++                      i, command.display, command.clientTarget.has_value() ? 1 : 0,
++                      command.validateDisplay ? 1 : 0, command.acceptDisplayChanges ? 1 : 0,
++                      command.presentDisplay ? 1 : 0, command.presentOrValidateDisplay ? 1 : 0,
++                      command.layers.size());
++            }
++
++            {
++                std::vector<CommandResultPayload> finalResults;
++                const auto finalStatus =
++                        mAidlComposerClient->executeCommands(povFinalCommands, &finalResults);
++                if (!finalStatus.isOk()) {
++                    ALOGE("TB321FU_QTI3 pov-as-present final executeCommands failed %s",
++                          finalStatus.getDescription().c_str());
++                    return static_cast<Error>(finalStatus.getServiceSpecificError());
++                }
++                reader->get().parse(std::move(finalResults));
++            }
++
++            const auto finalErrors = reader->get().takeErrors();
++            Error error = Error::NONE;
++            for (const auto& cmdErr : finalErrors) {
++                const auto index = static_cast<size_t>(cmdErr.commandIndex);
++                if (index >= povFinalCommands.size()) {
++                    ALOGE("TB321FU_QTI3 pov-as-present invalid final command index %zu", index);
++                    return Error::BAD_PARAMETER;
++                }
++
++                const auto& command = povFinalCommands[index];
++                if (command.validateDisplay || command.acceptDisplayChanges ||
++                    command.presentDisplay || command.presentOrValidateDisplay) {
++                    error = translate<Error>(cmdErr.errorCode);
++                } else {
++                    ALOGW("TB321FU_QTI3 pov-as-present final command '%s' generated error %" PRId32,
++                          command.toString().c_str(), cmdErr.errorCode);
++                }
++            }
++
++            return error;
++        }
++    }
++
++    if (base::GetBoolProperty("debug.sf.qti_client_target_3_1_split", false) &&
++        mQtiComposer3Client) {
++        std::vector<QtiDisplayCommand> splitQtiCommands;
++        decltype(commands) splitFinalCommands;
++
++        for (auto& command : commands) {
++            if (!command.clientTarget.has_value() || !command.presentOrValidateDisplay) {
++                continue;
++            }
++
++            auto qtiCommand = makeQtiClientTargetCommand(command);
++            if (!qtiCommand.has_value()) {
++                continue;
++            }
++
++            decltype(commands)::value_type finalCommand;
++            finalCommand.display = command.display;
++            finalCommand.expectedPresentTime = command.expectedPresentTime;
++            finalCommand.presentOrValidateDisplay = true;
++            finalCommand.frameIntervalNs = command.frameIntervalNs;
++
++            splitQtiCommands.emplace_back(std::move(*qtiCommand));
++            splitFinalCommands.emplace_back(std::move(finalCommand));
++
++            ALOGW("TB321FU_QTI3 split prime display=%" PRId64
++                  " slot=%d layers=%zu expectedPresentTime=%s frameIntervalNs=%d",
++                  command.display, command.clientTarget->buffer.slot, command.layers.size(),
++                  command.expectedPresentTime.has_value() ? "set" : "unset",
++                  command.frameIntervalNs);
++
++            command.validateDisplay = false;
++            command.acceptDisplayChanges = false;
++            command.presentDisplay = false;
++            command.presentOrValidateDisplay = false;
++            command.expectedPresentTime.reset();
++            command.frameIntervalNs = 0;
++        }
++
++        if (!splitFinalCommands.empty()) {
++            for (size_t i = 0; i < commands.size(); ++i) {
++                const auto& command = commands[i];
++                ALOGW("TB321FU_QTI3 split prime command index=%zu display=%" PRId64
++                      " clientTarget=%d validate=%d accept=%d present=%d presentOrValidate=%d"
++                      " layers=%zu",
++                      i, command.display, command.clientTarget.has_value() ? 1 : 0,
++                      command.validateDisplay ? 1 : 0, command.acceptDisplayChanges ? 1 : 0,
++                      command.presentDisplay ? 1 : 0, command.presentOrValidateDisplay ? 1 : 0,
++                      command.layers.size());
++            }
++
++            {
++                std::vector<CommandResultPayload> primeResults;
++                const auto primeStatus = mAidlComposerClient->executeCommands(commands, &primeResults);
++                if (!primeStatus.isOk()) {
++                    ALOGE("TB321FU_QTI3 split prime executeCommands failed %s",
++                          primeStatus.getDescription().c_str());
++                    return static_cast<Error>(primeStatus.getServiceSpecificError());
++                }
++                reader->get().parse(std::move(primeResults));
++            }
++
++            const auto primeCommandErrors = reader->get().takeErrors();
++            for (const auto& cmdErr : primeCommandErrors) {
++                const auto index = static_cast<size_t>(cmdErr.commandIndex);
++                ALOGW("TB321FU_QTI3 split prime command error index=%zu code=%" PRId32,
++                      index, cmdErr.errorCode);
++            }
++            if (!primeCommandErrors.empty()) {
++                return translate<Error>(primeCommandErrors[0].errorCode);
++            }
++
++            for (size_t i = 0; i < splitFinalCommands.size(); ++i) {
++                const auto& command = splitFinalCommands[i];
++                ALOGW("TB321FU_QTI3 split final command index=%zu display=%" PRId64
++                      " clientTarget=%d validate=%d accept=%d present=%d presentOrValidate=%d"
++                      " layers=%zu",
++                      i, command.display, command.clientTarget.has_value() ? 1 : 0,
++                      command.validateDisplay ? 1 : 0, command.acceptDisplayChanges ? 1 : 0,
++                      command.presentDisplay ? 1 : 0, command.presentOrValidateDisplay ? 1 : 0,
++                      command.layers.size());
++            }
++
++            {
++                std::vector<CommandResultPayload> finalResults;
++                const auto finalStatus = mQtiComposer3Client->qtiExecuteCommands(
++                        splitFinalCommands, splitQtiCommands, &finalResults);
++                if (!finalStatus.isOk()) {
++                    ALOGE("TB321FU_QTI3 split final qtiExecuteCommands failed %s",
++                          finalStatus.getDescription().c_str());
++                    return static_cast<Error>(finalStatus.getServiceSpecificError());
++                }
++                reader->get().parse(std::move(finalResults));
++            }
++
++            const auto commandErrors = reader->get().takeErrors();
++            Error error = Error::NONE;
++            for (const auto& cmdErr : commandErrors) {
++                const auto index = static_cast<size_t>(cmdErr.commandIndex);
++                if (index >= splitFinalCommands.size()) {
++                    ALOGE("TB321FU_QTI3 split invalid final command index %zu", index);
++                    return Error::BAD_PARAMETER;
++                }
++
++                const auto& command = splitFinalCommands[index];
++                if (command.validateDisplay || command.presentDisplay ||
++                    command.presentOrValidateDisplay) {
++                    error = translate<Error>(cmdErr.errorCode);
++                } else {
++                    ALOGW("TB321FU_QTI3 split command '%s' generated error %" PRId32,
++                          command.toString().c_str(), cmdErr.errorCode);
++                }
++            }
++
++            return error;
++        }
++    }
++
++    std::vector<QtiDisplayCommand> qtiCommands;
++    if (base::GetBoolProperty("debug.sf.qti_client_target_3_1", false) &&
++        mQtiComposer3Client) {
++        for (const auto& command : commands) {
++            auto qtiCommand = makeQtiClientTargetCommand(command);
++            if (qtiCommand.has_value()) {
++                qtiCommands.emplace_back(std::move(*qtiCommand));
++            }
++        }
++    }
++#endif
++    if (base::GetBoolProperty("debug.sf.defer_validate_until_present", false) ||
++        base::GetBoolProperty("debug.sf.skip_validate_until_present_or_validate", false) ||
++        base::GetBoolProperty("debug.sf.qti_client_target_3_1", false)) {
++        for (size_t i = 0; i < commands.size(); ++i) {
++            const auto& command = commands[i];
++            ALOGW("TB321FU_DVUP execute command index=%zu display=%" PRId64
++                  " clientTarget=%d validate=%d accept=%d present=%d presentOrValidate=%d layers=%zu",
++                  i, command.display, command.clientTarget.has_value() ? 1 : 0,
++                  command.validateDisplay ? 1 : 0, command.acceptDisplayChanges ? 1 : 0,
++                  command.presentDisplay ? 1 : 0, command.presentOrValidateDisplay ? 1 : 0,
++                  command.layers.size());
++        }
++    }
+ 
+     { // scope for results
+         std::vector<CommandResultPayload> results;
++#ifdef TB321FU_QTI_COMPOSER3_CLIENT_TARGET
++        auto status = qtiCommands.empty()
++                ? mAidlComposerClient->executeCommands(commands, &results)
++                : mQtiComposer3Client->qtiExecuteCommands(commands, qtiCommands, &results);
++#else
+         auto status = mAidlComposerClient->executeCommands(commands, &results);
++#endif
+         if (!status.isOk()) {
+             ALOGE("executeCommands failed %s", status.getDescription().c_str());
+             return static_cast<Error>(status.getServiceSpecificError());
+diff --git a/services/surfaceflinger/DisplayHardware/AidlComposerHal.h b/services/surfaceflinger/DisplayHardware/AidlComposerHal.h
+index 818ca0c5e2..fc5b40c59f 100644
+--- a/services/surfaceflinger/DisplayHardware/AidlComposerHal.h
++++ b/services/surfaceflinger/DisplayHardware/AidlComposerHal.h
+@@ -39,6 +39,10 @@
+ #include <aidl/android/hardware/graphics/composer3/Composition.h>
+ #include <aidl/android/hardware/graphics/composer3/DisplayCapability.h>
+ 
++namespace aidl::vendor::qti::hardware::display::composer3 {
++class IQtiComposer3Client;
++}
++
+ namespace android::Hwc2 {
+ 
+ using aidl::android::hardware::graphics::common::DisplayDecorationSupport;
+@@ -318,8 +322,11 @@ private:
+     // Aidl interface
+     using AidlIComposer = aidl::android::hardware::graphics::composer3::IComposer;
+     using AidlIComposerClient = aidl::android::hardware::graphics::composer3::IComposerClient;
++    using AidlIQtiComposer3Client =
++            aidl::vendor::qti::hardware::display::composer3::IQtiComposer3Client;
+     std::shared_ptr<AidlIComposer> mAidlComposer;
+     std::shared_ptr<AidlIComposerClient> mAidlComposerClient;
++    std::shared_ptr<AidlIQtiComposer3Client> mQtiComposer3Client;
+     std::shared_ptr<AidlIComposerCallbackWrapper> mAidlComposerCallback;
+ };
+ 
+diff --git a/services/surfaceflinger/DisplayHardware/FramebufferSurface.cpp b/services/surfaceflinger/DisplayHardware/FramebufferSurface.cpp
+index 709dd9b7d0..75f81584e6 100644
+--- a/services/surfaceflinger/DisplayHardware/FramebufferSurface.cpp
++++ b/services/surfaceflinger/DisplayHardware/FramebufferSurface.cpp
+@@ -21,7 +21,10 @@
+ 
+ // #define LOG_NDEBUG 0
+ 
++#include <android-base/properties.h>
++
+ #include <errno.h>
++#include <inttypes.h>
+ #include <stdio.h>
+ #include <stdlib.h>
+ #include <string.h>
+@@ -70,9 +73,17 @@ FramebufferSurface::FramebufferSurface(HWComposer& hwc, PhysicalDisplayId displa
+ void FramebufferSurface::initializeConsumer() {
+     mName = "FramebufferSurface";
+     mConsumer->setConsumerName(mName);
+-    mConsumer->setConsumerUsageBits(GRALLOC_USAGE_HW_FB |
+-                                       GRALLOC_USAGE_HW_RENDER |
+-                                       GRALLOC_USAGE_HW_COMPOSER);
++    uint64_t consumerUsage = GRALLOC_USAGE_HW_FB |
++            GRALLOC_USAGE_HW_RENDER |
++            GRALLOC_USAGE_HW_COMPOSER;
++    const bool forceLinearClientTarget =
++            base::GetBoolProperty("debug.sf.force_linear_client_target", false);
++    if (forceLinearClientTarget) {
++        consumerUsage |= GRALLOC_USAGE_SW_READ_OFTEN | GRALLOC_USAGE_SW_WRITE_OFTEN;
++    }
++    if (false) ALOGW("TB321FU_CTT framebuffer consumerUsage forceLinear=%d usage=0x%llx",
++          forceLinearClientTarget ? 1 : 0, static_cast<unsigned long long>(consumerUsage));
++    mConsumer->setConsumerUsageBits(consumerUsage);
+     mConsumer->setDefaultBufferSize(mLimitedSize.width, mLimitedSize.height);
+     mConsumer->setMaxAcquiredBufferCount(
+             SurfaceFlinger::maxFrameBufferAcquiredBuffers - 1);
+@@ -98,13 +109,24 @@ status_t FramebufferSurface::prepareFrame(CompositionType /*compositionType*/) {
+ 
+ status_t FramebufferSurface::advanceFrame(float hdrSdrRatio) {
+     Mutex::Autolock lock(mMutex);
++    const bool traceClientTarget = base::GetBoolProperty("debug.sf.client_target_trace", false);
+ 
+     BufferItem item;
+     status_t err = acquireBufferLocked(&item, 0);
+     if (err == BufferQueue::NO_BUFFER_AVAILABLE) {
++        if (traceClientTarget) {
++            if (false) ALOGW("TB321FU_CTT framebuffer advanceFrame display=%" PRIu64
++                  " noBufferAvailable",
++                  static_cast<uint64_t>(mDisplayId.value));
++        }
+         mDataspace = Dataspace::UNKNOWN;
+         return NO_ERROR;
+     } else if (err != NO_ERROR) {
++        if (traceClientTarget) {
++            if (false) ALOGW("TB321FU_CTT framebuffer advanceFrame display=%" PRIu64
++                  " acquireError=%d",
++                  static_cast<uint64_t>(mDisplayId.value), err);
++        }
+         ALOGE("error acquiring buffer: %s (%d)", strerror(-err), err);
+         mDataspace = Dataspace::UNKNOWN;
+         return err;
+@@ -129,14 +151,37 @@ status_t FramebufferSurface::advanceFrame(float hdrSdrRatio) {
+     mCurrentFence = item.mFence;
+     mDataspace = static_cast<Dataspace>(item.mDataSpace);
+ 
++    // Some vendor composer3 implementations do not tolerate null client target
++    // handles on reused slots after validate/acceptChanges.
++    const bool alwaysSendClientTarget =
++            base::GetBoolProperty("debug.sf.always_send_client_target_buffer", false);
++    const bool bufferIdChanged = mCurrentBuffer->getId() != mHwcBufferIds[mCurrentBufferSlot];
++
+     // assume HWC has previously seen the buffer in this slot
+     sp<GraphicBuffer> hwcBuffer = sp<GraphicBuffer>(nullptr);
+-    if (mCurrentBuffer->getId() != mHwcBufferIds[mCurrentBufferSlot]) {
++    if (alwaysSendClientTarget || bufferIdChanged) {
+         mHwcBufferIds[mCurrentBufferSlot] = mCurrentBuffer->getId();
+         hwcBuffer = mCurrentBuffer; // HWC hasn't previously seen this buffer in this slot
+     }
++    if (traceClientTarget) {
++        if (false) ALOGW("TB321FU_CTT framebuffer setClientTarget display=%" PRIu64
++              " slot=%d bufferId=%" PRIu64 " newBuffer=%d forceBuffer=%d size=%ux%u "
++              "stride=%u format=%d usage=0x%llx fenceValid=%d dataspace=%d hdrSdrRatio=%f",
++              static_cast<uint64_t>(mDisplayId.value), mCurrentBufferSlot,
++              mCurrentBuffer->getId(), bufferIdChanged ? 1 : 0,
++              alwaysSendClientTarget ? 1 : 0,
++              mCurrentBuffer->getWidth(), mCurrentBuffer->getHeight(),
++              mCurrentBuffer->getStride(), mCurrentBuffer->getPixelFormat(),
++              static_cast<unsigned long long>(mCurrentBuffer->getUsage()),
++              mCurrentFence->isValid() ? 1 : 0, static_cast<int32_t>(mDataspace), hdrSdrRatio);
++    }
+     status_t result = mHwc.setClientTarget(mDisplayId, mCurrentBufferSlot, mCurrentFence, hwcBuffer,
+                                            mDataspace, hdrSdrRatio);
++    if (traceClientTarget) {
++        if (false) ALOGW("TB321FU_CTT framebuffer setClientTargetResult display=%" PRIu64
++              " slot=%d result=%d",
++              static_cast<uint64_t>(mDisplayId.value), mCurrentBufferSlot, result);
++    }
+     if (result != NO_ERROR) {
+         ALOGE("error posting framebuffer: %s (%d)", strerror(-result), result);
+         return result;
+diff --git a/services/surfaceflinger/DisplayHardware/HWComposer.cpp b/services/surfaceflinger/DisplayHardware/HWComposer.cpp
+index f732d25d64..ab2965020b 100644
+--- a/services/surfaceflinger/DisplayHardware/HWComposer.cpp
++++ b/services/surfaceflinger/DisplayHardware/HWComposer.cpp
+@@ -527,7 +527,25 @@ status_t HWComposer::setClientTarget(HalDisplayId displayId, uint32_t slot,
+ 
+     ALOGV("%s for display %s", __FUNCTION__, to_string(displayId).c_str());
+     auto& hwcDisplay = mDisplayData[displayId].hwcDisplay;
++    const bool traceClientTarget = base::GetBoolProperty("debug.sf.client_target_trace", false);
++    if (traceClientTarget) {
++        if (false) ALOGW("TB321FU_CTT hwc setClientTarget display=%s slot=%u hasTarget=%d targetId=%" PRIu64
++              " size=%ux%u stride=%u format=%d usage=0x%llx fenceValid=%d dataspace=%d "
++              "hdrSdrRatio=%f",
++              to_string(displayId).c_str(), slot, target != nullptr ? 1 : 0,
++              target != nullptr ? target->getId() : 0, target != nullptr ? target->getWidth() : 0,
++              target != nullptr ? target->getHeight() : 0,
++              target != nullptr ? target->getStride() : 0,
++              target != nullptr ? target->getPixelFormat() : 0,
++              target != nullptr ? static_cast<unsigned long long>(target->getUsage()) : 0,
++              acquireFence != nullptr && acquireFence->isValid() ? 1 : 0,
++              static_cast<int32_t>(dataspace), hdrSdrRatio);
++    }
+     auto error = hwcDisplay->setClientTarget(slot, target, acquireFence, dataspace, hdrSdrRatio);
++    if (traceClientTarget) {
++        if (false) ALOGW("TB321FU_CTT hwc setClientTargetResult display=%s slot=%u error=%s",
++              to_string(displayId).c_str(), slot, to_string(error).c_str());
++    }
+     RETURN_IF_HWC_ERROR(error, displayId, BAD_VALUE);
+     return NO_ERROR;
+ }
+@@ -546,6 +564,8 @@ status_t HWComposer::getDeviceCompositionChanges(
+     if (!hwcDisplay->isConnected()) {
+         return NO_ERROR;
+     }
++    displayData.lastValidateExpectedPresentTime = expectedPresentTime;
++    displayData.lastValidateFrameIntervalNs = frameInterval.getPeriodNsecs();
+ 
+     uint32_t numTypes = 0;
+     uint32_t numRequests = 0;
+@@ -558,6 +578,10 @@ status_t HWComposer::getDeviceCompositionChanges(
+     // 2. There is no client composition. Otherwise, we first need to render the
+     // client target buffer.
+     const bool canSkipValidate = [&] {
++        if (base::GetBoolProperty("debug.sf.disable_present_or_validate"s, false)) {
++            return false;
++        }
++
+         // We must call validate if we have client composition
+         if (frameUsesClientComposition) {
+             return false;
+@@ -576,27 +600,55 @@ status_t HWComposer::getDeviceCompositionChanges(
+ 
+     displayData.validateWasSkipped = false;
+     SFTRACE_FORMAT("NextFrameInterval %d_Hz", frameInterval.getIntValue());
++    const bool traceValidate = base::GetBoolProperty("debug.sf.validate_trace"s, false);
+     if (canSkipValidate) {
+         sp<Fence> outPresentFence = Fence::NO_FENCE;
+         uint32_t state = UINT32_MAX;
+         error = hwcDisplay->presentOrValidate(expectedPresentTime, frameInterval.getPeriodNsecs(),
+                                               &numTypes, &numRequests, &outPresentFence, &state);
+-        if (!hasChangesError(error)) {
+-            RETURN_IF_HWC_ERROR_FOR("presentOrValidate", error, displayId, UNKNOWN_ERROR);
++        if (base::GetBoolProperty("debug.sf.present_or_validate_trace"s, false)) {
++            if (false) ALOGW("presentOrValidate result for display %s: error=%s state=%u numTypes=%u "
++                  "numRequests=%u",
++                  to_string(displayId).c_str(), to_string(error).c_str(), state, numTypes,
++                  numRequests);
+         }
+-        if (state == 1) { // Present Succeeded.
+-            std::unordered_map<HWC2::Layer*, sp<Fence>> releaseFences;
+-            error = hwcDisplay->getReleaseFences(&releaseFences);
+-            displayData.releaseFences = std::move(releaseFences);
+-            displayData.lastPresentFence = outPresentFence;
+-            displayData.validateWasSkipped = true;
+-            displayData.presentError = error;
+-            return NO_ERROR;
++        if (error == hal::Error::UNSUPPORTED &&
++            base::GetBoolProperty("debug.sf.present_or_validate_unsupported_fallback"s, false)) {
++            ALOGW("presentOrValidate did not present for display %s (error=%s state=%u), "
++                  "falling back to explicit validate",
++                  to_string(displayId).c_str(), to_string(error).c_str(), state);
++            error = hwcDisplay->validate(expectedPresentTime, frameInterval.getPeriodNsecs(),
++                                         &numTypes, &numRequests);
++            if (traceValidate) {
++                ALOGW("validate result after presentOrValidate fallback for display %s: error=%s "
++                      "numTypes=%u numRequests=%u",
++                      to_string(displayId).c_str(), to_string(error).c_str(), numTypes,
++                      numRequests);
++            }
++        } else {
++            if (!hasChangesError(error)) {
++                RETURN_IF_HWC_ERROR_FOR("presentOrValidate", error, displayId, UNKNOWN_ERROR);
++            }
++            if (state == 1) { // Present Succeeded.
++                std::unordered_map<HWC2::Layer*, sp<Fence>> releaseFences;
++                error = hwcDisplay->getReleaseFences(&releaseFences);
++                displayData.releaseFences = std::move(releaseFences);
++                displayData.lastPresentFence = outPresentFence;
++                displayData.validateWasSkipped = true;
++                displayData.presentError = error;
++                return NO_ERROR;
++            }
++            // Present failed but Validate ran.
+         }
+-        // Present failed but Validate ran.
+     } else {
+         error = hwcDisplay->validate(expectedPresentTime, frameInterval.getPeriodNsecs(), &numTypes,
+                                      &numRequests);
++        if (traceValidate) {
++            ALOGW("validate result for display %s: error=%s numTypes=%u numRequests=%u "
++                  "frameUsesClientComposition=%d",
++                  to_string(displayId).c_str(), to_string(error).c_str(), numTypes, numRequests,
++                  frameUsesClientComposition ? 1 : 0);
++        }
+     }
+     ALOGV("SkipValidate failed, Falling back to SLOW validate/present");
+     if (!hasChangesError(error)) {
+@@ -606,27 +658,59 @@ status_t HWComposer::getDeviceCompositionChanges(
+     android::HWComposer::DeviceRequestedChanges::ChangedTypes changedTypes;
+     changedTypes.reserve(numTypes);
+     error = hwcDisplay->getChangedCompositionTypes(&changedTypes);
++    if (traceValidate) {
++        if (false) ALOGW("getChangedCompositionTypes result for display %s: error=%s changedTypes=%zu "
++              "expected=%u",
++              to_string(displayId).c_str(), to_string(error).c_str(), changedTypes.size(),
++              numTypes);
++    }
+     RETURN_IF_HWC_ERROR_FOR("getChangedCompositionTypes", error, displayId, BAD_INDEX);
+ 
+     auto displayRequests = static_cast<hal::DisplayRequest>(0);
+     android::HWComposer::DeviceRequestedChanges::LayerRequests layerRequests;
+     layerRequests.reserve(numRequests);
+     error = hwcDisplay->getRequests(&displayRequests, &layerRequests);
++    if (traceValidate) {
++        ALOGW("getRequests result for display %s: error=%s displayRequests=%u layerRequests=%zu "
++              "expected=%u",
++              to_string(displayId).c_str(), to_string(error).c_str(),
++              static_cast<uint32_t>(displayRequests), layerRequests.size(), numRequests);
++    }
+     RETURN_IF_HWC_ERROR_FOR("getRequests", error, displayId, BAD_INDEX);
+ 
+     DeviceRequestedChanges::ClientTargetProperty clientTargetProperty;
+     error = hwcDisplay->getClientTargetProperty(&clientTargetProperty);
++    if (traceValidate) {
++        if (false) ALOGW("getClientTargetProperty result for display %s: error=%s",
++              to_string(displayId).c_str(), to_string(error).c_str());
++    }
+     RETURN_IF_HWC_ERROR_FOR("getClientTargetProperty", error, displayId, BAD_INDEX);
+ 
+     DeviceRequestedChanges::LayerLuts layerLuts;
+     error = hwcDisplay->getRequestedLuts(&layerLuts, mLutFileDescriptorMapper);
++    if (traceValidate) {
++        if (false) ALOGW("getRequestedLuts result for display %s: error=%s layerLuts=%zu",
++              to_string(displayId).c_str(), to_string(error).c_str(), layerLuts.size());
++    }
+     RETURN_IF_HWC_ERROR_FOR("getRequestedLuts", error, displayId, BAD_INDEX);
+ 
+     outChanges->emplace(DeviceRequestedChanges{std::move(changedTypes), std::move(displayRequests),
+                                                std::move(layerRequests),
+                                                std::move(clientTargetProperty),
+                                                std::move(layerLuts)});
++    if (numTypes == 0 && numRequests == 0 &&
++        base::GetBoolProperty("debug.sf.skip_accept_when_no_changes"s, false)) {
++        if (traceValidate) {
++            ALOGW("skip acceptChanges for display %s: numTypes=0 numRequests=0",
++                  to_string(displayId).c_str());
++        }
++        return NO_ERROR;
++    }
+     error = hwcDisplay->acceptChanges();
++    if (traceValidate) {
++        if (false) ALOGW("acceptChanges result for display %s: error=%s", to_string(displayId).c_str(),
++              to_string(error).c_str());
++    }
+     RETURN_IF_HWC_ERROR_FOR("acceptChanges", error, displayId, BAD_INDEX);
+ 
+     return NO_ERROR;
+@@ -676,6 +760,149 @@ status_t HWComposer::presentAndGetReleaseFences(
+         std::this_thread::sleep_until(*earliestPresentTime);
+     }
+ 
++    if (base::GetBoolProperty("debug.sf.present_or_validate_after_client_target"s, false)) {
++        uint32_t numTypes = 0;
++        uint32_t numRequests = 0;
++        uint32_t state = UINT32_MAX;
++        sp<Fence> outPresentFence = Fence::NO_FENCE;
++        auto povError =
++                hwcDisplay->presentOrValidate(displayData.lastValidateExpectedPresentTime,
++                                              displayData.lastValidateFrameIntervalNs, &numTypes,
++                                              &numRequests, &outPresentFence, &state);
++        ALOGW("TB321FU_POVACT present_or_validate_after_client_target display=%s error=%s "
++              "state=%u numTypes=%u numRequests=%u expectedPresentTime=%lld frameIntervalNs=%d",
++              to_string(displayId).c_str(), to_string(povError).c_str(), state, numTypes,
++              numRequests, static_cast<long long>(displayData.lastValidateExpectedPresentTime),
++              displayData.lastValidateFrameIntervalNs);
++
++        if (!hasChangesError(povError)) {
++            RETURN_IF_HWC_ERROR_FOR("presentOrValidate", povError, displayId, UNKNOWN_ERROR);
++        }
++
++        if (state == 1) {
++            std::unordered_map<HWC2::Layer*, sp<Fence>> releaseFences;
++            auto releaseFenceError = hwcDisplay->getReleaseFences(&releaseFences);
++            ALOGW("TB321FU_POVACT getReleaseFences display=%s error=%s layers=%zu",
++                  to_string(displayId).c_str(), to_string(releaseFenceError).c_str(),
++                  releaseFences.size());
++            RETURN_IF_HWC_ERROR_FOR("getReleaseFences", releaseFenceError, displayId,
++                                    UNKNOWN_ERROR);
++
++            displayData.releaseFences = std::move(releaseFences);
++            displayData.lastPresentFence = outPresentFence;
++            displayData.presentError = povError;
++            return NO_ERROR;
++        }
++
++        if (state == 0 && (povError == hal::Error::NONE || hasChangesError(povError))) {
++            android::HWComposer::DeviceRequestedChanges::ChangedTypes changedTypes;
++            changedTypes.reserve(numTypes);
++            auto changedError = hwcDisplay->getChangedCompositionTypes(&changedTypes);
++            ALOGW("TB321FU_POVACT getChangedCompositionTypes display=%s error=%s "
++                  "changedTypes=%zu expected=%u",
++                  to_string(displayId).c_str(), to_string(changedError).c_str(),
++                  changedTypes.size(), numTypes);
++
++            auto displayRequests = static_cast<hal::DisplayRequest>(0);
++            android::HWComposer::DeviceRequestedChanges::LayerRequests layerRequests;
++            layerRequests.reserve(numRequests);
++            auto requestsError = hwcDisplay->getRequests(&displayRequests, &layerRequests);
++            ALOGW("TB321FU_POVACT getRequests display=%s error=%s displayRequests=%u "
++                  "layerRequests=%zu expected=%u",
++                  to_string(displayId).c_str(), to_string(requestsError).c_str(),
++                  static_cast<uint32_t>(displayRequests), layerRequests.size(), numRequests);
++
++            DeviceRequestedChanges::ClientTargetProperty clientTargetProperty;
++            auto clientTargetError = hwcDisplay->getClientTargetProperty(&clientTargetProperty);
++            ALOGW("TB321FU_POVACT getClientTargetProperty display=%s error=%s",
++                  to_string(displayId).c_str(), to_string(clientTargetError).c_str());
++
++            DeviceRequestedChanges::LayerLuts layerLuts;
++            auto lutsError = hwcDisplay->getRequestedLuts(&layerLuts, mLutFileDescriptorMapper);
++            ALOGW("TB321FU_POVACT getRequestedLuts display=%s error=%s layerLuts=%zu",
++                  to_string(displayId).c_str(), to_string(lutsError).c_str(), layerLuts.size());
++
++            if (numTypes == 0 && numRequests == 0 &&
++                base::GetBoolProperty("debug.sf.skip_accept_when_no_changes"s, false)) {
++                ALOGW("TB321FU_POVACT skip acceptChanges display=%s numTypes=0 numRequests=0",
++                      to_string(displayId).c_str());
++            } else {
++                auto acceptError = hwcDisplay->acceptChanges();
++                ALOGW("TB321FU_POVACT acceptChanges display=%s error=%s",
++                      to_string(displayId).c_str(), to_string(acceptError).c_str());
++
++                if (base::GetBoolProperty("debug.sf.flush_accept_before_present"s, false)) {
++                    auto flushError = static_cast<hal::Error>(
++                            mComposer->executeCommands(hwcDisplay->getId()));
++                    ALOGW("TB321FU_POVACT flush_accept_before_present display=%s error=%s",
++                          to_string(displayId).c_str(), to_string(flushError).c_str());
++                    RETURN_IF_HWC_ERROR_FOR("executeCommands", flushError, displayId,
++                                            UNKNOWN_ERROR);
++                }
++            }
++        }
++    } else if (base::GetBoolProperty("debug.sf.revalidate_after_client_target"s, false)) {
++        uint32_t numTypes = 0;
++        uint32_t numRequests = 0;
++        auto revalidateError =
++                hwcDisplay->validate(displayData.lastValidateExpectedPresentTime,
++                                     displayData.lastValidateFrameIntervalNs, &numTypes,
++                                     &numRequests);
++        ALOGW("TB321FU_RV validate_after_client_target display=%s error=%s numTypes=%u "
++              "numRequests=%u expectedPresentTime=%lld frameIntervalNs=%d skipped=%d",
++              to_string(displayId).c_str(), to_string(revalidateError).c_str(), numTypes,
++              numRequests, static_cast<long long>(displayData.lastValidateExpectedPresentTime),
++              displayData.lastValidateFrameIntervalNs, displayData.validateWasSkipped ? 1 : 0);
++
++        if (revalidateError == hal::Error::NONE || hasChangesError(revalidateError)) {
++            android::HWComposer::DeviceRequestedChanges::ChangedTypes changedTypes;
++            changedTypes.reserve(numTypes);
++            auto changedError = hwcDisplay->getChangedCompositionTypes(&changedTypes);
++            ALOGW("TB321FU_RV getChangedCompositionTypes display=%s error=%s changedTypes=%zu "
++                  "expected=%u",
++                  to_string(displayId).c_str(), to_string(changedError).c_str(),
++                  changedTypes.size(), numTypes);
++
++            auto displayRequests = static_cast<hal::DisplayRequest>(0);
++            android::HWComposer::DeviceRequestedChanges::LayerRequests layerRequests;
++            layerRequests.reserve(numRequests);
++            auto requestsError = hwcDisplay->getRequests(&displayRequests, &layerRequests);
++            ALOGW("TB321FU_RV getRequests display=%s error=%s displayRequests=%u "
++                  "layerRequests=%zu expected=%u",
++                  to_string(displayId).c_str(), to_string(requestsError).c_str(),
++                  static_cast<uint32_t>(displayRequests), layerRequests.size(), numRequests);
++
++            DeviceRequestedChanges::ClientTargetProperty clientTargetProperty;
++            auto clientTargetError = hwcDisplay->getClientTargetProperty(&clientTargetProperty);
++            ALOGW("TB321FU_RV getClientTargetProperty display=%s error=%s",
++                  to_string(displayId).c_str(), to_string(clientTargetError).c_str());
++
++            DeviceRequestedChanges::LayerLuts layerLuts;
++            auto lutsError = hwcDisplay->getRequestedLuts(&layerLuts, mLutFileDescriptorMapper);
++            ALOGW("TB321FU_RV getRequestedLuts display=%s error=%s layerLuts=%zu",
++                  to_string(displayId).c_str(), to_string(lutsError).c_str(), layerLuts.size());
++
++            if (numTypes == 0 && numRequests == 0 &&
++                base::GetBoolProperty("debug.sf.skip_accept_when_no_changes"s, false)) {
++                ALOGW("TB321FU_RV skip acceptChanges display=%s numTypes=0 numRequests=0",
++                      to_string(displayId).c_str());
++            } else {
++                auto acceptError = hwcDisplay->acceptChanges();
++                ALOGW("TB321FU_RV acceptChanges display=%s error=%s",
++                      to_string(displayId).c_str(), to_string(acceptError).c_str());
++
++                if (base::GetBoolProperty("debug.sf.flush_accept_before_present"s, false)) {
++                    auto flushError = static_cast<hal::Error>(
++                            mComposer->executeCommands(hwcDisplay->getId()));
++                    ALOGW("TB321FU_RV flush_accept_before_present display=%s error=%s",
++                          to_string(displayId).c_str(), to_string(flushError).c_str());
++                    RETURN_IF_HWC_ERROR_FOR("executeCommands", flushError, displayId,
++                                            UNKNOWN_ERROR);
++                }
++            }
++        }
++    }
++
+     auto error = hwcDisplay->present(&displayData.lastPresentFence);
+     RETURN_IF_HWC_ERROR_FOR("present", error, displayId, UNKNOWN_ERROR);
+ 
+diff --git a/services/surfaceflinger/DisplayHardware/HWComposer.h b/services/surfaceflinger/DisplayHardware/HWComposer.h
+index bbdb2d5d25..84270dcb0b 100644
+--- a/services/surfaceflinger/DisplayHardware/HWComposer.h
++++ b/services/surfaceflinger/DisplayHardware/HWComposer.h
+@@ -560,6 +560,8 @@ private:
+ 
+         bool validateWasSkipped;
+         hal::Error presentError;
++        nsecs_t lastValidateExpectedPresentTime = 0;
++        int32_t lastValidateFrameIntervalNs = 0;
+ 
+         bool vsyncTraceToggle = false;
+ 
+diff --git a/services/surfaceflinger/surfaceflinger.rc b/services/surfaceflinger/surfaceflinger.rc
+index dfdd4aa38c..067df293dd 100644
+--- a/services/surfaceflinger/surfaceflinger.rc
++++ b/services/surfaceflinger/surfaceflinger.rc
+@@ -1,5 +1,6 @@
+ service surfaceflinger /system/bin/surfaceflinger
+     class core animation
++    interface aidl SurfaceFlingerAIDL
+     user system
+     group graphics drmrpc readproc
+     capabilities SYS_NICE

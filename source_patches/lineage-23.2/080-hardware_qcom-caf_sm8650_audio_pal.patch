@@ -1,0 +1,31 @@
+diff --git a/Android.bp b/Android.bp
+index 592e0e3c9..82a144398 100644
+--- a/Android.bp
++++ b/Android.bp
+@@ -120,7 +120,7 @@ cc_library_shared {
+     ],
+ 
+     header_libs: [
+-        "generated_kernel_headers",
++        "prebuilt_kernel_headers",
+         "libacdb_headers",
+         "libagm_headers",
+         "libarosal_headers",
+@@ -129,6 +129,7 @@ cc_library_shared {
+         "libaudiofeaturestats_headers",
+         "libcapiv2_headers",
+         "liblisten_headers",
++        "libar-gsl-headers",
+         "libspf-headers",
+         "libvui_dmgr_headers",
+     ] + select(soong_config_variable("qtiaudio", "feature_ar_memlogger"), {
+diff --git a/peripheral_utils/Android.bp b/peripheral_utils/Android.bp
+index 8b3e99874..12c402253 100644
+--- a/peripheral_utils/Android.bp
++++ b/peripheral_utils/Android.bp
+@@ -7,4 +7,5 @@ cc_library_headers {
+ cc_library_shared {
+     name: "libPeripheralStateUtils",
+     vendor: true,
++    installable: false,
+ }

@@ -1,0 +1,35 @@
+diff --git a/build/hidl_interface.go b/build/hidl_interface.go
+index e324e433..92059a00 100644
+--- a/build/hidl_interface.go
++++ b/build/hidl_interface.go
+@@ -441,6 +441,10 @@ type hidlInterfaceProperties struct {
+ 	// Installs the vendor variant of the module to the /odm partition instead of
+ 	// the /vendor partition.
+ 	Odm_available *bool
++
++	// Whether to install generated C++ shared libraries.
++	// Defaults to true.
++	Installable *bool
+ }
+ 
+ type hidlInterface struct {
+@@ -630,6 +634,7 @@ This corresponds to the "-r%s:<some path>" option that would be passed into hidl
+ 			Export_generated_headers: []string{name.headersName()},
+ 			Apex_available:           i.properties.Apex_available,
+ 			Min_sdk_version:          getMinSdkVersion(name.string()),
++			Installable:              i.properties.Installable,
+ 		})
+ 	}
+ 
+diff --git a/build/properties.go b/build/properties.go
+index d134b726..03feb223 100644
+--- a/build/properties.go
++++ b/build/properties.go
+@@ -43,6 +43,7 @@ type ccProperties struct {
+ 	Double_loadable           *bool
+ 	Apex_available            []string
+ 	Min_sdk_version           *string
++	Installable               *bool
+ }
+ 
+ type javaProperties struct {

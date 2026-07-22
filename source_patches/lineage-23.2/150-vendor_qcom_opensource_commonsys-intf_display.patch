@@ -1,0 +1,40 @@
+diff --git a/aidl/composer3/Android.bp b/aidl/composer3/Android.bp
+index f46b33e3..29b24d3f 100644
+--- a/aidl/composer3/Android.bp
++++ b/aidl/composer3/Android.bp
+@@ -12,6 +12,9 @@ aidl_interface {
+         cpp: {
+             enabled: false,
+         },
++        ndk: {
++            installable: true,
++        },
+     },
+ 
+     imports: [
+diff --git a/aidl/config/Android.bp b/aidl/config/Android.bp
+index bada2aa1..dc9c1e77 100644
+--- a/aidl/config/Android.bp
++++ b/aidl/config/Android.bp
+@@ -16,6 +16,9 @@ aidl_interface {
+         cpp: {
+             enabled: false,
+         },
++        ndk: {
++            installable: false,
++        },
+     },
+ 
+     owner: "qti",
+diff --git a/aidl/demura/Android.bp b/aidl/demura/Android.bp
+index 18a6fdc3..c1590d59 100644
+--- a/aidl/demura/Android.bp
++++ b/aidl/demura/Android.bp
+@@ -13,6 +13,7 @@ aidl_interface {
+         },
+         ndk: {
+             enabled: true,
++            installable: false,
+         },
+     },
+     versions_with_info: [

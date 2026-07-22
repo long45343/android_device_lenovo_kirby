@@ -1,0 +1,818 @@
+diff --git a/KeyStorage.cpp b/KeyStorage.cpp
+index 650222c..a5fdfe4 100644
+--- a/KeyStorage.cpp
++++ b/KeyStorage.cpp
+@@ -18,6 +18,7 @@
+ 
+ #include "Checkpoint.h"
+ #include "Keystore.h"
++#include "Tb321fuDebug.h"
+ #include "Utils.h"
+ 
+ #include <algorithm>
+@@ -330,6 +331,7 @@ static KeystoreOperation BeginKeystoreOp(Keystore& keystore, const std::string&
+                                          const km::AuthorizationSet& keyParams,
+                                          const km::AuthorizationSet& opParams,
+                                          km::AuthorizationSet* outParams) {
++    Tb321fuVoldProbeAt(30, "KEY_BEGIN_OP_ENTER dir=" + dir);
+     km::AuthorizationSet inParams(keyParams);
+     inParams.append(opParams.begin(), opParams.end());
+ 
+@@ -351,7 +353,11 @@ static KeystoreOperation BeginKeystoreOp(Keystore& keystore, const std::string&
+     }
+ 
+     auto opHandle = keystore.begin(blob, inParams, outParams);
+-    if (!opHandle) return opHandle;
++    if (!opHandle) {
++        Tb321fuVoldProbeAt(31, "KEY_BEGIN_OP_FAIL dir=" + dir);
++        return opHandle;
++    }
++    Tb321fuVoldProbeAt(31, "KEY_BEGIN_OP_DONE dir=" + dir);
+ 
+     // If key blob wasn't upgraded, nothing left to do.
+     if (!opHandle.getUpgradedBlob()) return opHandle;
+@@ -404,15 +410,28 @@ static bool encryptWithKeystoreKey(Keystore& keystore, const std::string& dir,
+ static bool decryptWithKeystoreKey(Keystore& keystore, const std::string& dir,
+                                    const km::AuthorizationSet& keyParams,
+                                    const std::string& ciphertext, KeyBuffer* message) {
++    Tb321fuVoldProbeAt(32, "KEY_DECRYPT_WITH_KEYSTORE_BEGIN dir=" + dir);
+     const std::string nonce = ciphertext.substr(0, GCM_NONCE_BYTES);
+     auto bodyAndMac = ciphertext.substr(GCM_NONCE_BYTES);
+     auto opParams = km::AuthorizationSetBuilder()
+                             .Authorization(km::TAG_NONCE, nonce)
+                             .Authorization(km::TAG_PURPOSE, km::KeyPurpose::DECRYPT);
+     auto opHandle = BeginKeystoreOp(keystore, dir, keyParams, opParams, nullptr);
+-    if (!opHandle) return false;
+-    if (!opHandle.updateCompletely(bodyAndMac, message)) return false;
+-    if (!opHandle.finish(nullptr)) return false;
++    if (!opHandle) {
++        Tb321fuVoldProbeAt(33, "KEY_DECRYPT_BEGIN_OP_FAIL dir=" + dir);
++        return false;
++    }
++    Tb321fuVoldProbeAt(33, "KEY_DECRYPT_UPDATE_BEGIN dir=" + dir);
++    if (!opHandle.updateCompletely(bodyAndMac, message)) {
++        Tb321fuVoldProbeAt(34, "KEY_DECRYPT_UPDATE_FAIL dir=" + dir);
++        return false;
++    }
++    Tb321fuVoldProbeAt(34, "KEY_DECRYPT_FINISH_BEGIN dir=" + dir);
++    if (!opHandle.finish(nullptr)) {
++        Tb321fuVoldProbeAt(35, "KEY_DECRYPT_FINISH_FAIL dir=" + dir);
++        return false;
++    }
++    Tb321fuVoldProbeAt(35, "KEY_DECRYPT_DONE dir=" + dir);
+     return true;
+ }
+ 
+@@ -603,25 +622,47 @@ bool storeKeyAtomically(const std::string& key_path, const std::string& tmp_path
+ }
+ 
+ bool retrieveKey(const std::string& dir, const KeyAuthentication& auth, KeyBuffer* key) {
++    Tb321fuVoldProbeAt(36, android::base::StringPrintf("RETRIEVE_KEY_ENTER dir=%s auth_keystore=%d",
++                                                       dir.c_str(), auth.usesKeystore()));
+     std::string version;
+-    if (!readFileToString(dir + "/" + kFn_version, &version)) return false;
++    if (!readFileToString(dir + "/" + kFn_version, &version)) {
++        Tb321fuVoldProbeAt(37, "RETRIEVE_KEY_VERSION_READ_FAIL dir=" + dir);
++        return false;
++    }
+     if (version != kCurrentVersion) {
++        Tb321fuVoldProbeAt(37, "RETRIEVE_KEY_VERSION_MISMATCH dir=" + dir);
+         LOG(ERROR) << "Version mismatch, expected " << kCurrentVersion << " got " << version;
+         return false;
+     }
+     std::string secdiscardable_hash;
+-    if (!readSecdiscardable(dir + "/" + kFn_secdiscardable, &secdiscardable_hash)) return false;
++    if (!readSecdiscardable(dir + "/" + kFn_secdiscardable, &secdiscardable_hash)) {
++        Tb321fuVoldProbeAt(38, "RETRIEVE_KEY_SECDISCARD_FAIL dir=" + dir);
++        return false;
++    }
+     std::string appId = generateAppId(auth, secdiscardable_hash);
+     std::string encryptedMessage;
+-    if (!readFileToString(dir + "/" + kFn_encrypted_key, &encryptedMessage)) return false;
++    if (!readFileToString(dir + "/" + kFn_encrypted_key, &encryptedMessage)) {
++        Tb321fuVoldProbeAt(39, "RETRIEVE_KEY_ENCRYPTED_READ_FAIL dir=" + dir);
++        return false;
++    }
++    Tb321fuVoldProbeAt(39, android::base::StringPrintf(
++                                   "RETRIEVE_KEY_FILES_DONE dir=%s encrypted=%zu", dir.c_str(),
++                                   encryptedMessage.size()));
+     if (auth.usesKeystore()) {
++        Tb321fuVoldProbeAt(40, "RETRIEVE_KEY_KEYSTORE_CTOR_BEGIN dir=" + dir);
+         Keystore keystore;
+-        if (!keystore) return false;
++        if (!keystore) {
++            Tb321fuVoldProbeAt(41, "RETRIEVE_KEY_KEYSTORE_CTOR_FAIL dir=" + dir);
++            return false;
++        }
++        Tb321fuVoldProbeAt(41, "RETRIEVE_KEY_KEYSTORE_CTOR_DONE dir=" + dir);
+         km::AuthorizationSet keyParams = beginParams(appId);
+         if (!decryptWithKeystoreKey(keystore, dir, keyParams, encryptedMessage, key)) {
++            Tb321fuVoldProbeAt(42, "RETRIEVE_KEY_DECRYPT_FAIL dir=" + dir);
+             LOG(ERROR) << "decryptWithKeystoreKey failed";
+             return false;
+         }
++        Tb321fuVoldProbeAt(42, "RETRIEVE_KEY_DECRYPT_DONE dir=" + dir);
+     } else {
+         if (!decryptWithoutKeystore(appId, encryptedMessage, key)) {
+             LOG(ERROR) << "decryptWithoutKeystore failed";
+diff --git a/Keystore.cpp b/Keystore.cpp
+index fd8a887..55c778f 100644
+--- a/Keystore.cpp
++++ b/Keystore.cpp
+@@ -16,6 +16,8 @@
+ 
+ #include "Keystore.h"
+ 
++#include "Tb321fuDebug.h"
++
+ #include <android-base/logging.h>
+ 
+ #include <aidl/android/hardware/security/keymint/SecurityLevel.h>
+@@ -28,6 +30,9 @@
+ static constexpr const char keystore2_service_name[] =
+         "android.system.keystore2.IKeystoreService/default";
+ static constexpr const char maintenance_service_name[] = "android.security.maintenance";
++static constexpr const char maintenance_aidl_service_name[] =
++        "android.security.maintenance.IKeystoreMaintenance/default";
++static constexpr const char maintenance_default_service_name[] = "android.security.maintenance/default";
+ 
+ /*
+  * Keep this in sync with the description for update() in
+@@ -104,13 +109,18 @@ bool KeystoreOperation::finish(std::string* output) {
+ }
+ 
+ Keystore::Keystore() {
++    Tb321fuVoldProbeAt(50, "KEYSTORE_CTOR_WAIT_FOR_SERVICE_BEGIN");
+     ::ndk::SpAIBinder binder(AServiceManager_waitForService(keystore2_service_name));
++    Tb321fuVoldProbeAt(51, android::base::StringPrintf("KEYSTORE_CTOR_WAIT_FOR_SERVICE_DONE binder=%d",
++                                                       binder.get() != nullptr));
+     auto keystore2Service = ks2::IKeystoreService::fromBinder(binder);
+ 
+     if (!keystore2Service) {
++        Tb321fuVoldProbeAt(52, "KEYSTORE_CTOR_FROM_BINDER_FAIL");
+         LOG(ERROR) << "Vold unable to connect to keystore2.";
+         return;
+     }
++    Tb321fuVoldProbeAt(52, "KEYSTORE_CTOR_FROM_BINDER_DONE");
+ 
+     /*
+      * There are only two options available to vold for the SecurityLevel: TRUSTED_ENVIRONMENT (TEE)
+@@ -121,10 +131,19 @@ Keystore::Keystore() {
+      * a TEE instance when there isn't a TEE instance available, but in that case, a STRONGBOX
+      * instance won't be available either, so we'll still be doing the best we can.
+      */
++    Tb321fuVoldProbeAt(53, "KEYSTORE_GET_SECURITY_LEVEL_BEGIN");
+     auto rc = keystore2Service->getSecurityLevel(km::SecurityLevel::TRUSTED_ENVIRONMENT,
+-                                                 &securityLevel);
+-    if (logKeystore2ExceptionIfPresent(rc, "getSecurityLevel"))
++                                                  &securityLevel);
++    if (logKeystore2ExceptionIfPresent(rc, "getSecurityLevel")) {
++        Tb321fuVoldProbeAt(54, android::base::StringPrintf(
++                                       "KEYSTORE_GET_SECURITY_LEVEL_FAIL exception=%d service=%d",
++                                       rc.getExceptionCode(), rc.getServiceSpecificError()));
+         LOG(ERROR) << "Vold unable to get security level from keystore2.";
++    } else {
++        Tb321fuVoldProbeAt(54, android::base::StringPrintf(
++                                       "KEYSTORE_GET_SECURITY_LEVEL_DONE level=%d",
++                                       securityLevel != nullptr));
++    }
+ }
+ 
+ bool Keystore::generateKey(const km::AuthorizationSet& inParams, std::string* key) {
+@@ -151,6 +170,8 @@ bool Keystore::generateKey(const km::AuthorizationSet& inParams, std::string* ke
+ }
+ 
+ bool Keystore::exportKey(const KeyBuffer& ksKey, std::string* key) {
++    Tb321fuVoldProbeAt(55, android::base::StringPrintf("KEYSTORE_EXPORT_KEY_BEGIN size=%zu",
++                                                       ksKey.size()));
+     bool ret = false;
+     ks2::KeyDescriptor storageKey = {
+             .domain = ks2::Domain::BLOB,
+@@ -161,7 +182,12 @@ bool Keystore::exportKey(const KeyBuffer& ksKey, std::string* key) {
+     ks2::EphemeralStorageKeyResponse ephemeral_key_response;
+     auto rc = securityLevel->convertStorageKeyToEphemeral(storageKey, &ephemeral_key_response);
+ 
+-    if (logKeystore2ExceptionIfPresent(rc, "exportKey")) goto out;
++    if (logKeystore2ExceptionIfPresent(rc, "exportKey")) {
++        Tb321fuVoldProbeAt(56, android::base::StringPrintf(
++                                       "KEYSTORE_EXPORT_KEY_FAIL exception=%d service=%d",
++                                       rc.getExceptionCode(), rc.getServiceSpecificError()));
++        goto out;
++    }
+     if (key)
+         *key = std::string(ephemeral_key_response.ephemeralKey.begin(),
+                            ephemeral_key_response.ephemeralKey.end());
+@@ -175,6 +201,9 @@ bool Keystore::exportKey(const KeyBuffer& ksKey, std::string* key) {
+     // them anyway, then they'll just get re-upgraded before each use.
+ 
+     ret = true;
++    Tb321fuVoldProbeAt(56, android::base::StringPrintf(
++                                   "KEYSTORE_EXPORT_KEY_DONE eph=%zu",
++                                   ephemeral_key_response.ephemeralKey.size()));
+ out:
+     zeroize_vector(ephemeral_key_response.ephemeralKey);
+     zeroize_vector(storageKey.blob.value());
+@@ -224,15 +253,98 @@ KeystoreOperation Keystore::begin(const std::string& key, const km::Authorizatio
+ }
+ 
+ void Keystore::earlyBootEnded() {
++    Tb321fuVoldM32hRawdumpTraceAt(0xf4100, "KS_EBE_ENTRY");
++    Tb321fuVoldProbeAt(170, "KEYSTORE_EBE_WAIT_MAINT_BEGIN");
++    Tb321fuVoldRawdumpTraceAt(0xf3500, "KEYSTORE_EBE_WAIT_MAINT_BEGIN");
++    Tb321fuVoldM32hRawdumpTraceAt(0xf4180, "KS_WAIT_MAINT_BEGIN");
++    Tb321fuVoldMetadataTrace("keystore_ebe_phase", "wait_maintenance_begin");
++    Tb321fuVoldM32iRawdumpTraceAt(0xf7000, "KS_MAINT_DECLARED_BEGIN");
++    const bool maintenance_declared = AServiceManager_isDeclared(maintenance_service_name);
++    Tb321fuVoldM32iRawdumpTraceAt(0xf7080, maintenance_declared ? "KS_MAINT_DECLARED_TRUE"
++                                                                 : "KS_MAINT_DECLARED_FALSE");
++    Tb321fuVoldM32iRawdumpTraceAt(0xf7100, "KS_MAINT_CHECK_SERVICE_BEGIN");
++    ::ndk::SpAIBinder checked_binder(AServiceManager_checkService(maintenance_service_name));
++    Tb321fuVoldM32iRawdumpTraceAt(0xf7180, checked_binder.get() != nullptr
++                                                   ? "KS_MAINT_CHECK_SERVICE_PRESENT"
++                                                   : "KS_MAINT_CHECK_SERVICE_NULL");
++    Tb321fuVoldM32jRawdumpTraceAt(0xf8000, "KS_MAIN_CHECK_BEGIN");
++    ::ndk::SpAIBinder checked_main_binder(AServiceManager_checkService(keystore2_service_name));
++    Tb321fuVoldM32jRawdumpTraceAt(0xf8080, checked_main_binder.get() != nullptr
++                                                   ? "KS_MAIN_CHECK_PRESENT"
++                                                   : "KS_MAIN_CHECK_NULL");
++    Tb321fuVoldM32jRawdumpTraceAt(0xf8100, "KS_MAINT_CANONICAL_CHECK_BEGIN");
++    ::ndk::SpAIBinder canonical_binder(AServiceManager_checkService(maintenance_service_name));
++    Tb321fuVoldM32jRawdumpTraceAt(0xf8180, canonical_binder.get() != nullptr
++                                                   ? "KS_MAINT_CANONICAL_PRESENT"
++                                                   : "KS_MAINT_CANONICAL_NULL");
++    Tb321fuVoldM32jRawdumpTraceAt(0xf8200, "KS_MAINT_AIDL_CHECK_BEGIN");
++    ::ndk::SpAIBinder aidl_binder(AServiceManager_checkService(maintenance_aidl_service_name));
++    Tb321fuVoldM32jRawdumpTraceAt(0xf8280, aidl_binder.get() != nullptr
++                                                   ? "KS_MAINT_AIDL_PRESENT"
++                                                   : "KS_MAINT_AIDL_NULL");
++    Tb321fuVoldM32jRawdumpTraceAt(0xf8300, "KS_MAINT_DEFAULT_CHECK_BEGIN");
++    ::ndk::SpAIBinder default_binder(AServiceManager_checkService(maintenance_default_service_name));
++    Tb321fuVoldM32jRawdumpTraceAt(0xf8380, default_binder.get() != nullptr
++                                                   ? "KS_MAINT_DEFAULT_PRESENT"
++                                                   : "KS_MAINT_DEFAULT_NULL");
++    bool poll_present = false;
++    for (int i = 0; i < 20; ++i) {
++        ::ndk::SpAIBinder poll_binder(AServiceManager_checkService(maintenance_service_name));
++        if (poll_binder.get() != nullptr) {
++            poll_present = true;
++        }
++        if (i == 0 || i == 5 || i == 10 || i == 19 || poll_present) {
++            Tb321fuVoldM32jRawdumpTraceAt(
++                    static_cast<off_t>(0xf8400 + i * 0x80),
++                    android::base::StringPrintf("KS_MAINT_POLL_%02d_%s", i,
++                                                poll_binder.get() != nullptr ? "PRESENT" : "NULL"));
++        }
++        if (poll_present) {
++            break;
++        }
++        usleep(100 * 1000);
++    }
++    Tb321fuVoldM32jRawdumpTraceAt(0xf8e00, poll_present ? "KS_MAINT_POLL_DONE_PRESENT"
++                                                        : "KS_MAINT_POLL_DONE_NULL");
++    Tb321fuVoldM32iRawdumpTraceAt(0xf7200, "KS_MAINT_WAIT_FOR_SERVICE_BEGIN");
++    Tb321fuVoldM32jRawdumpTraceAt(0xf8e80, "KS_MAINT_WAIT_FOR_SERVICE_BEGIN");
+     ::ndk::SpAIBinder binder(AServiceManager_waitForService(maintenance_service_name));
++    Tb321fuVoldRawdumpTraceAt(0xf3580, binder.get() != nullptr ? "KEYSTORE_EBE_WAIT_MAINT_DONE"
++                                                               : "KEYSTORE_EBE_WAIT_MAINT_NULL");
++    Tb321fuVoldM32hRawdumpTraceAt(0xf4200, binder.get() != nullptr ? "KS_WAIT_MAINT_DONE"
++                                                                   : "KS_WAIT_MAINT_NULL");
++    Tb321fuVoldMetadataTrace("keystore_ebe_binder", binder.get() != nullptr ? "1" : "0");
++    Tb321fuVoldMetadataTrace("keystore_ebe_phase", "wait_maintenance_done");
++    Tb321fuVoldProbeAt(171, android::base::StringPrintf("KEYSTORE_EBE_WAIT_MAINT_DONE binder=%d",
++                                                        binder.get() != nullptr));
++    Tb321fuVoldM32hRawdumpTraceAt(0xf4280, "KS_FROM_BINDER_BEGIN");
+     auto maint_service = ks2_maint::IKeystoreMaintenance::fromBinder(binder);
+ 
+     if (!maint_service) {
++        Tb321fuVoldMetadataTrace("keystore_ebe_phase", "maintenance_from_binder_fail");
++        Tb321fuVoldRawdumpTraceAt(0xf3600, "KEYSTORE_EBE_FROM_BINDER_FAIL");
++        Tb321fuVoldM32hRawdumpTraceAt(0xf4380, "KS_FROM_BINDER_FAIL");
++        Tb321fuVoldProbeAt(172, "KEYSTORE_EBE_FROM_BINDER_FAIL");
+         LOG(ERROR) << "Unable to connect to keystore2 maintenance service for earlyBootEnded";
+         return;
+     }
++    Tb321fuVoldM32hRawdumpTraceAt(0xf4300, "KS_FROM_BINDER_OK");
+ 
++    Tb321fuVoldMetadataTrace("keystore_ebe_phase", "maintenance_call_begin");
++    Tb321fuVoldProbeAt(173, "KEYSTORE_EBE_MAINT_CALL_BEGIN");
++    Tb321fuVoldRawdumpTraceAt(0xf3680, "KEYSTORE_EBE_MAINT_CALL_BEGIN");
++    Tb321fuVoldM32hRawdumpTraceAt(0xf4400, "KS_MAINT_CALL_BEGIN");
+     auto rc = maint_service->earlyBootEnded();
++    Tb321fuVoldRawdumpTraceAt(0xf3a00, rc.isOk() ? "KEYSTORE_EBE_MAINT_CALL_OK"
++                                                 : "KEYSTORE_EBE_MAINT_CALL_FAIL");
++    Tb321fuVoldM32hRawdumpTraceAt(0xf4480, rc.isOk() ? "KS_MAINT_CALL_OK"
++                                                     : "KS_MAINT_CALL_FAIL");
++    Tb321fuVoldMetadataTrace(
++            "keystore_ebe_status",
++            android::base::StringPrintf("ok=%d exception=%d service=%d", rc.isOk(),
++                                        rc.getExceptionCode(), rc.getServiceSpecificError()));
++    Tb321fuVoldMetadataTrace("keystore_ebe_phase", "maintenance_call_return");
++    Tb321fuVoldProbeAt(174, "KEYSTORE_EBE_MAINT_CALL_RETURN");
+     logKeystore2ExceptionIfPresent(rc, "earlyBootEnded");
+ }
+ 
+diff --git a/MetadataCrypt.cpp b/MetadataCrypt.cpp
+index b7b8e3a..760dd99 100644
+--- a/MetadataCrypt.cpp
++++ b/MetadataCrypt.cpp
+@@ -41,6 +41,7 @@
+ #include "KeyStorage.h"
+ #include "KeyUtil.h"
+ #include "Keystore.h"
++#include "Tb321fuDebug.h"
+ #include "Utils.h"
+ #include "VoldUtil.h"
+ #include "fs/Ext4.h"
+@@ -293,6 +294,7 @@ bool fscrypt_mount_metadata_encrypted(const std::string& blk_device, const std::
+                                       const std::string& fs_type, bool is_zoned,
+                                       const std::vector<std::string>& user_devices,
+                                       const std::vector<bool>& device_aliased, int64_t length) {
++    Tb321fuVoldProbeAt(10, "META_MOUNT_ENTER blk=" + blk_device + " mount=" + mount_point);
+     LOG(DEBUG) << "fscrypt_mount_metadata_encrypted: " << mount_point
+                << " encrypt: " << needs_encrypt << " format: " << should_format << " with "
+                << fs_type << " block device: " << blk_device << " with zoned " << is_zoned
+@@ -303,6 +305,7 @@ bool fscrypt_mount_metadata_encrypted(const std::string& blk_device, const std::
+     }
+ 
+     auto encrypted_state = android::base::GetProperty("ro.crypto.state", "");
++    Tb321fuVoldProbeAt(11, "META_CRYPTO_STATE state=" + encrypted_state);
+     if (encrypted_state != "" && encrypted_state != "encrypted") {
+         LOG(ERROR) << "fscrypt_mount_metadata_encrypted got unexpected starting state: "
+                    << encrypted_state;
+@@ -311,9 +314,12 @@ bool fscrypt_mount_metadata_encrypted(const std::string& blk_device, const std::
+ 
+     auto data_rec = GetEntryForMountPoint(&fstab_default, mount_point);
+     if (!data_rec) {
++        Tb321fuVoldProbeAt(12, "META_DATA_REC_MISSING mount=" + mount_point);
+         LOG(ERROR) << "Failed to get data_rec for " << mount_point;
+         return false;
+     }
++    Tb321fuVoldProbeAt(12, "META_DATA_REC_OK meta=" + data_rec->metadata_encryption_options +
++                                   " keydir=" + data_rec->metadata_key_dir);
+ 
+     unsigned int options_format_version = android::base::GetUintProperty<unsigned int>(
+             "ro.crypto.dm_default_key.options_format.version",
+@@ -336,7 +342,10 @@ bool fscrypt_mount_metadata_encrypted(const std::string& blk_device, const std::
+             return false;
+         }
+     } else if (options_format_version == 2) {
+-        if (!parse_options(data_rec->metadata_encryption_options, &options)) return false;
++        if (!parse_options(data_rec->metadata_encryption_options, &options)) {
++            Tb321fuVoldProbeAt(13, "META_PARSE_OPTIONS_FAIL");
++            return false;
++        }
+     } else {
+         LOG(ERROR) << "Unknown options_format_version: " << options_format_version;
+         return false;
+@@ -348,18 +357,26 @@ bool fscrypt_mount_metadata_encrypted(const std::string& blk_device, const std::
+     }
+     auto gen = needs_encrypt ? makeGen(options) : neverGen();
+     KeyBuffer key;
++    Tb321fuVoldProbeAt(14, android::base::StringPrintf(
++                                   "META_READ_KEY_BEGIN dir=%s wrapped=%d",
++                                   default_metadata_key_dir.c_str(), options.use_hw_wrapped_key));
+     if (!read_key(default_metadata_key_dir, gen, true, &key)) {
++        Tb321fuVoldProbeAt(15, "META_READ_KEY_FAIL dir=" + default_metadata_key_dir);
+         LOG(ERROR) << "read_key failed in mountFstab";
+         return false;
+     }
++    Tb321fuVoldProbeAt(15, android::base::StringPrintf("META_READ_KEY_DONE size=%zu", key.size()));
+ 
+     std::string crypto_blkdev;
+     uint64_t nr_sec;
++    Tb321fuVoldProbeAt(16, "META_CREATE_DM_BEGIN blk=" + blk_device);
+     if (!create_crypto_blk_dev(kDmNameUserdata, blk_device, key, options, &crypto_blkdev, &nr_sec,
+                                true)) {
++        Tb321fuVoldProbeAt(17, "META_CREATE_DM_FAIL blk=" + blk_device);
+         LOG(ERROR) << "create_crypto_blk_dev failed in mountFstab";
+         return false;
+     }
++    Tb321fuVoldProbeAt(17, "META_CREATE_DM_DONE crypto=" + crypto_blkdev);
+ 
+     // create dm-default-key for user devices
+     std::vector<std::string> crypto_user_blkdev;
+diff --git a/Tb321fuDebug.h b/Tb321fuDebug.h
+new file mode 100644
+index 0000000..fdd2f32
+--- /dev/null
++++ b/Tb321fuDebug.h
+@@ -0,0 +1,178 @@
++#pragma once
++
++#include <fcntl.h>
++#include <unistd.h>
++
++#include <string>
++
++#include <android-base/stringprintf.h>
++
++namespace android {
++namespace vold {
++
++inline void Tb321fuVoldProbeAt(int slot, const std::string& marker) {
++    const std::string tagged =
++            android::base::StringPrintf("TB321FU_VOLD[%03d]:%s", slot, marker.c_str());
++    const std::string rawdump_payload =
++            android::base::StringPrintf("TB321FU_RAWDUMP_PROBE:%s\n", tagged.c_str());
++    const std::string kmsg_payload =
++            android::base::StringPrintf("<0>TB321FU_BOOTMARK:%s\n", tagged.c_str());
++
++    int kmsg_fd = TEMP_FAILURE_RETRY(open("/dev/kmsg", O_WRONLY | O_CLOEXEC));
++    if (kmsg_fd >= 0) {
++        TEMP_FAILURE_RETRY(write(kmsg_fd, kmsg_payload.data(), kmsg_payload.size()));
++        close(kmsg_fd);
++    }
++
++    const off_t offset = 0xd0000 + slot * 0x200;
++    for (const char* path : {"/dev/block/by-name/rawdump", "/dev/block/sda14"}) {
++        int fd = TEMP_FAILURE_RETRY(open(path, O_WRONLY | O_CLOEXEC));
++        if (fd < 0) {
++            continue;
++        }
++        ssize_t written = TEMP_FAILURE_RETRY(pwrite(fd, rawdump_payload.data(),
++                                                    rawdump_payload.size(), offset));
++        close(fd);
++        if (written == static_cast<ssize_t>(rawdump_payload.size())) {
++            return;
++        }
++    }
++}
++
++inline void Tb321fuVoldRawdumpTraceAt(off_t offset, const std::string& marker) {
++    const std::string tagged = android::base::StringPrintf("M32G:%s", marker.c_str());
++    const std::string rawdump_payload =
++            android::base::StringPrintf("TB321FU_RAWDUMP_PROBE:%s\n", tagged.c_str());
++    const std::string kmsg_payload =
++            android::base::StringPrintf("<0>TB321FU_BOOTMARK:%s\n", tagged.c_str());
++
++    int kmsg_fd = TEMP_FAILURE_RETRY(open("/dev/kmsg", O_WRONLY | O_CLOEXEC));
++    if (kmsg_fd >= 0) {
++        TEMP_FAILURE_RETRY(write(kmsg_fd, kmsg_payload.data(), kmsg_payload.size()));
++        close(kmsg_fd);
++    }
++
++    for (const char* path : {"/dev/block/by-name/rawdump", "/dev/block/sda14"}) {
++        int fd = TEMP_FAILURE_RETRY(open(path, O_WRONLY | O_CLOEXEC));
++        if (fd < 0) {
++            continue;
++        }
++        ssize_t written =
++                TEMP_FAILURE_RETRY(pwrite(fd, rawdump_payload.data(), rawdump_payload.size(), offset));
++        close(fd);
++        if (written == static_cast<ssize_t>(rawdump_payload.size())) {
++            return;
++        }
++    }
++}
++
++inline void Tb321fuVoldM32hRawdumpTraceAt(off_t offset, const std::string& marker) {
++    const std::string tagged = android::base::StringPrintf("M32H:%s", marker.c_str());
++    const std::string rawdump_payload =
++            android::base::StringPrintf("TB321FU_RAWDUMP_PROBE:%s\n", tagged.c_str());
++    const std::string kmsg_payload =
++            android::base::StringPrintf("<0>TB321FU_BOOTMARK:%s\n", tagged.c_str());
++
++    int kmsg_fd = TEMP_FAILURE_RETRY(open("/dev/kmsg", O_WRONLY | O_CLOEXEC));
++    if (kmsg_fd >= 0) {
++        TEMP_FAILURE_RETRY(write(kmsg_fd, kmsg_payload.data(), kmsg_payload.size()));
++        close(kmsg_fd);
++    }
++
++    for (const char* path : {"/dev/block/by-name/rawdump", "/dev/block/sda14"}) {
++        int fd = TEMP_FAILURE_RETRY(open(path, O_WRONLY | O_CLOEXEC));
++        if (fd < 0) {
++            continue;
++        }
++        ssize_t written =
++                TEMP_FAILURE_RETRY(pwrite(fd, rawdump_payload.data(), rawdump_payload.size(), offset));
++        close(fd);
++        if (written == static_cast<ssize_t>(rawdump_payload.size())) {
++            return;
++        }
++    }
++}
++
++inline void Tb321fuVoldM32iRawdumpTraceAt(off_t offset, const std::string& marker) {
++    const std::string tagged = android::base::StringPrintf("M32I:%s", marker.c_str());
++    const std::string rawdump_payload =
++            android::base::StringPrintf("TB321FU_RAWDUMP_PROBE:%s\n", tagged.c_str());
++    const std::string kmsg_payload =
++            android::base::StringPrintf("<0>TB321FU_BOOTMARK:%s\n", tagged.c_str());
++
++    int kmsg_fd = TEMP_FAILURE_RETRY(open("/dev/kmsg", O_WRONLY | O_CLOEXEC));
++    if (kmsg_fd >= 0) {
++        TEMP_FAILURE_RETRY(write(kmsg_fd, kmsg_payload.data(), kmsg_payload.size()));
++        close(kmsg_fd);
++    }
++
++    for (const char* path : {"/dev/block/by-name/rawdump", "/dev/block/sda14"}) {
++        int fd = TEMP_FAILURE_RETRY(open(path, O_WRONLY | O_CLOEXEC));
++        if (fd < 0) {
++            continue;
++        }
++        ssize_t written =
++                TEMP_FAILURE_RETRY(pwrite(fd, rawdump_payload.data(), rawdump_payload.size(), offset));
++        close(fd);
++        if (written == static_cast<ssize_t>(rawdump_payload.size())) {
++            return;
++        }
++    }
++}
++
++inline void Tb321fuVoldM32jRawdumpTraceAt(off_t offset, const std::string& marker) {
++    const std::string tagged = android::base::StringPrintf("M32J:%s", marker.c_str());
++    const std::string rawdump_payload =
++            android::base::StringPrintf("TB321FU_RAWDUMP_PROBE:%s\n", tagged.c_str());
++    const std::string kmsg_payload =
++            android::base::StringPrintf("<0>TB321FU_BOOTMARK:%s\n", tagged.c_str());
++
++    int kmsg_fd = TEMP_FAILURE_RETRY(open("/dev/kmsg", O_WRONLY | O_CLOEXEC));
++    if (kmsg_fd >= 0) {
++        TEMP_FAILURE_RETRY(write(kmsg_fd, kmsg_payload.data(), kmsg_payload.size()));
++        close(kmsg_fd);
++    }
++
++    for (const char* path : {"/dev/block/by-name/rawdump", "/dev/block/sda14"}) {
++        int fd = TEMP_FAILURE_RETRY(open(path, O_WRONLY | O_CLOEXEC));
++        if (fd < 0) {
++            continue;
++        }
++        ssize_t written =
++                TEMP_FAILURE_RETRY(pwrite(fd, rawdump_payload.data(), rawdump_payload.size(), offset));
++        close(fd);
++        if (written == static_cast<ssize_t>(rawdump_payload.size())) {
++            return;
++        }
++    }
++}
++
++inline void Tb321fuVoldMetadataTraceFor(const char* milestone, const std::string& name,
++                                        const std::string& content) {
++    const std::string path =
++            android::base::StringPrintf("/metadata/tb321fu_%s_%s", milestone, name.c_str());
++    const std::string payload = content + "\n";
++    int fd = TEMP_FAILURE_RETRY(open(path.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0600));
++    if (fd < 0) {
++        Tb321fuVoldProbeAt(190, android::base::StringPrintf("M32E_TRACE_OPEN_FAIL_%s",
++                                                            name.c_str()));
++        return;
++    }
++    if (TEMP_FAILURE_RETRY(write(fd, payload.data(), payload.size())) !=
++        static_cast<ssize_t>(payload.size())) {
++        Tb321fuVoldProbeAt(191, android::base::StringPrintf("M32E_TRACE_WRITE_FAIL_%s",
++                                                            name.c_str()));
++    }
++    close(fd);
++}
++
++inline void Tb321fuVoldMetadataTrace(const std::string& name, const std::string& content) {
++    Tb321fuVoldMetadataTraceFor("m3_2e", name, content);
++}
++
++inline void Tb321fuVoldM32fTrace(const std::string& name, const std::string& content) {
++    Tb321fuVoldMetadataTraceFor("m3_2f", name, content);
++}
++
++}  // namespace vold
++}  // namespace android
+diff --git a/VoldNativeService.cpp b/VoldNativeService.cpp
+index aa9d842..2d9bded 100644
+--- a/VoldNativeService.cpp
++++ b/VoldNativeService.cpp
+@@ -37,6 +37,7 @@
+ #include "Keystore.h"
+ #include "MetadataCrypt.h"
+ #include "MoveStorage.h"
++#include "Tb321fuDebug.h"
+ #include "VoldNativeServiceValidation.h"
+ #include "VoldUtil.h"
+ #include "VolumeManager.h"
+@@ -633,8 +634,11 @@ binder::Status VoldNativeService::mountFstab(const std::string& blkDevice,
+     ENFORCE_SYSTEM_OR_ROOT;
+     ACQUIRE_LOCK;
+ 
+-    return translateBool(fscrypt_mount_metadata_encrypted(blkDevice, mountPoint, false, false,
+-                                                          "null", isZoned, userDevices, {}, 0));
++    Tb321fuVoldProbeAt(0, "MOUNTFSTAB_ENTER blk=" + blkDevice + " mount=" + mountPoint);
++    const bool mounted = fscrypt_mount_metadata_encrypted(blkDevice, mountPoint, false, false,
++                                                          "null", isZoned, userDevices, {}, 0);
++    Tb321fuVoldProbeAt(1, android::base::StringPrintf("MOUNTFSTAB_RETURN ok=%d", mounted));
++    return translateBool(mounted);
+ }
+ 
+ binder::Status VoldNativeService::encryptFstab(const std::string& blkDevice,
+@@ -848,11 +852,28 @@ static void initializeIncFs() {
+ }
+ 
+ binder::Status VoldNativeService::earlyBootEnded() {
++    Tb321fuVoldProbeAt(160, "VOLD_EBE_ENTRY");
++    Tb321fuVoldRawdumpTraceAt(0xf3700, "VOLD_EBE_ENTRY");
++    Tb321fuVoldMetadataTrace("vold_ebe_phase", "entry");
+     ENFORCE_SYSTEM_OR_ROOT;
++    Tb321fuVoldMetadataTrace("vold_ebe_phase", "uid_ok");
+     ACQUIRE_LOCK;
++    Tb321fuVoldRawdumpTraceAt(0xf3780, "VOLD_EBE_LOCK_ACQUIRED");
++    Tb321fuVoldMetadataTrace("vold_ebe_phase", "lock_acquired");
+ 
++    Tb321fuVoldMetadataTrace("vold_ebe_phase", "incfs_begin");
+     initializeIncFs();
++    Tb321fuVoldRawdumpTraceAt(0xf3800, "VOLD_EBE_INCFS_DONE");
++    Tb321fuVoldMetadataTrace("vold_ebe_phase", "incfs_done");
++    Tb321fuVoldMetadataTrace("vold_ebe_phase", "keystore_begin");
++    Tb321fuVoldRawdumpTraceAt(0xf3880, "VOLD_EBE_KEYSTORE_BEGIN");
++    Tb321fuVoldM32hRawdumpTraceAt(0xf4000, "VOLD_EBE_KEYSTORE_BEGIN");
+     Keystore::earlyBootEnded();
++    Tb321fuVoldRawdumpTraceAt(0xf3900, "VOLD_EBE_KEYSTORE_DONE");
++    Tb321fuVoldM32hRawdumpTraceAt(0xf4080, "VOLD_EBE_KEYSTORE_DONE");
++    Tb321fuVoldMetadataTrace("vold_ebe_phase", "keystore_done");
++    Tb321fuVoldProbeAt(161, "VOLD_EBE_RETURN_OK");
++    Tb321fuVoldRawdumpTraceAt(0xf3980, "VOLD_EBE_RETURN_OK");
+     return Ok();
+ }
+ 
+diff --git a/vdc.cpp b/vdc.cpp
+index 400bc5d..6f160f4 100644
+--- a/vdc.cpp
++++ b/vdc.cpp
+@@ -16,6 +16,7 @@
+ 
+ #include <errno.h>
+ #include <fcntl.h>
++#include <optional>
+ #include <poll.h>
+ #include <signal.h>
+ #include <stdio.h>
+@@ -29,6 +30,7 @@
+ #include <sys/un.h>
+ 
+ #include "Utils.h"
++#include "Tb321fuDebug.h"
+ #include "android/os/IVold.h"
+ 
+ #include <android-base/logging.h>
+@@ -44,18 +46,46 @@
+ 
+ static void usage(char* progname);
+ 
+-static android::sp<android::IBinder> getServiceAggressive() {
++static android::sp<android::IBinder> getServiceAggressive(bool trace_ebe) {
+     android::sp<android::IBinder> res;
+     auto sm = android::defaultServiceManager();
+     auto name = android::String16("vold");
++    if (trace_ebe) {
++        android::vold::Tb321fuVoldProbeAt(182, "VDC_CLIENT_GET_SERVICE_BEGIN");
++        android::vold::Tb321fuVoldRawdumpTraceAt(0xf3080, "VDC_CLIENT_GET_SERVICE_BEGIN");
++        android::vold::Tb321fuVoldM32fTrace("vdc_client_phase", "get_service_begin");
++    }
+     for (int i = 0; i < 5000; i++) {
+         res = sm->checkService(name);
+         if (res) {
++            if (trace_ebe) {
++                android::vold::Tb321fuVoldProbeAt(
++                        183, android::base::StringPrintf("VDC_CLIENT_GET_SERVICE_DONE wait_ms=%d",
++                                                          i * 10));
++                android::vold::Tb321fuVoldRawdumpTraceAt(0xf3180, "VDC_CLIENT_GET_SERVICE_DONE");
++                android::vold::Tb321fuVoldM32fTrace(
++                        "vdc_client_get_service_wait_ms", android::base::StringPrintf("%d", i * 10));
++                android::vold::Tb321fuVoldM32fTrace("vdc_client_phase", "get_service_done");
++            }
+             LOG(VERBOSE) << "Waited " << (i * 10) << "ms for vold";
+             break;
+         }
++        if (trace_ebe && (i == 0 || i == 100 || i == 500 || i == 1000 || i == 3000)) {
++            android::vold::Tb321fuVoldProbeAt(
++                    184, android::base::StringPrintf("VDC_CLIENT_GET_SERVICE_WAIT i=%d", i));
++            if (i == 0) {
++                android::vold::Tb321fuVoldRawdumpTraceAt(0xf3100, "VDC_CLIENT_GET_SERVICE_WAIT0");
++            }
++            android::vold::Tb321fuVoldM32fTrace("vdc_client_get_service_last_i",
++                                                android::base::StringPrintf("%d", i));
++        }
+         usleep(10000);  // 10ms
+     }
++    if (trace_ebe && !res) {
++        android::vold::Tb321fuVoldProbeAt(185, "VDC_CLIENT_GET_SERVICE_FAIL");
++        android::vold::Tb321fuVoldRawdumpTraceAt(0xf3480, "VDC_CLIENT_GET_SERVICE_FAIL");
++        android::vold::Tb321fuVoldM32fTrace("vdc_client_phase", "get_service_fail");
++    }
+     return res;
+ }
+ 
+@@ -101,7 +131,7 @@ static void mountFstab(std::vector<std::string>& args,
+ }
+ 
+ static void encryptFstab(std::vector<std::string>& args,
+-                         const android::sp<android::os::IVold>& vold) {
++                          const android::sp<android::os::IVold>& vold) {
+     auto shouldFormat = android::base::ParseBool(args[4]);
+     if (shouldFormat == android::base::ParseBoolResult::kError) exit(EINVAL);
+ 
+@@ -132,6 +162,27 @@ static void encryptFstab(std::vector<std::string>& args,
+                                          userDevices, deviceAliased, length));
+ }
+ 
++static void unlockCeStorage(std::vector<std::string>& args,
++                            const android::sp<android::os::IVold>& vold) {
++    int userId;
++    if (!android::base::ParseInt(args[2], &userId)) exit(EINVAL);
++    std::vector<uint8_t> secret;
++    checkStatus(args, vold->unlockCeStorage(userId, secret));
++}
++
++static void prepareUserStorage(std::vector<std::string>& args,
++                               const android::sp<android::os::IVold>& vold) {
++    std::optional<std::string> uuid;
++    if (args[2] != "-" && args[2] != "null") {
++        uuid = args[2];
++    }
++    int userId;
++    int flags;
++    if (!android::base::ParseInt(args[3], &userId)) exit(EINVAL);
++    if (!android::base::ParseInt(args[4], &flags)) exit(EINVAL);
++    checkStatus(args, vold->prepareUserStorage(uuid, userId, flags));
++}
++
+ int main(int argc, char** argv) {
+     setenv("ANDROID_LOG_TAGS", "*:v", 1);
+     if (getppid() == 1) {
+@@ -141,22 +192,46 @@ int main(int argc, char** argv) {
+         android::base::InitLogging(argv, &android::base::StderrLogger);
+     }
+     std::vector<std::string> args(argv + 1, argv + argc);
++    const bool trace_ebe = args.size() >= 2 && args[0] == "keymaster" && args[1] == "earlyBootEnded";
++    if (trace_ebe) {
++        android::vold::Tb321fuVoldProbeAt(178, "VDC_CLIENT_MAIN_ARGS_READY");
++        android::vold::Tb321fuVoldM32fTrace("vdc_client_phase", "args_ready");
++        android::vold::Tb321fuVoldM32fTrace("vdc_client_argc", android::base::StringPrintf("%d", argc));
++    }
+ 
+     if (args.size() > 0 && args[0] == "--wait") {
+         // Just ignore the --wait flag
+         args.erase(args.begin());
+     }
++    const bool trace_ebe_after_wait_strip =
++            args.size() >= 2 && args[0] == "keymaster" && args[1] == "earlyBootEnded";
++    if (trace_ebe_after_wait_strip) {
++        android::vold::Tb321fuVoldProbeAt(179, "VDC_CLIENT_MAIN_ENTER");
++        android::vold::Tb321fuVoldRawdumpTraceAt(0xf3000, "VDC_CLIENT_MAIN_ENTER");
++        android::vold::Tb321fuVoldM32fTrace("vdc_client_phase", "main_enter");
++    }
+ 
+     if (args.size() < 2) {
+         usage(argv[0]);
+         exit(5);
+     }
+-    android::sp<android::IBinder> binder = getServiceAggressive();
++    android::sp<android::IBinder> binder = getServiceAggressive(trace_ebe_after_wait_strip);
+     if (!binder) {
++        if (trace_ebe_after_wait_strip) {
++            android::vold::Tb321fuVoldM32fTrace("vdc_client_phase", "binder_missing");
++        }
+         LOG(ERROR) << "Failed to obtain vold Binder";
+         exit(EINVAL);
+     }
++    if (trace_ebe_after_wait_strip) {
++        android::vold::Tb321fuVoldM32fTrace("vdc_client_phase", "binder_ready");
++        android::vold::Tb321fuVoldRawdumpTraceAt(0xf3200, "VDC_CLIENT_BINDER_READY");
++    }
+     auto vold = android::interface_cast<android::os::IVold>(binder);
++    if (trace_ebe_after_wait_strip) {
++        android::vold::Tb321fuVoldM32fTrace("vdc_client_phase", "interface_ready");
++        android::vold::Tb321fuVoldRawdumpTraceAt(0xf3280, "VDC_CLIENT_INTERFACE_READY");
++    }
+ 
+     if (args[0] == "cryptfs" && args[1] == "enablefilecrypto") {
+         checkStatus(args, vold->fbeEnable());
+@@ -172,6 +247,10 @@ int main(int argc, char** argv) {
+         int64_t size;
+         checkStatus(args, vold->getStorageSize(&size));
+         LOG(INFO) << size;
++    } else if (args[0] == "volume" && args[1] == "unlock_ce_storage" && args.size() == 3) {
++        unlockCeStorage(args, vold);
++    } else if (args[0] == "volume" && args[1] == "prepare_user_storage" && args.size() == 5) {
++        prepareUserStorage(args, vold);
+     } else if (args[0] == "cryptfs" && args[1] == "bindkeys") {
+         bindkeys(args, vold);
+     } else if (args[0] == "cryptfs" && args[1] == "mountFstab" && args.size() == 6) {
+@@ -222,7 +301,20 @@ int main(int argc, char** argv) {
+     } else if (args[0] == "checkpoint" && args[1] == "resetCheckpoint") {
+         checkStatus(args, vold->resetCheckpoint());
+     } else if (args[0] == "keymaster" && args[1] == "earlyBootEnded") {
+-        checkStatus(args, vold->earlyBootEnded());
++        android::vold::Tb321fuVoldProbeAt(180, "VDC_CLIENT_EBE_CALL_BEGIN");
++        android::vold::Tb321fuVoldRawdumpTraceAt(0xf3300, "VDC_CLIENT_EBE_BRANCH");
++        android::vold::Tb321fuVoldRawdumpTraceAt(0xf3380, "VDC_CLIENT_EBE_CALL_BEGIN");
++        android::vold::Tb321fuVoldMetadataTrace("vdc_client_phase", "call_begin");
++        auto status = vold->earlyBootEnded();
++        android::vold::Tb321fuVoldRawdumpTraceAt(0xf3400, "VDC_CLIENT_EBE_CALL_RETURN");
++        android::vold::Tb321fuVoldMetadataTrace(
++                "vdc_client_status",
++                android::base::StringPrintf("ok=%d exception=%d service=%d", status.isOk(),
++                                            status.exceptionCode(),
++                                            status.serviceSpecificErrorCode()));
++        android::vold::Tb321fuVoldMetadataTrace("vdc_client_phase", "call_return");
++        android::vold::Tb321fuVoldProbeAt(181, "VDC_CLIENT_EBE_CALL_RETURN");
++        checkStatus(args, status);
+     } else {
+         LOG(ERROR) << "Raw commands are no longer supported";
+         exit(EINVAL);

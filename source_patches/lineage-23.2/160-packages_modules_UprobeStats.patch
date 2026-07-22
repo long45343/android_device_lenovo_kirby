@@ -1,0 +1,77 @@
+diff --git a/rust/Android.bp b/rust/Android.bp
+index 22001ef..50c2830 100644
+--- a/rust/Android.bp
++++ b/rust/Android.bp
+@@ -13,5 +13,5 @@ rust_defaults {
+         "//apex_available:platform",
+         "com.android.uprobestats",
+     ],
+-    min_sdk_version: "36",
++    min_sdk_version: "35",
+ }
+diff --git a/rust/ffi/Android.bp b/rust/ffi/Android.bp
+index af75d9b..a8cf0d7 100644
+--- a/rust/ffi/Android.bp
++++ b/rust/ffi/Android.bp
+@@ -38,7 +38,7 @@ cc_library_shared {
+         "//apex_available:platform",
+         "com.android.uprobestats",
+     ],
+-    min_sdk_version: "36",
++    min_sdk_version: "35",
+ }
+ 
+ rust_library {
+@@ -81,7 +81,7 @@ cc_library_shared {
+         "//apex_available:platform",
+         "com.android.uprobestats",
+     ],
+-    min_sdk_version: "36",
++    min_sdk_version: "35",
+ }
+ 
+ rust_bindgen {
+diff --git a/service/aidl/Android.bp b/service/aidl/Android.bp
+index 06c9279..31a5dfc 100644
+--- a/service/aidl/Android.bp
++++ b/service/aidl/Android.bp
+@@ -27,7 +27,7 @@ aidl_interface {
+     name: "uprobestats-service-aidl",
+     srcs: [":uprobestats-service-aidl-sources"],
+     unstable: true,
+-    min_sdk_version: "36",
++    min_sdk_version: "35",
+     backend: {
+         java: {
+             additional_libs: ["framework-annotations-lib"],
+diff --git a/src/Android.bp b/src/Android.bp
+index 3c6c810..2326064 100644
+--- a/src/Android.bp
++++ b/src/Android.bp
+@@ -25,7 +25,7 @@ cc_aconfig_library {
+         "//apex_available:platform",
+         "com.android.uprobestats",
+     ],
+-    min_sdk_version: "36",
++    min_sdk_version: "35",
+ }
+ 
+ cc_aconfig_library {
+@@ -35,7 +35,7 @@ cc_aconfig_library {
+         "//apex_available:platform",
+         "com.android.uprobestats",
+     ],
+-    min_sdk_version: "36",
++    min_sdk_version: "35",
+ }
+ 
+ java_aconfig_library {
+@@ -60,7 +60,7 @@ java_aconfig_library {
+         "//cts/hostsidetests/statsdatom:__subpackages__",
+         "//packages/modules/UprobeStats:__subpackages__",
+     ],
+-    min_sdk_version: "36",
++    min_sdk_version: "35",
+     apex_available: ["com.android.uprobestats"],
+ }
+ 

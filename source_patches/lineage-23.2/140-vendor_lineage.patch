@@ -1,0 +1,81 @@
+diff --git a/build/tasks/kernel.mk b/build/tasks/kernel.mk
+index a40187ed..994dab5d 100644
+--- a/build/tasks/kernel.mk
++++ b/build/tasks/kernel.mk
+@@ -114,6 +114,11 @@ endif
+ MERGE_ALL_KERNEL_CONFIGS_AT_ONCE ?= false
+ KERNEL_DEFCONFIG := $(TARGET_KERNEL_CONFIG)
+ KERNEL_DEFCONFIG_EXT := $(TARGET_KERNEL_CONFIG_EXT)
++ifeq ($(TARGET_KERNEL_IMAGE_ONLY),true)
++ifeq ($(strip $(KERNEL_ARCH)),)
++KERNEL_ARCH := $(if $(TARGET_KERNEL_ARCH),$(TARGET_KERNEL_ARCH),$(TARGET_ARCH))
++endif
++endif
+ # dtb generation - optional
+ TARGET_MERGE_DTBS_WILDCARD ?= *
+ TARGET_DTB_LIST_WILDCARD ?= *
+@@ -252,6 +257,36 @@ else
+ endif
+ 
+ ifeq ($(FULL_KERNEL_BUILD),true)
++ifeq ($(TARGET_KERNEL_IMAGE_ONLY),true)
++TB321FU_KERNEL_BUILD_TOP := $(if $(BUILD_TOP),$(BUILD_TOP),$(shell pwd))
++ifeq ($(strip $(KERNEL_ARCH)),)
++KERNEL_ARCH := $(if $(TARGET_KERNEL_ARCH),$(TARGET_KERNEL_ARCH),$(TARGET_ARCH))
++endif
++ifeq ($(strip $(KERNEL_MAKE_CMD)),)
++KERNEL_MAKE_CMD := $(TB321FU_KERNEL_BUILD_TOP)/prebuilts/build-tools/$(HOST_PREBUILT_TAG)/bin/make
++endif
++ifeq ($(strip $(TARGET_KERNEL_CLANG_PATH)),)
++TARGET_KERNEL_CLANG_PATH := $(TB321FU_KERNEL_BUILD_TOP)/prebuilts/clang/host/$(HOST_PREBUILT_TAG)/clang-r563880c
++endif
++ifeq ($(strip $(KERNEL_BUILD_OUT_PREFIX)),)
++OUT_DIR_PREFIX := $(shell echo $(OUT_DIR) | sed -e 's|/target/.*$$||g')
++ifeq ($(OUT_DIR_PREFIX),out)
++KERNEL_BUILD_OUT_PREFIX := $(TB321FU_KERNEL_BUILD_TOP)/
++endif
++endif
++ifeq ($(strip $(KERNEL_MAKE_FLAGS)),)
++KERNEL_MAKE_FLAGS := -j$(shell getconf _NPROCESSORS_ONLN)
++endif
++KERNEL_NO_GCC ?= true
++KERNEL_MAKE_FLAGS += LLVM=1 LLVM_IAS=1
++KERNEL_MAKE_FLAGS += LZ4=$(TB321FU_KERNEL_BUILD_TOP)/prebuilts/kernel-build-tools/$(HOST_PREBUILT_TAG)/bin/lz4
++KERNEL_MAKE_FLAGS += LEX=$(TB321FU_KERNEL_BUILD_TOP)/prebuilts/build-tools/$(HOST_PREBUILT_TAG)/bin/flex
++KERNEL_MAKE_FLAGS += YACC=$(TB321FU_KERNEL_BUILD_TOP)/prebuilts/build-tools/$(HOST_PREBUILT_TAG)/bin/bison
++KERNEL_MAKE_FLAGS += M4=$(TB321FU_KERNEL_BUILD_TOP)/prebuilts/build-tools/$(HOST_PREBUILT_TAG)/bin/m4
++KERNEL_MAKE_FLAGS += PAHOLE=$(TB321FU_KERNEL_BUILD_TOP)/prebuilts/kernel-build-tools/$(HOST_PREBUILT_TAG)/bin/pahole
++KERNEL_MAKE_FLAGS += LIBCLANG_PATH=$(TARGET_KERNEL_CLANG_PATH)/lib
++endif
++
+ # Add host bin out dir to path
+ PATH_OVERRIDE := PATH=$(KERNEL_BUILD_OUT_PREFIX)$(HOST_OUT_EXECUTABLES):$$PATH
+ ifneq ($(TARGET_KERNEL_CLANG_COMPILE),false)
+@@ -525,6 +560,19 @@ $(KERNEL_CONFIG): $(KERNEL_OUT) $(ALL_KERNEL_DEFCONFIG_SRCS)
+ 	@echo "Building Kernel Config"
+ 	$(call make-kernel-config,$(KERNEL_OUT),$(ALL_KERNEL_DEFCONFIG_SRCS))
+ 
++ifeq ($(TARGET_KERNEL_IMAGE_ONLY),true)
++$(TARGET_PREBUILT_INT_KERNEL): $(KERNEL_CONFIG) $(DTC)
++	@echo "Building Kernel Image ($(BOARD_KERNEL_IMAGE_NAME))"
++	$(call make-kernel-target,$(BOARD_KERNEL_IMAGE_NAME))
++ifneq ($(TARGET_KERNEL_SKIP_DTBS),true)
++	$(hide) if [ -d "$(KERNEL_SRC)/arch/$(KERNEL_ARCH)/boot/dts/" ]; then \
++			echo "Building DTBs"; \
++			$(call make-kernel-target,dtbs); \
++		fi
++else
++	@echo "Skipping DTB build for Image-only kernel build"
++endif
++else
+ $(TARGET_PREBUILT_INT_KERNEL): $(KERNEL_CONFIG) $(DEPMOD) $(DTC) $(KERNEL_MODULES_PARTITION_FILE_LIST) $(SYSTEM_KERNEL_MODULES_PARTITION_FILE_LIST) $(BOOT_KERNEL_MODULES_FINDER) $(RECOVERY_KERNEL_MODULES_FINDER)
+ 	@echo "Building Kernel Image ($(BOARD_KERNEL_IMAGE_NAME))"
+ 	$(call make-kernel-target,$(BOARD_KERNEL_IMAGE_NAME))
+@@ -614,6 +662,7 @@ $(TARGET_PREBUILT_INT_KERNEL): $(KERNEL_CONFIG) $(DEPMOD) $(DTC) $(KERNEL_MODULE
+ 				($(call build-image-kernel-modules-lineage,$$recovery_modules,$(KERNEL_RECOVERY_MODULES_OUT),,$(KERNEL_RECOVERY_DEPMOD_STAGING_DIR),$(BOARD_RECOVERY_KERNEL_MODULES_LOAD),,,)) || exit "$$?"; \
+ 			) \
+ 		fi
++endif # TARGET_KERNEL_IMAGE_ONLY
+ 
+ .PHONY: kerneltags
+ kerneltags: $(KERNEL_CONFIG)

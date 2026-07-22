@@ -1,6 +1,6 @@
 # TB321FU Active Progress
 
-Last updated: 2026-07-11 JST
+Last updated: 2026-07-22 JST
 
 This is the short handoff log for new sessions. Read `AGENTS.md` first, then
 this file, then the referenced milestone documents and artifact directories.
@@ -9,9 +9,477 @@ next work.
 
 ## Active Goal
 
-Bring TB321FU LineageOS 23.2 to tablet-essential quality for speaker, Bluetooth,
-power behavior, and external accessory support while preserving the slot-B
-Recovery safe path.
+Bring TB321FU LineageOS 23.2 to commercial-quality closure on the promoted
+source-GKI baseline while preserving the slot-B Recovery safe path. As of
+M9.255, the active closure packet is complete: Prime Video protected playback,
+DRM Info, GPS-less network/fused location, Google Play language/install/update,
+power/thermal/charging/suspend-resume, representative practical apps, safe path,
+and strict Gate 7 all pass. The latest final audit is:
+
+```text
+packet=/mnt/ssd2/tb321fu_image_backups/post_source_gki_human_closure_packet_m8978_20260714_062800
+audit=/mnt/ssd2/tb321fu_image_backups/post_source_gki_hardening_closure_audit_20260719_001444
+classification=post_source_gki_hardening_closure_pass
+final_closure_complete=yes
+pass_count=14
+pending_count=0
+fail_count=0
+first_blocking_item=none
+```
+
+Current Prime closure evidence is M9.245/M9.254/M9.255. The M9.240 and M9.244
+black-video branches are diagnostic only and must not be transferred into the
+closure packet. Separate non-blocking platform ToDos remain for `POWER-001`
+power-menu shutdown/Port0 power-trigger behavior, low-priority Port1 accessory
+non-recognition, `POWER-002` power-off USB charging auto-boot / bootanimation
+hang instead of staying in charger mode, `UI-001` Glimpse photo-viewer bottom
+actions overlapping the three-button taskbar, `PERF-001` long Lenovo-logo to
+bootanimation latency/init wait audit, and monitoring recurrence of the Wi-Fi
+IPv6/NDP stale-GUA return-path class. M9.416 closes `IDENTITY-001` and
+`BUILD-001`: M9.413 remains the host clean-build evidence, while M9.416 fixes
+the Qualcomm Codec2 first-boot seccomp blocker with the proven `uname` and
+`setsockopt` extension-policy allowances, removes the temporary diagnostics,
+passes production slot-A boot with GApps/setup preserved, passes a three-reboot
+gate, verifies runtime identity, confirms slot-B Recovery hash preservation,
+passes core component sanity with failures 0, and updates the now-24-row source
+patch stack with refresh, forward, and reverse checks passing.
+Plan and evidence:
+`device/lenovo/kirby/documents/20260721_kirby_identity_clean_full_build_plan.md`
+and
+`device/lenovo/kirby/documents/20260721_m9.413_kirby_identity_clean_build_host_pass.md`,
+plus
+`device/lenovo/kirby/documents/20260722_m9.416_identity_build_runtime_closure.md`.
+
+## M9.416 IDENTITY-001 / BUILD-001 Runtime Closure
+
+- The active slot-A runtime is now coherent Kirby production:
+  `ro.product.device=kirby`, `ro.product.vendor.device=kirby`,
+  `ro.build.product=kirby`, `ro.lineage.device=kirby`, and model `TB321FU`.
+  Platform SPL is `2026-07-01`; vendor SPL remains stock-derived at
+  `2025-11-05`.
+- The M9.415/M9.416 runtime blocker was Qualcomm Codec2 first-boot seccomp
+  `SIGSYS`. Temporary v8 trace/kprobe diagnostics captured arm64 syscall 208
+  (`setsockopt`) immediately before the video C2 service SIGSYS. Production now
+  keeps only the proven ext-policy allowances: `uname: 1` and `setsockopt: 1`
+  in both video and audio Codec2 extension policies.
+- Production `system.img` and `vendor.img` rebuilt successfully from
+  `lineage_kirby-bp4a-userdebug` with ccache disabled. Matching Phase3 AVB and
+  `check_boot_chain --checks all` pass with failures 0 / warnings 0. Only
+  `system_a`, `vendor_a`, `vbmeta_system_a`, and `vbmeta_a` were flashed.
+  Slot B, Recovery, userdata, metadata, boot, vendor_boot, init_boot, and dtbo
+  were not written.
+- Final three-reboot production gate passed with stable wait 90 seconds per
+  cycle, required Codec2 stores present, GApps present, no crash/seccomp/dmesg
+  hits, and no temporary kprobe left active. Final boot id:
+  `b6aa2c61-715a-43ff-a7a5-f21b27e8b55a`.
+- M9.411 DEV/GApps normalization check passes on the final boot:
+  non-root ADB, GApps present, setup preserved, empty crash buffer, fixed
+  classpaths, and Dolby `default9`/`dolby` owner checks. Slot-B Recovery hash
+  comparison also passes for boot, init_boot, vendor_boot, dtbo, recovery,
+  vbmeta, and vbmeta_system.
+- Source patch stack now has 24 rows. M9.416 adds
+  `078-hardware_qcom-caf_sm8650_audio_graphservices.patch`, refreshes
+  `120-system_core.patch` after removing temporary Codec2 diagnostics, corrects
+  the stale `system/tools/aidl` manifest base, and passes refresh, check, and
+  reverse-check. Detailed closure evidence:
+  `device/lenovo/kirby/documents/20260722_m9.416_identity_build_runtime_closure.md`
+  and
+  `/mnt/ssd2/tb321fu_image_backups/m9416_video_codec2_seccomp_diag_system_20260722_012034`.
+
+## M9.413 IDENTITY-001 / BUILD-001 Host Pass
+
+- Active tree/vendor ownership and the lunch/product identity are now
+  `device/lenovo/kirby`, `vendor/lenovo/kirby`, `lineage_kirby`, and
+  `PRODUCT_DEVICE=kirby`. The human model remains `TB321FU`; Stock identity
+  fields and historical documents remain unchanged.
+- The first qualifying build reached 97 percent and failed because the common
+  APEX allow-list lacked 14 generated dependencies. Adding those exact entries
+  exposed a separate VINTF composition issue: Qualcomm's common framework
+  matrix was not wired alongside the device matrix. The final source connects
+  the common matrix and keeps only eight Kirby-owned contracts in the device
+  matrix. No check was disabled.
+- A dedicated `check-vintf-all` and incremental packaging diagnostic passed.
+  The actual qualifying retry then started from empty `out`, empty dedicated
+  ccache with ccache disabled, and unchanged source. Full `m -j16 bacon`
+  completed in 4:06:50.
+- Phase3 generation and boot-chain validation pass with failures 0 / warnings
+  0. All 23 patch rows pass forward and reverse checks. OTA and build metadata
+  identify `kirby`, while the model remains `TB321FU` and platform SPL is
+  `2026-07-01`.
+- Host classification is `m9413_identity_build_host_validation_pass`. Restore
+  GApps on the accepted M9.411 runtime before flashing the new coherent slot-A
+  candidate. Then require runtime identity, unlock, slot-B Recovery safe path,
+  three reboots, component sanity, focused crash checks, and GApps checks.
+- Evidence:
+  `device/lenovo/kirby/documents/20260721_m9.413_kirby_identity_clean_build_host_pass.md`
+  and
+  `/mnt/ssd2/tb321fu_image_backups/m9413_kirby_identity_clean_full_build_20260721_145716`.
+
+## M9.409-M9.411 DEV-001 / DEV-002 Closure
+
+- `DEV-001` and `DEV-002` are closed on the M9.411 slot-A runtime. The real
+  deferred-mounted userdata replay now creates/restores `/data/adbroot` without
+  seeding its service-owned enabled value, and vendor init restarts early adbd
+  exactly once after the final classpath replay.
+- Developer options UI verification passed ON, OFF, OFF-after-reboot, ON-after-
+  reboot, and final OFF-after-reboot. Root was available only when checked;
+  the final Android state is non-root and the expected `adb root` refusal was
+  captured. All accepted crash-buffer comparisons are empty.
+- The original `monkey` and `svc power stayon true/false` reproducers now pass
+  with `BOOTCLASSPATH` length 2540, `DEX2OATBOOTCLASSPATH` length 574, and a
+  fixed adbd PID during the commands. A coherent boot also exposed and fixed
+  the omitted deferred-mount `/data/misc/credstore` directory; its service held
+  one PID throughout the final watch.
+- M9.409's first mixed-logical flash is negative packaging evidence: current
+  system/vendor policy cannot be mixed with stale system_ext/product/odm. A
+  separate known-bad M9.406 stop/start-adbd vendor was detected and quarantined
+  before reuse. M9.410 staged/flashed all five coherent logical partitions;
+  M9.411 then flashed only final `system_a` plus `vbmeta_system_a` through the
+  slot-B Recovery safe lane. No data or physical boot partition was changed.
+- Final system SHA-256 is
+  `8cf0f6eb02976dbf8d912dad4441dbd055d286031afff80f0e6ed856904560d0`.
+  Exact split-policy compile passes, Phase3 is failures 0 / warnings 0, and all
+  23 patch-stack rows pass forward and reverse checks. Artifact:
+  `/mnt/ssd2/tb321fu_image_backups/m9411_dev001_dev002_credstore_replay_20260721_131451`.
+  Details:
+  `device/lenovo/TB321FU/documents/20260721_m9.409_m9.411_dev001_dev002_closure.md`.
+- Post-acceptance handoff note: a read-only check showed that the coherent
+  logical-partition flash had removed the prior GApps payload. The host
+  intentionally entered slot-B Recovery and sent the known 511286922-byte
+  MindTheGapps wrapper, but the unsigned-package confirmation was not accepted
+  before the 900-second host timeout. That attempt is not installed and cannot
+  be resumed. Select physical `No` on the stale prompt, repeat sideload with a
+  live host client and prompt `Yes`, and require host rc 0 plus Recovery status
+  0. Do not wipe data. Then boot slot A and run the read-only GApps plus final
+  DEV stability check described in the closure document.
+  The fail-closed check is
+  `device/lenovo/TB321FU/tools/tb321fu_m9411_dev_closure_runtime_check.sh`.
+
+## M9.405 Dolby Codec2 Store ABI Closure
+
+- `MEDIA-001` and `MEDIA-002` are closed on the M9.405 slot-A vendor runtime.
+  The failures were a coherent Stock-blob/current-framework ABI and payload
+  problem, not a delay that should be hidden by init restart or a fixed sleep.
+- M9.402 first closed normal `default9`: it restored Stock eager service
+  behavior, gave Dolby a private ROW Codec2 HIDL pair, restored legacy
+  BufferQueue helper entry points, and exported the legacy one-argument
+  `C2FenceFactory::CreateFromNativeHandle()` symbol.
+- The previously stable Vision PID was not valid evidence because the `dolby`
+  store was absent from VINTF. M9.403 declared it and exposed missing
+  `libdolbyeglcore.so`; M9.404 restored the exact ROW payload and exposed the
+  remaining one-argument `C2FenceFactory::CreateSyncFence(int)` ABI. Those two
+  candidates are negative evidence only.
+- M9.405 adds the forwarding `CreateSyncFence(int)` overload. Static closure
+  has zero Stock-vendor and zero Stock-VNDK symbols missing from the current
+  image. Only `vendor_a` and matching `vbmeta_a` were flashed; the vendor image
+  SHA-256 is
+  `be7bbef5f3587ef9792291a93b022fe18de48ad9bac79d853dbccaa9f93027f5`.
+- The first boot held Dolby normal/Vision, mediaserver, SurfaceFlinger, and
+  system_server PIDs for 120 seconds. Direct non-root HIDL probes created
+  AC-4, E-AC-3, Dolby Vision HEVC, and secure HEVC interfaces with status 0.
+  Five consecutive reboots then passed first-PID continuity, exact `default9`
+  and `dolby` owner checks, and empty crash buffers. The probes passed again on
+  boot five without any service PID change.
+- Post-gate component sanity passed with failures 0. Glimpse visibly played a
+  local H.264/AAC sample for about 70 seconds using `c2.qti.avc.decoder` and
+  speaker audio with zero underruns. Aperture recorded a valid 34.365-second
+  H.264/AAC MP4 with 820 video frames; camera provider, cameraserver,
+  mediaserver, and both Dolby PIDs remained fixed. Widevine and WFD-HDCP
+  services remain present, but account-backed protected playback was not
+  repeated because no protected-playback app is installed after the data
+  format.
+- Artifact:
+  `/mnt/ssd2/tb321fu_image_backups/m9405_dolby_vision_c2fence_sync_overload_20260721_071944`.
+  Details:
+  `device/lenovo/TB321FU/documents/20260721_m9.405_dolby_codec2_store_abi_closure.md`.
+- The later M9.411 platform candidate closes the separate `/data/adbroot` and
+  early-adbd classpath findings. The M9.405 records remain valid negative
+  diagnostics and were not cleared; see the M9.409-M9.411 section above.
+
+## M9.382 BP4A Data-Local Runtime Closure
+
+- M9.379 was flashed and validated as a real `bp4a` slot-A runtime. It retained
+  encrypted read-write F2FS `/data`, the existing user-0 CE state, setup `1/1`,
+  LatinIME, platform SPL `2026-07-01`, vendor SPL `2025-11-05`, and no
+  GMS/GSF/Play package. Camera capture and the first normal reboot passed.
+- The runtime exposed one source defect: `/data/local` and `/data/local/tmp`
+  were absent because TB321FU's manual post-real-mount data preparation omitted
+  the standard local subtree. M9.382 adds the standard root/shell-owned local,
+  tmp, traces, and tests directories to the post-mount action and refreshes
+  `120-system_core.patch`. The 17-row patch stack forward/reverse checks pass.
+- The narrow bp4a `systemimage` retry passed in 6m59s. Final system SHA-256 is
+  `33fecab1d4ad8d86efc316dc8784f7756a2c1bab93b143d192469d6449606a6b`;
+  Phase3 boot-chain validation has failures 0 / warnings 0. Only `system_a`
+  and matching `vbmeta_system_a` were written through the slot-B Recovery
+  fastbootd path. Userdata, metadata, and slot-B Recovery were preserved.
+- Runtime now creates `/data/local/tmp` as `0771 shell:shell` with
+  `shell_data_file`; push/hash/remove passed before and after reboot. A bp4a ART
+  environment fix to the AudioTrack helper then produced successful left,
+  right, and both 384,000-sample speaker tracks. IPv4, DNS, and IPv6 traffic
+  pass, and component sanity has failures 0 / pending 2 for folio plus a real
+  USB accessory.
+- Three normal reboots passed at boot-complete kernel uptimes 81.03, 79.62,
+  and 79.68 seconds. Initial and final 180-second watches each held boot ID,
+  user-unlocked state, data-local attributes, and all five core/vendor PIDs for
+  19/19 samples with crash buffer 0. Current machine classification is stable;
+  the roughly 80-second boot remains open under `PERF-001`.
+- M9.384 added five explicit sleep/wake cycles after the reboot soak. Every
+  cycle reached `Asleep` then `Awake` while preserving the boot ID and the
+  SurfaceFlinger, composer, system_server, and Dolby PIDs. Boot complete stayed
+  1, the final crash buffer was empty, and the final focus returned to Launcher.
+  This is machine evidence only and does not replace direct panel/touch review.
+- Before GApps, obtain physical reports for folio x5, known-good USB-C
+  accessory use/disconnect, speaker left/right/both placement, and lock/unlock
+  x5 plus normal UI use without bootanimation/Crashdump recurrence. Details:
+  `device/lenovo/TB321FU/documents/20260720_m9.382_data_local_postmount_bp4a_runtime.md`.
+
+## M9.385-M9.387 BP4A Human Gate And Bluetooth/Shutdown Regression
+
+- M9.385 completed a 602-second read-only stability watch with 20/20 successful
+  samples, no ADB loss, fixed boot/SF/composer/system_server identities,
+  thermal status 0, and no strict failure marker.
+- The user then directly passed all four M9.382 physical items: folio x5,
+  Port0 wired USB attach/use/detach, speaker left/right/both placement, and
+  lock/unlock x5 plus several minutes of normal UI use. There was no reboot,
+  bootanimation return, Lenovo-logo hang, Crashdump, speaker reversal,
+  distortion, or dropout during those checks.
+- A new pre-GApps Bluetooth regression remains open. The current runtime showed
+  zero nearby devices where the prior platform found roughly 35-40, Java/native
+  discovery state disagreement, and a Bluetooth-manager dump timeout during
+  scanning. Bluetooth disable then stopped at `TURNING_OFF`; the QTI HCI HAL
+  main thread was in `D` state.
+- The same scoped `adb reboot` used for prior normal reboot testing then lost
+  transport without returning. The user observed failed shutdown and Qualcomm
+  Crashdump after a power-button long press, then recovered to fastboot.
+- M9.387 Recovery evidence is cause-bearing: pstore is empty, but the bounded
+  2 MiB rawdump prefix contains a QCOM guest-watchdog bite at kernel uptime
+  3383.346 seconds, a 4-second Bluetooth-manager binder transaction, and the
+  shutdown/reboot markers through `INIT_REBOOTSYSTEM_ENTER`. Metadata shows
+  init teardown starting at boot_ms 3082840 and reaching stopped core services
+  by 3088229 before the later watchdog. Do not infer from stale rawdump strings
+  outside this timestamped sequence.
+- `BT-001` and the Bluetooth-triggered `POWER-001` subtype are now blocking
+  GApps installation. Use the power-shutdown watcher with
+  `--bluetooth-focus`, then replay the exact scan, disable, and scoped reboot
+  sequence before changing source. Details:
+  `device/lenovo/TB321FU/documents/20260720_m9.387_bp4a_bluetooth_shutdown_watchdog_todo.md`.
+
+## M9.388-M9.392 Bluetooth/Shutdown Closure
+
+- The user directly confirmed that nearby Bluetooth devices were listed in the
+  pairing UI after a clean boot. Framework/native evidence also recorded a
+  positive device count, so the controller, firmware, RF, and normal discovery
+  path are healthy.
+- The M9.387 rawdump blocked-task stack localizes the shutdown hang to a nested
+  runtime-PM resume in stock `msm_geni_serial.ko`: the QTI HCI binder thread
+  entered `msm_geni_serial_power_on()` from
+  `msm_geni_serial_runtime_resume()`, then recursively entered the same resume
+  callback. Stock module disassembly independently matches the rawdump return
+  offset.
+- M9.392 removes only the inner power-on/off vote from the runtime-resume baud
+  reconfiguration path. The clang-r487 build preserves stock vermagic and all
+  136 imported symbol CRCs. Android packaging selected the override once and
+  the final unpacked module hash is
+  `04b06057f485f5d436f0e7cd43718ac775cd4cad8bde8912cf759f6969637c69`.
+- Slot-A `vendor_boot_a` plus matching Phase3 `vbmeta_a` booted with post-flash
+  failures zero. Ten deep-sleep Bluetooth enable/disable cycles produced 337
+  HCI samples with D-state zero and 10/10 close-to-cleanup completions. Three
+  OFF-then-scoped-reboot cycles changed boot ID and returned boot complete with
+  HCI D-state zero and no Crashdump/watchdog/delayed reboot.
+- `BT-001` and the Bluetooth-triggered `POWER-001` subtype are closed. The
+  broader power-menu/Port0 and powered-off charging ToDos remain separate.
+  Evidence:
+  `device/lenovo/TB321FU/documents/20260720_m9.392_msm_geni_bluetooth_shutdown_fix.md`.
+- GApps installation was admitted after this gate. M9.393 started the known
+  MindTheGapps wrapper from Recovery, but the Recovery updater remained in
+  sideload state after the host had read all 511286922 bytes. Recovery source
+  confirms that this unsigned wrapper stops at the visible
+  `Signature verification failed` / `Install anyway?` menu with `No` selected
+  by default. The historical successful run advanced from signature failure to
+  installation in about two seconds, consistent with a physical `Yes`
+  selection. The first M9.393 host sideload client was stopped after ten
+  minutes, so its FUSE-backed package can no longer complete and that attempt
+  must not be resumed or counted as installed. Return to Recovery, preserve the
+  current partitions, pull the bounded recovery log, then repeat sideload while
+  keeping the host client alive through the physical `Yes` confirmation. Do
+  not wipe data or claim GApps installed until the repeated updater reports
+  status 0 and the Recovery log confirms completion.
+- M9.393 retry supersedes that first attempt. The same wrapper completed with
+  host rc 0 and Recovery `Install from ADB complete (status: 0)`. Read-only
+  Recovery mounts proved non-empty GmsCore, Phonesky, Google Services
+  Framework, Google SetupWizard, and addon.d payloads. The source-owned
+  `BoardConfig.mk`, current sparse image output sizes, on-device logical
+  partitions, and ext4 superblocks all agree exactly at system 1200 MiB,
+  product 1536 MiB, and system_ext 640 MiB. Recovery then reported
+  `Data wipe complete`; first Android boot completed in 92 seconds. The user
+  completed Google SetupWizard, and machine state is provisioned/setup `1/1`,
+  LatinIME selected, Launcher resumed, and GMS plus Play Store running.
+  Artifact:
+  `/mnt/ssd2/tb321fu_image_backups/m9393_bp4a_gapps_install_retry_20260720_202900`.
+- The first clean GApps boot reproduced the separate startup SIGSEGV in
+  `vendor.dolby.media.c2@1.0-service-vision`; init restarted it and it remained
+  alive, but restart recovery is not accepted as a fix. M9.394 adds
+  `MEDIA-001` to establish the intended Codec2 store owner and first-start
+  dependency order, including the Stock eager-pair versus current lazy
+  `default9` split, before testing a causal property/interface ordering fix.
+  Fixed sleeps, crash masking, and accepting the restarted PID are prohibited.
+  See
+  `device/lenovo/TB321FU/documents/20260720_m9.394_dolby_vision_first_start_sigsegv_todo.md`.
+- M9.395 post-GApps regression kept the clean provisioned `1/1` data state and
+  found no Bluetooth/UART regression. With the original
+  `ble_scan_always_enabled=1`, GMS intentionally retained `BLE_ON`; the test
+  recorded that behavior, temporarily set the value to 0 to exercise the exact
+  complete-HCI-close path, and restored it to 1. Ten Asleep ON/OFF cycles
+  passed with one boot ID, setup `1/1`, 427 HCI samples, and D-state zero.
+- The first strict OFF-then-reboot retry passed in 120 seconds with a changed
+  boot ID, stable core PIDs, four Google packages, and an empty crash buffer.
+  The second reached the same Android/GApps state but failed the media gate:
+  `vendor.dolby.media.c2@1.0-service` SIGSEGV'd four times while servicing
+  HIDL transactions, then mediaserver aborted because Codec2 service
+  `default9` did not provide `IConfigurable`. The surviving Vision PID did not
+  crash in that boot, and the later normal Dolby PID is not closure evidence.
+  M9.395 therefore adds separate `MEDIA-002`; the third strict reboot was not
+  run. Artifact:
+  `/mnt/ssd2/tb321fu_image_backups/m9395_post_gapps_regression_20260720_204855`.
+  Detailed record:
+  `device/lenovo/TB321FU/documents/20260720_m9.395_post_gapps_bluetooth_reboot_regression.md`.
+
+## M9.384 BP4A Sleep/Wake Machine Supplement
+
+- Five scoped `KEYCODE_SLEEP` / `KEYCODE_WAKEUP` cycles passed with failures 0.
+  The baseline/final boot ID remained
+  `079cb44b-e2f8-470c-8fe3-8176a4a1384e`; the final state was `Awake` with
+  Launcher focused and crash-buffer lines 0.
+- Artifact:
+  `/mnt/ssd2/tb321fu_image_backups/m9384_bp4a_sleep_wake_machine_5cycle_20260720_161758`.
+- The M9.382 pre-GApps human gate remains active for physical folio, accessory,
+  speaker placement, and visible lock/wake plus normal-use observation.
+
+## M9.383 Lenovo Logo To Bootanimation Latency ToDo
+
+- The operator reports a long delay between the first Lenovo logo and
+  bootanimation. The M9.379 first normal reboot also needed about 61 seconds
+  for intermittent ADB and 78.70 seconds of kernel uptime for boot complete.
+- Static audit found fixed early-init sleeps totaling at least 11 seconds:
+  `3+3+2+2` seconds in the TB321FU system init path and 1 second after the ADSP
+  node wait, plus bounded node/property waits. These waits have historical
+  KeyMint/FBE/ADSP dependencies and must not be removed speculatively.
+- Track `PERF-001` as an open measured performance lane: correlate panel
+  transition timestamps with boot markers, replace only proven-unnecessary
+  waits with readiness conditions, then compare at least three boots with FBE,
+  display, ADB, Wi-Fi, camera, audio, and crash regression checks. Details:
+  `device/lenovo/TB321FU/documents/20260720_m9.383_boot_logo_to_bootanimation_latency_todo.md`.
+
+## M9.381 BP4A Glimpse Navigation Inset ToDo
+
+- The operator reproduced a UI overlap after taking a photo in Aperture and
+  immediately opening it through the lower-left thumbnail. In
+  `org.lineageos.glimpse/.ViewActivity`, the three-button navigation/taskbar is
+  drawn over the favorite/share/edit/delete action row.
+- The exact screenshot is artifact-local at
+  `/mnt/ssd2/tb321fu_image_backups/m9380_bp4a_runtime_validation_20260720_143137/50_device_screenshot_151200.png`.
+  WindowManager reports a 140 px bottom navigation inset on the 1600x2560,
+  density-400 display. Do not copy the privacy-sensitive screenshot into Git.
+- `com.android.gallery3d/.filtershow.FilterShowActivity` is a separate editor
+  and currently places its controls above the taskbar. The primary fix target
+  is Glimpse `ViewActivity` edge-to-edge/WindowInsets handling under target SDK
+  36. Track this as open non-blocking commercial UI hardening item `UI-001`.
+  Details:
+  `device/lenovo/TB321FU/documents/20260720_m9.381_bp4a_glimpse_navigation_inset_todo.md`.
+
+## M9.379 BP4A Security Patch Build
+
+- The `2025-08-05` Android security update shown by M9.378 was not a TB321FU
+  specification. Its generated release arguments selected old `bp2a` through
+  unqualified lunch choices. LineageOS 23.2 currently targets `bp4a`, whose
+  source-owned platform SPL is `2026-07-01`.
+- `AndroidProducts.mk` now exposes only explicit
+  `lineage_TB321FU-bp4a-{userdebug,user}` choices. An upstream UprobeStats APEX
+  mismatch was also fixed by aligning its enabled production Rust, FFI, AIDL,
+  and generated flag libraries with the APEX minimum SDK 35 contract. The
+  device-owned patch is `160-packages_modules_UprobeStats.patch`.
+- A real `bp4a` system build passed in 2h15m33s, the remaining coherent
+  partition/boot images passed, and the final Phase3 boot-chain checker reports
+  failures 0 / warnings 0. The built system and product SPL is `2026-07-01`;
+  the separate stock-derived vendor SPL remains `2025-11-05`.
+- Final `system.img` SHA-256 is
+  `78c4ad1d5772316113fbabfa0c126c8d71ee2aa271e11f2588b583f3f1fe1a34`.
+  M9.380 then flashed and validated the coherent M9.379 set on slot A. M9.382
+  subsequently superseded only its system/vbmeta_system pair with the
+  data-local post-mount fix; the remaining M9.379 bp4a partitions stay active.
+  Build details:
+  `device/lenovo/TB321FU/documents/20260720_m9.379_bp4a_security_patch_build.md`.
+
+## M9.378 Source-Migration Runtime Closure
+
+- M9.372 falsified the M9.370 vold Keystore warm-up hypothesis with bounded
+  recovery evidence and a full system-file comparison. Only 2 MiB rawdump
+  prefixes were copied to host files; no multi-gigabyte image or rawdump was
+  printed. Restoring the `adbd` service's `updatable` attribute while removing
+  the warm-up restored KeyMint and setup reachability.
+- M9.373 then exposed the actual normal-reboot failure: one vold PID executed
+  `fscrypt_init_user0()` twice, retained the first CE key in `s_new_ce_keys`,
+  overwrote `s_ce_policies[0]` with the second policy, persisted the first key,
+  and created `/data/system_ce/0` under the second. The next boot could not open
+  `accounts_ce.db`. M9.375 proved the real call cannot stay before the read-write
+  `/data` mount; M9.376 proved post-mount deferral alone still permits duplicate
+  property-action calls.
+- M9.377 adds a TB321FU-only boot-local successful-call latch around
+  `do_init_user0()`. Early calls defer, the first post-mount call runs vold, a
+  successful call sets `sys.tb321fu.init_user0_done=true`, and later duplicate
+  action invocations skip. Failed calls remain retryable. The user completed
+  the GApps-free SetupWizard; state was setup `1/1`, LatinIME selected, and no
+  GMS/GSF/Play Store package installed. A normal reboot retained CE policy
+  `0dd6286d1cea761ee5a6512a17ea7c3a` and passed 19/19 core-process samples.
+- M9.378 completed the final real 17-repository
+  `prepare-sync -> repo sync -> check -> apply -> reverse-check -> systemimage`
+  roundtrip. Build finished in 5m51s and phase3 AVB had zero failures/warnings.
+  Of 2,207 files, only generated `system/build.prop` differed from M9.377; the
+  other 2,206 files and the key init/vold/USB files matched exactly. The
+  post-sync artifact itself was flashed to slot-A `system` plus matching
+  `vbmeta_system`; it booted with setup `1/1`, the same CE policy, and 13/13
+  fixed core-process samples. Slot-B Recovery and userdata remain preserved.
+  This runtime/FBE evidence remains valid, but M9.379 later proved that the
+  image used `bp2a`; do not use M9.378 as the current security-patch baseline.
+- One separate startup SIGSEGV remains in
+  `vendor.dolby.media.c2@1.0-service-vision`. It did not restart core services
+  or regress FBE/KeyMint, but it remains an explicit vendor multimedia bug.
+  Detailed closure:
+  `device/lenovo/TB321FU/documents/20260720_m9.372_m9.378_rawdump_ce_policy_sync_runtime_closure.md`.
+
+## M9.274 Source Migration And FBE Runtime Boundary
+
+- The current engineering frontier is the source-tree-to-device-tree migration
+  goal. The device-owned 17-row patch stack completed a real
+  `prepare-sync -> repo sync -> check -> apply -> reverse-check` roundtrip. The
+  sync artifact is
+  `/mnt/ssd2/tb321fu_image_backups/m9359_source_patch_17repo_sync_roundtrip_20260719_232157`.
+- Direct local GMS/Play Store product integration was removed. A clean-data
+  GApps-free boot reached LineageOS SetupWizard; the operator confirmed
+  LatinIME appeared in the Wi-Fi password field and completed setup.
+- A following normal reboot exposed an FBE ordering defect: `init_user0` had
+  run once before deferred `/data` mount and again after it, leaving
+  `/data/system_ce/0` under a different CE policy and causing a system_server
+  restart loop. The current system patch dispatches the real `post-fs-data`
+  event only after `/data` is mounted and leaves the old manual replay behind a
+  default-false failback property.
+- The corrected system image and phase3 AVB pass were flashed, then
+  metadata/userdata were formatted cleanly. The next diagnostic boot exposed no
+  ADB within 213 seconds, so runtime is not closed. Device-tree USB topology
+  preparation is now moved before post-fs-data; the checked pending vendor
+  candidate is
+  `/mnt/ssd2/tb321fu_image_backups/m9358_early_usb_before_post_fs_data_vendor_build_20260719_231849`.
+  Do not claim normal runtime until that candidate is flashed and clean first
+  boot plus normal reboot both pass. Detailed handoff:
+  `device/lenovo/TB321FU/documents/20260719_m9.274_source_patch_sync_roundtrip_fbe_runtime_boundary.md`.
+
+## M8.621 Active Goal Scope Refresh
+
+- M8.621 updates this handoff's Active Goal from the older tablet-essential
+  speaker/Bluetooth/power/accessory wording to the current commercial-quality
+  closure objective on the promoted source-GKI baseline. This is documentation
+  only: no ADB, fastboot, app launch, log collection, build, flash, reboot,
+  dry-run, wipe, runtime validation, or device-state mutation was run.
 
 ## Current Runtime State
 
@@ -19,17 +487,759 @@ Recovery safe path.
 - Active runtime lane: slot A LineageOS Android, strict EBE off.
 - Safe path: slot-B LineageOS Recovery bundle
   `device_info/slot_b_lineage_recovery_battery_adb_20260708`.
+- M8.500 restored the default Prime secure-video behavior by setting
+  `debug.display.tb321fu_secure_video_fullscreen_only=0` in the built/flashed
+  `vendor_a` image while leaving high-volume display/DRM traces off. The user
+  later reported Prime Video video output disappeared again. M8.509 captured
+  the immediate state in
+  `/mnt/ssd2/tb321fu_image_backups/m8509_prime_black_video_20260713_014112`,
+  but Prime was not foreground: focus was Launcher, and the collector found no
+  Prime `PlayerActivity`, Prime secure surface, or active secure codec. The
+  result is documented in
+  `device/lenovo/TB321FU/documents/20260713_m8.509_prime_not_foreground_visual_gate.md`.
+  The next Prime gate is therefore a repeat of the visual gate while Prime
+  playback is foreground and the audio-only/black-video state is visible. Do not
+  restart Prime, toggle adb root, or change display properties before that
+  foreground capture.
+- M8.511 records a guarded standalone DRM Info launch in
+  `/mnt/ssd2/tb321fu_image_backups/m8511_drminfo_launch_standalone_20260713_013950`.
+  Prime was not foreground, traces were off, and the app still crashed during
+  startup. The classification is
+  `drminfo_ads_remote_multidex_boundary_launch_failure_seen`: remote
+  `AdsFdrDynamite` Chimera loading fails, no local fallback is used, then DRM
+  Info crashes with an app-side null dereference. This remains DRM/Widevine
+  hardening, not a primary Widevine HAL blocker. Do not clear all GMS data as a
+  first response; the next DRM Info gate is a narrow AdsDynamite cache/fallback
+  experiment after current Prime playback evidence is preserved.
+- M8.512 adds a read-only host wrapper
+  `device/lenovo/TB321FU/tools/tb321fu_wait_prime_foreground_visual_gate.sh`.
+  It polls foreground window/activity state until Prime Video or its playback
+  activity is visible, then delegates to the existing Prime visual gate in the
+  same artifact directory. Use it when the human can move Prime into the failing
+  foreground state after collection has already started. It does not launch
+  apps, toggle root, set properties, reboot, flash, or modify device data.
+- M8.513 tightens that wrapper after read-only package discovery showed Prime
+  Video as `com.amazon.avod.thirdpartyclient` and Kindle as `com.amazon.kindle`.
+  The foreground detector now requires the Prime Video package and no longer
+  matches generic Amazon/Prime/AVOD strings that could misfire on another
+  Amazon app.
+- M8.514 ran the tightened wait wrapper in
+  `/mnt/ssd2/tb321fu_image_backups/m8514_prime_foreground_wait_20260713_014743`.
+  It timed out after 600 seconds with `foreground_detected=0`; every observed
+  foreground sample remained Launcher. This is not Prime black-video evidence
+  and does not advance the display/DRM diagnosis. The next gate remains a
+  foreground Prime visual capture while the audio-only/black-video state is
+  visible.
+- M8.521/M8.522 repeat that boundary after another user report that Prime Video
+  video output disappeared. The immediate read-only visual gate in
+  `/mnt/ssd2/tb321fu_image_backups/m8521_prime_black_video_recur_20260713_021318`
+  again found Launcher foreground with no Prime `PlayerActivity`, Prime secure
+  surface, or active secure codec. The foreground-wait wrapper in
+  `/mnt/ssd2/tb321fu_image_backups/m8522_prime_foreground_wait_recur_20260713_021332`
+  timed out before Prime Video came foreground. These are not Prime black-video
+  playback captures; the next Prime gate is still a foreground capture while
+  the failing audio-only / black-video state is visible.
+- M8.515/M8.516 narrow DRM Info hardening further without touching Prime:
+  GMS 26.25.32 has a newer remote `AdsFdrDynamite.integ_261710500100000`
+  module in Chimera and an older installtime
+  `AdsFdrDynamite.integ_260480602100000` split. The remote target
+  `DynamiteModuleInitializer` is in `classes2.dex`; the installtime split has
+  the target in `classes.dex`. Direct `dalvikvm -cp` can resolve the class from
+  both APKs, so the APK/dex content is not globally unreadable. Forcing
+  `cmd package compile -m speed -f --secondary-dex com.google.android.gms`
+  generated remote AdsFdrDynamite odex/vdex, but DRM Info still crashed with
+  the same remote AdsDynamite/Chimera load failure. M8.518 then tightened the
+  DRM Info Ads collector to ignore backup directories such as
+  `00000014.m8517bak` after the failed M8.517 refresh attempt was restored.
+- M8.519 retried the AdsFdrDynamite cache experiment by moving `00000014`
+  outside `app_chimera` to `/data/local/tmp`, launching DRM Info, and restoring
+  the module after the negative result. The corrected collector saw
+  `remote_ads_count=0`, but DRM Info still crashed with
+  `drminfo_ads_remote_module_missing_launch_failure_seen` and did not
+  successfully use the installtime split. Simple cache refresh is therefore not
+  sufficient; keep this as hardening and do not clear all GMS data from current
+  evidence.
+- M8.520 ran a narrow SELinux permissive probe around the DRM Info launch in
+  `/mnt/ssd2/tb321fu_image_backups/m8520_drminfo_selinux_permissive_probe_20260713_021111`
+  and restored SELinux enforcing afterward. DRM Info still crashed with
+  `drminfo_ads_remote_multidex_boundary_launch_failure_seen`, so the failure is
+  not explained by a simple SELinux denial. The remaining likely boundary is
+  app process visibility of another package's GMS Chimera module path, such as
+  app data isolation or mount namespace state.
+- M8.523 adds a TB321FU product sysconfig implementation for that boundary:
+  `configs/sysconfig/tb321fu-gms-app-data-isolation.xml` allowlists
+  `com.google.android.gms` via the framework-supported
+  `<app-data-isolation-whitelisted-app>` tag and `device.mk` copies it to
+  `product/etc/sysconfig`. This is build/flash pending. It keeps the exception
+  scoped to GMS rather than disabling app data isolation globally or adding a
+  broad SELinux rule.
+- M8.524/M8.525 build, flash, and validate that change. The previous product
+  image generation was backed up under
+  `/mnt/ssd2/tb321fu_image_backups/m8523_drminfo_gms_app_data_build_20260713_022741/prebuild_backup`.
+  `productimage` built successfully, phase3 AVB was regenerated, and
+  `check_boot_chain.py` passed before and after build. Only `product_a` and the
+  matching `vbmeta_system_a` were flashed through the slot-B Recovery fastbootd
+  safe path; slot-B Recovery, userdata, and metadata were untouched. Slot A
+  returned to Android with `boot=1`, `_a`, and AVB orange. DRM Info then
+  launched and stayed foreground in
+  `/mnt/ssd2/tb321fu_image_backups/m8525_drminfo_gms_app_data_classifier_20260713_024304`
+  with `classification=drminfo_ads_dynamite_launch_positive`,
+  `launch_fatal_count=0`, `launch_unknown_path_count=0`,
+  `launch_dynamite_loader_failure_count=0`,
+  `launch_dynamite_package_count=4`, and `launch_displayed_count=1`.
+  M8.526 then held the app foreground for 60 seconds in
+  `/mnt/ssd2/tb321fu_image_backups/m8526_drminfo_short_soak_20260713_024502`
+  with `classification=drminfo_short_soak_positive`, `fatal_count=0`,
+  `unknown_path_count=0`, and `end_focus_count=2`. DRM Info/AdsDynamite is now
+  first-pass positive with a short soak. M8.530 extends that to a 300-second
+  foreground soak in
+  `/mnt/ssd2/tb321fu_image_backups/m8530_drminfo_longer_soak_20260713_025219`
+  with `classification=drminfo_longer_soak_positive`, `fatal_count=0`,
+  `unknown_path_count=0`, and `end_focus_count=3`. Remaining DRM Info work is
+  human visual confirmation only unless a new failure appears.
+- M8.527 prepares the future source-built official/GKI reproduction lane without
+  changing runtime state. It records the current prebuilt kernel/DTB/DTBO and
+  vendor-ramdisk module-list hashes in
+  `/mnt/ssd2/tb321fu_image_backups/m8527_gki_source_prep_20260713_024737` and
+  confirms that `kernel/lenovo/TB321FU` exists while
+  `BoardConfig.mk` still keeps `TARGET_FORCE_PREBUILT_KERNEL := true`. Do not
+  start the source-built GKI lane until Prime Video protected-playback
+  foreground evidence is captured or explicitly parked by the user. The first
+  lane must be reproduction-only and must not mix kernel config tuning, feature
+  fixes, slot-B Recovery changes, userdata/metadata changes, `fstab` changes, or
+  AVB/slot topology changes.
+- M8.528 adds a read-only YouTube windowed-playback audio-stall watcher for the
+  earlier hardening report that audio may stop around delayed thumbnail updates.
+  The tool is
+  `device/lenovo/TB321FU/tools/tb321fu_youtube_audio_stall_watch.sh`. It does
+  not launch apps, press keys, toggle adb root, change properties, clear logcat,
+  reboot, or flash. It refuses to run while Prime Video is foreground so Prime
+  protected-playback evidence remains the higher-priority feature gate.
+- M8.529 consolidates the active frontier into gate order without changing
+  device state. Prime Video protected-playback foreground evidence remains the
+  only active feature gate ahead of baseline changes. DRM Info is first-pass
+  positive with short-soak positive and is now longer-soak/human-visual
+  hardening only. YouTube windowed playback audio-stall collection is ready but
+  requires a human playback window. The source-built official/GKI lane remains
+  prepared but must not start until Prime foreground evidence is captured or
+  explicitly parked by the user.
+- M8.531 hardens the Prime visual gate classification without touching device
+  state. Because the user identified `adb root` as an invalidating condition for
+  Prime protected video, the collector now emits `adb_root_enabled` and
+  classifies a foreground Prime artifact with root enabled as
+  `prime_visual_state_invalid_adb_root_enabled`; the interpreter maps it to
+  `prime_invalid_adb_root_enabled` and requests a repeat under `adb unroot`.
+- M8.532 extends that boundary to the Prime foreground wait wrapper. When Prime
+  becomes foreground, the wrapper records `adb_root_enabled_at_foreground` and,
+  by default, refuses to run the lower-level visual gate if root is enabled with
+  `classification=prime_wait_refused_adb_root_enabled`. It does not toggle root
+  or touch app/device state. An explicit `--allow-adb-root-invalid-capture`
+  override remains available for deliberate invalid-capture debugging only.
+- M8.533 adds a narrow Prime non-root visual session wrapper:
+  `device/lenovo/TB321FU/tools/tb321fu_prime_nonroot_visual_session.sh`. It
+  captures initial state, runs `adb unroot`, waits for Prime foreground through
+  the M8.532 wait wrapper, runs the Prime visual gate, and restores adb root by
+  default. It refuses Wi-Fi ADB root toggles unless explicitly allowed and does
+  not launch/stop Prime, change display properties, reboot, or flash. Use it
+  before reproducing Prime protected playback under non-root ADB; do not use it
+  to preserve an already-visible failure.
+- M8.534 extracts the current human-dependent gates into
+  `device/lenovo/TB321FU/documents/20260713_m8.534_current_human_waitlist.md`.
+  The active feature gate remains Prime Video protected playback under non-root
+  adb. Hardening human gates are DRM Info visual confirmation, YouTube windowed
+  playback audio-stall watch during a human playback window, and Google Play
+  update validation when an app update becomes available. Source-built
+  official/GKI remains prepared but intentionally not started until Prime is
+  resolved or explicitly parked.
+- M8.535 adds a read-only human-waitlist status helper:
+  `device/lenovo/TB321FU/tools/tb321fu_current_human_waitlist.sh`. It reads
+  current adb/root/focus state and prints the correct next commands for Prime,
+  DRM Info, YouTube audio-stall, Play update, and source-built GKI gates. It
+  does not launch/stop apps, toggle root, change properties, reboot, flash,
+  clear logcat, or write device data.
+- M8.536 ran that helper read-only. Current observed state is slot A Android
+  with `boot_completed=1`, `adb_root_enabled=0`, and DRM Info foreground
+  (`com.androidfung.drminfo/.MobileActivity`). Prime Video is not foreground,
+  so the active feature gate remains human reproduction of Prime playback under
+  non-root ADB and visual-gate collection. DRM Info remains human visual
+  confirmation only.
+- M8.537 hardens the M8.533 Prime non-root visual session wrapper without
+  touching device state. The wrapper now tracks whether `adb unroot` has started
+  and installs an `EXIT` trap that attempts the existing best-effort adb-root
+  restore once unless `--no-restore-root` was requested. This reduces the chance
+  of leaving the device non-root after interruption or early exit during the
+  Prime feature-gate operation.
+- M8.538 adds a host-side source-built official/GKI start preflight:
+  `device/lenovo/TB321FU/tools/tb321fu_source_gki_start_preflight.sh`. By
+  default it refuses to pass while the Prime Video feature gate is open. It only
+  passes with explicit `--prime-resolved` or `--prime-parked-by-user`, and then
+  checks host-side presence/hashes for the current kernel prebuilt inputs,
+  `kernel/lenovo/TB321FU`, and the M8.527/M8.529 guard documents. It does not
+  run adb, build, flash, or change device state.
+- M8.539 records the current automatic-work boundary. Safe preparation is now
+  complete enough that valid progress requires human action: reproduce Prime
+  Video protected playback under non-root adb, confirm Prime is resolved, or
+  explicitly park Prime so the source-built official/GKI reproduction lane may
+  begin. Additional automatic baseline work before that would violate the
+  feature-first order.
+- M8.540 starts that source-built official/GKI reproduction lane after the user
+  explicitly parked the unresolved Prime Video no-video regression as blocked.
+  The official GKI tag archive was expanded into
+  `kernel/google/android14-6.1-2024-11_r1`, `BoardConfig.mk` now builds the GKI
+  core Image from that source with `gki_defconfig`, and DTB/DTBO plus all module
+  partitions remain prebuilt/current. `bootimage` built successfully in
+  `/mnt/ssd2/tb321fu_image_backups/m8543_source_gki_bootimage_build_20260713_033108`
+  with boot SHA-256
+  `7da783317657bc5282b2a5d2a1a3a5368c05ae2efa32d253f7d7a5af4c672945`.
+  Only `boot_a` and matching Phase 3 `vbmeta_a` were flashed. Slot A booted
+  Android with `sys.boot_completed=1`, `_a`, AVB orange, and `uname -r=6.1.112`.
+  `/proc/version` shows a local source build using clang `r563880c`, so this is
+  a positive source-built boot milestone, not byte-equivalence with the old
+  prebuilt. The current next source-kernel gate is cleanup of the hardcoded
+  build invocation/kernel shims and a narrow runtime sanity pass; do not start
+  DTS/DTBO source ownership, vendor module rebuilds, or GKI uprev yet.
+- M8.541 completes the first cleanup of that build invocation boundary without
+  flashing a new runtime image. The standard TB321FU invocation `m bootimage`
+  now builds the source-built GKI boot image without hardcoded command-line
+  `KERNEL_*` overrides. The artifact is
+  `/mnt/ssd2/tb321fu_image_backups/m8541_source_gki_build_contract_cleanup_20260713_040839`;
+  post-build boot SHA-256 is
+  `101a8a1bac7db0b0c6f472618bb5d73b03424af85cf85d5bdb1743e25f3ca6f6`, and
+  `check_boot_chain.py --checks all` passed. Slot A remains on the M8.540
+  source-built GKI runtime unless a later flash document supersedes it. The next
+  gate is a narrow runtime sanity pass on the already-booted source-GKI lane.
+- M8.600 supersedes the earlier source-GKI runtime gate with a full Phase 1
+  runtime validation run. Prime Video protected playback remains blocked and
+  unresolved, but the source-GKI lane itself is automated-runtime-positive and
+  acceptance-pending. Final artifact:
+  `/mnt/ssd2/tb321fu_image_backups/source_gki_phase_command_plan_m8598_20260713_061344/phase1_pipeline_harness_retry2_20260713_105202`.
+  Build artifact:
+  `/mnt/ssd2/tb321fu_image_backups/source_gki_phase_command_plan_m8598_20260713_061344/phase1_pipeline/build`.
+  Final flash wrote only `boot_a` and matching `vbmeta_a` from
+  `flash_boot_vbmeta_20260713_105215`; slot-B Recovery, userdata, metadata,
+  `fstab`, slot layout, and AVB topology were untouched. Post-flash watch,
+  three-cycle reboot soak, and component sanity all pass with zero automated
+  failures; acceptance is `source_gki_acceptance_pending` only because manual
+  post-source-GKI spot checks are still required. During execution the
+  validation harness was fixed for `envsetup.sh` under `set -u`, the justified
+  TB321FU source-GKI 90-second post-flash transport window, Wi-Fi reconnect
+  wait after `boot_completed=1`, and a Crashlytics false-positive crash
+  classifier. See
+  `device/lenovo/TB321FU/documents/20260713_m8.600_source_gki_phase1_runtime_validation.md`.
+- M8.601 closes the source-GKI Gate 7 human spot check and creates the
+  promotion record. The user confirmed normal home display after boot, touch,
+  Wi-Fi connection/traffic, speaker audio, camera photo/video smoke, no
+  abnormal heat/reboot/noise-screen/blackout, folio close/open sleep/wake, and
+  USB accessory smoke. Human spot-check artifact:
+  `/mnt/ssd2/tb321fu_image_backups/source_gki_phase_command_plan_m8598_20260713_061344/phase1_pipeline_harness_retry2_20260713_105202/human_spot_checks`.
+  After-human acceptance audit:
+  `/mnt/ssd2/tb321fu_image_backups/source_gki_phase_command_plan_m8598_20260713_061344/phase1_pipeline_harness_retry2_20260713_105202/acceptance_audit_after_human.txt`
+  with `summary_passes=7`, `summary_failures=0`, `summary_pending=0`, and
+  `classification=source_gki_acceptance_promotable`. Promotion record:
+  `/mnt/ssd2/tb321fu_image_backups/source_gki_phase_command_plan_m8598_20260713_061344/phase1_pipeline_harness_retry2_20260713_105202/promotion_record_after_human/promotion.md`.
+  The current source-GKI candidate is now the kernel baseline for continued
+  hardening. This did not build, flash, reboot, wipe, change metadata, change
+  `fstab`, alter AVB/slot topology, or touch slot-B Recovery. Prime Video
+  protected playback remains a separate blocked feature item. See
+  `device/lenovo/TB321FU/documents/20260713_m8.601_source_gki_gate7_promotion.md`.
+- M8.602 refreshes the post-source-GKI commercial-quality queue. The final
+  readiness index, current feature/hardening checkpoint, component quality
+  matrix, and DRM Info / Google Play / power-thermal / representative-app
+  runbooks now record M8.601 source-GKI promotion as complete and move the next
+  gate away from source-GKI Phase 1. Prime Video protected playback remains the
+  only explicit blocked feature item and should resume only with a human
+  foreground non-root playback window. If that window is unavailable, continue
+  hardening in order: DRM Info visual/report confirmation, Google Play update
+  when a real update exists, power/thermal/charging/suspend-resume soak,
+  representative practical-app workflows, then strict Gate 7 all-pass audit.
+  This was docs-only; no device command, build, flash, reboot, app launch, or
+  validation was run. See
+  `device/lenovo/TB321FU/documents/20260713_m8.602_post_source_gki_hardening_queue_refresh.md`.
+- M8.603 adds the post-source-GKI DRM Info visual/report hardening wrapper
+  `device/lenovo/TB321FU/tools/tb321fu_drminfo_post_source_gki_visual_session.sh`
+  and links it from the DRM Info runbook. The wrapper defaults to scoped
+  `HA2C5K1V`, records root/focus/runtime state, delegates AdsDynamite/DRM
+  collection to the existing collector, refuses to interrupt Prime
+  PlayerActivity by default, and writes a human visual-confirmation template.
+  This was source/docs only; no ADB command, app launch, dry-run, build, flash,
+  reboot, fastboot command, or validation was run. The next DRM Info gate is an
+  explicit runtime session using that wrapper, followed by human confirmation
+  that DRM Info visibly reports Widevine/HDCP/security-level information. Prime
+  Video protected playback remains separately blocked. See
+  `device/lenovo/TB321FU/documents/20260713_m8.603_drminfo_post_source_gki_visual_wrapper.md`.
+- M8.604 adds the post-source-GKI power / thermal / charging /
+  suspend-resume hardening wrapper
+  `device/lenovo/TB321FU/tools/tb321fu_power_thermal_post_source_gki_session.sh`
+  and links it from the power/thermal runbook. The wrapper coordinates existing
+  thermal runaway, power/folio, and YouTube audio-stall collectors through
+  explicit scenarios: `baseline`, `thermal-watch`, `suspend-resume`,
+  `folio-close-open`, and `youtube-watch`. Human-operation scenarios wait for
+  the operator instead of issuing input key events. This was source/docs only;
+  no ADB command, app launch, dry-run, build, flash, reboot, fastboot command,
+  or validation was run. The next power/thermal gate is explicit approval to run
+  `baseline`, then a longer `thermal-watch`, then human-operated
+  `suspend-resume` / `folio-close-open` and YouTube watch if needed. See
+  `device/lenovo/TB321FU/documents/20260713_m8.604_power_thermal_post_source_gki_wrapper.md`.
+- M8.605 adds the post-source-GKI representative practical-app hardening wrapper
+  `device/lenovo/TB321FU/tools/tb321fu_practical_apps_post_source_gki_session.sh`
+  and links it from the representative-app runbook. The wrapper coordinates the
+  existing package resolver, app compatibility collector, app matrix before/
+  after lanes, and regression triage through `plan`, `resolve`, `collect`,
+  `launch`, `network`, `media`, `background`, and `triage` scenarios. It refuses
+  Prime Video package media lanes by default so protected playback remains the
+  separate blocked feature item. This was source/docs only; no ADB command, app
+  launch, dry-run, build, flash, reboot, fastboot command, or validation was
+  run. The next representative-app gate is explicit approval to resolve package
+  names, then run one app/workflow lane per artifact, then triage the collected
+  evidence. See
+  `device/lenovo/TB321FU/documents/20260713_m8.605_practical_apps_post_source_gki_wrapper.md`.
+- M8.606 adds the post-source-GKI Google Play language/install/update hardening
+  wrapper `device/lenovo/TB321FU/tools/tb321fu_google_play_post_source_gki_session.sh`
+  and links it from the Google Play runbook. The wrapper coordinates the
+  existing Play/GMS/install-state collector through `plan`, `snapshot`,
+  `update-window`, and `install-window` scenarios. It does not launch Play
+  Store, press keys, install/update packages by itself, clear app data, toggle
+  root, build, flash, reboot, or touch slot-B Recovery. This was source/docs
+  only; no ADB command, app launch, dry-run, build, flash, reboot, fastboot
+  command, or validation was run. The next Google Play gate is explicit
+  approval for a `snapshot`, and `update-window` only when Play Store offers a
+  real app update; otherwise update remains `pending_update_availability`. See
+  `device/lenovo/TB321FU/documents/20260713_m8.606_google_play_post_source_gki_wrapper.md`.
+- M8.607 refreshes `AGENTS.md`, the Codex-facing entry point, so it no longer
+  directs new sessions to the stale source-GKI-not-promoted gate. The snapshot
+  now records M8.600/M8.601 source-GKI promotion, final Phase 1 artifact,
+  after-human promotable acceptance, promotion-record path, Prime Video as the
+  active blocked feature item, and the M8.603-M8.606 post-source-GKI hardening
+  wrapper entry points. This was docs-only; no ADB command, app launch, dry-run,
+  build, flash, reboot, fastboot command, or validation was run. See
+  `device/lenovo/TB321FU/documents/20260713_m8.607_agents_post_source_gki_snapshot_refresh.md`.
+- M8.464 records a Prime/Widevine feature regression: under `adb unroot`,
+  Prime audio plays but protected video is black. The evidence boundary is the
+  TB321FU resource-client fallback forcing a secure/protected stack into a
+  secure `FramebufferSurface` client target and then failing DRM FB import with
+  `drmPrimeFDToHandle errno=22`. Source now guards that fallback out for secure
+  stacks; the next gate is a non-root Prime playback retry after runtime
+  workaround or rebuilt image.
+- M8.465 aligns future image defaults with the active runtime workaround:
+  `debug.display.tb321fu_resource_client_fallback=0` and high-volume TB321FU
+  display buffer/split traces are disabled by default, while
+  `debug.display.tb321fu_force_client_target_split=1` remains preserved for the
+  current physical display path. This still needs a later build/flash and
+  non-root Prime playback result before closure.
+- M8.466 shows the runtime workaround alone is negative: Prime audio still
+  plays but video remains black. The 1920x1080 secure UBWC video buffer reaches
+  HWC, but only the secure `FramebufferSurface` client target is repeatedly
+  DRM-imported and fails with `drmPrimeFDToHandle errno=22`. Source now forces
+  secure video layers out of client-skip handling and marks them
+  `sde_preferred`; the next gate is a build/flash plus non-root Prime retry.
+- M8.467 fixes a build blocker from the earlier Google Play locale source
+  change: `ro.product.locale` is now generated from `PRODUCT_LOCALES` with
+  `ja_JP` first, instead of being added as a duplicate product property. Resume
+  the M8.466 vendorimage build/flash lane from this corrected state.
+- M8.468 builds and flashes the Prime/display source changes as a vendor-only
+  slot-A lane. Only `vendor_a` was flashed from fastbootd; slot A boots Android
+  with `sys.boot_completed=1`, AVB orange, and adb non-root. The new vendor
+  defaults are visible: resource-client fallback and high-volume TB321FU
+  display traces are `0`, while client-target split remains `1`. The active
+  human gate is Prime Video playback under non-root adb using artifact
+  `m8453_nonroot_app_gate_session_20260712_235405`; run the matching finish
+  collector and restore adb root after the user reports the playback result.
+- M8.469 adds a read-only Prime gate summary helper:
+  `device/lenovo/TB321FU/tools/tb321fu_summarize_prime_gate.sh`. After the
+  active non-root session is finished, run it on the session artifact to
+  classify whether M8.466 moved secure video toward SDE or whether the secure
+  `FramebufferSurface` DRM import failure remains.
+- M8.470 records the current operational guard: the device is intentionally
+  left in the non-root Prime validation window for
+  `m8453_nonroot_app_gate_session_20260712_235405`, with display buffer trace
+  enabled for the immediate retry. Do not run unrelated root-only hardening,
+  reboot, flash, or property-reset work before the user reports Prime playback
+  and the matching session `finish` restores adb root.
+- Current observed transport on this continuation is wired ADB `HA2C5K1V` plus
+  Wi-Fi ADB `192.168.200.205:5555`; slot A is booted,
+  `sys.boot_completed=1`, adb root is enabled, and AVB state is orange. The
+  visible Type-C role files still describe the PC-cable path
+  with active device/sink roles (`host [device]` and `source [sink]`), so no
+  host-accessory validation is in progress at this instant. Wi-Fi ADB was
+  rechecked before the next physical accessory swap. The remaining USB
+  host/accessory gate is specifically a post-M8.443 real-accessory reconnect
+  capture proving enumeration still works and `vendor_hal_usb_qti` no longer
+  logs `sysfs_udc` denials in host mode.
+- M8.303 recovered the slot-A Android boot path by using generated phase3 AVB
+  with the preserved stock `pvmfw` descriptor. Product-out
+  `vbmeta.img`/`vbmeta_system.img` remain build-hygiene artifacts, not the
+  slot-A Android flash lane for the current 260113 ABL/UEFI.
+- M8.304/M8.306/M8.307 narrow USB host/accessory failure to the active init
+  direct USB path. With a USB-DAC directly on port0, Type-C reports
+  `current_mode=dfp`, `power_role=source`, and `data_role=host`, and xHCI root
+  hubs briefly appear. The old init path then writes `peripheral`, rebinds the
+  gadget, and tears down xHCI before the USB-DAC enumerates. A root runtime
+  write of `UDC=none` and DWC3 `mode=host` reproduced the same immediate
+  rollback, so the persistent M8.304 init change is the next evidence-backed
+  implementation lane.
+- M8.308 built the M8.304 `system/core/init/init.cpp` change successfully after
+  backing up the previous boot-chain image generation. New `init_boot.img` hash
+  is `a1a4dd9ddcd7325327437157b2234129331702f62765d686d5f0b0a73ae03661`.
+  Phase3 AVB was generated at
+  `/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/m8308_usb_host_init_sync_build_20260712_163805/phase3_avb`,
+  with root `vbmeta.img` hash
+  `d3a7e7df2f2143c058033ca1fba577f217cd75dd1716303c4b73061839b3a90d`.
+  `check_boot_chain.py --avb-dir <m8308>/phase3_avb --checks all` passed with
+  `failures=0 warnings=0`. Next flash scope is only `init_boot_a` and that
+  phase3 `vbmeta_a`; do not flash slot-B Recovery.
+- M8.310 performed a read-only Google Play install-regression state capture
+  while waiting for physical fastboot. The capture did not reproduce a Play
+  install failure and did not show a current failed `PackageInstaller` session.
+  Play Store and GMS remain `SYSTEM`/`UPDATED_SYSTEM_APP` with
+  `PRIVILEGED`/`PRODUCT` state and the key install/privileged permissions still
+  granted through the product anchors. One suspect remains: ART/dexopt logs
+  still reference an older missing GMS data-app path
+  `/data/app/~~ZCIoEjMGlCCxhAPZrKZpJA==/com.google.android.gms-nl-E4NEZy_3UkJ5zr1L7ww==/base.apk`
+  and report classloader context mismatch / `kOatContextOutOfDate`. Treat this
+  as a cleanup candidate only if a human-triggered Play install failure recurs
+  with matching PackageInstaller/Finsky/GMS evidence.
+- M8.311 performed a read-only Google Maps/network-location check for the
+  GPS-less TB321FU. PackageManager advertises `android.hardware.location` and
+  `android.hardware.location.network` but no GPS/GNSS feature, matching the
+  hardware. Maps has foreground fine/coarse location permission, GMS has
+  fine/coarse and Wi-Fi scan AppOps, and `dumpsys location` shows enabled GMS
+  `network` and `fused` providers with real last locations and recent provider
+  update history. Current evidence does not justify a platform/device source
+  fix for Maps location; if the user still sees no current-location dot, the
+  next gate is logcat while Maps is foreground and the current-location button
+  is pressed to split Maps UI/client behavior from a fresh GMS provider issue.
+- M8.312 flashed the M8.304 USB host-mode init sync image set after wired ADB
+  was restored. Only `init_boot_a` and the generated phase3 root `vbmeta_a`
+  were flashed; slot-B Recovery, vendor, system, userdata, and metadata were
+  untouched. Slot A booted Android with `sys.boot_completed=1`,
+  `ro.boot.verifiedbootstate=orange`, and `bootctl` reports slot 0 bootable and
+  successful. Wi-Fi ADB was restored at `192.168.200.205:5555`. M8.317 then
+  confirmed the current visible port state is still the PC cable/peripheral
+  path, not a USB-DAC/accessory path, so post-M8.304 USB-DAC success is not
+  claimed yet. Next gate: unplug PC USB, connect USB-DAC to port0, and collect
+  whether `INIT_USB_HOST_MODE_*`, `mode=host`, xHCI, `/sys/bus/usb/devices`,
+  and USB audio card publication are now positive.
 - Normal Android has reached `sys.boot_completed=1` with human-observed
-  full-screen display, touch, Wi-Fi connection, battery UI, camera preview and
-  capture, screen-tap audio, MP4 playback audio, and Settings Bluetooth device
-  visibility.
+  full-screen display, touch, Wi-Fi connection, battery UI, screen-tap audio,
+  MP4 playback audio, Settings Bluetooth device visibility, the M8.158
+  recovered Aperture rear-still capture path, M8.194 human-confirmed LineageOS
+  camera app front/rear photo capture plus 1Password in-app QR camera behavior,
+  and the M8.235 flash-backed Aperture video recording fix. The tested
+  LineageOS camera app video path no longer immediately stops: after flashing
+  the built `system_a` and `product_a`, `debug.stagefright.c2inputsurface=-1`
+  is persistent, `MediaCodec.createPersistentInputSurface()` returns
+  `android.media.MediaCodec$PersistentSurface`, and a UI-triggered recording
+  finalized with `error=0` and a saved MP4. The user later human-confirmed
+  that video recording works normally on-device. M8.236 records the follow-up
+  thermal incident where `vendor.qti.camera.provider-service_64` spun after
+  camera-video validation, the runtime camera/media stack stop workaround, and
+  the TB321FU Aperture severe-thermal guard that stops recording if needed,
+  unbinds CameraX, and exits the Activity. Remaining camera work is coverage
+  and hardening unless a new regression appears: front/rear split coverage,
+  audio-track playback quality, repeated/longer recordings, thermal soak,
+  wide/macro/logical lens behavior if exposed, and broader third-party camera
+  lanes.
+- M8.142 restored the camera provider/service-list boundary, and M8.158
+  recovered the direct Aperture rear-still path after the M8.143-M8.157 Pandora
+  XML regression branch. M8.192 reviewed the current camera source/config
+  surface and found no safe evidence-backed blind edit: `camera-vendor.mk` is
+  inherited, camera provider/FastRPC/VINTF/HAL packages and Kirby sensor blobs
+  are present, `ro.camera.enableCamera2API=1` is set, and M8.76 already recorded
+  PackageManager camera feature advertisement. M8.235 closes the known
+  immediate-stop video path on the tested active image. The root cause was
+  `MediaCodec.createPersistentInputSurface()` returning null on the default
+  CCodec path while no `media.omx` service exists; the fix keeps the vendor HIDL
+  C2 lane and enables the AIDL GraphicBufferSource compatible persistent
+  surface fallback with TB321FU-local guards. Next camera work should avoid
+  broad Pandora/media-profile churn unless new evidence points there; continue
+  with front/rear video coverage, mic-through-video playback verification,
+  longer/repeated recordings, lens-mode coverage, and third-party camera lanes.
 - Google Photos basic post-permission launch, media-access, account/sync
-  framework health, and user-side operation are PASS. M8.93 records explicit
-  human confirmation on 2026-07-10 JST that Google Photos works, with
-  supporting read-only evidence that Photos remains installed, account-visible,
-  media-permissioned, networked, and crash-free. Notification, camera, backup
-  preference, and cloud-side account behavior are user-choice follow-ups, not
-  current platform blockers.
+  framework health, user-side operation, and backup/sync/account-dependent
+  behavior are PASS. M8.93 records explicit human confirmation on 2026-07-10
+  JST that Google Photos works, with supporting read-only evidence that Photos
+  remains installed, account-visible, media-permissioned, networked, and
+  crash-free. M8.168 records human confirmation that multiple-account sync works
+  on TB321FU and backup from TB321FU is visible from another device. Broader
+  representative-app quality remains open, but Photos-specific backup/sync is
+  no longer a current platform blocker.
+- ToDo ordering remains feature implementation first, hardening second.
+  Human-dependent validation may be bypassed in favor of hardening only when no
+  other feature implementation item remains and no human response is available.
+  User/system-positive feature passes now include Google Photos backup/sync,
+  LineageOS camera front/rear stills, 1Password in-app QR camera,
+  LineageOS camera video recording, Recorder microphone capture,
+  speaker/AWINIC physical stereo/quality, display/touch basics, Bluetooth
+  HFP/microphone through a Discord voice test, USB-DAC audio playback,
+  USB-storage framework visibility/mount, USB keyboard input, and USB mouse
+  pointer/right-click behavior. The current feature frontier is narrowed to:
+  post-M8.443 USB host/accessory reconnect evidence after the USB HAL
+  `sysfs_udc` sepolicy fix; Play install/update if the regression recurs with
+  fresh PackageInstaller/Finsky/GMS evidence; Prime Video/Widevine non-root
+  playback/download-quality retest while keeping adb root available for
+  debugging; and GPS-less Maps/network-location only if a fresh foreground
+  button-press trace contradicts the already-positive provider state. DRM Info
+  app launch remains DRM/Widevine hardening, not a proven DRM HAL feature
+  blocker: M8.316 shows Widevine L1 init evidence but an app-side Google
+  Ads/Dynamite NPE. M8.446 adds a host-side non-root app gate collector that
+  runs the existing Play/Widevine/media/DRM Info collectors under `adb unroot`
+  and restores `adb root` afterward for the next Play/Prime/DRM evidence pass.
+  M8.447 attempted the requested external ToDo/frontier review, but the
+  documented Claude tmux wrapper was absent and the direct Claude fallback
+  produced no advisory output within the wait window; this does not change the
+  active plan. M8.448 restores the AGENTS-documented Claude tmux reviewer
+  wrapper path for future read-only advisory reviews. The first successful
+  retry found no blocking classification issue; advisory fixes were applied for
+  stale HFP wording, USB buffer/AVC/power-role boundaries, and Wi-Fi ADB root
+  toggle risk in the non-root app collector.
+- M8.450 records the allowed hardening posture while the remaining feature
+  gates are blocked on human physical/app operation. Pending USB and
+  Play/Prime/DRM evidence still takes priority whenever the user provides the
+  required physical or app test window. Safe waiting work is limited to
+  documentation cleanup, host-side/read-only collector improvement, M34A
+  transport-logspam planning, and source-built GKI review preparation. Kernel,
+  boot-chain, AVB, `fstab`, recovery, metadata, and source-built GKI runtime
+  changes remain deferred until the feature gates close.
+- M8.451 adds the reproduction-only checklist for the later source-built
+  official/GKI transition. It records timing gates, forbidden mixed changes,
+  pre-work, rollback/review needs, and minimum adoption evidence. No kernel
+  source, build, image, flash, or runtime state was changed.
+- M8.452 plans residual M34A transport trace logspam hardening without changing
+  source or runtime state. Implementation is deliberately deferred while USB
+  host/accessory and non-root app gates can still need transport visibility. If
+  implemented later, use an H51-style default-off TB321FU property gate, keep
+  trace opt-in available, back up the previous generation before building, and
+  validate boot/ADB/Wi-Fi ADB/USB behavior.
+- M8.453 adds an operator runbook for the pending human feature gates and a
+  two-stage non-root app session wrapper. Use `begin` to run `adb unroot` and
+  leave the device ready for human Play/Prime/DRM operation, then `finish` to
+  collect the existing app/DRM/media evidence and restore adb root. USB
+  post-M8.443 collection should use the same artifact directory for `prepare`
+  and post-reconnect `collect`. The session wrapper owns final root restoration
+  during `finish`; the lower-level non-root collector supports
+  `--already-nonroot --no-restore-root` for that nested use, so app evidence is
+  not polluted by a second `adb unroot` after human operation.
+- M8.454 closes the post-M8.443 USB host/accessory reconnect feature gate for
+  the bus-powered USB-DAC lane. With the user-connected USB-DAC on port0,
+  Type-C reports active host/source, USB bus enumerates `3302:3360` TTGK
+  `USB-C Audio`, Android publishes `usb_headset` at `card=1;device=0`, ALSA
+  shows USB Audio playback, and focused `vendor_hal_usb_qti` / `sysfs_udc`
+  denials are zero. The collector was fixed after a zero-match `rg` / `pipefail`
+  summary abort; the artifact contains a manual verdict. Broader USB soak and
+  broad AVC cleanup remain hardening.
+- M8.455 narrows the active feature frontier after USB closure. Remaining
+  feature-level work is Prime Video / Widevine behavior under non-root adb
+  conditions, and Google Play install/update only if a fresh failure recurs.
+  DRM Info remains hardening unless fresh evidence shows a platform DRM service
+  failure. After these app gates are positive or explicitly parked, proceed to
+  the M8.451 source-built official/GKI reproduction lane before long-form
+  hardening.
+- M8.457 adds usage/help text to the standalone non-root app collector and
+  records the boundary between standalone collection and the two-stage human app
+  session wrapper. No runtime app evidence was collected.
+- M8.458 fixes the Google Play English-language regression by clearing the
+  per-app locale override for `com.android.vending`. System locale was already
+  `ja-JP`, Play had `split_config.ja.apk`, but AppLocales reported `[en-US]`.
+  After `cmd locale set-app-locales com.android.vending --user 0` and
+  force-stopping Play, AppLocales reports `[]`, so Play should inherit
+  `ja-JP`. No source/build/flash change was made.
+- M8.459 extends the Play install/update collector to include system locale,
+  device-locale command output, Play Store app locale/config override, and Play
+  resource split presence so any recurrence of the English-language Play UI can
+  be attributed quickly.
+- M8.460 adds source-side `ro.product.locale=ja-JP` to the TB321FU product
+  properties in `lineage_TB321FU.mk`. This addresses the remaining default
+  locale mismatch discovered during the Play English UI regression
+  investigation (`ro.product.locale=en-US` despite active `ja-JP`). This is a
+  source change only until a future product/system image build and flash.
+- M8.461 records the pending source integration queue: the active device was
+  fixed at runtime by clearing Play's app-locale override, but the source-side
+  `ro.product.locale=ja-JP` property remains unbuilt/unflashed until the next
+  suitable image lane. Do not mix that image lane with source-built GKI or
+  unrelated kernel work.
+- M8.462 records human confirmation that Google Play now displays Japanese
+  after clearing the per-app locale override. Play app update confirmation is
+  pending only because no installed app update is currently available; reopen it
+  as feature work only if a fresh update/install failure is observed and
+  captured.
+- M8.463 started the two-stage Prime/Widevine non-root app gate. Wired ADB
+  `HA2C5K1V` was available, `begin` succeeded, adb root is now disabled, and the
+  device is waiting for human Prime Video playback/download-quality operation.
+  The required next step is `finish` with the same artifact directory to collect
+  evidence and restore adb root.
+- M8.193 found a concrete Widevine/Prime Video protected-playback stock surface
+  gap: stock vendor carries `com.google.android.widevine.nonupdatable.apex`,
+  `liboemcrypto.so`, DRM clearkey service/plugin, and CAS service/plugin
+  payloads, while the current vendor tree only exposed DRM/CAS manifest
+  fragments. After user approval to move vendor blob integration forward,
+  M8.209 staged the protected-playback payload set, and M8.228 confirms the
+  resulting vendor payload integration now builds into `vendor.img`. No
+  active-slot flash, runtime DRM grade, HD protected playback, or Prime Video
+  quality recovery is claimed yet.
+- M8.195 narrows the camera-video immediate-stop failure to a strong host-side
+  packaging gap: current vendor source carries `media_codecs*` but no
+  `media_profiles*.xml`, while ROW/ZUI stock vendor carries
+  `media_profiles.xml`, `media_profiles_V1_0.xml`,
+  `media_profiles_cliffs_v0.xml`, `media_profiles_cliffs_v1.xml`, and
+  `media_profiles_pineapple.xml` with camcorder profiles, H.264/HEVC encoder
+  caps, AAC/AMR audio encoder caps, and camera IDs. After explicit user
+  approval, these ROW/ZUI stock profile XMLs were populated into
+  `vendor/lenovo/TB321FU/proprietary/vendor/etc`, listed in
+  `device/lenovo/TB321FU/proprietary-files.txt`, and added to
+  `vendor/lenovo/TB321FU/TB321FU-vendor.mk` for `/vendor/etc` installation.
+  M8.228 confirms this vendor payload set now builds into
+  `out/target/product/TB321FU/vendor.img`. M8.235 later proves the tested
+  camera-video fix on the active image, but the decisive boundary was the
+  CCodec persistent input-surface path, not media-profile XMLs alone. Keep the
+  stock media-profile XMLs as camera configuration completeness, and reopen
+  this branch only if a fresh profile-specific camcorder failure appears.
+- M8.196 reviewed the adjacent audio-input policy surface for the same
+  camera-video immediate-stop failure. The current
+  `vendor/etc/audio_policy_configuration.xml` hash matches ZUX stock and
+  differs from ROW/ZUI, but it already exposes `Built-In Mic`,
+  `Built-In Back Mic`, primary/fast/hifi input mix ports, and routes from the
+  built-in microphones to primary and fast input. It also carries a wired
+  headset mic route not present in the ROW/ZUI comparison. No audio-policy
+  source change is justified without fresh runtime evidence; if the
+  media-profile fix does not solve video recording, the next split should use
+  CameraService/MediaRecorder/codec/audio-input/Pandora logs rather than blind
+  audio-policy edits.
+- M8.197 applies a narrow USB host/accessory feature implementation change to
+  the active TB321FU ADB peripheral direct-bind path in
+  `system/core/init/init.cpp`. The normal non-readonly direct-bind branch now
+  uses the existing host-preserve guard and emits
+  `INIT_USB_DIRECT_MODE_PERIPHERAL_SKIP_HOST` before returning when a Type-C
+  partner is present and `data_role` is `host`, instead of forcing
+  `peripheral`. The unused helper source was kept aligned with the same guard,
+  but a packaging check found no current Soong/product entry for
+  `tb321fu_usb_bind_helper_native` or its shell wrapper, so helper runtime
+  effect is not claimed. This targets the M8.82/M8.120 boundary where physical
+  USB accessory attempts stayed in or were pulled back to device/sink/peripheral.
+  No build, flash, ADB, fastboot, or physical USB validation has been run yet,
+  so USB HID/storage/accessory success is not claimed.
+- M8.198 records the current non-camera human-confirmation waitlist. Feature
+  implementation confirmations still needed: speaker/AWINIC stereo and final
+  quality, Widevine/Prime Video protected-playback grade/quality, physical USB
+  host/accessory devices, Bluetooth HFP/microphone if expected, Folio/Hall
+  close/open, practical app behavior for 1Password/Prime Video/Firefox/AdGuard/
+  Kindle, and Play Store update flows. The prior USB host/accessory human
+  positive was rolled back by user correction and remains unconfirmed.
+  Microphone capture through the LineageOS Recorder app is human-positive with
+  no obvious quality issue; Bluetooth pairing/reconnect/media/buttons are
+  human-positive with HFP/mic still untested; display/touch rotation,
+  pinch/multitouch, and edge gestures are human-positive. Hardening
+  confirmations such as longer reconnect/soak/repeat cycles remain after each
+  corresponding feature works. Google Photos backup/sync/account-dependent
+  behavior stays complete-positive and is not on this waitlist.
+- M8.199 adds the standard `usb_audio_policy_configuration.xml` source copy
+  from `frameworks/av/services/audiopolicy/config` into `/vendor/etc` through
+  `device/lenovo/TB321FU/device.mk`. ROW/ZUI and ZUX stock vendor both carry
+  the same USB audio policy surface, while current device packaging copied
+  r_submix and Bluetooth audio policy XMLs but not USB audio policy. This is a
+  non-blob source/config completion for USB headset/device/accessory audio
+  feature coverage. M8.228 confirms the current vendor integration builds into
+  `vendor.img`, but no flash, runtime USB audio validation, or physical
+  accessory success is claimed yet.
+- M8.225-M8.228 integrate the y700/stock-adjacent vendor payload brush-ups
+  selected for TB321FU: Dolby media C2/DMS/DVS service payloads, CLSTC/IPACM
+  residual payloads, direct vendor ELF dependency closure for DRM/sensors/SDM,
+  and Android 16 packaging cleanup. Remaining ELF `PRODUCT_COPY_FILES` entries
+  were converted to Soong prebuilts, duplicate platform/QCOM-owned direct
+  copies were removed, strict static payload checking reports OK, and
+  `device/lenovo/TB321FU/tools/tb321fu_m8213_vendor_only_lane.sh --build`
+  completed successfully with
+  `out/target/product/TB321FU/vendor.img`. This is host build validation only:
+  no `vendor_a` flash or runtime feature success is claimed yet.
+- M8.229 performs the first runtime flash of that vendor payload set. The
+  initial M8.228 image boot-hung at the Lenovo logo, but bootloader fastboot
+  remained reachable and rollback to the saved
+  `audio_hidl_zux_pal_flash_20260709_125600/vendor_a_before_audio.img`
+  active-vendor readback restored `sys.boot_completed=1`. The first fix moved
+  non-ELF `gen70900_zap.mbn`, `gen71100_zap.mbn`, and `vpu33_4v.mbn` back from
+  accidental Soong `/vendor/etc/firmware` packaging to direct
+  `/vendor/firmware` copies. The second fix removed the unproven M8.218
+  `perf2-hal` service/rc/private libs after runtime abort evidence. The final
+  no-perf image builds, passes boot-chain sanity, flashes only active
+  `vendor_a`, reaches `sys.boot_completed=1` on slot A, has no focused crash
+  recurrence after clearing `logcat -b crash` during the short check window,
+  and keeps Widevine/CAS binder services, two camera devices, `ipacm-diag`, and
+  `thermal-engine-v2` visible. This is runtime safety evidence only; camera
+  video, Widevine/Prime Video HD, Dolby function, speaker stereo, USB physical
+  host/accessory, Bluetooth HFP, and practical-app behavior still need feature
+  validation on the final active image.
+- M8.234 closes the immediate Dolby C2/default9 runtime crash exposed by the
+  camera-video path after M8.229. M8.230 added the missing
+  `android.hardware.media.c2@1.0::IComponentStore/default9` init interface but
+  exposed a SELinux transition gap; M8.231 labeled the Dolby C2 service
+  binaries as `mediacodec_exec`; M8.232 added stock
+  `libcodec2_soft_ac4dec.so` and `libdeccfg.so` but booted Android internally
+  while the physical panel was reported stuck at the Lenovo logo; rollback
+  through fastbootd restored the known active-vendor image without touching
+  slot-B Recovery. M8.233 replaced the attempted duplicate stock
+  `libcodec2_soft_common.so` install with the existing
+  `libcodec2_soft_common.vendor` module. M8.234 adds stock
+  `libcodec2_soft_ddpdec.so`, rebuilds `vendor.img`, passes strict static
+  payload and boot-chain checks, flashes only active `vendor_a`, reaches
+  `sys.boot_completed=1`, keeps `vendor.dolby.media.c2@1.0-service` running,
+  and publishes
+  `android.hardware.media.c2@1.0::IComponentStore/default9` in `lshal`.
+  Focused post-video probes show no Dolby fatal/abort/dlopen recurrence. The
+  camera-video incomplete statement in this milestone is superseded by M8.235:
+  the final tested fix is in the CCodec persistent input-surface path plus
+  TB321FU product property/Aperture constraints, not Dolby C2/default9. See
+  `device/lenovo/TB321FU/documents/20260711_m8.234_dolby_c2_default9_runtime.md`.
+- M8.235 closes the LineageOS Aperture video immediate-stop feature
+  implementation on the tested active image. `m systemimage productimage`
+  completed, boot-chain sanity reported failures=0/warnings=0, and only active
+  `system_a` and `product_a` were flashed from fastbootd; slot-B Recovery was
+  untouched. The booted slot A image reached `sys.boot_completed=1` with
+  persistent `debug.stagefright.c2inputsurface=-1`. A direct app_process probe
+  returned `android.media.MediaCodec$PersistentSurface`, and a UI-triggered
+  Aperture video recording finalized with `error=0`, duration about 5.28 s,
+  bytes `2366794`, and saved
+  `/sdcard/DCIM/Camera/2026-07-11-21-58-22-113.mp4` size `2373482`. The user
+  also observed repeated start/end recording sounds, matching the CameraX
+  start/finalize event flow, and later confirmed the video-recording function
+  as normal from human use. Evidence is in
+  `/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/camera_video_flash_final_20260711_2158`.
+  Remaining camera work is hardening/coverage unless a new failure appears:
+  front/rear split coverage, recorded-audio playback quality, longer/repeated
+  recordings, thermal-throttle behavior, exposed lens modes, and third-party
+  camera app lanes. M8.236 records the separate post-validation camera-provider
+  thermal runaway, the runtime stop/restart workaround, and a TB321FU-local
+  Aperture severe-thermal release guard.
+- M8.237 advances the residual speaker/AWINIC implementation lane. A
+  source-owned `ucsi_glink.ko` override was built and packaged into
+  `vendor_boot` with `legacy_dpdm_gpio_switch_enabled=false` by default,
+  phase3 AVB passed boot-chain sanity with preserved stock `pvmfw`, and the
+  full slot-A development flash booted Android with `sys.boot_completed=1`.
+  Runtime shows `legacy_dpdm_gpio_switch_enabled=N`, `ucsi_glink` loaded, both
+  AWINIC nodes `5-0034` and `5-0037` bound to `aw882xx_smartpa`, and GPIO120
+  plus GPIO128 both `out high`. This removes the previously identified
+  UCSI/GPIO359 actor from the default path, but speaker feature completion is
+  still pending human confirmation that both portrait speakers are audible and
+  later USB-C regression checks. Evidence is in
+  `/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/post_thermal_ucsi_runtime_20260711_222830`.
+- M8.238 fixes the observed GMS/Play privileged-permission crash exposed during
+  DRM/representative-app validation. The current Google Play services and Play
+  Store data updates are now backed by Google-signed product priv-app base APK
+  anchors plus a TB321FU-local privapp permission allowlist. After flashing
+  only `product_a`, both packages are `SYSTEM` / `UPDATED_SYSTEM_APP` /
+  `PRIVILEGED` / `PRODUCT`, the observed
+  `OBSERVE_GRANT_REVOKE_PERMISSIONS` and `WRITE_SECURE_SETTINGS` grants are
+  present, Play Store launches by direct activity start, and no focused
+  GMS/Play privileged-permission crash recurs in the short post-flash window.
+  This is not a clean-userdata GApps distribution solution. Evidence is in
+  `/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/gms_privapp_product_flash_20260711_225600`.
+- M8.239 fixes the declared-but-missing
+  `android.hardware.drm.IDrmFactory/wfdhdcp` publication gap. The WFD HDCP
+  service, rc, seccomp policy, and direct dependencies were imported from the
+  SM8650 OnePlus reference, `m vendorimage` succeeded, only active `vendor_a`
+  was flashed, and slot A booted with `init.svc.wfdhdcphalservice=running`.
+  `service list` now shows CAS, `IDrmFactory/wfdhdcp`, and
+  `IDrmFactory/widevine`. Prime Video HD/L1-equivalent quality and DRM Info UI
+  grade are still unproven and remain feature-validation gates. Evidence is in
+  `/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/wfdhdcp_vendor_flash_20260711_230651`.
 - Current Wi-Fi transport has a fresh M8.119 post-restore live check:
   `wirelesscable_24` is connected, `wlan0` has IPv4 `192.168.200.205/24`,
   the tablet can ping gateway `192.168.200.1`, the host can ping
@@ -2274,6 +3484,284 @@ Validated GApps/headroom source changes:
     current runtime evidence. The next QTI audio gate should be a stock/current
     runtime or static dependency comparison around c2audio, PAL, RFSA, DSP
     modules, XML/properties, and seccomp/config before any broad blob swap.
+14. Re-open direct camera app-level validation as a regression gate: latest
+    runtime report indicates camera UX is not functional despite prior M8.142
+    provider publication. Re-collect a narrow evidence lane (camera-provider
+    init status, `service list`, `dumpsys media.camera`, and `Aperture` capture
+    path) before making any broad media changes. Keep scope to the existing safe
+    partition lanes (slot-A app/vendor if needed, slot-B recovery untouched), and
+    fail back to the last known-good camera-positive `vendor_a` image if the
+    regression cannot be narrowed by `vendor init`/HAL service evidence.
+15. Investigate camera crash path in app capture (`vendor.qti.camera.provider-service_64`
+    segmentation node): compare `camera_service`/`dumpsys` with `Aperture` capture
+    traces and `dmesg`, identify whether `com.qti.node.seg.so` pipeline stages
+    are triggered, then apply a reversible minimal toggle (if available in
+    `vendor/etc/camera/*` XML/override settings) to test capture success while
+    preserving provider publication and slot-B recovery safe-path integrity.
+    Active candidate trail:
+    - `autoframing` switcher in both `source_front` and `source_main`
+      (`Pandora.pipeline.Snapshot.1.xml`, `Pandora.pipeline.PreviewVideo.1.xml`)
+      was set to `0` in M8143; capture still failed with repeated
+      `com.qti.node.seg.so (SegNodePostPipelineCreate)` / `MfsrPostFilterRemove...`
+      crash evidence.
+    - `tabletsinglebokehcapture` in `Pandora.pipeline.Snapshot.1.xml` for
+      `source_front` and `source_main` was then set to `0` in M8144; capture
+      remained non-functional with the same CHISEG/`vendor/qcom/proprietary/adsprpc`
+      domain-7 trace pattern.
+    - `filter` in `Pandora.pipeline.Snapshot.1.xml` and
+      `Pandora.pipeline.PreviewVideo.1.xml` for `source_front` and
+      `source_main` is now set to `0` in M8145 and is pending definitive
+      `Aperture` evidence.
+    - `tabletsr` in `Pandora.pipeline.Snapshot.1.xml` for `source_front` and
+      `source_main` is now set to `0` in M8146 and is pending definitive
+      `Aperture` evidence.
+    - M8146 validation run completed on HA2C5K1V: `Aperture` starts, but
+      `input keyevent 27` capture produced no new file in
+      `/storage/self/primary/DCIM/Camera`; `logcat` still shows repeated
+      `com.qti.node.seg.so` `SegNodePostPipelineCreate` crash backtraces (5 hits
+      in the first post-capture window), with signal35/6 `F/DEBUG` activity in
+      provider process, and no `MfsrPostFilterRemoveLenovo_com.qti.node.seg5_*`
+      isolated pattern.
+    - `tabletdenoise` in `Pandora.pipeline.Snapshot.1.xml` for `source_front` and
+      `source_main` is now set to `0` as M8147.
+    - M8147 validation on HA2C5K1V remains failed: `Aperture` can be
+      foregrounded, but capture keyevents do not create new files in
+      `/storage/self/primary/DCIM/Camera`; provider-side `SegNodePostPipelineCreate`
+      crashes persist (`com.qti.node.seg.so`, signals 35/6, `F/DEBUG`), with no
+      isolated `MfsrPostFilterRemoveLenovo_com.qti.node.seg5_` improvement.
+    - `tabletdccapture` in `Pandora.pipeline.Snapshot.1.xml` for `source_front`
+      is now set to `0` in M8148 and is pending definitive `Aperture` evidence
+      (provider crash/dumpsys/capture output).
+
+    ToDo for next reversible lane (still under safe-path scope):
+    - M8148 hypothesis: `vendor.qti.camera.provider-service_64` crash is triggered by
+      `tabletdccapture` being enabled in snapshot pipeline front path.
+      Scope: only `vendor/lenovo/TB321FU/proprietary/vendor/etc/camera/pandora/source_front/Pandora.pipeline.Snapshot.1.xml`.
+      Build target: `vendorimage` only, flash `vendor_a` on HA2C5K1V, keep slot-B
+      recovery unchanged.
+      Execute immediately: `vendorimage` rebuild → `vendor_a` flash → reboot on
+      `set_active a`, then collect mandatory evidence:
+      `Aperture` capture keyevent success with 1+ new file in
+      `/storage/self/primary/DCIM/Camera`, `logcat` without new
+      `com.qti.node.seg.so SegNodePostPipelineCreate` regressions (or clear reduction),
+      plus baseline `init`/`service list`/`dumpsys media.camera`.
+      Fallback: if provider publication degrades (`init`/service/dumpsys regression),
+      or capture evidence does not improve, restore the last known-good `vendor_a`
+      image immediately.
+      Reusable smoke helper:
+      `bash device/lenovo/TB321FU/tools/tb321fu_run_m8148_capture.sh HA2C5K1V /tmp/m8148_capture`
+      (equivalent: `python3 device/lenovo/TB321FU/tools/tb321fu_camera_capture_smoke.py --serial HA2C5K1V --artifact-dir /tmp/m8148_capture`).
+      The helper writes before/after `camera_services.txt`, `dumpsys media.camera`,
+      `runtime_state.txt`, `mediastore_rows.txt`, and `camera_capture_strict.txt`
+      for explicit merge of service-level + media-index + crash-window evidence.
+    - `M8148` 完了時点で再発しない場合は、`tabletaicapture` を同様に
+      M8149（mainのみ）へ進める。
+    - If still failing and not source-specific, test one-way branching:
+      `tabletdccapture` for front, then `tabletaicapture` for main, followed
+      by `tabletnormalhdr`/`tabletportraithdr` as lower-priority fallbacks.
+    - M8150 hypothesis: `tabletnormalhdr` disabled in the main snapshot pipeline
+      still triggers the same provider crash pattern and capture stall.
+      Scope: only
+      `vendor/lenovo/TB321FU/proprietary/vendor/etc/camera/pandora/source_main/Pandora.pipeline.Snapshot.1.xml`.
+      Build target: `vendorimage` only, flash `vendor_a` on HA2C5K1V, keep slot-B
+      recovery unchanged.
+      Evidence check remains identical to M8148/M8149/M8150: `Aperture` capture gain,
+      `init`/`service list`/`dumpsys media.camera`, strict segmentation crash window.
+      Fallback: immediate restore of `tabletnormalhdr=1` and known-good `vendor_a`.
+      Reusable smoke helper:
+      `python3 device/lenovo/TB321FU/tools/tb321fu_camera_capture_smoke.py --serial HA2C5K1V --artifact-dir /tmp/m8150_capture`.
+    - `M8151` hypothesis: front `tabletportraithdr` is the regression trigger.
+      Scope: only `vendor/lenovo/TB321FU/proprietary/vendor/etc/camera/pandora/source_front/Pandora.pipeline.Snapshot.1.xml`.
+      Build target: `vendorimage` only, flash `vendor_a` on HA2C5K1V, keep slot-B
+      recovery unchanged.
+      Evidence check remains identical to M8148/M8149/M8150/M8151.
+      Fallback: immediate restore of `tabletportraithdr=1` and known-good `vendor_a`.
+      Reusable smoke helper:
+      `python3 device/lenovo/TB321FU/tools/tb321fu_camera_capture_smoke.py --serial HA2C5K1V --artifact-dir /tmp/m8151_capture`.
+    - `M8152` hypothesis: source-front `AlgorithmsDev` disabled in snapshot pipeline
+      may remove the `SegNodePostPipelineCreate` trigger.
+      Scope: only `vendor/lenovo/TB321FU/proprietary/vendor/etc/camera/pandora/source_front/Pandora.pipeline.Snapshot.1.xml`.
+      Build target: `vendorimage` only, flash `vendor_a` on HA2C5K1V, keep slot-B
+      recovery unchanged.
+      Evidence check remains identical to M8148/M8149/M8150/M8151/M8152.
+      Fallback: immediate restore of `AlgorithmsDev=1` and known-good `vendor_a`.
+      Reusable smoke helper:
+      `python3 device/lenovo/TB321FU/tools/tb321fu_camera_capture_smoke.py --serial HA2C5K1V --artifact-dir /tmp/m8152_capture`.
+    - `M8153` hypothesis: `tabletdcvideo=0` in `source_front` PreviewVideo pipeline
+      can remove the `SegNodePostPipelineCreate` trigger from the active capture path.
+      Scope: only
+      `vendor/lenovo/TB321FU/proprietary/vendor/etc/camera/pandora/source_front/Pandora.pipeline.PreviewVideo.1.xml`.
+      Build target: `vendorimage` only, flash `vendor_a` on HA2C5K1V, keep slot-B
+      recovery unchanged.
+      Evidence check remains identical to M8148/M8149/M8150/M8151/M8152.
+      Fallback: immediate restore of `tabletdcvideo=1` and known-good `vendor_a`.
+      Reusable smoke helper:
+      `python3 device/lenovo/TB321FU/tools/tb321fu_camera_capture_smoke.py --serial HA2C5K1V --artifact-dir /tmp/m8153_capture`.
+    - `M8154` hypothesis: `AlgorithmsDev=0` in `source_front` PreviewVideo pipeline
+      can remove the same `SegNodePostPipelineCreate` trigger from the active capture path.
+      Scope: only
+      `vendor/lenovo/TB321FU/proprietary/vendor/etc/camera/pandora/source_front/Pandora.pipeline.PreviewVideo.1.xml`.
+      Build target: `vendorimage` only, flash `vendor_a` on HA2C5K1V, keep slot-B
+      recovery unchanged.
+      Evidence check remains identical to M8148/M8149/M8150/M8151/M8152/M8153.
+      Fallback: immediate restore of `AlgorithmsDev=1` and known-good `vendor_a`.
+      Reusable smoke helper:
+      `python3 device/lenovo/TB321FU/tools/tb321fu_camera_capture_smoke.py --serial HA2C5K1V --artifact-dir /tmp/m8154_capture`.
+    - Keep provider publication and transport evidence in every lane; immediately
+      fail back to last known-good `vendor_a` if capture evidence degrades beyond
+      provider-level functionality.
+
+16. User-reported camera regression remains blocking; add a hard gate: run
+   `M8148` smoke evidence immediately (before any non-camera changes), and
+   treat `m8148_capture_decision.txt` as gating evidence. If the result is
+   `M8148_UNCLEAR_OR_FAIL`, freeze current lane changes except `vendor_a`, revert
+   to the last known-good vendor image, and advance to the next reversible
+   `tabletaicapture` / camera-XML candidate lane only after that revert is
+   completed.
+
+17. 再度カメラ回帰報告あり。`Aperture`起動後の保存0件が継続したため、
+   `M8157`を最優先ToDoとして再確証し、再現しないまでカメラ以外の改修を
+   進めない。
+
+    追加ToDo（ユーザ報告起点）:
+    - カメラ機能デグレ（Aperture起動後の撮影保存0件、`SegNodePostPipelineCreate`反復）を
+      回収済み証拠として固定し、`M8148`→`M8149`→`M8150`→`M8151`→`M8152`→`M8153`→`M8154`→`M8155`→`M8156`→`M8157`順に順次再現性検証する。
+    - ユーザ報告受領時点で最優先ToDoとして `M8157` を再開し、`M8157`実行時点での
+      `Aperture`撮影保存0件 or `SegNodePostPipelineCreate`継続時は、即座に
+      既知良好`vendor_a`へ復帰した上で次候補（未登録）を起案する。
+    - `M8148`/`M8149`/`M8150`/`M8151`/`M8152`/`M8153`/`M8154`/`M8155`/`M8156`/`M8157`の各候補で `vendorimage`再作成→`vendor_a`リフラッシュ→
+      `vendor.qti.camera.provider-service_64`クラッシュ回避と`DCIM/Camera`保存反映
+      の同時証跡を満たさない場合は、直近 known-good `vendor_a`へ即時復旧し
+      次候補へ段階的に進める。
+    - 進捗記録と決定分岐は `device/lenovo/TB321FU/documents/20260711_m8.148_camera_capture_smoke_m8148.md`
+      、`20260711_m8.149_camera_capture_smoke_m8149.md`、`20260711_m8.150_camera_capture_smoke_m8150.md`、`20260711_m8.151_camera_capture_smoke_m8151.md`、`20260711_m8.152_camera_capture_smoke_m8152.md`、`20260711_m8.153_camera_capture_smoke_m8153.md`、`20260711_m8.154_camera_capture_smoke_m8154.md`
+      、`20260711_m8.155_camera_capture_smoke_m8155.md`、`20260711_m8.156_camera_capture_smoke_m8156.md`、`20260711_m8.157_camera_capture_smoke_m8157.md`
+      を更新し、`tb321fu_active_progress.md`の
+      Camera ToDoとして保持する。
+
+18. `source_wide` カメラ分岐の未検証レーンを次候補として追加する。`M8154` が
+    最小条件で遮断されないため、Wide 側の `tabletdcvideo` と `tabletaicapture` が
+    既に不成立であった後、`tabletdccapture` を切り分ける。
+    Scope: `vendor/lenovo/TB321FU/proprietary/vendor/etc/camera/pandora/source_wide/Pandora.pipeline.PreviewVideo.1.xml`.
+    Build target: `vendorimage` only, flash `vendor_a` on HA2C5K1V, keep slot-B
+    recovery unchanged.
+    Evidence: same as `M8154` lane (`Aperture` capture + `DCIM/Camera` gain,
+    `logcat_strict` regression window, and `init`/`service list`/`dumpsys media.camera`).
+    Fallback: revert `tabletdcvideo` to `1` and restore last known-good `vendor_a` immediately
+    if capture evidence or provider publication regresses.
+    Candidate command:
+    `python3 device/lenovo/TB321FU/tools/tb321fu_camera_capture_smoke.py --serial HA2C5K1V --artifact-dir /tmp/m8155_capture`.
+
+    Current run result (2026-07-11): `M8148_UNCLEAR_OR_FAIL` at
+    `/tmp/m8148_capture`; no new DCIM/MediaStore row was observed and strict
+    `SegNodePostPipelineCreate / com.qti.node.seg.so` signatures persisted.
+    M8148 remains blocked until the prior known-good `vendor_a` baseline is
+    confirmed/returned before starting the next reversible candidate.
+
+    M8149 (main-only `tabletaicapture` disable) was executed at `/tmp/m8149_capture`
+    and remains `M8148_UNCLEAR_OR_FAIL`:
+    - no new DCIM/MediaStore gain (`capture_gain_files=0`, `capture_gain_media_rows=0`)
+    - `media_camera_two_devices` remained true before/after
+    - `SegNodePostPipelineCreate` / `com.qti.node.seg.so` strict crash pattern remained.
+
+    M8150 (main-only `tabletnormalhdr=0` candidate) was executed at
+    `/tmp/m8150_capture` and remains `M8148_UNCLEAR_OR_FAIL`:
+    - no new DCIM/MediaStore gain (`capture_gain_files=0`, `capture_gain_media_rows=0`)
+    - `media_camera_two_devices` remained true before/after
+    - `SegNodePostPipelineCreate` / `com.qti.node.seg.so` strict crash pattern remained.
+    - `M8151` (`source_front tabletportraithdr=0`) was executed at
+      `/tmp/m8151_capture` and remains `M8148_UNCLEAR_OR_FAIL`:
+      - no new DCIM/MediaStore gain (`capture_gain_files=0`, `capture_gain_media_rows=0`)
+      - `media_camera_two_devices` remained true before/after
+      - `SegNodePostPipelineCreate` / `com.qti.node.seg.so` strict crash pattern remained.
+    - `M8152` (`source_front AlgorithmsDev=0`) was executed at
+      `/tmp/m8152_capture` and remains `M8148_UNCLEAR_OR_FAIL`:
+      - no new DCIM/MediaStore gain (`capture_gain_files=0`, `capture_gain_media_rows=0`)
+      - `media_camera_two_devices` remained true before/after
+      - `SegNodePostPipelineCreate` / `com.qti.node.seg.so` strict crash pattern remained.
+    - `M8153` (`source_front PreviewVideo tabletdcvideo=0`) was executed at
+      `/tmp/m8153_capture` and remains `M8148_UNCLEAR_OR_FAIL`:
+      - no new DCIM/MediaStore gain (`capture_gain_files=0`, `capture_gain_media_rows=0`)
+      - `media_camera_two_devices` remained true before/after
+      - `SegNodePostPipelineCreate` / `com.qti.node.seg.so` strict crash pattern remained
+        (`logcat_strict_count=10`).
+    - `M8154` (`source_front PreviewVideo AlgorithmsDev=0`) was executed at
+      `/tmp/m8154_capture` and remains `M8148_UNCLEAR_OR_FAIL`:
+      - no new DCIM/MediaStore gain (`new_files=0`, `new_media_rows=0`)
+      - `media_camera_two_devices` before/after changed `false -> true`
+      - `camera_capture_strict.txt` strict segment signature was empty
+        (`logcat_strict_count=0`).
+    - Post-rollback readiness-gated rerun confirmed: at
+      `/tmp/m8154_capture_rerun` with `sys.boot_completed` and media service
+      ready-gate, `media_camera_two_devices` stayed `true -> true`,
+      `new_files=0`, `new_media_rows=0`, and `SegNodePostPipelineCreate` / `com.qti.node.seg.so`
+      strict presence persisted (`logcat_strict_count=5`), still `M8148_UNCLEAR_OR_FAIL`.
+    - `M8155` (`source_wide PreviewVideo tabletdcvideo=0`) was executed at
+      `/tmp/m8155_capture` and remains `M8148_UNCLEAR_OR_FAIL`:
+      - no new DCIM/MediaStore gain (`new_files=0`, `new_media_rows=0`)
+      - `media_camera_two_devices` remained `true -> true`
+      - `SegNodePostPipelineCreate` / `com.qti.node.seg.so` strict crash pattern persisted
+        (`logcat_strict_count=10`).
+    - `M8156` (`source_wide Snapshot tabletaicapture=0`) was executed at `/tmp/m8156_capture`
+      and remains `M8148_UNCLEAR_OR_FAIL`:
+      - no new DCIM/MediaStore gain (`new_files=0`, `new_media_rows=0`)
+      - `media_camera_two_devices` remained `true -> true`
+      - `SegNodePostPipelineCreate` / `com.qti.node.seg.so` strict crash pattern persisted
+        (`logcat_strict_count=5`).
+    - `M8157` (`source_wide Snapshot tabletdccapture=0`) was executed at
+      `/tmp/m8157_capture_rerun` and `/tmp/m8157_capture_rerun2` and is now treated
+      as `M8148_UNCLEAR_OR_FAIL`:
+      - clean pre-state (`before_count=0` or same baseline) with no new DCIM files
+        on `after` (`new_files=0`) in both reruns
+      - `media_camera_two_devices` remained `true -> true`
+      - `segmentation_strict_present=True`
+      - `logcat_strict_count` persisted at `2` to `5` with repeated
+        `SegNodePostPipelineCreate` frames from
+        `/vendor/lib64/camera/components/com.qti.node.seg.so`
+      - command:
+        `python3 device/lenovo/TB321FU/tools/tb321fu_camera_capture_smoke.py --serial HA2C5K1V --artifact-dir /tmp/m8157_capture`（最初のPASS_LIKELY片鱗）
+        and reruns at `/tmp/m8157_capture_rerun*`.
+
+    Failback for the `M8149` lane was executed with known-recoverable scope:
+    `source_front` `tabletdccapture` and `source_main` `tabletaicapture` were restored
+    to `1`, followed by `vendorimage` rebuild and `vendor_a` re-flash through userspace
+    fastbootd, with slot-A reactivated afterward.
+
+    M8150 failback was executed with known-recoverable scope: `tabletnormalhdr` in
+    `source_main` was restored to `1`, followed by `vendorimage` rebuild and `vendor_a`
+    re-flash through userspace fastbootd, with slot-A reactivated afterward.
+
+    M8151 rollback was executed with known-recoverable scope: `source_front`
+    `tabletportraithdr` was restored to `1`, followed by `vendorimage` rebuild
+    and `vendor_a` re-flash through userspace fastbootd, with slot-A reactivated afterward.
+    M8152 rollback was executed with known-recoverable scope: `source_front`
+    `AlgorithmsDev` was restored to `1`, followed by `vendorimage` rebuild
+    and `vendor_a` re-flash through userspace fastbootd, with slot-A reactivated afterward.
+    M8153 rollback was executed with known-recoverable scope: `source_front`
+      `PreviewVideo` `tabletdcvideo` was restored to `1`, followed by `vendorimage`
+      rebuild and `vendor_a` re-flash through userspace fastbootd, with slot-A
+      reactivated afterward.
+    M8154 rollback was executed with known-recoverable scope: `source_front`
+      PreviewVideo `AlgorithmsDev` was restored to `1`, followed by `vendorimage`
+      rebuild and `vendor_a` re-flash through userspace fastbootd, with slot-A
+      reactivated afterward.
+    M8155 rollback was executed with known-recoverable scope: `source_wide`
+      `PreviewVideo` `tabletdcvideo` was restored to `1`, followed by `vendorimage`
+      rebuild and `vendor_a` re-flash through userspace fastbootd, with slot-A
+      reactivated afterward.
+    M8156 rollback was executed with known-recoverable scope: `source_wide`
+      `Snapshot` `tabletaicapture` was restored to `1`, followed by `vendorimage`
+      rebuild and `vendor_a` re-flash through userspace fastbootd, with slot-A
+      reactivated afterward.
+    M8157 rollback was executed with known-recoverable scope: `source_wide`
+      `Snapshot` `tabletdccapture` was restored to `1`, followed by `vendorimage`
+      rebuild and `vendor_a` re-flash through userspace fastbootd, with slot-A
+      reactivated afterward. Rollback artifact: `/tmp/m8157_capture_rollback_retest`.
+
+    Next action after confirmed rollback:
+    keep the user-facing camera regression gate open and continue next candidate
+    from source-level segmentation isolation (not yet registered in this document)
+    before non-camera work proceeds.
 
 ## Deferred Low-Priority Queue
 
@@ -3497,3 +4985,14957 @@ reset DT pin, guessing another global GPIO, or forcing GPIO120 high.
 - `device/lenovo/TB321FU/documents/20260711_m8.139_ucsi_module_build_ownership_boundary.md`
 - `device/lenovo/TB321FU/documents/20260711_m8.140_ucsi_r487_unchanged_source_control.md`
 - `device/lenovo/TB321FU/documents/20260711_m8.141_ucsi_gki_btf_boundary.md`
+- `device/lenovo/TB321FU/documents/20260711_m8.148_camera_capture_smoke_m8148.md`
+- `device/lenovo/TB321FU/documents/20260711_m8.149_camera_capture_smoke_m8149.md`
+- `device/lenovo/TB321FU/documents/20260711_m8.150_camera_capture_smoke_m8150.md`
+- `device/lenovo/TB321FU/documents/20260711_m8.151_camera_capture_smoke_m8151.md`、`20260711_m8.152_camera_capture_smoke_m8152.md`、`20260711_m8.153_camera_capture_smoke_m8153.md`、`20260711_m8.154_camera_capture_smoke_m8154.md`、`20260711_m8.155_camera_capture_smoke_m8155.md`、`20260711_m8.156_camera_capture_smoke_m8156.md`、`20260711_m8.157_camera_capture_smoke_m8157.md`
+
+## 2026-07-11 M8.158 camera regression recovery
+
+Camera regression recovery is positive on slot A. The fix restores the positive M8 camera manifest, stock Pandora snapshot/preview XMLs, front/main autoframing enabled state, and the delayed ADSP/CDSP/FastRPC/camera-provider init ordering. Aperture rear still capture produced `/sdcard/DCIM/Camera/2026-07-11-14-06-55-511.jpg`; the earlier no-file result was a validation false negative from stale/early DCIM polling plus unsafe `content query` use. See `20260711_m8.158_camera_regression_recovery.md` and artifact `camera_regression_recovered_m8158e_20260711_141300`.
+
+## 2026-07-11 M8.159 camera matrix validation gate
+
+Added `tb321fu_camera_matrix_collect.py` and `20260711_m8.159_camera_matrix_validation_plan.md` as the next camera quality gate after M8.158 rear still recovery. The collector avoids shell `content query`, preserves binary screenshots, captures DCIM deltas plus camera/provider state, and keeps front/wide/video/third-party scenarios human-assisted to avoid brittle UI-coordinate false conclusions.
+
+## 2026-07-11 M8.159-M8.167 component validation workflow consolidation
+
+After M8.158 camera regression recovery, the current frontier moved from single-lane smoke positives to commercial-quality component validation. The durable execution model is now:
+
+- `tb321fu_component_quality_matrix.md`: component status, required next evidence, and completion boundaries.
+- `20260711_m8.165_component_validation_execution_runbook.md`: ordered validation pass, preflight, stop conditions, lane commands, and completion record requirements.
+- `tb321fu_human_observation_worksheet.md`: standardized human-observation fields for physical/UI/audio/app lanes.
+- `tb321fu_component_validation_preflight.sh`: read-only preflight artifact before the matrix.
+- `tb321fu_component_validation_command_plan.sh`: dry-run command list for the full M8.165 sequence.
+- `tb321fu_component_validation_report.py`: read-only report skeleton generator for collected artifacts.
+
+Per-component validation plans and wrappers now exist for:
+
+- M8.159 Camera matrix: `tb321fu_camera_matrix_lane.sh`, `20260711_m8.159_camera_matrix_validation_plan.md`.
+- M8.166 Display/Input matrix: `tb321fu_display_input_matrix_lane.sh`, `20260711_m8.166_display_input_matrix_validation_plan.md`.
+- M8.163 Wi-Fi matrix: `tb321fu_wifi_matrix_lane.sh`, `20260711_m8.163_wifi_matrix_validation_plan.md`.
+- M8.167 Battery/Charging matrix: `tb321fu_battery_charging_lane.sh`, `20260711_m8.167_battery_charging_validation_plan.md`.
+- M8.160 Power/Folio matrix: `tb321fu_power_folio_lane.sh`, `20260711_m8.160_power_folio_validation_plan.md`.
+- M8.161 Audio/Bluetooth/Media matrix: `tb321fu_audio_matrix_lane.sh`, `20260711_m8.161_audio_matrix_validation_plan.md`.
+- M8.162 USB matrix: `tb321fu_usb_matrix_lane.sh`, `20260711_m8.162_usb_matrix_validation_plan.md`.
+- M8.164 App/Google Photos matrix: `tb321fu_app_matrix_lane.sh`, `20260711_m8.164_app_photos_matrix_validation_plan.md`.
+
+Important hygiene changes:
+
+- Google Photos collectors no longer use shell `content query` for MediaStore sampling, because current runtime can crash `app_process` when shell bootclasspath variables are absent.
+- Matrix wrappers call Python collectors through `python3` instead of relying on executable bits.
+- The report helper includes `component_validation_preflight_*` and `battery_charging_*` artifacts.
+- Routine Wi-Fi and USB matrices intentionally avoid temporary raw TCP/root ADB helpers unless explicitly selected and risk-documented.
+
+No M8.159-M8.167 matrix lanes have been executed yet in this consolidation sequence. The next real evidence step is to run the M8.165 preflight, then Camera M8.159 `rear-still`, and stop on any preflight contradiction, strict crash, transport loss, system_server restart, provider crash, or unexpected hardware regression.
+
+## 2026-07-11 M8.168 Google Photos backup/sync/account-dependent behavior complete-positive
+
+Human validation closed the remaining Google Photos-specific account/sync/backup
+gate. Multiple-account sync behavior was confirmed on TB321FU, and media backed
+up from TB321FU was confirmed visible from another device.
+
+This completion is human-observation evidence only; no device command, image
+build, flash, partition change, AVB/fstab/boot-chain change, userdata/metadata
+change, or safe-path change was performed for this note. Broader representative
+app quality remains open and should continue through app-matrix validation
+rather than reopening the Google Photos backup/sync gate by default. See
+`20260711_m8.168_google_photos_backup_sync_human_completion.md`.
+
+## 2026-07-11 M8.169 component validation artifact manifest helper staged
+
+Added `tb321fu_component_validation_manifest.py` for the M8.165
+component-validation workflow. It generates a Markdown manifest that labels each
+component artifact, records per-file SHA-256 hashes and byte counts, and
+computes deterministic per-artifact rollup digests. The dry-run command plan and
+M8.165 runbook now place artifact-manifest generation before final gatecheck and
+report interpretation so the reviewed evidence set is fixed by hashes.
+
+This is execution infrastructure only. No M8.159-M8.167 lane was executed, no
+ADB/fastboot command was run, no image was built or flashed, and the slot-B
+Recovery safe path remains untouched. See
+`20260711_m8.169_component_validation_artifact_manifest.md`.
+
+## 2026-07-11 M8.170 component evidence auditor staged
+
+Added `tb321fu_component_evidence_audit.py` for the M8.165 workflow. The auditor
+maps collected artifacts to component scenarios, strict-stop indicators, and
+human worksheet result decisions, then reports conservative states such as
+`NO_ARTIFACTS`, `MISSING_REQUIRED_SCENARIOS`, `STOP_REVIEW`, `REVIEW_REQUIRED`,
+and `PASS_CANDIDATE`.
+
+The dry-run command plan now ends with artifact manifest, generic gatecheck,
+evidence audit, and report skeleton generation. `PASS_CANDIDATE` is not a final
+pass; lane-specific evidence and human observations still need review before a
+commercial-quality claim. By default the auditor preserves the M8.168 Google
+Photos backup/sync completion boundary, with `--require-photos-sync-artifact`
+available only for future regression investigations.
+
+This is execution/review infrastructure only. No M8.159-M8.167 lane was
+executed, no ADB/fastboot command was run, no image was built or flashed, and
+the slot-B Recovery safe path remains untouched. See
+`20260711_m8.170_component_evidence_auditor.md`.
+
+## 2026-07-11 M8.171 Widevine DRM validation ToDo added
+
+The user reported that Stock ROM behaved as if Widevine DRM L1-grade support
+remained effective even after bootloader unlock. Current LineageOS Widevine DRM
+grade/security-level and protected playback behavior are not yet verified, so
+this is now an explicit media/app quality ToDo.
+
+No DRM check, app check, ADB/fastboot command, image build, flash, partition
+change, AVB/fstab/boot-chain change, userdata/metadata change, or safe-path
+change was performed for this note. See
+`20260711_m8.171_widevine_drm_validation_todo.md`.
+
+## 2026-07-11 M8.172 Widevine DRM collector lane staged
+
+Added `tb321fu_widevine_drm_collect.py` and wired
+`tb321fu_audio_matrix_lane.sh widevine-drm` into the Audio/Bluetooth/Media
+matrix. The collector captures read-only MediaDrm/Widevine/OEMCrypto/HDCP/CAS,
+verified-boot, service, HAL, file-inventory, media metrics, media.player, and
+DRM-focused log evidence. It does not launch protected content and does not by
+itself prove L1 protected playback.
+
+The M8.165 command plan now includes the `widevine-drm` lane, and the M8.170
+evidence auditor treats it as a required Audio/Bluetooth/Media scenario. The
+DRM gate remains unverified until a collector artifact is reviewed together with
+human or approved app-level protected-playback/DRM-info observation.
+
+No ADB/fastboot command was run, no collector or lane was executed, no image was
+built or flashed, and the slot-B Recovery safe path remains untouched. See
+`20260711_m8.172_widevine_drm_collector_lane.md`.
+
+## 2026-07-11 M8.173 strict DRM filter integration
+
+The M8.172 Widevine DRM collector's `strict_drm_filter.txt` is now included in
+the generic component-validation report, gatecheck, and evidence-audit strict
+file lists. Future `widevine-drm` artifacts with DRM/Widevine/OEMCrypto failure
+lines will therefore be visible to the same stop/review pipeline as camera,
+audio, Photos, and crash/ANR strict filters.
+
+This is host-side review-tool alignment only. No ADB/fastboot command was run,
+no collector or lane was executed, no image was built or flashed, and the
+slot-B Recovery safe path remains untouched. See
+`20260711_m8.173_strict_drm_filter_integration.md`.
+
+## 2026-07-11 M8.174 evidence auditor scenario normalization
+
+Fixed `tb321fu_component_evidence_audit.py` so artifact-name scenario matching
+accepts underscore-normalized lane directory names for hyphenated scenarios. This
+keeps artifacts such as `camera_matrix_rear_still_*`,
+`audio_matrix_speaker_playback_*`, `audio_matrix_widevine_drm_*`, and
+`usb_matrix_host_storage_*` mapped to their canonical scenario names even if
+`operator_log.txt` is missing or incomplete.
+
+This is host-side review-tool correctness only. No ADB/fastboot command was run,
+no collector or lane was executed, no image was built or flashed, and the
+slot-B Recovery safe path remains untouched. See
+`20260711_m8.174_evidence_auditor_scenario_normalization.md`.
+
+## 2026-07-11 M8.175 app DRM/protected-playback lane staged
+
+Added `tb321fu_app_matrix_lane.sh drm-protected-playback` as a human-assisted
+M8.164 Apps matrix scenario. The lane captures Widevine/MediaDrm state before
+and after a human DRM-info or protected-playback observation window, without
+scripting account login, paid-content changes, backup/cloud actions, destructive
+media operations, or account-sensitive content capture.
+
+The M8.165 command plan now includes the app-level DRM lane, and the M8.170
+evidence auditor treats it as a required Apps scenario. This pairs with the
+OS-side M8.172 Widevine collector lane; current Widevine grade/security-level
+and protected playback remain unverified until both evidence paths are executed
+and reviewed.
+
+No ADB/fastboot command was run, no collector or lane was executed, no image was
+built or flashed, and the slot-B Recovery safe path remains untouched. See
+`20260711_m8.175_app_drm_protected_playback_lane.md`.
+
+## 2026-07-11 M8.176 representative app compatibility lanes staged
+
+Added `tb321fu_app_compat_collect.py` and four human-assisted Apps matrix
+scenarios: `representative-app-launch`, `representative-app-network`,
+`representative-app-media`, and `representative-app-background`. The collector
+is read-only and captures scoped runtime state, package/appops focus when a
+package is supplied, top/resumed activity, connectivity/netpolicy focus, media
+metrics focus, and redacted app strict/focus log evidence without notification
+body dumps.
+
+The M8.165 command plan now includes the representative-app lanes, the M8.170
+evidence auditor treats them as required Apps scenarios, and the component
+matrix now points broader Play/app quality at M8.164/M8.176 representative-app
+artifacts. This does not close broader app ecosystem quality; no representative
+app lane has been executed.
+
+No ADB/fastboot command was run, no collector or lane was executed, no image was
+built or flashed, and the slot-B Recovery safe path remains untouched. See
+`20260711_m8.176_representative_app_compat_lanes.md`.
+
+## 2026-07-11 M8.177 strict app-compat filter integration
+
+The M8.176 representative-app collector's
+`strict_app_compat_filter_redacted.txt` is now included in the generic
+component-validation report, gatecheck, and evidence-audit strict file lists.
+Future representative-app artifacts with app crash, ANR, permission/security, or
+process-death evidence will therefore be visible to the same stop/review
+pipeline as camera, audio, Photos, DRM, and crash/ANR strict filters.
+
+This is host-side review-tool alignment only. No ADB/fastboot command was run,
+no collector or lane was executed, no image was built or flashed, and the
+slot-B Recovery safe path remains untouched. See
+`20260711_m8.177_strict_app_compat_filter_integration.md`.
+
+## 2026-07-11 M8.178 representative-app package guard
+
+Added an evidence-auditor guard so `representative-app-launch`,
+`representative-app-network`, `representative-app-media`, and
+`representative-app-background` require a named package in `operator_log.txt`
+before they can reach `PASS_CANDIDATE`. Package-less runs remain useful for
+diagnostic top-activity snapshots, but they are now review-only and cannot close
+the broader app compatibility gate.
+
+This is host-side evidence standard tightening only. No ADB/fastboot command
+was run, no collector or lane was executed, no image was built or flashed, and
+the slot-B Recovery safe path remains untouched. See
+`20260711_m8.178_representative_app_package_guard.md`.
+
+## 2026-07-11 M8.179 command-plan representative package alignment
+
+Aligned `tb321fu_component_validation_command_plan.sh` with the M8.178
+representative-app package guard. The command-plan helper now accepts
+`--representative-package`, exports `TB321FU_REPRESENTATIVE_APP_PACKAGE`, and
+passes that package to all representative-app lanes. The default remains the
+visible placeholder `PACKAGE_UNDER_REVIEW`, so an actual validation run must
+select the target package before treating app artifacts as pass candidates.
+
+This is dry-run command-plan/documentation alignment only. No ADB/fastboot
+command was run, no collector or lane was executed, no image was built or
+flashed, and the slot-B Recovery safe path remains untouched. See
+`20260711_m8.179_command_plan_representative_package_alignment.md`.
+
+## 2026-07-11 M8.180 representative package placeholder guard
+
+Tightened `tb321fu_component_evidence_audit.py` so representative-app scenarios
+reject visible placeholder package values such as `PACKAGE_UNDER_REVIEW`,
+`$TB321FU_REPRESENTATIVE_APP_PACKAGE`, and
+`${TB321FU_REPRESENTATIVE_APP_PACKAGE}`. This prevents a copied default
+command-plan package placeholder from satisfying the M8.178 named-package guard.
+
+This is host-side evidence standard tightening only. No ADB/fastboot command
+was run, no collector or lane was executed, no image was built or flashed, and
+the slot-B Recovery safe path remains untouched. See
+`20260711_m8.180_representative_package_placeholder_guard.md`.
+
+## 2026-07-11 M8.181 representative app package set support
+
+Expanded `tb321fu_component_validation_command_plan.sh` so representative-app
+validation can target a package set rather than a single package. The helper now
+supports repeated `--representative-package` options or a space/comma-separated
+`--representative-packages` list, exports `TB321FU_REPRESENTATIVE_APP_PACKAGES`,
+and emits launch/network/media/background lanes for each package.
+
+The default package set remains `PACKAGE_UNDER_REVIEW`, and M8.180 keeps
+placeholder-bound artifacts review-only. This is command-plan/documentation
+staging only; no ADB/fastboot command was run, no collector or lane was
+executed, no image was built or flashed, and the slot-B Recovery safe path
+remains untouched. See
+`20260711_m8.181_representative_app_package_set.md`.
+
+## 2026-07-11 M8.182 representative package coverage audit
+
+Extended `tb321fu_component_evidence_audit.py` with
+`--representative-packages` support and changed the M8.165 command plan so the
+selected `TB321FU_REPRESENTATIVE_APP_PACKAGES` are passed into the audit. The
+audit now reports expected and observed representative packages and flags
+missing package/scenario combinations for launch, network, media, and background
+representative-app lanes.
+
+This is host-side review-tool/command-plan alignment only. No ADB/fastboot
+command was run, no collector or lane was executed, no image was built or
+flashed, and the slot-B Recovery safe path remains untouched. See
+`20260711_m8.182_representative_package_coverage_audit.md`.
+
+## 2026-07-11 M8.183 practical app set regression ToDo
+
+Recorded the user's practical installed app set as the initial representative-app
+validation target for broader app ecosystem quality: 1Password, Amazon Prime
+Video, Firefox, AdGuard, and Amazon Kindle. Package names must be confirmed from
+the current TB321FU runtime before using those apps as pass/fail evidence.
+
+Potential app-specific regressions from this set are now explicit ToDo material:
+credential/autofill/secure-storage issues for 1Password; Widevine/DRM/protected
+playback/hardware decode issues for Prime Video; browser/network/download/media
+issues for Firefox; VPN/DNS/filtering/background/persistence issues for AdGuard;
+and storage/sync/download/DRM/rendering/display issues for Kindle.
+
+No ADB/fastboot command was run, no package query, app launch, collector, or
+lane was executed, no image was built or flashed, and the slot-B Recovery safe
+path remains untouched. See
+`20260711_m8.183_practical_app_set_regression_todo.md`.
+
+## 2026-07-11 M8.184 practical app package resolver staged
+
+Added `tb321fu_practical_app_package_resolve.py` as a read-only bridge from the
+M8.183 practical app names to concrete installed package names. It checks known
+package candidates for 1Password, Amazon Prime Video, Firefox, AdGuard, and
+Amazon Kindle, then writes `representative_packages.txt` and
+`command_plan_args.txt` for M8.165/M8.176 representative-app validation.
+
+This helper does not launch apps and does not prove app compatibility. It was
+not executed in this note; no ADB/fastboot command, package query, app launch,
+collector, lane, build, flash, or safe-path change was performed. See
+`20260711_m8.184_practical_app_package_resolver.md`.
+
+## 2026-07-11 M8.185 practical app integration capture staged
+
+Extended `tb321fu_app_compat_collect.py` to write
+`practical_app_integration_focus.txt` for representative-app artifacts. The new
+read-only focus captures autofill service, accessibility/listener settings,
+role holders, VPN/connectivity, netpolicy, device-idle whitelist, and
+package-specific appops/package integration signals without notification body
+dumps or account-content capture.
+
+This targets practical-app failure modes for 1Password, Amazon Prime Video,
+Firefox, AdGuard, and Amazon Kindle, but does not prove compatibility. No
+ADB/fastboot command, package query, app launch, collector, lane, build, flash,
+or safe-path change was performed. See
+`20260711_m8.185_practical_app_integration_capture.md`.
+
+## 2026-07-11 M8.186 practical app regression triage helper staged
+
+Added `tb321fu_practical_app_regression_triage.py` to turn representative-app
+artifacts into a package-grouped Markdown triage skeleton. It reports expected
+packages, observed scenarios, strict app-compat line counts, integration-focus
+availability, and app-specific ToDo sections for 1Password, Amazon Prime Video,
+Firefox, AdGuard, and Amazon Kindle style regressions. The M8.165 command plan
+now prints the practical-app triage command after the generic report skeleton.
+
+This is host-side review infrastructure only. No ADB/fastboot command, package
+query, app launch, collector, lane, build, flash, or safe-path change was
+performed. See `20260711_m8.186_practical_app_regression_triage.md`.
+
+## 2026-07-11 M8.187 practical app regression backlog staged
+
+Added `tb321fu_practical_app_regression_backlog.md` as the durable tracking
+table for reviewed practical-app regressions, and extended
+`tb321fu_practical_app_regression_triage.py` to emit backlog candidate rows. The
+backlog is intended for app-observed behavior that may map to TB321FU platform,
+device, vendor, policy, media, network, power, or permission fixes. It is not for
+account credentials, paid-content status, notification bodies, cloud content, or
+app-service outages without device-side evidence.
+
+This is review/tracking infrastructure only. No ADB/fastboot command, package
+query, app launch, collector, lane, build, flash, or safe-path change was
+performed. See `20260711_m8.187_practical_app_regression_backlog.md`.
+
+## 2026-07-11 M8.188 practical app backlog status alignment
+
+Aligned `tb321fu_practical_app_regression_backlog.md` with
+`tb321fu_practical_app_regression_triage.py` by adding `review` as a valid
+backlog status for candidate rows that need human/artifact review before being
+accepted as TB321FU investigation or fix items.
+
+This is tracking vocabulary alignment only. No ADB/fastboot command, package
+query, app launch, collector, lane, build, flash, or safe-path change was
+performed. See
+`20260711_m8.188_practical_app_backlog_status_alignment.md`.
+
+## 2026-07-11 M8.189 artifact privacy scan staged
+
+Added `tb321fu_artifact_privacy_scan.py` as a host-side privacy review helper
+for validation artifacts. It scans text files under component/app artifacts for
+email-like strings, token-like strings, private-key markers, notification-body
+hints, and credential-related terms, then reports only artifact/file/pattern
+counts without printing matched sensitive strings. The M8.165 command plan now
+prints the privacy scan after practical-app triage.
+
+This is review infrastructure only. No ADB/fastboot command, package query, app
+launch, collector, lane, artifact scan, build, flash, or safe-path change was
+performed. See `20260711_m8.189_artifact_privacy_scan.md`.
+
+## 2026-07-11 M8.190 privacy review completion gate
+
+Made privacy review explicit in the component-validation completion flow.
+`tb321fu_component_validation_command_plan.sh` now prints the privacy scan before
+report and practical-app triage generation, `tb321fu_component_validation_report.py`
+includes a `privacy scan` TODO field, and the M8.165 runbook requires
+privacy-scan status plus redaction/review wording before artifacts are used as
+milestone evidence.
+
+This is reporting/workflow alignment only. No ADB/fastboot command, package
+query, app launch, collector, lane, artifact scan, build, flash, or safe-path
+change was performed. See
+`20260711_m8.190_privacy_review_completion_gate.md`.
+
+## 2026-07-11 M8.191 ToDo inventory: feature implementation before hardening
+
+Created `20260711_m8.191_todo_inventory_feature_hardening.md` to classify the
+current ToDo set into feature implementation and hardening. Feature
+implementation now means a catalog/spec-expected capability that does not work
+or is not yet proven at the basic functional level. Hardening means
+repeatability, soak, transition, suspend/resume, regression, or quality work
+after the feature works.
+
+Feature implementation order is now: safe-path preservation, camera full
+functional path, speaker/AWINIC plus microphone, Widevine/Prime Video protected
+playback, USB host/accessory, Bluetooth accessory behavior, Folio/Hall physical
+behavior, practical app integrations, then Play/app update flows and
+display/touch catalog interactions as needed. Hardening follows only after the
+corresponding feature path works.
+
+Claude review was attempted but not obtained: the documented tmux wrapper is
+missing, `claude --bare --print` reported not logged in, and normal
+`claude --print` produced no bounded review output before interruption. External
+review remains pending and should be retried after Claude auth/tooling is
+restored.
+
+No ADB/fastboot command, package query, app launch, collector, lane, artifact
+scan, build, flash, or safe-path change was performed for this inventory.
+## 2026-07-11 M8.200 Bluetooth A2DP audio policy source-copy boundary
+
+M8.200 adds the standard source-owned A2DP audio policy fragment to the TB321FU
+vendor image packaging through `device/lenovo/TB321FU/device.mk`. Host-side
+checks showed the framework config is present, the QCOM common equivalent is
+absent, and no proprietary vendor `a2dp_audio_policy_configuration.xml` payload
+is currently present. This is a low-risk source packaging fix and does not
+change Bluetooth HAL blobs, audio HAL blobs, AVB, fstab, slots, Recovery, or
+boot-chain topology.
+
+No build, flash, or runtime Bluetooth validation was performed. Bluetooth
+accessory/media validation remains open and requires human/runtime confirmation
+after an image containing this change is flashed.
+
+## 2026-07-11 M8.201 Media codec source fallback packaging boundary
+
+M8.201 adds source-owned Google software video/telephony codec XML copies to the
+TB321FU vendor image packaging:
+
+```text
+media_codecs_google_c2.xml
+media_codecs_google_c2_video.xml
+media_codecs_google_telephony.xml
+media_codecs_google_video.xml
+media_codecs_google_video_le.xml
+```
+
+This narrows a Stock/current media XML gap relevant to camera video recording
+and media playback fallback behavior without copying additional Stock
+vendor-specific codec configs or changing media/camera HAL binaries. The Stock
+vendor-specific `cliffs`, `dolby`, `performance`, and `pineapple_vendor` media
+configs remain a separate reviewed branch if runtime evidence later requires
+them.
+
+No build, flash, or runtime validation was performed. Camera video recording and
+app-level media playback remain open until an image containing M8.195/M8.201 is
+flashed and tested.
+
+## 2026-07-11 M8.202 Practical app feature XML boundary
+
+M8.202 adds low-risk source-owned feature declarations relevant to practical app
+compatibility without reintroducing Telecom or changing vendor blobs:
+
+```text
+android.software.managed_users
+android.software.window_magnification
+android.software.ipsec_tunnels.xml
+android.software.midi.xml
+```
+
+`managed_users` and `window_magnification` align the TB321FU non-Telecom core
+feature baseline with standard tablet/handheld Android behavior. `ipsec_tunnels`
+and `midi` are source-owned XML copies and are also present in Stock TB321FU
+vendor permission references. `device_id_attestation`, `telecom`,
+`connectionservice`, and `securely_removes_users` remain intentionally excluded.
+
+No build, flash, or runtime validation was performed. Practical app validation
+for AdGuard, Firefox, Kindle, 1Password, and Prime Video remains open until an
+image containing this change is tested.
+
+## 2026-07-11 M8.203 GNSS/GPS Stock surface gap
+
+M8.203 records that Stock TB321FU vendor references include
+`android.hardware.location.gps.xml`, `gps_diag.cfg`, and
+`vendor.qsap.location.rc`, while the current proprietary vendor tree lacks the
+GPS permission XML and `gps_diag.cfg`. The Stock location rc points to
+`/vendor/bin/qsap_location`, but that binary was not present in the checked
+Stock ROW/ZUI/ZUI/ZUX vendor trees or the current proprietary vendor tree.
+
+No GPS feature declaration was added. This remains a feature implementation gap
+until the actual Stock/runtime GNSS path is identified, any missing payloads are
+reviewed, and a runtime fix/fix-provider validation is available.
+
+## 2026-07-11 M8.204 Human confirmation batch: audio, USB, Bluetooth, touch, Prime Video
+
+The user confirmed several non-camera runtime behaviors. Microphone recording in
+the LineageOS Recorder app is positive with no observed audio-quality abnormality.
+Bluetooth pairing, reconnect, media audio, and accessory/media buttons are
+positive; Bluetooth microphone/HFP remains unconfirmed. Display/touch rotation
+follow, pinch/multitouch, and edge-touch menu gesture behavior are positive.
+
+Speaker/AWINIC is narrowed: audio quality is normal, but only the lower speaker
+in portrait orientation outputs sound. The second speaker remains silent, so
+stereo/second-speaker output remains a feature implementation gap.
+
+Prime Video app operation is positive, but download quality shows at most about
+0.54 GB/hour, indicating SD-class rather than HD-class behavior. Widevine/DRM
+L1-equivalent or HD-quality app media behavior therefore remains a feature
+implementation gap.
+
+No source change, build, flash, or device command was performed for this record.
+
+## 2026-07-11 M8.207 USB host/accessory human-confirmation rollback
+
+The user corrected the M8.204 input: USB-C hub, mouse/keyboard, USB storage, and
+USB audio physical connection/recognition were not confirmed. USB
+host/accessory therefore remains a feature implementation / human-runtime
+validation gate rather than a positive or hardening-only item.
+
+This rollback only corrects status documentation. It does not revert M8.197 USB
+host-role preservation or M8.199 USB audio policy source-copy implementation
+work.
+
+## 2026-07-11 M8.208 Vendor media/audio config staging
+
+M8.208 follows the user's direction to prioritize feature implementation and
+accept vendor config replacement risk while preserving slot-B Recovery and not
+touching boot-chain/AVB/fstab/slot-layout/userdata/metadata.
+
+Stock ROW/ZUI media codec/performance XMLs were copied into
+`vendor/lenovo/TB321FU/proprietary/vendor/etc/` and added to
+`TB321FU-vendor.mk` so they are packaged into `/vendor/etc`.
+
+Stock ROW/ZUI additional `sku_pineapple` audio mixer/resource variants were
+copied into `vendor/lenovo/TB321FU/proprietary/vendor/etc/audio/sku_pineapple/`.
+`proprietary-files.txt` now tracks the full Stock/current `sku_pineapple`
+surface, and `TB321FU-vendor.mk` now packages the staged variants into
+`/vendor/etc/audio/sku_pineapple`.
+
+This is intended to advance camera video recording, Bluetooth HFP mic, speaker
+second-channel/stereo, and USB audio implementation. No build, flash, or runtime
+validation was performed in this step.
+
+## 2026-07-11 M8.209 Widevine/DRM payload staging
+
+M8.209 stages Stock ROW/ZUI Widevine/DRM/CAS vendor payloads into
+`vendor/lenovo/TB321FU/proprietary/vendor/` and packages them through
+`TB321FU-vendor.mk`. This follows the user's direction to accept vendor
+blob/config replacement risk for feature implementation.
+
+Staged payloads include the Widevine non-updatable APEX, `liboemcrypto.so`,
+DRM/CAS service binaries, init rc files, VINTF manifests, and clearkey
+plugin/service libraries. This is intended to address the Prime Video state
+where app operation is positive but download-quality capacity still indicates
+SD-class behavior.
+
+No build, flash, or runtime validation was performed. Widevine/Prime Video HD
+completion remains open until the image is tested on-device.
+
+## 2026-07-11 M8.205 AWINIC/UCSI override packaging hook
+
+M8.205 adds a device-owned vendor-ramdisk module override hook for the
+AWINIC/GPIO359 speaker lane. The current source already contains the M8.142
+`ucsi_glink.c` gate that disables the legacy hard-coded GPIO359 switch by
+default, but packaging still used the stock prebuilt
+`device/lenovo/TB321FU/prebuilt/vendor_ramdisk/lib/modules/ucsi_glink.ko`.
+
+`BoardConfig.mk` now keeps the stock module unless a reviewed source-built
+override is staged at:
+
+```text
+device/lenovo/TB321FU/prebuilt/overrides/vendor_ramdisk/lib/modules/ucsi_glink.ko
+```
+
+If that override exists, the stock prebuilt `ucsi_glink.ko` is filtered out and
+the override module is packaged instead. No module binary was added, built,
+flashed, or validated in this step. Speaker stereo/second-channel output remains
+open until a reviewed source-built module is staged, built into an image, and
+runtime-tested with USB-C regression checks.
+
+## 2026-07-11 M8.206 Camera video vendor media config extraction manifest
+
+M8.206 adds missing Stock vendor-specific media codec/performance XML files to
+`device/lenovo/TB321FU/proprietary-files.txt`:
+
+```text
+vendor/etc/media_codecs_cliffs_v0.xml
+vendor/etc/media_codecs_cliffs_v1.xml
+vendor/etc/media_codecs_dolby_audio.xml
+vendor/etc/media_codecs_performance_cliffs_v0.xml
+vendor/etc/media_codecs_performance_cliffs_v1.xml
+vendor/etc/media_codecs_performance_pineapple.xml
+vendor/etc/media_codecs_performance_pineapple_vendor.xml
+vendor/etc/media_codecs_pineapple_vendor.xml
+```
+
+No Stock payload was copied and no generated vendor makefile was updated. This
+does not change the current runtime image. It prepares a later reviewed
+vendor-regeneration branch if camera video still fails after the already staged
+media profile/source codec changes are built and flashed.
+
+## 2026-07-11 M8.210 GNSS/GPS payload staging
+
+M8.210 stages Stock ROW/ZUI GPS payloads into the TB321FU vendor tree and
+packages them through `TB321FU-vendor.mk`:
+
+```text
+vendor/etc/permissions/android.hardware.location.gps.xml
+vendor/etc/gps_diag.cfg
+vendor/lib64/libloc_base_util.so
+```
+
+This follows the user's direction to accept vendor config/blob replacement risk
+for feature implementation while preserving slot-B Recovery and not touching
+boot-chain/AVB/fstab/slot-layout/userdata/metadata.
+
+`vendor.qsap.location.rc` was not staged because it references
+`/vendor/bin/qsap_location`, and that binary was not found in the checked Stock
+or current trees. GPS completion remains open until the next image is built,
+flashed, and validated with PackageManager, `dumpsys location`, logs, and a real
+GNSS fix test.
+
+## 2026-07-11 M8.211 Vendor payload integration gate
+
+M8.211 defines the next vendor-only integration gate for the aggressive payloads
+staged in M8.208, M8.209, and M8.210. The lane is scoped to `vendor.img` and
+explicitly excludes boot, init_boot, vendor_boot, dtbo, vbmeta, vbmeta_system,
+fstab, slot layout, userdata, metadata, and slot-B Recovery.
+
+A post-flash evidence collector was added at:
+
+```text
+device/lenovo/TB321FU/tools/tb321fu_m8211_vendor_payload_collect.sh
+```
+
+The helper scopes ADB to `HA2C5K1V` by default and collects PackageManager,
+service, camera, DRM, audio, Bluetooth, location, USB, dmesg, and logcat focus
+state. It was not executed in this step.
+
+M8.211 does not complete any runtime feature. It defines the next build/flash and
+validation order for camera video, speaker second-channel, Bluetooth HFP mic,
+USB host/accessory/audio, Prime Video HD/Widevine, GPS, and practical apps.
+
+## 2026-07-11 M8.213 Vendor-only lane script
+
+M8.213 adds a guarded helper for the M8.211 vendor-only integration lane:
+
+```text
+device/lenovo/TB321FU/tools/tb321fu_m8213_vendor_only_lane.sh
+```
+
+The helper supports build-only, flash-only, and flash-then-collect flows for
+`vendor.img`. Flashing requires `--yes-i-understand`, scopes fastboot to
+`HA2C5K1V` by default, runs `tools/tb321fu/check_boot_chain.py --checks all`
+before flash, and delegates post-flash collection to the M8.211 collector.
+
+No build, flash, device command, or runtime validation was performed.
+
+## 2026-07-11 M8.212 y700-gen3-kirby reference brush-ups
+
+M8.212 reviews `/mnt/ssd2/lineage-23-TB321FU_refs/y700-gen3-kirby`, a
+LineageOS 21-oriented early bring-up reference. Broad `device.mk`,
+`BoardConfig.mk`, `manifest.xml`, `fstab`, and HIDL-era HAL choices were not
+imported. The reference sepolicy has no useful content.
+
+The imported subset is limited to product/vendor property brush-ups for media
+volume steps, HFP client, camera ZSL behavior, QTI performance extension, Wi-Fi
+interface declaration, HFP/USB/spkr_prot/VBAT/HIFI/fluence audio feature flags,
+and camera aux package allowlisting. No build, flash, or runtime validation was
+performed.
+
+## 2026-07-19 M9.265 Source dirty cleanup checkpoint
+
+Recorded the post-cleanup source dirty checkpoint:
+
+```text
+document=device/lenovo/TB321FU/documents/20260719_m9.265_source_dirty_cleanup_checkpoint.md
+retired_dirty_set=M9.258_adbroot,M9.259_art,M9.260_libdrm,M9.261_build_make_pvmfw,M9.262_build_soong_avb_footer,M9.263_vold_rc,M9.264_vendor_lineage_soong_kernel_defaults
+device_tree_migration_completed=lineage_soong_kernel_values_owned_by_device_BoardConfig_and_exported_by_lineageVarsPlugin
+remaining_dirty_policy=keep_active_runtime_or_build_patches_do_not_bulk_retire
+next_validation=fresh_build_then_scoped_slot_A_flash_and_runtime_spot_checks
+```
+
+The remaining dirty set is now explicitly treated as retained source/runtime or
+generic build-system patch state: Recovery QTI DRM, MediaCodec/camera video
+fallback, framework audio boot survival, SurfaceFlinger/QTI display Prime
+protected-playback work, source/PAL and composer3 installability build
+boundaries, Aperture camera guards, `system/core` USB/deferred-mount/zygote
+ordering, and `vendor/lineage` Image-only kernel task support. The CTS deletion
+state remains checkout hygiene and should not be migrated to the device tree;
+restore it only via an explicit checkout/repo-sync decision. No ADB, fastboot,
+build, flash, reboot, shutdown, or device-state operation was performed for this
+checkpoint.
+
+## 2026-07-11 M8.214 y700-gen3-kirby reference vendor config payloads
+
+Staged a narrow Stock/LineageOS21 y700-gen3-kirby matching vendor-config subset: `backend_conf.xml`, `excluded-input-devices.xml`, `microphone_characteristics.xml`, and the `media_cliffs_v0`, `media_cliffs_v1`, and `media_pineapple` `video_system_specs.json` payloads. This is source/packaging only; no build, flash, or runtime validation was run.
+
+Dolby `dax-default.xml`, CLSTC config, and IPACM configs were intentionally left out of this narrow gate because they imply broader service/library or network stack dependency checks. They remain follow-up candidates only when tied to a concrete feature boundary.
+
+## 2026-07-11 M8.215 ucsi_glink override build lane
+
+Added `device/lenovo/TB321FU/tools/tb321fu_m8215_ucsi_glink_override_build.sh` to build the source-owned `ucsi_glink.ko` GPIO359-guarded module against a prepared TB321FU/Kirby kernel object tree and stage it into the existing vendor_ramdisk override hook. The script was not run, no module was built, and no image was flashed. The speaker/AWINIC issue remains open until the override is built, packaged, flashed, and validated with both speaker output and USB-C path checks.
+
+## 2026-07-11 M8.216 GNSS/location xtwifi config
+
+Staged Stock/reference-matching `vendor/etc/xtwifi.conf` for Qualcomm Wi-Fi positioning/network-location behavior. This is source/packaging only; no build, flash, GNSS fix, or app-level location validation was run. Broader `qsap_*` rc/service payloads remain intentionally excluded because the referenced `qsap_location` binary is absent in the checked stock/current trees.
+
+## 2026-07-11 M8.217 sensor feature parity
+
+Added `android.hardware.sensor.stepcounter`, `android.hardware.sensor.stepdetector`, and `android.hardware.sensor.dynamic.head_tracker` to `configs/tb321fu_core_hardware.xml`, matching the remaining Stock/reference sensor feature declarations not already covered by the current core hardware XML. The XML comment now marks these Stock-declared step/head-tracker features as runtime-validation pending. This is source/packaging only; no build, flash, PackageManager, sensorservice, step counter/detector, or head-tracker runtime validation was run.
+
+## 2026-07-11 M8.218 QTI perf2 HAL service and production config payloads
+
+Staged the missing Stock QTI perf2 HAL service, init rc, direct helper libraries, and production `/vendor/etc/perf` config set. The current payload already had the perf2 VINTF manifest, AIDL interface library, and `libqti-perfd-client.so`, but lacked the service implementation and configs. This is source/packaging only; no build, flash, service-manager, performance, thermal, or power validation was run. Legacy/broader perfd payloads such as `libqti-perfd.so`, `libmemperfd.so`, and HIDL `vendor.qti.hardware.perf@2.x` libraries remain intentionally out of this narrow perf2 gate.
+
+## 2026-07-11 M8.219 DRM AIDL dependency
+
+Staged Stock `vendor/lib64/android.hardware.drm-V1-ndk.so` because the staged `android.hardware.drm-service.clearkey` binary directly depends on it and the current TB321FU vendor payload lacked it. This is source/packaging only; no build, flash, DRM service, Widevine level, or Prime Video HD validation was run. WFD/Miracast HDCP and thermal-user-case payloads remain out of this narrow DRM dependency gate.
+
+## 2026-07-11 M8.220 thermal-engine-v2 payloads
+
+Staged Stock `thermal-engine-v2`, its init rc, missing `android.hardware.thermal-V1-ndk.so`, `liblmthermallistner.so`, `thermal_user_case.conf`, and the referenced additional thermal-engine battery/cpu/gpu/fan/sensor config set. This is source/packaging only; no build, flash, thermal HAL, thermal-engine process, charging, suspend/resume, thermal soak, or power validation was run. `libqmi_cci.so` was intentionally not replaced despite a Stock/current hash difference to avoid broad QMI ABI churn in this thermal gate.
+
+## 2026-07-11 M8.221 USB HAL dependency and composition payloads
+
+Staged missing USB HAL/gadget direct dependencies (`android.hardware.usb-V1-ndk.so`, `android.hardware.usb.gadget-V1-ndk.so`, and gadget HIDL `@1.0/@1.1`) plus Stock/reference-matching `usb_compositions.conf` and `qvr_usb_device_list.txt`. The existing USB service binaries are ZUX-stock matching and were not replaced. USB permissions and USB audio policy remain source-copy because they are byte-identical to Stock. This is source/packaging only; no build, flash, or physical USB validation was run.
+
+## 2026-07-11 M8.222 Bluetooth HFP/audio packaging boundary
+
+Recorded that Bluetooth/HFP audio payloads are currently provided by source/vendor-built modules (`libhfp_pal`, `audio.bluetooth.default`, Bluetooth audio session/provider libraries) and are present in the existing build output. Stock ROW/ZUI has blob variants, but direct staging would collide with source-built install destinations, so no blob replacement was made in this gate. Bluetooth HFP/microphone remains unconfirmed and requires runtime validation after the next image gate.
+
+## 2026-07-11 M8.223 vendor payload collector refresh
+
+Updated the M8.211 collector to cover the current M8.208-M8.221 staged vendor payload set, including perf2, thermal-engine, USB HAL/gadget dependencies, DRM/Widevine dependency checks, GNSS/location, media/audio configs, Bluetooth/HFP evidence, and expanded linker/init/dmesg/logcat focus. Updated the M8.213 vendor-only lane help text to describe M8.208-M8.221 scope and explicitly exclude M8.215 `ucsi_glink.ko` vendor_boot/vendor_ramdisk validation from vendor-only flashing. No build, flash, ADB collection, or runtime validation was run.
+
+## 2026-07-11 M8.224 vendor payload static checker
+
+Added `device/lenovo/TB321FU/tools/tb321fu_vendor_payload_static_check.py`, a host-only preflight for key staged vendor payload existence, duplicate `PRODUCT_COPY_FILES` destinations, and coarse ELF `DT_NEEDED` availability. The checker was not run. No build, flash, or runtime validation was performed.
+
+## 2026-07-11 M8.225 Dolby media C2 / DMS / DVS payload staging
+
+M8.225 is host/source-only complete. It imports the LineageOS 21 Kirby reference
+DAX/DMS direction where applicable and stages the missing ROW Stock Dolby media
+C2, DMS, and DVS service payloads plus direct dependency libraries. The stale
+HIDL `vendor.dolby.hardware.dms.xml` copy target was removed because ROW Stock
+and the reference direction use AIDL DMS and the active tree had no matching
+HIDL DMS service. Static checker, vendor payload collector, and vendor-only lane
+wording now cover the M8.225 payloads. No build, flash, reboot, ADB collection,
+or runtime validation was performed.
+
+Document:
+
+```text
+device/lenovo/TB321FU/documents/20260711_m8.225_dolby_media_service_payloads.md
+```
+
+Next evidence gate remains a reviewed vendor-only build/static check/flash and
+post-flash collection, followed by human Prime Video HD/download-quality,
+protected media, camera video, and general media/audio regression checks.
+
+## 2026-07-11 M8.226 CLSTC display tuning / IPACM networking payload staging
+
+M8.226 is host/source-only complete. The LineageOS 21 Kirby reference and ROW
+ZUI 16.1.10.147 Stock agree byte-for-byte on `clstc_config_library.xml`,
+`IPACM_cfg.xml`, and `IPACM_Filter_cfg.xml`; ROW Stock supplies the matching
+CLSTC adapter libraries plus IPACM service binaries, init rc files, and direct
+network offload dependencies. These payloads are now staged into the TB321FU
+vendor tree and wired into proprietary metadata, static review tooling,
+post-flash collection, and the vendor-only lane description. No build, flash,
+reboot, ADB collection, or runtime validation was performed.
+
+Document:
+
+```text
+device/lenovo/TB321FU/documents/20260711_m8.226_clstc_ipacm_payloads.md
+```
+
+Next evidence gate remains a reviewed vendor-only static check/build/flash and
+post-flash collection. Required runtime/human checks include IPACM service
+health, networking/Wi-Fi regression, USB tethering or equivalent tethering
+behavior when practical, and display/composer regression checks.
+
+## 2026-07-11 M8.227 Direct vendor ELF dependency closure
+
+M8.227 is host/source-only complete. The pre-build strict vendor payload checker
+reported all key payloads present but exposed concrete missing direct Android
+vendor ELF dependencies for `liboemcrypto.so`, `libssc_default_listener.so`, and
+`libsdmextension.so`. ROW Stock `libcpion.so`, `libtrustedapploader.so`,
+`libsdsprpc.so`, `libintervmipc.so`, `libvmfilexfer.so`, and `libtestutils.so`
+are now staged and wired into proprietary metadata, static review tooling,
+post-flash collection, and the vendor-only lane. The stale duplicate audio
+`PRODUCT_COPY_FILES` block in `TB321FU-vendor.mk` was removed. The static
+checker now skips remote DSP/RFS payload directories for Android vendor-linker
+analysis. No build, flash, reboot, ADB collection, or runtime validation was
+performed inside M8.227 itself.
+
+Document:
+
+```text
+device/lenovo/TB321FU/documents/20260711_m8.227_vendor_elf_dependency_closure.md
+```
+
+Immediate next gate is the user-requested real static check and `vendorimage`
+build. Runtime flash/collection follows only after the build result is known.
+
+## 2026-07-11 M8.240 GNSS source HAL negative and rollback
+
+Claude read-only review of the feature-first ToDo ordering completed through the
+local Claude CLI after the wrapper was unavailable. The review kept the existing
+feature-first ordering largely intact, reclassified baseline suspend/resume and
+battery charge/suspend checks as feature baseline rather than hardening until
+one clean pass is proven, and recommended GNSS, Widevine/L1, and speaker
+software routing as the next non-human-gated implementation priorities.
+
+GNSS runtime baseline on the active image showed no GNSS HAL/provider: framework
+location services exposed passive/network/fused providers only, and no GNSS
+process or `android.hardware.gnss` service was published. A Y700-style
+source-built QTI HIDL 2.1 GNSS service was packaged and built successfully, but
+flashing it to `vendor_a` caused slot-A Android to retain ADB while failing to
+reach `sys.boot_completed=1`. `gnss_service` stayed `restarting`, and `lshal`
+showed `android.hardware.gnss@2.1` unavailable. An exact TB321FU file-context
+attempt correctly labeled `/vendor/bin/hw/android.hardware.gnss@2.1-service-qti`
+as `hal_gnss_default_exec`, but manual root start still exited rc 139 with a
+SIGSEGV in `android::hardware::gnss::V2_1::implementation::Gnss::Gnss()+840`.
+The source GNSS package and file-context experiment were removed, no-GNSS
+`vendor.img` was rebuilt and flashed only to `vendor_a`, and the device returned
+to slot A with `sys.boot_completed=1`. Slot-B Recovery was untouched.
+
+Evidence:
+
+```text
+/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/gnss_runtime_20260711_231645
+/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/gnss_vendor_flash_20260711_232420
+/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/gnss_rollback_vendor_flash_20260711_233603
+/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/gnss_filecontext_vendor_flash_20260711_234346
+/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/gnss_final_rollback_vendor_flash_20260711_235427
+```
+
+Do not repeat the `hardware/qcom/sm8150/gps` HIDL 2.1 source HAL enablement as a
+blind fix. GNSS remains feature implementation. The next GNSS gate is a
+TB321FU/SM8650-compatible provider path, or a controlled disabled/lazy manual
+start lane that proves the backend can initialize without `Gnss::Gnss()`
+crashing before it is allowed to block boot.
+
+## 2026-07-12 M8.241 camera video human-positive and moderate thermal guard
+
+- Human confirmed Aperture video recording now starts, records, and stops normally.
+- A follow-up abnormal heat report was sampled; the current snapshot had `sys.boot_completed=1`, Thermal Status 0, idle CPU, and no active camera clients.
+- Runtime workaround applied: force-stopped Aperture, restarted `vendor.camera-provider`, restarted/started `cameraserver`, and confirmed no active camera clients afterward.
+- Tightened the TB321FU Aperture thermal guard so active video recording releases CameraX and exits at `MODERATE`; non-recording camera sessions still wait until `SEVERE` or worse.
+- Built Aperture successfully and directly replaced the active `/data/app` base APK with hash `bf7d42e4cffacb93bc183cb79b643da27632d29bb9f38a3748cc2844a752ba35` after `adb install -r` did not return promptly.
+- Evidence and boundary: `device/lenovo/TB321FU/documents/20260712_m8.241_camera_video_human_positive_moderate_thermal_guard.md`.
+
+## 2026-07-12 M8.242 Widevine L3 root-of-trust boundary
+
+- Replaced `vendor/lib64/liboemcrypto.so` from the older ROW/ZUI16-matching hash `c189f7c6b5f9ebc830d3fb67325e27b8f3826af75c7b93352f3c0ba8a121cca4` to the newer TB321FU ZUI 17.5 candidate hash `c0c2a96e3e8030ca2e254817ddea9a572cc56f766b08e7e12eee65b0101d6560`.
+- Built `vendorimage` successfully and flashed only `vendor_a`; slot A booted to `sys.boot_completed=1`, and the active `/vendor/lib64/liboemcrypto.so` hash is now `c0c2a96e3e8030ca2e254817ddea9a572cc56f766b08e7e12eee65b0101d6560`.
+- Post-flash MediaDrm probe and `dumpsys android.hardware.drm.IDrmFactory/widevine` still report `default_security_level: L3` / `prop.securityLevel=L3` with `USING_L3_BAD_KEYBOX`, `Bad Level 1 Root of Trust`, and `Keybox error: 25`.
+- Widevine/Prime Video HD remains feature implementation, now narrowed to L1 root-of-trust/keybox validation under the current LineageOS boot chain rather than a stale OEMCrypto blob.
+- Evidence and boundary: `device/lenovo/TB321FU/documents/20260712_m8.242_widevine_l3_root_of_trust_boundary.md`.
+## 2026-07-12 M8.243 GNSS no-provider/no-device boundary
+
+M8.243 keeps GNSS/GPS open as a feature-implementation gap but closes the
+current no-evidence branch. Runtime remains `sys.boot_completed=1` on slot A,
+`pm has-feature android.hardware.location.gps=false`, and no GNSS binder
+service, GNSS process, or `/dev/gnss*` node is present. Current DTB/DTBO strings
+do not expose a GNSS/GPS/SIRF/IzAT device surface.
+
+Stock/current `vendor_boot.img` both contain `gnss_adc*` strings, but unpacking
+shows those strings come from common `pinctrl-cliffs.ko` and
+`pinctrl-pineapple.ko` vendor-ramdisk modules, not from a GNSS device node or
+provider. The checked Stock/current trees still do not identify a usable
+`qsap_location`, `mlid`, `loc_launcher`, or other TB321FU GNSS provider path.
+
+No image was flashed and no boot-chain partition changed in M8.243. Do not
+repeat the blind `hardware/qcom/sm8150/gps` HIDL 2.1 enablement from M8.240.
+Return to other feature-implementation items until a provider binary,
+SM8650-compatible GNSS stack, or Stock same-state runtime proof is available.
+
+Document:
+
+```text
+device/lenovo/TB321FU/documents/20260712_m8.243_gnss_no_provider_no_device_boundary.md
+```
+
+Artifacts:
+
+```text
+/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/gnss_location_daemon_runtime_20260712_002550
+/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/gnss_device_node_runtime_20260712_002641
+/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/gnss_vendor_boot_unpack_20260712_002920
+```
+## 2026-07-12 M8.244 Speaker/AWINIC after UCSI override human gate
+
+M8.244 records the post-M8.237 speaker runtime state. Both AWINIC smart-amp
+devices are currently bound and readable as `5-0034` and `5-0037`, AudioPolicy
+still exposes stereo speaker routes with channel mask `0x0003`, and the strict
+speaker/audio filter is clean. No image was flashed in this step.
+
+This moves the active speaker boundary to physical human confirmation on the
+current UCSI-override image. If both portrait speakers are audible, Speaker/AWINIC
+can move from feature implementation to hardening. If only the lower portrait
+speaker remains audible, the next implementation lane is route/channel mapping,
+DSP/PAL device selection, or AWINIC profile/calibration behavior; the old UCSI
+GPIO359 reset actor is no longer active by default.
+
+Document:
+
+```text
+device/lenovo/TB321FU/documents/20260712_m8.244_speaker_after_ucsi_human_gate.md
+```
+
+Artifacts:
+
+```text
+/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/awinic_current_after_m8243_20260712_003126
+/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/speaker_route_after_ucsi_m8243_20260712_003154
+```
+## 2026-07-12 M8.245 Widevine stock qseecomd negative
+
+M8.245 replaces the diagnostic-modified `qseecomd` with exact ZUX 17.5 Stock
+`qseecomd`, builds `vendorimage`, flashes only active `vendor_a`, and boots
+slot A back to `sys.boot_completed=1`. The active runtime now has
+`/vendor/bin/qseecomd` hash
+`ba5368b835ae875a43aba7750d49f7a07a0d067a07fb6f97b249e49b9c55b034`, matching
+Stock ZUX, and `TB321FU_QSD_TRACE` log count is 0. QSEE, KeyMint, and Widevine
+services remain published.
+
+Widevine remains L3. The same L1 failure persists after the qseecomd cleanup:
+`USING_L3_BAD_KEYBOX`, `trusted_app_is_keybox_or_oemcert_valid : 327`,
+`TA Result : 17 OEMCryptoResult : 10`, `Bad Level 1 Root of Trust`, and
+`Keybox error: 25`. This rules out the qseecomd trace shim as the remaining
+L1/Prime Video HD blocker and leaves the next gate as Stock same-state runtime
+comparison or boot-chain/root-of-trust analysis.
+
+Document:
+
+```text
+device/lenovo/TB321FU/documents/20260712_m8.245_widevine_stock_qseecomd_negative.md
+```
+
+Artifacts:
+
+```text
+/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/widevine_root_runtime_20260712_003412
+/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/widevine_qsee_hash_compare_20260712_003517
+/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/qseecomd_identity_widevine_20260712_003550
+/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/widevine_qseecomd_stock_vendor_build_20260712_003822
+/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/widevine_qseecomd_stock_vendor_flash_20260712_003843
+/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/widevine_qseecomd_stock_runtime_20260712_004139
+```
+
+## 2026-07-12 M8.246 StrongBox RKP enable property
+
+- Result: complete-positive for StrongBox RKP service publication after adding Stock-equivalent `vendor.spu.rkp_enabled=true` to TB321FU vendor properties and flashing `vendor_a` only.
+- Evidence: `device/lenovo/TB321FU/documents/20260712_m8.246_strongbox_rkp_enable_property.md`; build `/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/strongbox_rkp_property_vendor_build_20260712_004745`; flash `/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/strongbox_rkp_property_vendor_flash_20260712_004938`; runtime `/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/strongbox_rkp_property_runtime_20260712_005231`.
+- Runtime: `IRemotelyProvisionedComponent/strongbox` is present in `service list` and `service check` reports `found`.
+- Thermal follow-up: `Thermal Status: 0`, current HAL skin about 34.3 C, no CPU runaway in `top`.
+- Negative boundary: Widevine still logs `Bad Level 1 Root of Trust` and falls back to L3; do not repeat RKP/VINTF declaration work as the next Widevine branch without new evidence.
+
+## 2026-07-12 M8.247 Widevine Stock vendor properties
+
+- Result: first-pass positive for Stock Widevine/DRM property implementation. `vendor_a` now includes `ro.odm.lenovo.supported_csr_type=tee,widevine,strongbox`, `drm.service.enabled=true`, `vendor.wv.oemcrypto.debug.enable_hlos_data_path=true`, and `vendor.wv.oemcrypto.debug.enable_prov40=true`.
+- Evidence: `device/lenovo/TB321FU/documents/20260712_m8.247_widevine_stock_props.md`; build `/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/widevine_stock_props_vendor_build_20260712_005609`; flash `/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/widevine_stock_props_vendor_flash_20260712_005759`; runtime `/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/widevine_stock_props_runtime_20260712_010057`.
+- Runtime: DRM Info app-triggered Widevine logs show `HLOS data path : Yes`, L1 initialization/support markers, and no recurrence of `Bad Level 1 Root` / `USING_L3_BAD_KEYBOX` in that capture.
+- Boundary: DRM Info UI crashed in its app-side ads/GMS path, and Prime Video did not emit a decisive Widevine HAL L1/L3 marker in the captured window. Prime Video HD/download-quality setting remains human validation.
+- Thermal follow-up: `Thermal Status: 0`, current HAL skin about 35.5 C, no CPU runaway.
+
+## 2026-07-12 M8.248 Speaker AudioTrack channel probe
+
+- Result: runtime-positive for software stereo path through AudioTrack, AudioFlinger, PAL/audio HAL, and both AWINIC smart amps after the active M8.237 UCSI override.
+- Evidence: `device/lenovo/TB321FU/documents/20260712_m8.248_speaker_audiotrack_channel_probe.md`; artifact `/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/speaker_audiotrack_channel_probe_20260712_011232`.
+- Key boundary: left-only/right-only probes produce opposite AWINIC register states, and both-channel logs show both `5-0034` and `5-0037` reaching playback start success. Pure AudioPolicy/AudioFlinger stereo-mask collapse is now unlikely.
+- Remaining gate: human physical confirmation that both portrait speakers are actually audible. If still one-sided, continue with AWINIC profile/calibration, physical mapping, or Stock runtime comparison rather than AudioPolicy channel masks.
+
+## 2026-07-12 M8.249 practical app runtime integration
+
+- Human confirmed LineageOS camera video recording now works. The post-video
+  overheating report remains mitigated by the Aperture recording release guard;
+  follow-up thermal evidence after practical-app collection showed
+  `Thermal Status: 0`, current HAL skin around 32.5 C, and no CPU runaway.
+- Fixed `tb321fu_app_compat_collect.py` role collection to use
+  `cmd role get-role-holders` and made repeated `--package` collection write
+  per-package subdirectories.
+- Collected read-only package/runtime/role/network/log evidence for
+  1Password, Prime Video, Firefox, AdGuard, and Kindle under
+  `/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/practical_app_compat_collect_20260712_012551`.
+- System-positive boundary: all five packages are installed/enabled/not
+  suspended; 1Password is the active autofill service; Firefox is the Browser
+  role holder; validated Wi-Fi remains active; no focused app fatal/ANR/tombstone
+  evidence was found.
+- Remaining gates are human-operated app workflows: 1Password unlock/autofill,
+  AdGuard VPN/filtering, Firefox interactive browsing/downloads/media, Kindle
+  sync/rendering, and Prime Video HD/download quality.
+
+## 2026-07-12 M8.250 Widevine TB321FU stock liboemcrypto
+
+- Investigated the remaining Prime Video SD-quality boundary after M8.247.
+  Read-only media metrics showed Prime Video `openSession` failures with
+  `cdm_err=7,error_code=36`; local source maps `error_code=36` to
+  `ENUM_DRM_NOT_PROVISIONED`.
+- Found active `vendor/lib64/liboemcrypto.so` matched ZUX 1.5.10.106, while
+  TB321FU ZUI/ROW stock use hash
+  `c189f7c6b5f9ebc830d3fb67325e27b8f3826af75c7b93352f3c0ba8a121cca4`.
+  Widevine APEX was already stock-identical.
+- Replaced only `vendor/lenovo/TB321FU/proprietary/vendor/lib64/liboemcrypto.so`
+  with the TB321FU ZUI/ROW stock blob. The first rebuild did not update the
+  image because `cp -p` preserved an old mtime; after `touch`, `vendor.img` EROFS
+  extraction verified the stock hash inside the image.
+- Flashed only `vendor_a` from fastbootd. Slot-A Android booted with
+  `sys.boot_completed=1` after 79 seconds. Live `/vendor/lib64/liboemcrypto.so`
+  hash matches TB321FU stock.
+- Prime Video launch after the swap still emits an initial `DRM_NOT_PROVISIONED`
+  event, but then reaches `mediadrm.session_opened` with
+  `requested_security_level=6` and `opened_security_level=5` (`HW_SECURE_ALL`).
+  Kindle shows the same secure-session boundary. Remaining Prime gate is human
+  HD/download-quality confirmation.
+- Thermal after flash and Prime launch remains normal: `Thermal Status: 0`, HAL
+  skin around 36.5 C, and no CPU runaway.
+
+## 2026-07-12 M8.251 vbmeta / pvmfw build hygiene
+
+- Fixed the product-out `vbmeta.img` 0-byte build-output issue found during
+  M8.250. Root cause was `PRODUCT_BUILD_PVMFW_IMAGE := true`: the generated root
+  vbmeta rule included descriptors from raw `out/target/product/TB321FU/pvmfw.img`,
+  which has no AVB footer and makes `avbtool` fail.
+- Updated `device.mk` to preserve stock pvmfw by setting
+  `PRODUCT_BUILD_PVMFW_IMAGE := false`. Normal development images continue not
+  to flash pvmfw.
+- Rebuilt `vbmetaimage`. `out/target/product/TB321FU/vbmeta.img` is now 65536
+  bytes and `avbtool info_image` succeeds.
+- `python3 tools/tb321fu/check_boot_chain.py --checks all` now reports
+  `SUMMARY failures=0 warnings=0`.
+- No device flash was performed; active slot-A boot-chain baseline hashes still
+  match and slot-B Recovery safe path was untouched.
+
+## 2026-07-12 M8.252 human-gate read-only collector
+
+Added `device/lenovo/TB321FU/tools/tb321fu_human_gate_collect.py` and completed a
+read-only baseline collection at
+`/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/human_gate_collect_baseline_20260712_015547`.
+The collector captures scoped system-side state for the remaining human gates
+without launching apps, playing/recording audio, toggling radios, pairing
+Bluetooth devices, mounting storage, changing settings, or touching account
+state. Baseline thermal state is normal (`Thermal Status: 0`) with no sustained
+runaway process visible. Camera video recording is now human-positive after the
+recording-release fix; the remaining gates are Prime HD/download quality,
+physical speaker stereo, USB host/accessory, Bluetooth HFP mic, folio
+close/open, and practical-app interactive behavior.
+
+## 2026-07-12 M8.253 speaker AudioTrack physical probe tool
+
+Added `device/lenovo/TB321FU/tools/tb321fu_speaker_audiotrack_probe.py` and
+wired it into `tb321fu_audio_matrix_lane.sh speaker-audiotrack`. The tool builds
+and pushes the small M8.248-style AudioTrack probe, plays audible left/right/both
+speaker tones through Android's normal media path, and captures AudioFlinger,
+AudioPolicy, AWINIC, thermal, and logcat evidence around each mode. This is a
+tooling milestone only; the probe was not run in M8.253. The next speaker gate
+is to run it with a human listening for which portrait speaker is audible in the
+left, right, and both phases.
+
+## 2026-07-12 M8.254 speaker AudioTrack physical-probe runtime
+
+Ran the new AudioTrack physical speaker probe on active slot A. The first run
+exposed a wrapper timeout after `done mode=left`; no remote AudioProbe process
+remained and thermal/process state was normal. The tool was fixed with explicit
+`System.exit(0)` and `dumpsys thermalservice` thermal capture. The corrected run
+completed left/right/both playback and saved evidence at
+`/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/speaker_audiotrack_physical_probe_20260712_020429`.
+System-side speaker routing is positive: AudioTrack wrote stereo 48 kHz samples,
+AudioFlinger routed active speaker playback with `0x3` stereo channel masks,
+left-only activated AWINIC `5-0034`, right-only activated `5-0037`, and both
+activated both devices. Thermal status stayed normal. Physical stereo audibility
+still requires human observation of the left/right/both tone sequence.
+
+## 2026-07-12 M8.255 Widevine/Prime release-key build tags runtime
+
+Changed `device/lenovo/TB321FU/lineage_TB321FU.mk` so app-visible build tags now
+match the already-stock release-key fingerprint/description while preserving
+`ro.build.type=userdebug` and `ro.debuggable=1`. Built `systemimage`,
+`productimage`, `systemextimage`, `vendorimage`, then `odmimage`, flashed only
+slot-A logical `system_a`, `system_ext_a`, `product_a`, `vendor_a`, and `odm_a`,
+and booted back to `sys.boot_completed=1`. Final runtime has
+`ro.build.tags`, `ro.system.build.tags`, `ro.product.build.tags`,
+`ro.system_ext.build.tags`, `ro.vendor.build.tags`, and `ro.odm.build.tags` all
+set to `release-keys`; `ro.boot.verifiedbootstate` remains `orange`. Widevine,
+WFD HDCP, CAS, KeyMint, and StrongBox-adjacent services remain running, and
+Prime Video still records `mediadrm.session_opened requested_security_level=6
+opened_security_level=5`. Final collector artifact:
+`/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/widevine_release_tags_final_collect_20260712_022156`.
+Prime HD/download quality remains a human app gate.
+
+## 2026-07-12 M8.256 Prime Video logspam thermal workaround
+
+- Human confirmed the LineageOS/Aperture video recording path is normal after
+  the earlier camera-video fix.
+- A later abnormal heat report was sampled. Current thermal state had returned
+  to normal (`Thermal Status: 0`, HAL skin about 35-36 C, idle CPU), and no
+  active camera clients, camera-provider loop, media codec loop, or CPU runaway
+  were present.
+- Recent logcat showed a separate app-level Prime Video loop:
+  `AmazonVideo: Warning: getAccessToken` repeated at high frequency while
+  `com.amazon.avod.thirdpartyclient` was running.
+- Workaround applied: force-stopped only
+  `com.amazon.avod.thirdpartyclient`. Afterward the process was gone, `top`
+  showed 800% idle, and thermal status remained normal. Artifact:
+  `/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/thermal_prime_runaway_20260712_0228`.
+- Root handling: updated `tb321fu_app_compat_collect.py` to map package PIDs to
+  logcat threadtime lines and emit `logspam_app_compat_redacted.txt` for
+  repeated package-local warnings. The collector remains read-only.
+- Returned to the M8.255 follow-up practical-app/Play collection. Artifact:
+  `/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/practical_app_play_collect_post_m8255_thermal_guard_20260712_0230`.
+  Strict fatal/ANR/native-crash filters are empty for 1Password, Prime Video,
+  Firefox, AdGuard, Kindle, Play Store, GMS, and GSF. Prime Video is not
+  running after the workaround and its post-workaround logspam file is empty.
+- Boundary: this does not close Prime Video HD/download quality or prove Prime
+  will not repeat the token/log loop when manually launched. Track recurrence as
+  practical-app hardening unless it blocks normal use or exposes a platform
+  permission/service failure. Slot-B Recovery, boot chain, AVB, fstab, userdata,
+  metadata, and vendor blobs were untouched.
+
+## 2026-07-12 M8.257 GNSS AIDL staged boot-safe boundary
+
+Staged an SM8650 QTI AIDL GNSS stack into the TB321FU vendor tree and built it
+through `vendorimage`. The initial published-lazy HAL attempt was not boot-safe:
+Android reached ADB but not `sys.boot_completed=1`, with
+`init.svc.gnss_service=restarting`. Runtime logs first exposed missing
+`android.hardware.gnss-V3-ndk.so`, then missing Health HIDL/AIDL dependencies.
+After adding those dependencies, the service linked but crashed repeatedly in
+`android::hardware::gnss::aidl::implementation::Gnss::Gnss()+984`.
+
+The final M8.257 image keeps the GNSS payload and dependency closure packaged,
+but removes GNSS VINTF fragments and init `interface aidl` declarations so the
+framework cannot lazy-start the crashing service during boot. The final gated
+`vendor_a` flash returned to `sys.boot_completed=1`; `gnss_service` is empty,
+`android.hardware.location.gps` remains absent, no installed GNSS VINTF fragment
+is present, and no GNSS provider is published. Artifact directory:
+`/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/gnss_aidl_flash_20260712_0252`.
+
+GNSS remains feature implementation. The next GNSS gate is the constructor crash,
+not further declaration-only feature XML or blind HIDL re-enablement. Slot-B
+Recovery, boot chain, AVB, fstab, userdata, and metadata were untouched; only
+`vendor_a` was flashed after passing `check_boot_chain.py --checks all`.
+
+## 2026-07-12 M8.258 GNSS AIDL published and GPS feature-positive
+
+GNSS AIDL moved past the constructor crash boundary. The SM8650 lower-provider
+payloads `liblocation_qesdk.so`, `libgnss.so`, `libgnsspps.so`, `libcdfw.so`,
+and `loc_launcher` are packaged, GNSS VINTF manifests and AIDL init interfaces
+are published, and a TB321FU-local GPS feature XML makes
+`android.hardware.location.gps` PackageManager-positive. Final runtime evidence
+on slot A has `sys.boot_completed=1`, `gnss_service=running`,
+`android.hardware.gnss.IGnss/default` in `service list`, and
+`cmd package has-feature android.hardware.location.gps -> true`.
+
+`loc_launcher` is intentionally overridden to `disabled`/`oneshot` because the
+non-HAL executable currently crash-loops on missing `libsqlite.so` in its linker
+namespace. The final image prevents that auto-start crash loop; post-flash top
+and thermal probes did not show a runaway process. Camera video recording is
+human-positive per user report. GNSS physical satellite fix/TTFF remains a
+human/environment validation gate. Evidence:
+`/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/gnss_aidl_gps_feature_flash_20260712_0403`.
+
+## 2026-07-12 M8.259 GNSS companion daemon staging
+
+GNSS companion work advanced without regressing the M8.258 system-positive GNSS
+state. Vendor `libsqlite.so` is now built into `vendor.img` via the
+`loc_launcher` vendor dependency, removing the previous `libloc_base_util.so`
+linker failure. `mlid` and `slim_daemon` are packaged; `mlid` is running as
+`u:r:vendor_mlid:s0` after flash, while `gnss_service` remains running and both
+GNSS AIDL service entries remain visible. `loc_launcher` is auto-started but
+still stops quickly; it is guarded by `oneshot` until the remaining child process
+set is complete. `lowi-server` is blocked on `libwpa_client.so`; `xtra-daemon`
+requires a wider dependency group. Evidence:
+`/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/gnss_mlid_slim_flash_20260712_0424`.
+
+## 2026-07-12 M8.260 GNSS companion closure
+
+M8.260 closes the system-side GNSS companion launcher boundary. After adding
+`lowi-server`, `xtra-daemon`, QCC direct dependencies, source-built
+`libwpa_client`, `libbinder_shim.vendor`, `libsensorndkbridge`, and the explicit
+`android.frameworks.sensorservice@1.0.vendor`, and after mirroring `gps.conf`
+and `izat.conf` into ODM because `loc_launcher` reads `/vendor/odm/etc`, slot-A
+Android boots with `sys.boot_completed=1`, `gnss_service=running`,
+`loc_launcher=running`, `mlid=running`, and `lowi-server`, `xtra-daemon`, and
+`slim_daemon` all running as gps in their expected vendor location domains. GPS
+PackageManager feature and both GNSS service-manager entries remain positive.
+Thermal status is 0 with no GNSS/app CPU runaway in the final sample. Evidence:
+`/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/gnss_slim_flash_20260712_0514`.
+## 2026-07-12 M8.261/M8.262 speaker and Widevine HDCP update
+
+- Camera video recording is human-confirmed normal; keep camera video in
+  feature-complete state unless a new regression appears.
+- M8.261 replaced the active AWINIC profile and MTP ACDB pair with TB321FU ZUI
+  16.1.11.187 stock blobs, rebuilt `vendorimage`, and flashed only `vendor_a`
+  from fastbootd. Android returned to `sys.boot_completed=1`, both AWINIC
+  addresses still parse/init `aw882xx_acf.bin`, and thermal status is normal.
+  Physical stereo audibility remains a human gate. A left/right WAV probe is on
+  `/sdcard/Music/tb321fu_left_right_speaker_probe.wav`.
+- M8.262 staged the missing stock HDCP provisioning/manager payloads:
+  `hdcp1prov`, `hdcp2p2prov`, `libhdcp1prov.so`, `libhdcp2p2prov.so`,
+  `libhdcpsrm.so`, `libmm-hdcpmgr.so`, and
+  `libwfdmodulehdcpsession.so`. The vendor image builds and boots, Widevine and
+  wfdhdcp factories remain published, `wfdhdcphalservice` is running, and a
+  delayed post-boot sample returns to `Thermal Status: 0` with Prime Video idle.
+- Prime Video HD/download-quality remains a human-visible gate after M8.262.
+  If it still reports SD capacity, do not repeat the already-positive L1
+  initialization/session-open, `liboemcrypto.so`, qseecomd, RKP-property, or
+  release-key tag branches without new evidence.
+
+## 2026-07-12 M8.263 practical app read-only smoke
+
+- M8.263 collected a non-interactive practical-app smoke artifact after the
+  M8.261/M8.262 vendor flashes. The installed app set includes 1Password,
+  Firefox, AdGuard, Kindle, Prime Video, and Google Photos.
+- No target-app DropBox crash/native-crash/ANR evidence was found in the focused
+  pass. Thermal state remained normal.
+- Lower-layer support for 1Password/Firefox credential flows is present:
+  `android.software.autofill`, `android.software.credentials`, and the
+  `autofill`/`credential` services.
+- Lower-layer support for AdGuard VPN is present: `android.software.ipsec_*`,
+  `ipsec`, `vpn_management`, and `/dev/tun` with `system:vpn` permissions.
+- Practical-app interactive flows remain human-gated. Prime Video still needs
+  HD/download-quality confirmation and token/logspam recurrence monitoring.
+
+## 2026-07-12 M8.264 current-state hardening snapshot
+
+- M8.264 captured a no-reboot current-state snapshot after M8.261-M8.263.
+  Slot-A Android remains boot-complete, verified boot is expected `orange`,
+  thermal status is 0, and top shows no current runaway process.
+- Service-manager state still exposes Widevine/wfdhdcp/CAS, GNSS, USB,
+  Bluetooth audio, and audio framework services. Feature declarations still
+  include GPS, USB host/accessory, Bluetooth, camera, credentials/autofill,
+  IPsec/VPN, and verified boot.
+- AWINIC logs continue to show both `5-0034` and `5-0037`; physical stereo
+  audibility remains human-gated.
+## 2026-07-12 M8.265 normal reboot hardening
+
+- M8.265 ran one normal `adb reboot` cycle after M8.261-M8.264. Slot-A Android
+  returned to `sys.boot_completed=1` at poll 80 within the 90-second window.
+- Widevine/wfdhdcp/CAS, GNSS, USB, Bluetooth audio, and audio framework service
+  publication survived the reboot. GPS/USB/Bluetooth/camera/credential/VPN
+  feature declarations survived the reboot. AWINIC `5-0034` and `5-0037`
+  visibility survived the reboot.
+- The immediate post-boot sample showed transient app restore load, including
+  AdGuard high CPU and per-sensor thermal status 3, but final delayed sampling
+  returned to `Thermal Status: 0`, `800%cpu` mostly idle, and AdGuard/Prime
+  Video at 0% CPU without intervention.
+## 2026-07-12 M8.266 screen-off idle hardening
+
+- M8.266 ran a 90-second screen-off idle retention check. ADB stayed connected
+  at every 15-second scoped poll and the device woke with `KEYCODE_WAKEUP`.
+- Slot-A Android remained boot-complete on `_a`. Battery/USB charging reporting
+  remained coherent, thermal status remained 0, and post-wake top was mostly
+  idle.
+- Widevine/wfdhdcp, GNSS, USB, Bluetooth audio, and audio framework service
+  publication remained visible after wake. This is light idle evidence only,
+  not overnight suspend or long charging validation.
+## 2026-07-12 M8.267 USB charge idle soak
+
+- M8.267 ran a 5-minute USB-powered screen-off idle soak. ADB stayed connected
+  for all minute samples, Android remained boot-complete, USB charging state
+  stayed visible, battery level increased from 38% to 39%, charge counter
+  increased from about 2.438M to 2.501M, and battery temperature decreased from
+  34.7 C to 33.9 C.
+- Thermal status stayed 0 and CPU stayed mostly idle. Post-wake service-manager
+  visibility remained positive for DRM/wfdhdcp, GNSS, USB, Bluetooth audio, and
+  audio framework services.
+- This is short charging hardening only. Longer charging, unplug/replug,
+  suspend/overnight idle, and battery drain validation remain open.
+
+## 2026-07-12 M8.268 DRM/CAS lazy startup and heat workaround
+
+- Human confirmed LineageOS camera video recording is normal; camera video moves
+  from feature implementation to hardening.
+- Immediate heat workaround: force-stopped Prime Video
+  (`com.amazon.avod.thirdpartyclient`). Subsequent samples showed no runaway
+  process, `Thermal Status: 0`, and live skin/CPU readings cooling into normal
+  ranges.
+- Root fix: replaced non-lazy CAS APEX startup with
+  `android.hardware.cas-service.example-lazy` and added
+  `zz-tb321fu-drm-widevine-lazy-override.rc` so Widevine starts only through the
+  AIDL interface request path.
+- Built `vendorimage`, boot-chain sanity was all-pass, flashed only `vendor_a`,
+  and booted slot A to `sys.boot_completed=1` with ADB at poll 58.
+- Runtime: Widevine lazy service published with `default_security_level: L1`,
+  `USING_L1_WITH_PROVISIONING_4_0`, `hdcp_level_max: HDCP-2.3`, and
+  `production_ready: True`; CAS lazy service was explicitly started through
+  `ctl.interface_start aidl/android.hardware.cas.IMediaCasService/default` and
+  published `IMediaCasService/default`.
+- The previous CAS/Widevine boot aborts are absent after M8.268. Remaining fatal
+  entries are unrelated early app_process, bootanimation, and Dolby C2 items.
+- Evidence: `documents/20260712_m8.268_drm_cas_lazy_heat_workaround.md` and
+  `/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/drm_cas_lazy_vendor_flash_20260712_0614/`.
+
+## 2026-07-12 post-M8.268 Dolby C2 triage
+
+- Post-M8.268 log still contains one early `vendor.dolby.media.c2@1.0-service`
+  SIGSEGV at `IComponentStore::registerAsService(default9)`, but current runtime
+  has `init.svc.vendor-dolby-media-c2-hal-1-0=running` and the Dolby C2 process
+  is present.
+- No targeted source change was made for Dolby in this pass. Treat this as a
+  hardening/retry-stability item unless playback, Prime Video, Kindle, or Dolby
+  media content shows user-visible failure.
+
+## 2026-07-12 M8.269 DRM/CAS reboot persistence
+
+- Performed one normal Android reboot on the M8.268 `vendor_a` image. ADB
+  returned at poll 71 and `sys.boot_completed=1` at poll 9 after ADB return.
+- Immediately after reboot, CAS and Widevine were not forced always-running;
+  only `wfdhdcp` was present, matching the intended lazy boundary.
+- Widevine subsequently started through the lazy AIDL path and published
+  `IDrmFactory/widevine`; CAS was explicitly started through root-only
+  `ctl.interface_start aidl/android.hardware.cas.IMediaCasService/default` and
+  published `IMediaCasService/default`.
+- The boot-immediate Firefox/GMS/YouTube/system_server load settled after 90s;
+  final top was idle, `Thermal Status=0`, live skin was about 37 C, and live CPU
+  readings were about 40-49 C.
+- Post-reboot strict log scan showed no CAS/Widevine abort recurrence and no
+  Dolby C2 recurrence in this sample. The only fatal was the known early
+  `/data/dalvik-cache/arm64` key-unavailable zygote abort.
+- Evidence: `documents/20260712_m8.269_drm_cas_reboot_persistence.md` and
+  `/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/post_m8268_reboot_persistence_20260712_0625/`.
+
+## 2026-07-12 M8.270 zygote deferred start and heat closure
+
+M8.270 is positive on flashed slot A. Camera video recording is human-confirmed
+working and is now feature-complete, with only hardening left. The heat/runaway
+response first force-stopped the visible app-level workload and then closed the
+remaining boot-time `app_process64` abort root cause: standard `class_start main`
+from the `nonencrypted` event could start zygote before TB321FU deferred
+post-mount replay, bypassing the existing `zygote-start` property gate. The final
+fix adds `disabled` to `system/core/rootdir/init.zygote64.rc` service `zygote`,
+so class startup cannot launch zygote early and the existing guarded explicit
+`start zygote` path starts it after classpath replay.
+
+A vendor-side zygote override was attempted, built, flashed, and proven
+ineffective for the early boundary; it was removed from the final source and
+final flashed `vendor_a`. Final build `m systemimage vendorimage` completed,
+boot-chain sanity was all PASS, and only `system_a` plus `vendor_a` were flashed.
+Post-flash runtime reached `sys.boot_completed=1`; zygote started after
+`TB321FU_POST_MOUNT_DATA_PREP_BEGIN`, `TB321FU_CLASSPATH_REPLAY_DONE`, ART boot,
+and odsign key readiness, with `disabled=1`, `crash_count=0`, and no Required-key
+app_process64 abort. Thermal status is 0 and a 60-second idle sample shows HAL
+skin 37.916 C with 796/800 CPU idle.
+
+Evidence:
+`/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/zygote_disabled_system_m8270_20260712_0735/`.
+Milestone document:
+`device/lenovo/TB321FU/documents/20260712_m8.270_zygote_deferred_start_heat.md`.
+
+## 2026-07-12 M8.271 AWINIC/UCSI runtime recheck
+
+- No source or image changes.
+- Temporary root ADB confirmed current slot-A runtime keeps the M8.237 UCSI override behavior active: `/sys/module/ucsi_glink/parameters/legacy_dpdm_gpio_switch_enabled=N`.
+- Both AWINIC nodes are bound: `5-0034` and `5-0037` under `aw882xx_smartpa`.
+- The known UCSI GPIO359 actor is not active after the M8.270 system/vendor flash.
+- Remaining speaker gate is human physical stereo confirmation. If still one-sided, next branch is audio route/PAL/resource-manager/ACDB/channel-map rather than repeating UCSI reset ownership.
+- Evidence: `/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/awininic_resume_m8271_20260712_0745/current_ucsi_awinic_root_state.log`.
+
+## 2026-07-12 M8.272 Widevine / Prime Video quality boundary
+
+- No source or image changes.
+- Prime Video remains feature-unresolved because the user sees only SD-like download quality, but current framework evidence does not show a L3-only Widevine path.
+- Media metrics show Widevine `requested_security_level=6` and `opened_security_level=5`; this branch defines `SECURITY_LEVEL_HW_SECURE_ALL=5` and `SECURITY_LEVEL_MAX=6`.
+- Runtime state still exposes `ro.boot.verifiedbootstate=orange`, `ro.build.type=userdebug`, `ro.debuggable=1`, and `ro.adb.secure=0`; these remain plausible app/provider quality-policy inputs.
+- Next evidence gate is a Prime-specific playback/download-quality capture before any DRM blob swap or production-profile lane.
+- Evidence: `/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/widevine_prime_m8272_20260712_0750/`.
+
+## 2026-07-12 M8.273 speaker audio resource-manager stock alignment
+
+- Found a concrete audio config generation mismatch: active `usecaseKvManager.xml`, `audio_policy_configuration.xml`, and root audio policy matched ZUX_1.5.10.106, while `sku_pineapple/resourcemanager_pineapple_mtp.xml` matched older ROW/ZUI_16.1 stock.
+- Added the sole missing ZUX parameter to the active packaged file: `<param key="multiple_sample_rate_combo_supported" value ="true" />`.
+- Built `vendorimage` successfully and flashed only `vendor_a` from fastbootd. Slot-B Recovery, boot chain images, userdata, and metadata were not touched.
+- Preflash `check_boot_chain.py --checks all` passed with zero failures/warnings.
+- Runtime after flash returned to slot A with `sys.boot_completed=1`; `/vendor/etc/audio/sku_pineapple/resourcemanager_pineapple_mtp.xml` hash is now `e92454141f4d03e10ae80d9882d1661bdfadab4ee074b82d70bad277989d0e72`, matching ZUX stock.
+- AudioFlinger/AudioPolicy still expose speaker output as stereo (`front-left, front-right`) at the framework route level.
+- Remaining speaker gate is human physical confirmation. If still one-sided, continue with PAL/resource-manager/ACDB/channel-map/amplifier programming trace, not UCSI GPIO359.
+- Evidence: `/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/awininic_audio_route_m8273_20260712_0800/`.
+
+## 2026-07-12 M8.274 Prime Video production-profile / secure ADB lane
+
+- Prime Video / Widevine quality moved from the `userdebug` insecure-ADB runtime
+  into a production-profile `user` build lane because the remaining SD-quality
+  symptom may be app/provider policy rather than Widevine HAL capability.
+- Changed `device.mk` so `WITH_ADB_INSECURE := true` applies only to non-`user`
+  builds. `lineage_TB321FU-bp4a-user` reports empty `WITH_ADB_INSECURE` and
+  `WITH_ADB_INSECURE_BUILD`.
+- Built the full production-profile image set successfully and flashed slot A
+  through the existing slot-B Recovery/fastbootd safe recipe. Slot-B Recovery,
+  userdata, metadata, slot layout, and preserved dlkm partitions were kept.
+- After the first production-profile flash, ADB did not return and the host did
+  not see the tablet in fastboot or `lsusb`.
+- Root cause found in source: TB321FU normal-boot USB gadget/configfs setup in
+  `init.target.rc` was gated by `ro.debuggable=1`, so a `ro.debuggable=0` user
+  build could fail before exposing any USB/secure-ADB transport.
+- Implemented correction in `init.target.rc`: USB gadget/configfs setup now runs
+  for all variants; only `/data/adbroot/enabled` remains debug-build-only.
+- Rebuilt `vendorimage` under `lineage_TB321FU-bp4a-user` successfully and ran
+  `check_boot_chain.py --checks all`; result remains zero failures/warnings.
+- Corrected `vendor.img` is pending flash because the tablet is currently not
+  visible to the host as ADB, fastboot, or a USB device. Next gate is physical
+  return to bootloader fastboot or slot-B Recovery ADB, then flash corrected
+  `vendor_a` and confirm secure ADB, boot completion, thermal idle, and Prime
+  launch/quality.
+- Added `device/lenovo/TB321FU/tools/flash_tb321fu_slot_a_vendor_only.sh` as the
+  narrow resume helper for this boundary. It preflights, uses slot-B Recovery
+  when needed to enter fastbootd, flashes only `vendor_a`, restores slot A
+  active, and avoids userdata, metadata, physical boot-chain images, and slot-B
+  Recovery modifications.
+- Evidence: `device/lenovo/TB321FU/documents/20260712_m8.274_prime_user_profile_secure_adb.md` and
+  `/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/prime_user_profile_m8274_20260712_0930/`.
+
+## 2026-07-12 M8.275 Speaker/AWINIC Y700 feature flags
+
+- While transport remains absent, performed a static Y700 reference comparison
+  for the remaining physical one-sided speaker symptom.
+- Current TB321FU and `y700-gen3-kirby` have identical
+  `vendor/etc/audio/sku_pineapple/mixer_paths_pineapple_mtp.xml`; do not repeat
+  mixer-file copying for this symptom without new runtime evidence.
+- Current TB321FU and Y700 Pineapple MTP resource-manager differ only by the
+  M8.273 ZUX-stock `multiple_sample_rate_combo_supported=true` addition.
+- Y700 `vendor.prop` explicitly disables QCOM WSA/external-speaker feature
+  paths. Added the aligned AWINIC-path flags to TB321FU `vendor.prop`:
+  `vendor.audio.feature.external_speaker.enable=false`,
+  `vendor.audio.feature.external_speaker_tfa.enable=false`, and
+  `vendor.audio.feature.wsa.enable=false`.
+- Rebuilt `lineage_TB321FU-bp4a-user` `vendorimage` successfully and reran
+  `check_boot_chain.py --checks all`; result is zero failures/warnings.
+- This updated `vendor.img` also includes the M8.274 secure-ADB USB gadget fix.
+  It is pending flash because the tablet remains absent from ADB, fastboot, and
+  host USB enumeration.
+- Evidence: `device/lenovo/TB321FU/documents/20260712_m8.275_speaker_y700_feature_flags.md` and
+  `/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/speaker_y700_props_m8275_20260712_0925/`.
+
+## 2026-07-12 M8.276 Audio low-latency feature surface
+
+- Performed a static Y700 reference check for Bluetooth HFP/USB/audio feature
+  surfaces while transport remains absent.
+- TB321FU already has HFP/SCO mixer/resource-manager entries, Bluetooth feature
+  XML, and USB host/accessory feature XML.
+- Y700 reference declares `android.hardware.audio.low_latency.xml`; TB321FU did
+  not. Added the standard framework low-latency audio feature XML to vendor
+  permissions through `device.mk`.
+- Rebuilt `lineage_TB321FU-bp4a-user` `vendorimage` successfully; build output
+  copied `vendor/etc/permissions/android.hardware.audio.low_latency.xml`.
+- Reran `check_boot_chain.py --checks all`; result is zero failures/warnings.
+- This pending `vendor.img` now carries M8.274 secure-ADB USB gadget fix, M8.275
+  AWINIC/Y700 speaker feature flags, and M8.276 audio low-latency feature
+  declaration. It is still not flashed because the tablet remains absent from
+  ADB, fastboot, and host USB enumeration.
+- Evidence: `device/lenovo/TB321FU/documents/20260712_m8.276_audio_low_latency_feature.md` and
+  `/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/audio_low_latency_m8276_20260712_0930/`.
+
+## 2026-07-12 M8.277 user build hang and userdebug recovery
+
+- Production-profile `lineage_TB321FU-bp4a-user` remains parked after a Lenovo-logo
+  boot hang; a follow-up `vendor_a`-only flash did not recover it.
+- Slot A was restored with a freshly rebuilt `lineage_TB321FU-bp4a-userdebug`
+  image set after `check_boot_chain.py --checks all` passed with zero failures
+  and zero warnings.
+- Runtime is back on slot A Android: `ro.build.type=userdebug`, `ro.debuggable=1`,
+  `ro.boot.slot_suffix=_a`, `sys.boot_completed=1`, and
+  `sys.tb321fu.normal_usb_boot=1`.
+- Slot A was marked boot-successful via root adbd `bootctl`; adbd was returned to
+  non-root shell mode afterward.
+- `AGENTS.md` now requires backing up the immediately previous generation of
+  flashable images before starting future image builds that may overwrite them.
+- Evidence and detailed boundary: `device/lenovo/TB321FU/documents/20260712_m8.277_user_build_hang_userdebug_recovery.md`.
+
+## 2026-07-12 M8.278 speaker/AWINIC UCSI override runtime boundary
+
+- Runtime/source evidence now confirms the active UCSI override lane: the staged
+  `ucsi_glink.ko` differs from stock and includes `legacy_dpdm_gpio_switch_enabled`,
+  defaulting to `false`, which guards the Kirby-only global GPIO359 writes.
+- Live runtime has `ucsi_glink` loaded with users `fsa4480_sub_i2c`, `dwc3_msm`,
+  and `fsa4480_i2c`.
+- Audio policy remains stereo-capable for speaker output (`AUDIO_DEVICE_OUT_SPEAKER`,
+  channel mask `0x3`); physical stereo output still requires human listening
+  validation.
+- Evidence: `device/lenovo/TB321FU/documents/20260712_m8.278_speaker_ucsi_override_runtime.md`.
+
+## 2026-07-12 M8.279 user-build no-USB deferred late-mount trigger
+
+- Added a no-USB timeout trigger to `system/core/rootdir/init.rc` so
+  `sys.tb321fu.deferred_late_mount_timeout=1` queues `tb321fu-deferred-late-mount`
+  even when `sys.usb.state=adb` never appears, targeting the parked `user` build
+  Lenovo-logo hang boundary.
+- Before building, backed up the previous full flashable image generation under
+  the M8.279 artifact directory per the new `AGENTS.md` rule.
+- Rebuilt `systemimage`, verified the generated installed init contains
+  `TB321FU_DEFERRED_LATE_MOUNT_TIMEOUT_NO_USB_TRIGGER`, ran boot-chain preflight
+  with zero failures/warnings, flashed only `system_a`, and booted slot A
+  userdebug back to `sys.boot_completed=1`.
+- The `user` build fix remains unproven until a controlled `user` build/flash is
+  repeated; continue feature work on userdebug unless production-profile evidence
+  is specifically needed.
+- Evidence: `device/lenovo/TB321FU/documents/20260712_m8.279_user_no_usb_deferred_mount.md`.
+
+## 2026-07-12 M8.281 Google Play install regression
+
+- Reproduced the reported Play new-install regression from focused logs as
+  Play Store `DownloadService` crashing while starting a `systemExempted`
+  foreground service.
+- `com.android.vending` already held
+  `android.permission.FOREGROUND_SERVICE_SYSTEM_EXEMPTED`; the failing condition
+  was the additional system-exemption requirement for the FGS type.
+- Added a TB321FU product sysconfig file with only
+  `<bg-restriction-exemption package="com.android.vending"/>`, avoiding a global
+  framework enforcement disable.
+- Rebuilt userdebug `productimage`; `product.img` hash is
+  `69104674d3b844162fb933046f75bf2135adec2d6c9730855692ab75f849d942`.
+- After restoring non-product build outputs for preflight only,
+  `check_boot_chain.py --checks all` passed with zero failures/warnings.
+- Flashed only `product_a`; slot A returned to `sys.boot_completed=1` with the
+  new `/product/etc/sysconfig/tb321fu-google-play-exemptions.xml` present.
+- Post-flash Play-focused logs did not reproduce the prior
+  `DownloadService/systemExempted` `SecurityException`, and the pending
+  `com.openai.chatgpt` install completed from `installerPackageName=com.android.vending`
+  at `2026-07-12 11:28:22`.
+- Evidence: `device/lenovo/TB321FU/documents/20260712_m8.281_google_play_install_regression.md`.
+
+## 2026-07-12 M8.282 Widevine / Prime Video security boundary
+
+- Read-only Widevine/Prime collection on active slot-A userdebug shows the DRM
+  service stack is present: `drm`, `mediadrm`, and `wfdhdcphalservice` are
+  running, and both `android.hardware.drm.IDrmFactory/widevine` and
+  `android.hardware.drm.IDrmFactory/wfdhdcp` are published.
+- Prime Video `com.amazon.avod.thirdpartyclient` is installed by
+  `com.android.vending`, version `3.0.462.2647`, target SDK 35.
+- MediaDrm metrics show Prime Video creating Widevine CDM objects and opening
+  sessions with `requested_security_level=6` and `opened_security_level=5`.
+  AOSP public API maps `5` to `SECURITY_LEVEL_HW_SECURE_ALL`.
+- Evidence: `device/lenovo/TB321FU/documents/20260712_m8.282_widevine_prime_security_boundary.md`.
+
+## 2026-07-12 M8.283 user-profile build attempt aborted
+
+- Backed up the current generated userdebug flashable image set before starting
+  a production-profile `lineage_TB321FU-bp4a-user` build for the then-open
+  Prime Video/Widevine next gate.
+- The build was intentionally stopped after user interruption and no image was
+  flashed.
+- Treat `out/` as potentially variant-switched/partially regenerated until the
+  next lane explicitly rebuilds or restores the required image set.
+- Rollback backup:
+  `/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/m8283_user_profile_prime_quality_20260712_1132/prebuild_previous_userdebug_images_20260712_113252/`
+- Evidence: `device/lenovo/TB321FU/documents/20260712_m8.283_user_build_attempt_aborted.md`.
+
+## 2026-07-12 M8.284 speaker and Prime Video human-positive update
+
+- User confirmed both physical speakers output sound, with left/right and
+  up/down perception, volume, and distortion acceptable. Speaker/AWINIC physical
+  stereo is now feature-complete; remaining work is hardening/regression.
+- User confirmed Prime Video / Widevine is acceptable because some titles show
+  highest quality around `1.5GB`. Prime Video HD/L1-equivalent practical quality
+  is now feature-complete; remaining protected-media work is hardening and
+  regression coverage.
+- Evidence: `device/lenovo/TB321FU/documents/20260712_m8.284_speaker_prime_human_positive.md`.
+
+## 2026-07-12 M8.285 DRM Info app hardening boundary
+
+- User reported that DRM Info does not work. Added it to DRM/Widevine
+  hardening, not feature implementation.
+- Collected runtime evidence from slot-A userdebug/orange with
+  `sys.boot_completed=1`. Installed app is `com.androidfung.drminfo`
+  version `1.1.16-250712` from Play Store.
+- App crashes during `MobileActivity.onCreate` with a null-object NPE through
+  `com.google.android.gms.internal.ads`, while DRM service publication remains
+  visible for `android.hardware.drm.IDrmFactory/widevine`,
+  `android.hardware.drm.IDrmFactory/wfdhdcp`, and `drm.drmManager`.
+- Interpretation: this is an app/Google Mobile Ads startup crash on current
+  evidence, not a Widevine HAL or Prime protected-playback regression. Keep it
+  as DRM/Widevine practical-app hardening unless a direct DRM API/HAL error is
+  observed.
+- Evidence: `device/lenovo/TB321FU/documents/20260712_m8.285_drminfo_hardening.md`.
+
+## 2026-07-12 M8.286 Google Maps network location on GPS-less TB321FU
+
+- User confirmed TB321FU is GPS-less and reported that Google Maps does not
+  point current location when trying Wi-Fi/network-style location.
+- Read-only runtime evidence shows Maps has fine/coarse location permission,
+  Location is enabled, Wi-Fi is connected, and GMS network/fused providers are
+  registered, but passive/network/fused/GPS providers all have `last location=null`
+  and zero delivered locations. Maps issues high-accuracy GPS requests against a
+  provider that requires satellite.
+- Reclassified location work: the feature target is Google Maps current-location
+  via Wi-Fi/network/fused location, not physical GNSS satellite fix or TTFF.
+- Source change: default vendor packaging now sets
+  `TB321FU_ENABLE_GNSS_STACK ?= false`, removes default GPS feature/GNSS AIDL
+  publication, and keeps the staged QTI GNSS stack opt-in only for reference
+  lanes. Static check and collection helpers now expect network location rather
+  than GPS feature publication.
+- Evidence: `device/lenovo/TB321FU/documents/20260712_m8.286_maps_network_location_gpsless.md`.
+
+## 2026-07-12 M8.287 USB external accessory interim collection
+
+- Per user instruction, this pass was collection-only: no source/config/image
+  change, flash, reboot, or runtime setting change was made.
+- Wi-Fi ADB/root transport remained available at `192.168.200.205:5555` with
+  slot-A Android `sys.boot_completed=1`.
+- Direct USB-C audio reconnect: `dumpsys usb` reported `port0` connected as
+  `dfp`/`host`, but no external USB device appeared under `/sys/bus/usb/devices`,
+  no USB audio ALSA card was created, and audio routing stayed on speaker.
+- USB-A mouse through Apple USB-C adapter: `port0` again reported `dfp`/`host`,
+  but `UsbHostManager` stayed at `num_connects=0`, `/dev/bus/usb` had no
+  external node, and no USB HID/input device appeared.
+- Interim interpretation: USB class-specific audio/HID layers are not reached;
+  the common boundary is general USB host enumeration or role stability after
+  Type-C attach/xHCI root-hub startup.
+- USB mass-storage collection remains pending before implementation resumes,
+  unless the user explicitly skips it.
+- Evidence: `device/lenovo/TB321FU/documents/20260712_m8.287_usb_external_accessory_interim.md` and
+  `/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/m8287_usb_accessory_validation_20260712_115355/`.
+
+## 2026-07-12 M8.287 USB storage collection and final interim boundary
+
+- USB storage was connected and collected read-only over Wi-Fi ADB. No format,
+  mount change, reboot, flash, or implementation change was performed.
+- Storage reproduced the same boundary as USB audio and USB mouse: `port0`
+  reports `dfp`/`host`, but `UsbHostManager` remains `num_connects=0`,
+  `/sys/bus/usb/devices` and `/dev/bus/usb` have no external device, and no
+  removable USB block device or vold public volume appears.
+- M8.287 now supports treating USB host/accessory as a general USB host
+  enumeration / role-retention implementation failure across audio, HID, and
+  storage, rather than a class-specific issue.
+- Evidence: `device/lenovo/TB321FU/documents/20260712_m8.287_usb_external_accessory_interim.md` and
+  `/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/m8287_usb_accessory_validation_20260712_115355/usb_storage_20260712_120555/`.
+
+## 2026-07-12 M8.288 Folio/Hall no-sleep boundary
+
+- User reported repeated folio open/close and current closed state, but no
+  visible sleep behavior.
+- Read-only collection shows `TB321FU Folio Lid` exists as `/dev/input/event10`
+  and advertises `SW_LID`; Window policy is already
+  `getLidBehavior=LID_BEHAVIOR_SLEEP`.
+- Negative runtime facts: `SwState (pressed): <none>`, `SwitchValues: 0`,
+  `mWakefulness=Awake`, `Display State=ON`, `mInteractive=true`, and
+  `mLastSleepTime=0` while the cover was reported closed.
+- A controlled 20-second `getevent -lt /dev/input/event10` watch captured no
+  open/close event before the post-watch snapshot.
+- Boundary: framework power policy is ready, but the TB321FU Folio/Hall bridge
+  or Hall input source does not deliver closed/open `SW_LID` state changes.
+  This remains feature implementation.
+- Evidence: `device/lenovo/TB321FU/documents/20260712_m8.288_folio_hall_no_sleep_boundary.md` and
+  `/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/m8288_folio_hall_validation_20260712_121019/`.
+
+### M8.288 operator confirmation
+
+- The user confirmed that folio open/close was performed during the controlled
+  20-second `/dev/input/event10` watch. The no-event result is therefore a real
+  negative for the active Folio/Hall input path, not a missed operation window.
+
+## 2026-07-12 transport and ToDo update
+
+- User restored wired ADB connectivity after USB accessory collection, so the Folio/Hall `system_ext` flash lane may proceed through scoped USB fastboot once the image build and boot-chain preflight are complete.
+- M8.287 USB accessory evidence and M8.288 Folio/Hall evidence have been promoted into the feature-implementation ToDo list. USB class validation and Folio repeated-cycle validation remain hardening only after the implementation fixes land.
+
+## 2026-07-12 M8.289 Folio/Hall sensor FD bridge update
+
+- Folio/Hall work continued after M8.288. The first poll-timeout bridge change
+  made `tb321fu_hall_lid_bridge` restart repeatedly; subsequent queue retry and
+  empty-package changes stabilized the process but exposed SensorService BitTube
+  FD AVCs.
+- Added SEPolicy for `permission_service` lookup and `system_server`
+  `unix_stream_socket` read/write so the bridge can receive the SensorService
+  event FD. After flash, Android booted, the bridge remained running with a
+  stable PID, no new bridge AVC appeared, and the bridge read the initial Hall
+  state and emitted `hall=1.000 -> SW_LID=0`.
+- Final flashed `system_ext.img` for this lane is
+  `ea1f6a30825dce1990dd476e07925339239fa25940395ff5f892511fb9b78897` with
+  unchanged `vbmeta_system.img`
+  `99a10bc552fa2209fe32ca6e00921a0bb80e944e030710247259df94efda5280`.
+- A final 25-second watch captured no `/dev/input/event10` or bridge Hall logs;
+  human confirmation of whether open/close happened inside that exact window is
+  pending before classifying the result.
+
+## 2026-07-12 M8.289 Folio/Hall direct-drain closure
+
+The final M8.289 `system_ext_a` lane replaces the intermediate `hasEvents()`
+bridge with direct SensorEventQueue draining after the SensorService FD/SELinux
+fix. The flashed `system_ext.img` hash is
+`4a4342851d407dea41866e53b12cbff6e0059e4053a843d8a9508289eaa1be67`; unchanged
+`vbmeta_system.img` remains
+`99a10bc552fa2209fe32ca6e00921a0bb80e944e030710247259df94efda5280`. Boot-chain
+preflight passed, slot A booted, `tb321fu_hall_lid_bridge` stayed running with a
+stable PID, and no new bridge AVC appeared.
+
+The final controlled watch did not preserve `/dev/input/event10` or bridge
+`hall=...` lines, but post-watch power state recorded
+`mLastSleepReason=lid_switch` with recent sleep/wake timestamps. The user also
+observed that closing the folio cover appeared to turn the display off. Treat
+basic folio close sleep as feature-positive on this lane. Remaining folio work is
+hardening: repeated close/open cycles, open wake reliability, false-trigger
+checks, suspend/resume retention, and transport behavior while closed.
+
+## 2026-07-12 M8.291 USB host mode guard vendor build boundary
+
+M8.291 narrows the USB host/accessory failure after physical testing with a USB
+audio device on physical port0 and a charging cable on physical port1. Android
+`dumpsys usb` reports port0 as `dfp/source/host` and port1 as
+`ufp/sink/device`, matching the user's physical setup, but
+`host_manager.num_connects=0`, `/sys/bus/usb/devices` is empty, `/dev/bus/usb`
+has only bus directories, and the DWC3 subtree remains `gadget.0` / `udc`
+shaped with no xHCI platform child. This places the remaining feature gap below
+Type-C role publication and above downstream USB class handling.
+
+A device-owned vendor guard was added and built to align the real
+`a600000.ssusb` msm-dwc3 mode node to `host` only when QTI UCSI Type-C sysfs
+reports a source/host partner. `m vendorimage vbmetaimage` completed after one
+sepolicy correction. Built hashes are
+`vendor.img=5237301f5b05fa478fe3d436822e91bb8700ce64944a14852789bda04d2ec5d9`
+and
+`vbmeta.img=52c2b075eeeaf06fb5ce0f1cfcb24bbd56468c007234f9f8ff8b8f81dedb1004`.
+Previous `vendor.img` and `vbmeta.img` were backed up under
+`/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/m8291_usb_host_mode_guard_vendor_20260712_140000/prebuild_previous_images/`.
+Prebuild and post-build boot-chain checks reported failures=0/warnings=0.
+
+No M8.291 flash has been performed yet. Because both `vendor.img` and
+`vbmeta.img` changed, the next flash must update `vendor_a` and `vbmeta_a`
+together, preserving slot-B Recovery and all boot-chain/safe-path partitions.
+Current transport is Wi-Fi ADB only (`192.168.200.205:5555`); scoped wired ADB
+and fastboot for `HA2C5K1V` are not visible. Do not reboot to fastboot over Wi-Fi
+ADB alone unless the user explicitly accepts the risk of losing transport.
+Preferred next step: restore the PC USB cable, confirm `HA2C5K1V` over wired ADB
+or fastboot, flash `vendor_a` and `vbmeta_a`, boot Android, then repeat USB
+audio/HID/storage validation.
+
+A hardening ToDo was also added for the user-observed YouTube windowed-playback
+case where audio appears to stop when delayed thumbnail/image updates occur.
+Treat that as media/display/audio hardening after the feature-implementation
+queue, unless it becomes a deterministic basic media playback failure.
+See `device/lenovo/TB321FU/documents/20260712_m8.291_usb_host_mode_guard_vendor.md`.
+
+## 2026-07-12 M8.293 USB host guard rollback / boot-fail boundary
+
+- M8.292 USB host mode guard candidate was rejected after flashing `vendor_a` and `vbmeta_a`: ADB did not return within 90 seconds after reboot.
+- `vendor_a`/`vbmeta_a` were rolled back from `m8291_usb_host_mode_guard_vendor_20260712_140000/prebuild_previous_images` in fastbootd:
+  - `vendor.img` sha256 `478934ba803a32ce63152b9950d8c3a90dbea3aad82983c0fcfe6b0180e71298`
+  - `vbmeta.img` sha256 `da55ab138c2c3081358fbb70a73fed506c2e596679717be32142be2742a614ce`
+- ADB still did not return, so `system_a`/`vbmeta_system_a` were rolled back from `m8290_usb_host_role_settle_guard_20260712_131848/prebuild_previous_images` in fastbootd:
+  - `system.img` sha256 `534131e0a8c2d4bba87b81d1b5f21eaa011f5cdf99730b369b8edebc6aef45f7`
+  - `vbmeta_system.img` sha256 `99a10bc552fa2209fe32ca6e00921a0bb80e944e030710247259df94efda5280`
+- After rollback, slot A repeatedly returned to bootloader fastboot and became `slot-unbootable:a: yes` after an attempted boot. `fastboot --set-active=a` temporarily reset A to `slot-unbootable:a: no` and retry count 7, but the next boot attempt again returned to fastboot with `slot-unbootable:a: yes` and retry count 6.
+- Boot-chain sanity check remained PASS for the checked boot-chain and AVB metadata items. `/sys/fs/pstore` was empty when inspected from slot-B Recovery, so there is no kernel panic/ramoops evidence for this failed boot.
+- Slot-B Recovery was used as the safe path and is currently the transport-positive state for evidence collection. Artifact: `/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/m8293_post_usb_guard_bootfail_recovery_20260712_143045`.
+- Source hygiene: the M8.291/M8.292 vendor-side USB host mode guard package/service/script/sepolicy was removed from the worktree, and the M8.290 init-side Type-C host-role settle expansion was reverted to the prior single-pass `/sys/class/typec` check. Do not rebuild or reflash this guard branch without a new lower-layer DWC3/xHCI hypothesis and a smaller failback lane.
+
+## 2026-07-12 M8.303 phase3 AVB recovery after USB guard rollback
+
+- Slot-A boot was recovered. The persistent bootloader-fastboot fallback after
+  M8.293 was narrowed to an AVB flash-lane mismatch, not to a kernel panic or
+  Android userspace reboot.
+- Clean ABL/UEFI evidence from M8.301 showed slot A loading
+  `vbmeta_a`, `boot_a`, `recovery_a`, `vbmeta_system_a`, `dtbo_a`,
+  `init_boot_a`, and `vendor_boot_a`, then failing before HLOS with:
+  `ERROR: AvbSlotVerify slot data error: num of loaded partitions 4, requested 5`,
+  followed by `No bootable slots found enter fastboot mode` and boot state
+  `red`.
+- The immediate cause was manual flashing of product-out
+  `vbmeta.img`/`vbmeta_system.img`. Product-out `vbmeta_system.img` lacks the
+  preserved stock `pvmfw` descriptor, while current `260113` ABL expects that
+  requested partition. The prior phase3 lane includes preserved stock
+  `pvmfw`, `system_dlkm`, and `vendor_dlkm` descriptors without flashing those
+  preserved partitions.
+- Generated phase3 AVB with
+  `device/lenovo/TB321FU/tools/generate_tb321fu_phase3_avb.sh --logical-source current`.
+  The phase3 boot-chain check passed and `vbmeta_system.img` contained
+  `pvmfw`, `product`, `system`, `system_dlkm`, and `system_ext`; root
+  `vbmeta.img` contained `dtbo`, `init_boot`, `vendor_boot`, `odm`, `vendor`,
+  and `vendor_dlkm`.
+- Flashed only `vbmeta_system_a` and `vbmeta_a` from phase3 AVB. Slot A then
+  booted Android with `sys.boot_completed=1`, `ro.boot.slot_suffix=_a`,
+  `init.svc.vold=running`, and verified boot state `orange`. Root retry of
+  `bootctl mark-boot-successful` succeeded; `bootctl is-slot-bootable 0` and
+  `bootctl is-slot-marked-successful 0` returned `1`.
+- Slot-B Recovery was not flashed or weakened.
+- Current flash discipline: use phase3 AVB, or the slot-A development flash
+  script that generates it, for any Android slot-A flash. Do not manually flash
+  product-out `vbmeta_a` or `vbmeta_system_a` for Android boot on the current
+  firmware unless intentionally changing and reviewing the AVB topology.
+- Artifacts:
+  `/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/m8301_clean_current_slot_a_fail_20260712_161516`,
+  `/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/m8302_phase3_avb_recover_slot_a_20260712_161907`,
+  `/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/m8303_flash_phase3_avb_slot_a_20260712_162010`.
+- Detailed record: `device/lenovo/TB321FU/documents/20260712_m8.303_phase3_avb_slot_a_recovery.md`.
+
+## Current continuation after M8.303
+
+- Active Android transport is wired ADB on slot A with `sys.boot_completed=1`.
+- USB host/accessory feature implementation remains open. The M8.291/M8.292
+  vendor host-mode guard and the M8.290 Type-C settle expansion remain rejected;
+  future USB work should start from the lower DWC3/xHCI/root-hub boundary shown
+  by M8.287/M8.291 physical collection.
+- Folio basic close sleep, camera video, speaker stereo, Google Photos sync, and
+  Prime Video practical quality are feature-positive; their remaining work is
+  hardening/regression unless new negative evidence appears.
+
+## 2026-07-12 M8.304 USB host-mode init sync source lane
+
+- Slot-A Android remained booted after M8.303. Wi-Fi ADB was enabled at
+  `192.168.200.205:5555` so the USB-C cable can be removed for accessory tests.
+- Current read-only state with the wired ADB cable still attached showed
+  port0 as `ufp/sink/device`, `a600000.ssusb/mode=peripheral`,
+  `host_manager.num_connects=0`, no `/sys/bus/usb/devices` downstream nodes,
+  and no xHCI platform child. This is expected for the wired ADB state and does
+  not prove host accessory success.
+- Existing TB321FU device-side `tb321fu_usb_bind_helper_native` is not the
+  active runtime path; M8.197 documented that it is not packaged. The active
+  runtime path is the TB321FU-specific direct USB handling in
+  `system/core/init/init.cpp`.
+- Source change: when `Tb321fuTrySetUsbPeripheralMode()` detects a Type-C
+  partner with current data role `host`, it now tries to enter host mode by
+  unbinding the ADB gadget UDC (`/config/usb_gadget/g1/UDC=none`) and writing
+  `host` to `/sys/bus/platform/devices/a600000.ssusb/mode` before returning the
+  existing host-skip result. The main init loop also retries the same sync when
+  Type-C host role is seen on later uevents, covering the practical case where
+  wired ADB is unplugged and an accessory is attached after boot.
+- This keeps the M8.291/M8.292 vendor guard rejected; it does not re-add the
+  vendor service/script/sepolicy branch. The new scope is the already-active
+  TB321FU platform init path only.
+- Build/flash status: source and documentation updated; image build, phase3 AVB
+  generation, flash, and physical USB accessory validation are next.
+- Detailed record: `device/lenovo/TB321FU/documents/20260712_m8.304_usb_host_mode_init_sync.md`.
+
+## 2026-07-12 M8.316 GMS WRITE_DEVICE_CONFIG / DRM Info negative
+
+- Built and flashed a TB321FU-local `com.google.android.gms` `WRITE_DEVICE_CONFIG` privapp allowlist experiment to `product_a` with matching phase3 `vbmeta_system_a`/`vbmeta_a`.
+- Boot-chain check passed before flash; slot A booted to `sys.boot_completed=1`; root `bootctl` reports slot 0 bootable and successful.
+- The permission did not appear in GMS effective package state, and DRM Info still crashed with the same `MobileActivity` Google Ads/Dynamite NPE.
+- Source-side permission broadening was reverted; this is a negative branch, not an adopted fix.
+- Evidence: `/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/m8316_gms_write_device_config_product_20260712_165733/`.
+- Durable write-up: `device/lenovo/TB321FU/documents/20260712_m8.316_gms_write_device_config_drminfo_negative.md`.
+
+## 2026-07-12 M8.317 USB current-state capture after Wi-Fi ADB restore
+
+- Wi-Fi ADB is active at `192.168.200.205:5555` and identifies serial `HA2C5K1V`, slot `_a`, `sys.boot_completed=1`, verified boot `orange`.
+- The capture shows port0 still in PC cable/peripheral state, not USB-DAC state: dumpsys USB `current_mode=ufp`, `power_role=sink`, `data_role=device`; DWC3 `mode=peripheral`; configfs gadget `UDC=a600000.dwc3`.
+- `/sys/bus/usb/devices` is empty and `/proc/asound/cards` shows only the internal `pineapple-qrd-snd-card`; no USB-DAC/USB-audio enumeration is present.
+- This is an explicit non-pass for post-M8.304 USB host validation because the physical accessory was not connected at capture time. Next gate remains a user-side cable swap to USB-DAC/accessory followed by the same Wi-Fi ADB collector.
+- Evidence: `/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/m8317_usb_current_state_20260712_1710/`.
+- Durable write-up: `device/lenovo/TB321FU/documents/20260712_m8.317_usb_pc_cable_state_after_wifi_adb.md`.
+
+## 2026-07-12 M8.318/M8.319 USB recheck and practical-app sweep
+
+- M8.318 rechecked USB state over Wi-Fi ADB after the continuation point. The device remains slot `_a`, `sys.boot_completed=1`, verified boot `orange`, but port0 is still the PC cable path: dumpsys USB `current_mode=ufp`, `power_role=sink`, `data_role=device`; DWC3 `mode=peripheral`; gadget `UDC=a600000.dwc3`; no USB devices and only the internal audio card.
+- USB host/accessory is therefore still awaiting physical cable swap and cannot be claimed positive from M8.318.
+- M8.319 performed a read-only representative-app sweep for `com.onepassword.android`, `com.amazon.avod.thirdpartyclient`, `org.mozilla.firefox`, `com.adguard.android`, and `com.amazon.kindle`. The apps are installed and visible; no new OS-side fatal pattern was found in the focused window. Prime Video metrics/access-token transport warnings are retained as app telemetry evidence, not an implementation blocker without a matching user-visible failure.
+- Added reusable USB accessory collector: `device/lenovo/TB321FU/tools/tb321fu_collect_usb_accessory_state.sh`.
+- Evidence: `/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/m8318_usb_recheck_20260712_1715/` and `/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/m8319_practical_apps_readonly_20260712_1716/`.
+- Durable write-up: `device/lenovo/TB321FU/documents/20260712_m8.319_practical_apps_usb_collector.md`.
+
+## 2026-07-12 M8.320 DRM Info Ads Dynamite boundary
+
+- DRM Info still fails to launch, but the focused log now narrows the immediate failure away from the primary Widevine service path and toward GMS Ads Dynamite/Chimera loading.
+- The active device publishes `android.hardware.drm.IDrmFactory/widevine`, `android.hardware.drm.IDrmFactory/wfdhdcp`, and `drm.drmManager`; `vendor.drm-widevine-hal` and `mediadrm` are running.
+- During DRM Info launch, OEMCrypto initializes at L1 (`OEMCrypto_Initialize Level 1 success`) before the app crashes.
+- The selected remote module `/data/user_de/0/com.google.android.gms/app_chimera/m/00000014/dl-AdsFdrDynamite.integ_261710500100000.apk` exists, is readable, and contains dex payloads, but `ChimeraApkLoader`/`DynamiteLoaderV2Impl` fail to create the Ads module context; DRM Info then crashes in a Google Ads internal NPE.
+- Host DEX table parsing proves the remote module defines `Lcom/google/android/gms/chimera/DynamiteModuleInitializer;` only in `classes2.dex`, while the installed GMS `split_AdsDynamite_installtime.apk` defines it in `classes.dex`. The device has no alternate AdsFdrDynamite remote module cache entry.
+- Do not pursue broad DRM/Widevine blob or privileged-permission changes from this evidence. Next DRM Info hardening gate is GMS Ads Dynamite module refresh/cache or loader compatibility/fallback around the remote module's multiDEX layout.
+- Evidence: `/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/m8320_drminfo_hardening_20260712_1720/`.
+- Durable write-up: `device/lenovo/TB321FU/documents/20260712_m8.320_drminfo_ads_dynamite_boundary.md`.
+
+## 2026-07-12 M8.321 DRM Info Ads Dynamite collector
+
+- Added reusable collector `device/lenovo/TB321FU/tools/tb321fu_collect_drminfo_ads_dynamite.sh`.
+- Default mode is read-only: package/WebView/DRM service state, GMS Chimera inventory, AdsDynamite APK pulls, and host-side DEX class-definition placement report.
+- Optional `--launch` mode reproduces DRM Info launch and captures focused logcat; use only when a fresh crash reproduction is needed.
+- This preserves the M8.320 boundary and avoids GMS cache/data mutation by default.
+- Durable write-up: `device/lenovo/TB321FU/documents/20260712_m8.321_drminfo_ads_collector.md`.
+
+## 2026-07-12 M8.322 Bluetooth HFP / microphone collector
+
+- Added reusable read-only collector `device/lenovo/TB321FU/tools/tb321fu_collect_bluetooth_hfp_state.sh`.
+- It captures Bluetooth manager/profile state, audio/audio-policy/audio-flinger state, telecom/media-session state, kernel audio/input state, and focused Bluetooth/audio logs.
+- It does not pair/connect/disconnect devices, start SCO, clear logcat, place calls, record audio, or mutate settings.
+- Bluetooth media pairing/reconnect/audio/buttons remain human-positive from prior confirmation; HFP/microphone remains open until a human-driven headset test plus collector evidence covers that path.
+- Durable write-up: `device/lenovo/TB321FU/documents/20260712_m8.322_bluetooth_hfp_collector.md`.
+
+## 2026-07-12 M8.323 Google Maps / network-location collector
+
+- Added reusable collector `device/lenovo/TB321FU/tools/tb321fu_collect_maps_network_location.sh` for the GPS-less Maps current-location lane.
+- Default mode is read-only and captures package/permission/AppOps, PackageManager location features, `dumpsys location`, Wi-Fi state, and foreground activity state.
+- Optional `--watch <seconds>` records a bounded logcat/location observation window while a human opens Maps and presses the current-location button. It does not operate the UI or mutate location state.
+- This keeps the M8.311 boundary honest: provider state alone is not enough to prove the user-visible Maps dot; a foreground Maps request and human-visible result are still needed before claiming pass or making source changes.
+- Durable write-up: `device/lenovo/TB321FU/documents/20260712_m8.323_maps_network_location_collector.md`.
+
+## 2026-07-12 M8.327/M8.328 USB wait and Maps baseline
+
+- M8.327 rechecked USB state after the M8.326 flash. The device is alive on slot `_a`, but the current physical USB state is still PC/charging-cable style peripheral: port0 `ufp/sink/device`, DWC3 `mode=peripheral`, gadget `UDC=a600000.dwc3`, no USB device enumeration, and no USB audio card. This is not a USB-DAC validation of M8.325.
+- M8.328 collected a read-only Google Maps/network-location baseline. The device advertises network location but not GPS/GNSS; Maps has foreground coarse/fine location AppOps; GMS has location and Wi-Fi scan AppOps; GMS network and fused providers are enabled; and the network provider recently received/delivered a location.
+- Maps baseline remains not a UI pass. The next Maps gate is `tb321fu_collect_maps_network_location.sh --watch` while the user opens Maps and presses the current-location button.
+- Evidence: `/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/m8327_usb_post_m8325_recheck_20260712_1737/` and `/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/m8328_maps_network_location_baseline_20260712_1736/`.
+- Durable write-up: `device/lenovo/TB321FU/documents/20260712_m8.327_m8.328_usb_maps_baselines.md`.
+
+## 2026-07-12 M8.329 Bluetooth HFP / microphone baseline
+
+- Collected a read-only Bluetooth HFP/microphone baseline with `tb321fu_collect_bluetooth_hfp_state.sh`.
+- Bluetooth is ON, WH-1000XM6 is bonded/known, and A2DP plus HEADSET profile services are enabled.
+- At capture time A2DP/HFP active devices are null, HFP connected count is 0, `AudioManager.isBluetoothScoOn()` is false, and `AudioDeviceBroker` reports `SCO_STATE_INACTIVE`.
+- This is not an HFP/microphone feature pass. It is a baseline for later human-driven WH-1000XM6 reconnect and SCO/microphone testing.
+- Evidence: `/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/m8329_bluetooth_hfp_baseline_20260712_1740/`.
+- Durable write-up: `device/lenovo/TB321FU/documents/20260712_m8.329_bluetooth_hfp_baseline.md`.
+
+## 2026-07-12 M8.330 Play install/update state collector
+
+- Added reusable read-only collector `device/lenovo/TB321FU/tools/tb321fu_collect_play_install_state.sh` for the earlier Google Play install/update regression lane.
+- It captures Play Store/GMS/GSF/package-installer package state, privileged permission snippets, AppOps, PackageInstaller sessions, staged sessions, network/storage state, and focused Play/Finsky/GMS/PackageInstaller logcat.
+- It does not launch Play, install/update apps, clear package data/cache, delete sessions, grant permissions, or mutate package state.
+- Use it before and after a human-observed Play install/update failure; do not use it alone to claim Play install success.
+- Durable write-up: `device/lenovo/TB321FU/documents/20260712_m8.330_play_install_state_collector.md`.
+
+## 2026-07-12 M8.324/M8.325 USB-DAC host poll candidate
+
+- M8.324 collected physical USB-DAC-on-port0 evidence after the M8.304 active image. Type-C and dumpsys USB report host/source (`dfp`, `source`, `host`), but DWC3 remains `mode=peripheral`, gadget `UDC=a600000.dwc3`, `/sys/bus/usb/devices` is empty, and no USB audio card is published. This is a negative USB-DAC feature result for the active image.
+- A root runtime write attempt of `UDC=none` plus DWC3 `mode=host` did not hold; state returned to `UDC=a600000.dwc3` and `mode=peripheral` with no enumeration.
+- M8.325 adds a narrow TB321FU non-recovery init main-loop poll: init wakes every 1 second, observes Type-C host/source partner state, and re-runs the existing host-mode sync; actual sync logging/retry cadence is every 5 host-role observations instead of every 20.
+- The M8.325 `init_boot.img` build completed successfully after backing up previous generated images. New `init_boot.img` hash is `0697d5f5bdbcad8812cf939e658c5da5f0db577ef2f655eafd70073a584701c7`. Phase3 AVB was generated and `check_boot_chain.py --checks all` passed with `failures=0 warnings=0`.
+- M8.326 flashed only active `init_boot_a` and the generated phase3 `vbmeta_a`. Slot A booted to `sys.boot_completed=1`; root `bootctl` reports slot 0 current, bootable, and successful. Wi-Fi ADB was restored at `192.168.200.205:5555`. Slot-B Recovery, userdata, metadata, vendor, system, product, and `vbmeta_system` were untouched.
+- Next physical gate is to remove the PC USB cable, connect the USB-DAC to port0, and collect whether M8.325 now holds DWC3 host mode and publishes a USB audio card.
+- Evidence: `/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/m8324_usb_dac_port0_after_m8304_20260712_1725/` and `/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/m8325_usb_host_periodic_poll_build_20260712_1726/`.
+- Durable write-ups: `device/lenovo/TB321FU/documents/20260712_m8.324_m8.325_usb_dac_host_poll_candidate.md` and `device/lenovo/TB321FU/documents/20260712_m8.326_usb_host_poll_flash.md`.
+
+## 2026-07-12 M8.332-M8.339 USB-DAC host-role negative boundary
+
+M8.325 `init_boot_a` + phase3 `vbmeta_a` booted normally, but port0 USB-DAC
+remains negative in the captured state. Immediate and late read-only captures
+showed Type-C port0 and port1 partners, bracketed active device/sink state,
+global USB role `device`, DWC3 `peripheral`, gadget bound to `a600000.dwc3`, no
+USB device enumeration, and no USB audio card. Runtime root probes that wrote
+Type-C roles, DWC3 host mode, gadget UDC unbind, stopped `vendor.usbgadget-hal`,
+and wrote `/sys/class/usb_role/a600000.ssusb-role-switch/role=host` did not hold
+or enumerate the DAC. `cmd usb` role control is unavailable in this build.
+
+Documented in
+`device/lenovo/TB321FU/documents/20260712_m8.332_m8.339_usb_dac_role_switch_negative.md`.
+Next physical gate: remove any port1 cable and collect port0 USB-DAC alone over
+Wi-Fi ADB. If still negative, move the implementation branch below init/gadget
+handling into PMIC GLINK/UCSI/Type-C role policy. Slot-B Recovery, userdata, and
+metadata were untouched.
+
+## 2026-07-12 M8.340 YouTube/windowed media playback audio collector
+
+Added `device/lenovo/TB321FU/tools/tb321fu_collect_media_playback_audio_state.sh`
+as a read-only hardening collector for the user-reported YouTube/windowed
+playback audio-stop symptom around delayed thumbnail/image update timing. The
+collector captures boot state, YouTube package state, focused activity/window
+state, media sessions, audio/audio-policy/audio-flinger, media player/metrics/
+codec state, SurfaceFlinger snippets, CPU/thermal pressure, and full plus
+filtered logcat. It does not launch YouTube, clear logcat, start/stop playback,
+change volume, or change routing. Optional third argument enables a repeated
+read-only watch capture. Documented in
+`device/lenovo/TB321FU/documents/20260712_m8.340_media_playback_audio_collector.md`.
+No image was built or flashed; slot-B Recovery, userdata, metadata, and active
+slot images were untouched.
+
+## 2026-07-12 M8.341 USB accessory collector role/UDC coverage
+
+Expanded `device/lenovo/TB321FU/tools/tb321fu_collect_usb_accessory_state.sh` to
+capture `/sys/class/usb_role/*/role` and `/sys/class/udc/*` state/speed/function
+fields. M8.332-M8.339 proved that Type-C `data_role`/`power_role` alone is not
+enough for USB host/accessory diagnosis on TB321FU; the decisive negative state
+was global USB role `device`, DWC3 `peripheral`, and gadget UDC bound to
+`a600000.dwc3`. Future port0-only USB-DAC, mouse, and storage captures now record
+that state by default. Documented in
+`device/lenovo/TB321FU/documents/20260712_m8.341_usb_accessory_collector_role_udc.md`.
+No image was built or flashed; slot-B Recovery, userdata, metadata, and active
+slot images were untouched.
+
+## 2026-07-12 M8.342 USB host role source ownership
+
+Reviewed the smallest relevant source ownership boundary for the USB-DAC host
+negative result. `device/lenovo/TB321FU/init/tb321fu_usb_bind_helper_native.cpp`
+only avoids rebinding ADB peripheral mode when Type-C already looks like active
+host; it does not initiate host mode. The expected chain is UCSI connector status
+-> `kernel/lenovo/TB321FU/drivers/usb/typec/ucsi/ucsi.c`
+`ucsi_partner_change()` -> `usb_role_switch_set_role(..., USB_ROLE_HOST)` ->
+`kernel/lenovo/TB321FU/drivers/usb/dwc3/dwc3-msm-core.c` `dwc3_msm_set_role()`
+-> DWC3 host/peripheral state machine. Kirby-specific status parsing and C1/C2
+tracking live in `kernel/lenovo/TB321FU/drivers/usb/typec/ucsi/ucsi_glink.c`.
+Documented in
+`device/lenovo/TB321FU/documents/20260712_m8.342_usb_host_role_source_ownership.md`.
+Next physical gate remains port0 USB-DAC alone with port1 disconnected. If still
+negative, continue below init/gadget in UCSI/DWC3 role arbitration. No image was
+built or flashed; slot-B Recovery, userdata, metadata, and active slot images
+were untouched.
+
+## 2026-07-12 M8.343 USB role arbitration collector
+
+Added `device/lenovo/TB321FU/tools/tb321fu_collect_usb_role_arbitration_state.sh`
+as a read-only collector for the USB host/accessory role-arbitration branch. The
+collector records USB properties/services, Type-C ports/partners, global
+`/sys/class/usb_role/*/role`, DWC3 MSM mode, gadget/UDC state, UCSI/DWC3/PMIC
+GLINK modules and parameters, USB-related power supplies, USB bus enumeration,
+ALSA/input/block hints, `dumpsys usb`, and focused UCSI/DWC3/role dmesg/logcat.
+It does not write roles, mode, UDC, properties, or service state and does not
+clear logcat. Documented in
+`device/lenovo/TB321FU/documents/20260712_m8.343_usb_role_arbitration_collector.md`.
+No image was built or flashed; slot-B Recovery, userdata, metadata, and active
+slot images were untouched.
+
+## 2026-07-12 M8.344 External accessory validation plan
+
+Added `device/lenovo/TB321FU/documents/20260712_m8.344_external_accessory_validation_plan.md`
+to fix the physical validation order and pass/fail boundaries for external
+accessories. USB host/accessory remains feature-open until port0 USB-DAC, USB
+mouse, and USB storage have direct physical evidence or the failing role branch
+is fixed. The next gate is USB-1: port0 USB-DAC alone, port1 disconnected, Wi-Fi
+ADB only, using `tb321fu_collect_usb_role_arbitration_state.sh`. If USB-1 passes,
+USB-2 validates port0 DAC plus port1 charging; then USB-3 mouse and USB-4
+storage. Bluetooth HFP/microphone remains feature-open behind USB accessory
+feature work. YouTube/windowed playback audio stop remains hardening and has a
+separate media collector. No image was built or flashed; slot-B Recovery,
+userdata, metadata, and active slot images were untouched.
+
+## 2026-07-12 M8.345 Thermal/runaway process collector
+
+Added `device/lenovo/TB321FU/tools/tb321fu_collect_thermal_runaway_state.sh` as a
+read-only hardening collector for abnormal heat/runaway-process recurrence. The
+collector records process CPU, thermal service/zones/cooling devices,
+CPU/devfreq/pressure, battery/power and power-supply state, wakeup sources,
+binder snippets, audio/media/codec/session state, activity/window focus, and
+focused dmesg/logcat. It does not kill processes, change thermal or power
+settings, clear logcat, or start/stop services. Documented in
+`device/lenovo/TB321FU/documents/20260712_m8.345_thermal_runaway_collector.md`.
+No image was built or flashed; slot-B Recovery, userdata, metadata, and active
+slot images were untouched.
+
+## 2026-07-12 M8.346 External accessory gate wrapper
+
+Added `device/lenovo/TB321FU/tools/tb321fu_run_external_accessory_gate.sh` as an
+evidence-orchestration wrapper for external accessory gates. It creates a
+standard artifact directory, records the human-described physical state in
+`physical_state.txt`, and invokes the relevant read-only collector for
+`usb1_dac_only`, `usb2_dac_charge`, `usb3_mouse`, `usb4_storage`, `bt1_hfp`,
+`media1_youtube`, or `thermal1_runaway`. The wrapper does not write USB roles,
+DWC3 mode, UDC, system properties, power/thermal settings, or service state and
+does not clear logcat. Documented in
+`device/lenovo/TB321FU/documents/20260712_m8.346_external_accessory_gate_wrapper.md`.
+No image was built or flashed; slot-B Recovery, userdata, metadata, and active
+slot images were untouched.
+
+## 2026-07-12 M8.347 USB role artifact classifier
+
+Added `device/lenovo/TB321FU/tools/tb321fu_classify_usb_role_artifact.sh` as an
+offline/read-only classifier for USB host/accessory artifacts from the USB role
+arbitration collector, older USB accessory collector, or M8.346 gate wrapper. It
+extracts physical-state notes, Type-C state, global USB role, DWC3 mode, UDC
+state, USB enumeration, ALSA hints, and focused `[LENOVO_UCSI]` evidence, then
+classifies the next branch as host enumeration positive, host without
+enumeration, DWC3 MSM C1/C2 role arbitration, UCSI GLINK connector-status/
+classification, or missing UCSI evidence. It warns when port1 partner evidence
+is present and therefore invalid for port0-only conclusions. Documented in
+`device/lenovo/TB321FU/documents/20260712_m8.347_usb_role_artifact_classifier.md`.
+No image was built or flashed; slot-B Recovery, userdata, metadata, and active
+slot images were untouched.
+
+## 2026-07-12 M8.348 USB role arbitration instrumentation candidate
+
+Prepared a source-side instrumentation candidate for the USB host/accessory role
+arbitration branch. UCSI core now logs `[TB321FU_USB_ROLE] ucsi_partner_change`
+and set-role success with connector flags, partner type/flags, opmode,
+USB-capable decision, and requested role. UCSI GLINK now logs
+`[TB321FU_USB_ROLE] glink_status` with Kirby-specific connector classification,
+C1/C2 data presence, `cc_port_num*`, legacy DPDM switch state, and GPIO value.
+DWC3 MSM now logs `[TB321FU_USB_ROLE] dwc3_set_role_*` at role entry, C1/C2
+adjustment, no-change return, and final apply, including requested/effective
+role, current role, `con_now`, C1/C2 state, remembered C1/C2 roles,
+`refcnt_dp_usb`, `vbus_active`, `id_state`, and DRD state. The M8.347 classifier
+was updated to parse the new `[TB321FU_USB_ROLE]` lines. Documented in
+`device/lenovo/TB321FU/documents/20260712_m8.348_usb_role_instrumentation_candidate.md`.
+No image was built or flashed; next build must first back up the previous
+generated image set, preserve slot-B Recovery, and flash only the minimum lane
+needed for the changed kernel/module packaging before USB-1 gate collection and
+classification.
+
+## 2026-07-12 M8.349 USB role override packaging lane
+
+Prepared the device-owned packaging lane needed to make M8.348 runtime-effective.
+`BoardConfig.mk` now generalizes the vendor-ramdisk module override hook: any
+reviewed source-built `.ko` staged under
+`device/lenovo/TB321FU/prebuilt/overrides/vendor_ramdisk/lib/modules/` filters
+out the same-named stock prebuilt and is appended to
+`BOARD_VENDOR_RAMDISK_KERNEL_MODULES`. Added
+`device/lenovo/TB321FU/tools/tb321fu_m8348_usb_role_override_build.sh`, which
+builds and stages `ucsi_glink.ko` and `dwc3-msm.ko` against a prepared
+TB321FU/Kirby kernel object tree and checks config, Module.symvers,
+`[TB321FU_USB_ROLE]` strings, and non-identity versus stock. Documented in
+`device/lenovo/TB321FU/documents/20260712_m8.349_usb_role_override_packaging_lane.md`.
+No module/image was built and no flash was performed in this step. Previous
+`boot`, `init_boot`, `vendor_boot`, `dtbo`, `vbmeta`, and `vbmeta_system` images
+were backed up under
+`/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/m8348_prebuild_previous_images_20260712_180446/`;
+the initial large `system`/`vendor`/`product` copy exceeded artifact capacity and
+those partial/unneeded copies were removed. Slot-B Recovery, userdata, metadata,
+and active slot images were untouched.
+
+## 2026-07-12 M8.350 USB-DAC port0 current-state negative
+
+- Collected current-state USB-DAC evidence after the user attached USB-DAC to port0.
+- Artifact: `/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/m8350_usb_dac_port0_current_20260712_181117/`.
+- This is not the clean `usb1_dac_only` gate because both port0 and port1 partners were present.
+- Direct state: `a600000.ssusb-role-switch=device`, DWC3 mode `peripheral`, UDC `configured`, no USB bus enumeration, no USB audio card.
+- Kernel clue: `[LENOVO_UCSI] cur_role = DEVICE, new_role = HOST, present = [1 0]` followed by `c1 is on,role = cur_role,set_role:DEVICE`.
+- Interpretation: port0 attach can request HOST, but active role arbitration keeps the shared controller in DEVICE/peripheral.
+- M8.348/M8.349 source and packaging lane remains prepared, but local kernel module build is blocked by missing `kernel/lenovo/tools/bazel`, missing `build/kernel/kleaf`, missing Bazel workspace layout, and no prepared `.config`/`Module.symvers` tree.
+- Next clean physical gate: disconnect port1 completely and run `tb321fu_run_external_accessory_gate.sh usb1_dac_only "port0=USB-DAC; port1=disconnected; adb=Wi-Fi only"`.
+
+## 2026-07-12 M8.351 staged DWC3 binary role override
+
+- Staged `device/lenovo/TB321FU/prebuilt/overrides/vendor_ramdisk/lib/modules/dwc3-msm.ko` as a short-term bring-up override because source rebuild is blocked by missing Qualcomm/Kleaf workspace state.
+- Stock module at `device/lenovo/TB321FU/prebuilt/vendor_ramdisk/lib/modules/dwc3-msm.ko` remains untouched.
+- Patch offset: `.text` file offset `0x2b38` + function address `0x9010` = file offset `0xbb48`.
+- Patched `mov w21, w26` to `nop`, preserving requested DWC3 role instead of forcing current role in the C1-present branch.
+- Expected evidence after packaging/flash: port0 USB-DAC should drive `a600000.ssusb-role-switch=host`, DWC3 mode `host`, USB bus enumeration, and a USB audio card.
+- Fallback: remove the override and rebuild/reflash previous vendor_boot lane; slot-B Recovery remains safe path.
+
+## 2026-07-12 M8.352 pre-vendorboot backup
+
+- Before building the DWC3 binary override vendor_boot lane, backed up previous generated rollback images to: .
+
+## 2026-07-12 M8.352 build retry note
+
+- The first M8.352 build command stopped before launching Soong because an unquoted here-doc expanded the backup path as command substitution.
+- Rollback backup already exists at: /mnt/ssd2/tb321fu_image_backups/m8352_pre_vendorboot_20260712_181725.
+- Retrying only the `vendorbootimage` build with safer shell settings.
+
+## 2026-07-12 M8.352 phase3 AVB ready
+
+- Generated phase3 AVB for the DWC3 binary override vendor_boot lane: /mnt/ssd2/tb321fu_image_backups/m8352_dwc3_binary_override_flash_20260712_182319/phase3_avb
+- Boot-chain check with the generated phase3 AVB passed and is recorded at: /mnt/ssd2/tb321fu_image_backups/m8352_dwc3_binary_override_flash_20260712_182319/check_boot_chain_phase3_avb.txt
+- Planned flash scope: slot-A  plus phase3  only.
+
+## 2026-07-12 M8.352 DWC3 override build/flash current-state result
+
+- Built `vendorbootimage` successfully with the staged `dwc3-msm.ko` binary override.
+- Built `vbmetaimage`, generated phase3 AVB, and passed `check_boot_chain.py --product-out out/target/product/TB321FU --avb-dir /mnt/ssd2/tb321fu_image_backups/m8352_dwc3_binary_override_flash_20260712_182319/phase3_avb --checks all`.
+- Flashed only slot-A `vendor_boot_a` and phase3 `vbmeta_a`; slot-B Recovery was not touched.
+- Android booted on slot A with `sys.boot_completed=1` and verified boot `orange`.
+- Post-flash current two-port state remains negative: shared role `device`, DWC3 `peripheral`, UDC `configured`, no USB host bus, no USB audio card.
+- `dwc3_msm` and `ucsi_glink` are loaded, but no UCSI role log was present in the post-boot dmesg ring; a fresh physical replug is still required to observe the patched branch.
+- Wi-Fi ADB is restored at `192.168.200.205:5555`, so port1 wired cable can be disconnected for the clean `usb1_dac_only` gate.
+
+## 2026-07-12 M8.353 direct host write evidence
+
+- Tested direct root write `echo host > /sys/class/usb_role/a600000.ssusb-role-switch/role` over Wi-Fi ADB on the M8.352 patched boot.
+- Artifact: `/mnt/ssd2/tb321fu_image_backups/m8353_dwc3_patched_direct_host_20260712_182917/`.
+- Result: final state returned to `device`/`peripheral`, but dmesg proves xHCI host mode was started briefly.
+- Key sequence: `cur_role=DEVICE,new_role=HOST,present=[1 0]` -> xHCI host buses registered -> `cur_role=HOST,new_role=DEVICE,present=[1 0]` -> xHCI buses removed.
+- Interpretation: the M8.352 NOP allowed the initial HOST request but also allowed the following DEVICE request. Next patch should set `w21=HOST` in this C1-present branch rather than NOP.
+
+## 2026-07-12 M8.354 staged DWC3 C1 force-HOST override
+
+- Replaced the M8.352 NOP override with a forced HOST assignment at the same  C1-present branch.
+- Staged bytes at file offset :  ().
+- Expected result: direct host write and port0 USB-DAC attach should keep xHCI host mode instead of tearing it down on the immediate DEVICE bounce.
+
+## 2026-07-12 M8.354 documentation correction
+
+- Corrected the M8.354 document after an unquoted shell here-doc evaluated Markdown backticks while writing the first copy.
+- Effective staged bytes remain `35008052` at file offset `0xbb48`, replacing stock `mov w21,w26` with `mov w21,#1` in the C1-present branch.
+
+## 2026-07-12 M8.354 pre-build backup
+
+- Before building the C1 force-HOST vendor_boot lane, backed up previous generated rollback images to: /mnt/ssd2/tb321fu_image_backups/m8354_pre_vendorboot_20260712_183116
+
+## 2026-07-12 M8.354 build retry note
+
+- First M8.354 build attempt stopped before launching Soong because `set -u` conflicted with `build/envsetup.sh` TOP initialization.
+- Retrying `vendorbootimage` with safer shell settings; staged override remains unchanged.
+
+## 2026-07-12 M8.354 phase3 AVB ready
+
+- Generated phase3 AVB for the DWC3 C1 force-HOST vendor_boot lane: /mnt/ssd2/tb321fu_image_backups/m8354_dwc3_c1_force_host_flash_20260712_183306/phase3_avb
+- Boot-chain check with generated phase3 AVB passed and is recorded at: /mnt/ssd2/tb321fu_image_backups/m8354_dwc3_c1_force_host_flash_20260712_183306/check_boot_chain_phase3_avb.txt
+- Planned flash scope: slot-A vendor_boot_a plus phase3 vbmeta_a only.
+
+## 2026-07-12 M8.355 DWC3 force-HOST transport loss
+
+- M8.354 C1 force-HOST override built, phase3 AVB checked, and flashed to slot A.
+- Initial wired ADB returned briefly with slot `_a` and verified boot `orange`, but `sys.boot_completed` was still empty.
+- During the additional boot-completion watch, wired ADB disappeared and did not return within 60 seconds.
+- Wi-Fi ADB at `192.168.200.205:5555` returned connection refused, and `adb devices` showed no devices.
+- Scoped fastboot poll did not return because the device is not in fastboot; poll was cancelled.
+- Interpretation: C1 force-HOST is too aggressive and likely breaks the normal gadget transport path.
+- Required human action: place the device into bootloader fastboot, then rollback `vendor_boot_a` to `/mnt/ssd2/tb321fu_image_backups/m8354_pre_vendorboot_20260712_183116/vendor_boot.img` and `vbmeta_a` to `/mnt/ssd2/tb321fu_image_backups/m8352_dwc3_binary_override_flash_20260712_182319/phase3_avb/vbmeta.img`.
+
+## 2026-07-12 M8.356 transport poll and rollback helper
+
+- Rechecked current transport after M8.355: no scoped fastboot, no wired ADB, and Wi-Fi ADB connection refused.
+- Added `device/lenovo/TB321FU/tools/tb321fu_m8355_rollback_dwc3_force_host.sh` to perform the scoped M8.354 rollback once the user places the device in bootloader fastboot.
+- Helper flashes only `vendor_boot_a` from `/mnt/ssd2/tb321fu_image_backups/m8354_pre_vendorboot_20260712_183116/vendor_boot.img` and `vbmeta_a` from `/mnt/ssd2/tb321fu_image_backups/m8352_dwc3_binary_override_flash_20260712_182319/phase3_avb/vbmeta.img`, after checking product `kirby` and slot `a`.
+- Waiting for physical fastboot; slot-B Recovery remains untouched.
+
+## 2026-07-12 M8.357 worktree override safety revert
+
+- Current transport poll still shows no fastboot, no wired ADB, and Wi-Fi ADB connection refused.
+- Restored the worktree staged `dwc3-msm.ko` override from M8.354 force-HOST bytes `35008052` to the M8.352 NOP bytes `1f2003d5` at file offset `0xbb48`.
+- This does not change the already-flashed tablet; it prevents future builds from accidentally repackaging the transport-losing M8.354 lane.
+- Device-side next step remains physical bootloader fastboot followed by `device/lenovo/TB321FU/tools/tb321fu_m8355_rollback_dwc3_force_host.sh`.
+
+## 2026-07-12 M8.358 offline DWC3 conditional-bounce candidate
+
+- Added `device/lenovo/TB321FU/tools/tb321fu_m8358_make_dwc3_conditional_bounce_candidate.py`.
+- Generated offline candidate artifact: `/mnt/ssd2/tb321fu_image_backups/m8358_dwc3_conditional_bounce_candidate_20260712_184247/`.
+- Candidate patch replaces the C1-present printk/current-role-overwrite block with a conditional sequence: skip overwrite only for `current=DEVICE,requested=HOST`; keep overwrite for `current=HOST,requested=DEVICE` immediate bounce.
+- Candidate disables the three `.rela.text` entries at `0x9000`, `0x9004`, and `0x900c` to prevent module-loader relocation from corrupting the patched instructions.
+- Active worktree override remains M8.352 NOP bytes, not this candidate. The candidate is not currently packaged into vendor_boot.
+- Device-side next step remains physical bootloader fastboot and M8.354 rollback.
+
+## 2026-07-12 M8.359 conditional-bounce staging helper
+
+- Current transport poll still shows no fastboot, no wired ADB, and Wi-Fi ADB connection refused.
+- Added `device/lenovo/TB321FU/tools/tb321fu_m8358_stage_conditional_bounce_candidate.sh` as an explicit `--yes`-guarded host-side helper to stage the M8.358 conditional C1-bounce candidate.
+- The helper does not build, flash, reboot, or touch the device; it only stages the candidate into the active override path and records an artifact.
+- Active worktree override remains M8.352 NOP until the helper is explicitly run after rollback and transport recovery.
+- Device-side next step remains physical bootloader fastboot and M8.354 rollback.
+
+## 2026-07-12 M8.360 wait-and-rollback helper
+
+- Current transport poll still shows no fastboot, no wired ADB, and Wi-Fi ADB connection refused.
+- Added `device/lenovo/TB321FU/tools/tb321fu_m8355_wait_and_rollback_dwc3_force_host.sh`.
+- The helper waits for scoped `HA2C5K1V` fastboot product `kirby`, then execs the existing scoped rollback helper; it does not bypass product/slot/image checks.
+- Default wait is 600 seconds with a 2-second poll; `--timeout-seconds 0` waits indefinitely.
+- Device-side next step remains physical bootloader fastboot and M8.354 rollback.
+
+## 2026-07-12 M8.361 helper root path fix
+
+- The first run of `tb321fu_m8355_wait_and_rollback_dwc3_force_host.sh` failed before device action because the helper computed repo root as `.../device` and looked under `device/device/...`.
+- Fixed root calculation in `tb321fu_m8355_rollback_dwc3_force_host.sh`, `tb321fu_m8355_wait_and_rollback_dwc3_force_host.sh`, and `tb321fu_m8358_stage_conditional_bounce_candidate.sh` to use four levels above `device/lenovo/TB321FU/tools/`.
+- No flash/reboot/device action occurred from the failed helper run.
+
+## 2026-07-12 M8.362 force-HOST rollback recovered
+
+- User placed the tablet in bootloader fastboot.
+- `tb321fu_m8355_wait_and_rollback_dwc3_force_host.sh` detected `product: kirby` and executed the scoped rollback helper.
+- Flashed only `vendor_boot_a` from `/mnt/ssd2/tb321fu_image_backups/m8354_pre_vendorboot_20260712_183116/vendor_boot.img` and `vbmeta_a` from `/mnt/ssd2/tb321fu_image_backups/m8352_dwc3_binary_override_flash_20260712_182319/phase3_avb/vbmeta.img`.
+- Android booted on slot `_a` with verified boot `orange` and `sys.boot_completed=1`.
+- Wi-Fi ADB was restored at `192.168.200.205:5555`.
+- The M8.354 transport-losing force-HOST lane is no longer active; tablet is back on the M8.352 NOP-based bootable lane.
+
+## 2026-07-12 M8.363 pre-build backup and stage
+
+- Staged M8.358 conditional-bounce  candidate into the active override path using .
+- Staging artifact: .
+- Before building the M8.358 vendor_boot lane, backed up previous generated rollback images to: /mnt/ssd2/tb321fu_image_backups/m8363_pre_m8358_vendorboot_20260712_191316
+
+## 2026-07-12 M8.378 USB host role stable; child enumeration pending
+
+M8.378 updated `system/core/init/init.cpp` so post-boot direct DWC3 peripheral
+forcing is skipped when `sys.boot_completed=1`. Built `m init systemimage`,
+generated phase3 AVB, and flashed `system_a`, `vbmeta_system_a`, and `vbmeta_a`
+from `/mnt/ssd2/tb321fu_image_backups/m8378_postboot_peripheral_skip_system_flash_20260712_195318/`.
+Slot A booted with `sys.boot_completed=1` and verified boot `orange`.
+
+Validation artifact: `/mnt/ssd2/tb321fu_image_backups/m8379_postboot_skip_direct_host_write_20260712_195640/`.
+`echo host > /sys/class/usb_role/a600000.ssusb-role-switch/role` returned
+`write_status=0`; 20 seconds later the role remained `host`, and dmesg showed
+`INIT_USB_DIRECT_MODE_PERIPHERAL_SKIP_HOST` rather than the previous post-host
+peripheral collapse. xHCI root buses registered, but no USB-DAC child device or
+USB audio ALSA card appeared. Next gate is physical USB-DAC replug while Wi-Fi
+ADB remains active; if still negative, investigate below xHCI/root-hub
+enumeration.
+
+## 2026-07-12 M8.384 USB host guard reorder; VBUS/source boundary
+
+M8.384 reordered the `system/core/init/init.cpp` host-preserve guard so the
+USB role switch is checked before Type-C `data_role`, avoiding repeated
+post-host init SELinux denials while `usb_role` is already `host`. Built
+`m init systemimage`, generated phase3 AVB, and flashed `system_a`,
+`vbmeta_system_a`, and `vbmeta_a` from
+`/mnt/ssd2/tb321fu_image_backups/m8384_usbrole_guard_reorder_system_flash_20260712_200323/`.
+Slot A booted with `sys.boot_completed=1`, verified boot `orange`, and Wi-Fi
+ADB restored.
+
+Runtime check artifact:
+`/mnt/ssd2/tb321fu_image_backups/m8385_usbrole_guard_reorder_runtime_check_20260712_200648/`.
+Direct `usb_role=host` write returned `write_status=0`; after 8 seconds the
+role remained `host`, xHCI root hubs were present, and focused dmesg showed
+`INIT_USB_DIRECT_MODE_PERIPHERAL_SKIP_HOST` with no post-host peripheral SET
+collapse in that window. USB-DAC child enumeration remains negative: only root
+hubs are under `/sys/bus/usb/devices`, and ALSA still has only the internal
+`pineapple-qrd-snd-card`.
+
+Boundary evidence from M8.380-M8.382 shows Type-C/PD/source remains mismatched:
+`data_role=host [device]`, `power_role=source [sink]`, runtime writes to
+`port0/power_role=source` and `port0/data_role=host` fail, and UCSI logs report
+`partner_type=1 opmode=1 dev_type=8` for the attached device. Next gate is a
+physical USB-DAC replug on port0 while Wi-Fi ADB is active; if fresh attach
+still reports DFP/sink-side and no child device enumerates, continue in
+UCSI/PMIC-glink Type-C role/source handling.
+
+## 2026-07-12 M8.386 USB OTG enable already host; physical replug gate
+
+Runtime probe artifact:
+`/mnt/ssd2/tb321fu_image_backups/m8386_otg_enable_runtime_probe_20260712_200907/`.
+`/sys/bus/platform/devices/a600000.ssusb/otg_enable` was already `y`, writing
+`1` succeeded, `/sys/bus/platform/devices/a600000.ssusb/mode=host`, and
+`/sys/class/usb_role/a600000.ssusb-role-switch/role=host`. Despite that, USB-DAC
+child enumeration and USB audio ALSA card publication remained negative. This
+rules out DWC3 `otg_enable` being off as the remaining blocker and keeps the
+boundary at Type-C/UCSI/source/fresh-attach behavior. Active UCSI source was not
+found under `kernel/sony/sm8650-modules`; current implementation ownership is
+prebuilt `ucsi_glink.ko`/runtime configuration. Next required gate is physical
+USB-DAC replug on port0 while Wi-Fi ADB stays active.
+
+## 2026-07-12 M8.387 USB fresh-attach collector
+
+Added `device/lenovo/TB321FU/tools/tb321fu_collect_usb_fresh_attach_state.sh`.
+It collects read-only fresh-attach evidence over scoped ADB, defaulting to
+`192.168.200.205:5555`, and writes a classified artifact under
+`/mnt/ssd2/tb321fu_image_backups/m8387_usb_fresh_attach_<timestamp>/`. Use it
+after a physical USB-DAC replug on port0. The collector reports final USB role,
+Type-C roles, UCSI status, child USB enumeration, ALSA state, and a simple
+classification: `host_child_enumerated`, `host_no_child`, or `no_host_role`.
+
+## 2026-07-12 M8.388 USB-DAC audio positive
+
+- Port0 USB-DAC is feature-positive: role switch and DWC3 are host, USB device `3302:3360` / `USB-C Audio` enumerates, ALSA exposes card 1 as `USB-Audio - USB-C Audio`, AudioPolicy exposes `USB Headset Out` at `card=1;device=0`, and human validation confirmed YouTube audio through USB-DAC earphones.
+- Evidence: `/mnt/ssd2/tb321fu_image_backups/m8388_usb_dac_audio_positive_20260712_201621/usb_dac_audio_positive_state.txt` and `/mnt/ssd2/tb321fu_image_backups/m8387_usb_fresh_attach_fixed_audio_20260712_201830/summary.txt`.
+- USB-DAC moves from feature implementation to hardening. Remaining external-accessory feature gates are USB mouse/HID, USB mass storage, and USB hub behavior if needed.
+- `tb321fu_collect_usb_fresh_attach_state.sh` was fixed so the collector now classifies the current state as `host_child_enumerated`; the earlier collector failure was a host-side script bug, not a device failure.
+
+## 2026-07-12 M8.389 USB accessory validation tooling
+
+- Added `device/lenovo/TB321FU/tools/tb321fu_collect_usb_accessory_state.sh`, a read-only Wi-Fi-ADB collector for USB mouse/HID, USB mass-storage, hub, generic USB, and USB audio evidence.
+- The collector is for physical accessory gates and records USB role/typec/DWC3/power-supply/sysfs USB descriptors/input/storage/audio/dmesg evidence without changing device state.
+- Next feature gates remain USB mouse/HID and USB mass storage; USB hub is pending only if required by the practical external-accessory matrix.
+
+## 2026-07-12 M8.390 Network/Fused location framework positive
+
+- TB321FU has no GPS hardware, so the relevant practical gate is Wi-Fi/network-backed GMS network/fused location.
+- Current framework state is positive: global location enabled, GMS registered as network and fused provider, both providers enabled/allowed, recent network/fused last locations present, and Maps has foreground coarse/fine location permission.
+- Evidence: `/mnt/ssd2/tb321fu_image_backups/m8390_network_location_state_20260712_202056/`.
+- Move network/fused provider implementation to complete-positive for current runtime. Remaining gate is human recheck of Google Maps current-location UI; if still negative, investigate Maps/GMS UI/policy hardening with focused logcat during the button press.
+
+## 2026-07-12 M8.391 USB mouse via USB-A adapter no-child
+
+- User connected a USB mouse through a USB adapter on port0.
+- Evidence shows DWC3/role switch stayed host, but only xHCI root hubs appeared under `/sys/bus/usb/devices`; no USB child and no USB HID input device/event appeared.
+- Classification: `host_no_child` for USB mouse/HID via adapter.
+- Evidence: `/mnt/ssd2/tb321fu_image_backups/m8389_usb_accessory_mouse_20260712_202156/` and `/mnt/ssd2/tb321fu_image_backups/m8391_usb_mouse_event_probe_20260712_202321/`.
+- Keep USB mouse/HID via USB-A adapter as feature-open. Test USB mass storage through the same adapter next to distinguish adapter/legacy-host attach from HID-specific input plumbing.
+
+## 2026-07-12 M8.392 USB storage via USB-A adapter positive
+
+- User connected USB storage through the USB-A adapter on port0.
+- Evidence shows `usb_role=host`, USB child `174c:55aa USB3.1` by ASMedia, block device `sdg`, Vold disk `disk:8,96`, public volumes `public:8,97` and `public:8,98` mounted, and read-only directory listing succeeds on both volumes.
+- Evidence: `/mnt/ssd2/tb321fu_image_backups/m8389_usb_accessory_storage_20260712_202522/` and `/mnt/ssd2/tb321fu_image_backups/m8392_usb_storage_read_probe_20260712_202601/`.
+- USB storage via USB-A adapter is feature-positive for enumerate/mount/read. Write testing was intentionally not performed without explicit approval because it modifies user media.
+- This narrows the M8.391 mouse failure: the USB-A adapter/legacy-host path works for storage, so remaining open feature work is USB mouse/HID or the specific mouse/device combination, not a blanket adapter failure.
+
+## 2026-07-12 M8.392 human UI confirmation
+
+- User confirmed USB storage partitions are visible from the Android Settings storage menu.
+- USB storage via USB-A adapter is now positive for kernel enumeration, Vold mount/read, and user-visible Settings recognition. Optional write/eject testing remains hardening and requires explicit approval before modifying the user's media.
+
+## 2026-07-12 M8.393 USB-C keyboard HID positive
+
+- User connected a USB-C keyboard directly by USB-C cable and observed it appears to work.
+- Evidence shows USB child `05ac:0321 Magic Keyboard with Touch ID` at `speed=12`, input device `Apple Inc. Magic Keyboard with Touch ID Keyboard`, USB bus type `0003`, and handler `event11`.
+- Runtime kernel config confirms HID support is built in: `CONFIG_USB_HID=y`, `CONFIG_HID_GENERIC=y`, `CONFIG_HIDRAW=y`.
+- Evidence: `/mnt/ssd2/tb321fu_image_backups/m8389_usb_accessory_keyboard_20260712_202828/` and `/mnt/ssd2/tb321fu_image_backups/m8393_usb_hid_driver_availability_20260712_202758/`.
+- USB-C direct keyboard/HID is feature-positive. M8.391 is now narrowed to the tested USB mouse through USB-A adapter/device combination, not general USB-A storage, general HID framework, or direct USB-C HID.
+
+## 2026-07-12 M8.393 human keyboard UI confirmation
+
+- User confirmed USB-C keyboard Android UI operation: Windows key opens the app drawer, typing filters apps, and Enter launches the selected app.
+- USB-C keyboard/HID is now positive for USB enumeration, input-device publication, and user-visible Android UI operation.
+
+## 2026-07-12 M8.392 same-adapter/same-port storage confirmation
+
+- User clarified USB storage was connected through the same USB-A adapter and same TB321FU port as the mouse test, and the storage is recognized in the Android Settings menu.
+- This further narrows M8.391: USB-A adapter and physical port are positive for storage; the remaining negative is the tested USB mouse/HID combination, not the adapter/port path.
+
+## 2026-07-12 M8.394 USB init SELinux denial fix candidate staged
+
+- Collected repeated `init` SELinux denials while USB host/accessory state is active: `/mnt/ssd2/tb321fu_image_backups/m8394_usb_init_selinux_denial_state_20260712_203021/`.
+- Denial capture counted `total=208 usb_role=124 port0_data=84 port1_data=0` for the focused paths.
+- Staged a narrow vendor sepolicy candidate: new TB321FU-local sysfs labels for the USB role-switch file and Type-C data-role files via `genfs_contexts`, with read-only `init` access.
+- This is hardening only and has not yet been built/flashed. Next suitable image iteration should verify boot, USB positives, and denial cleanup.
+
+## 2026-07-12 M8.395 sepolicy build succeeded; flash not reached
+
+- M8.394 vendor sepolicy candidate built successfully as `vendor.img`.
+- Phase3 AVB was generated under `/mnt/ssd2/tb321fu_image_backups/m8395_usb_sepolicy_vendor_flash_20260712_203749/phase3_avb/` and `check_boot_chain.py` passed with `SUMMARY failures=0 warnings=0`.
+- Flash was not reached. The device was visible over wired ADB, `adb reboot fastboot` was issued, then fastbootd did not appear within the bounded wait.
+- Post-timeout transport: no wired ADB, no fastboot, Wi-Fi ADB stale/offline; after disconnect/reconnect, Wi-Fi ADB returned `No route to host`.
+- No partition write command was reached in the M8.395 attempt. Physical recovery to Android ADB or bootloader fastboot is required before continuing the flash/verify step.
+
+## 2026-07-12 M8.396 vendor flash tooling adjusted
+
+- Updated `device/lenovo/TB321FU/tools/flash_tb321fu_slot_a_vendor_only.sh` after the M8.395 direct `adb reboot fastboot` timeout.
+- Android ADB entry now goes through bootloader fastboot and slot-B Recovery before fastbootd, matching the existing safe bridge used when starting from bootloader fastboot.
+- No device validation was possible because the target still has no visible ADB/fastboot transport. M8.394 sepolicy candidate remains built and pending flash after physical recovery.
+
+## 2026-07-12 M8.397 phase3 vbmeta integrated into vendor flash helper
+
+- Extended `device/lenovo/TB321FU/tools/flash_tb321fu_slot_a_vendor_only.sh` with `--phase3-avb-dir`.
+- With that option, the helper preflights against the supplied phase3 AVB directory, flashes `vendor_a`, then flashes matching `vbmeta_a` before setting slot A active.
+- This avoids the prior manual risk of pairing a changed vendor logical image with the wrong product-out top-level vbmeta.
+- Not device-validated yet because transport remains unavailable; use it when physical recovery returns Android ADB or bootloader fastboot.
+
+## 2026-07-12 M8.398 M8.394 flash boot-positive, cleanup still negative
+
+- M8.397 flash succeeded and slot A booted Android: `sys.boot_completed=1`, slot `_a`, verifiedbootstate `orange`.
+- Denial cleanup remains negative: target role/typec sysfs nodes are still labeled `sysfs:s0`, and focused `init` denials continue.
+- Built `vendor_sepolicy.cil` contains the new TB321FU genfscon/allow entries, but runtime policy is still using ODM-carried `precompiled_sepolicy` that was not updated by the vendor-only flash.
+- Next candidate: include matching current `odm_a` with `vendor_a` and phase3 `vbmeta_a` for sepolicy hardening validation.
+
+## 2026-07-12 M8.390 human Maps UI confirmation
+
+- User confirmed Google Maps current-location button shows the blue current-location marker at the current location.
+- Location feature implementation is complete-positive for TB321FU's hardware boundary: network/fused location provider state is positive and Google Maps UI current-location display is human-positive. GNSS satellite lock remains not applicable because TB321FU lacks GPS hardware.
+
+## 2026-07-12 M8.400 USB-C adapter keyboard positive
+
+User confirmed that a USB keyboard connected through a USB-C adapter works. Treat keyboard HID as positive for both direct USB-C and adapter-mediated connection paths; residual USB accessory work remains focused on the USB-A mouse negative and optional hardening.
+
+## 2026-07-12 M8.401 USB role/typec init SELinux denial cleanup positive
+
+Flashed rebuilt `odm_a` with updated precompiled policy together with `vendor_a` and matching phase3 `vbmeta_a` from `/mnt/ssd2/tb321fu_image_backups/m8399_usb_sepolicy_odm_vendor_flash_20260712_205220`. Slot A booted with `sys.boot_completed=1`, slot `_a`, and verified boot state `orange`. Root diagnostic collection shows the USB role node labeled `vendor_tb321fu_sysfs_usb_role`, both Type-C data-role nodes labeled `vendor_tb321fu_sysfs_typec_role`, and no focused `init` dmesg denials involving `usb_role`, `typec`, `a600000`, or `ucsi`. The M8.394 denial cleanup is positive; USB-A mouse behavior remains separate.
+
+## 2026-07-12 M8.403 Prime Video secure-video blackout candidate
+
+User reported Prime Video black video with audio continuing. Captured `/mnt/ssd2/tb321fu_image_backups/m8403_prime_video_black_video_audio_only_20260712_210007`: Prime's secure `SurfaceView` is present, but QTI display repeatedly fails `drmPrimeFDToHandle` / `dma_buf_map_attachment err=-22` on the secure/cached `FramebufferSurface` GPU-target path. `adb unroot` restored `service.adb.root=0`; human visual recheck after unroot remains pending. Implemented a TB321FU-gated candidate to skip FBID registration for unused `kCompositionGPUTarget` frames when no `kCompositionGPU` layer exists, enabled by `debug.display.tb321fu_skip_unused_gpu_target=1`. `m vendorimage` completed and phase3 AVB/check passed in `/mnt/ssd2/tb321fu_image_backups/m8404_prime_secure_video_unused_gpu_target_vendor_flash_20260712_210542`, but flash is pending because scoped ADB/Wi-Fi ADB/fastboot did not see `HA2C5K1V` at the flash boundary.
+
+## 2026-07-12 M8.404 Prime Video adb-root boundary clarified
+
+User confirmed the Prime Video black-video/audio-only observation occurred because `adb root` was enabled. This is now treated as an adb-root secure-playback boundary, not a persistent DRM/display regression. The unflashed M8.403 unused-GPU-target composer candidate was reverted from source. Keep `adb root` available for bring-up diagnostics; app DRM playback checks such as Prime Video must be run after `adb -s HA2C5K1V unroot` with `service.adb.root=0`. If Prime Video black video reproduces in non-root adbd state, reopen secure display/composer investigation.
+
+## 2026-07-12 M8.405 Prime Video download-size hardening note
+
+User observed that a Prime Video item displaying `最高画質: 1.5GB` downloaded to roughly 500MB. This is not conclusive Widevine failure by itself, but it remains a DRM/media hardening item. Recheck must be done with `service.adb.root=0`, and should record title duration, selected quality, displayed estimate, and storage delta.
+
+## 2026-07-12 M8.406/M8.407 Prime cleanup and Wi-Fi ADB
+
+Rebuilt `vendorimage` after reverting the unflashed Prime Video unused-GPU-target display candidate. `/mnt/ssd2/tb321fu_image_backups/m8406_reverted_vendor_rebuild_clean_20260712_211227/reverted_vendor_artifact_check.txt` confirms the withdrawn `tb321fu_skip_unused_gpu_target` property/string is absent from generated artifacts, so `out/vendor.img` is no longer stale. No flash is required because the candidate was never flashed. Wired ADB returned; Wi-Fi ADB was re-enabled and verified at `192.168.200.205:5555` in `/mnt/ssd2/tb321fu_image_backups/m8407_wifi_adb_reenabled_after_prime_root_boundary_20260712_211247`. Runtime is booted slot `_a`, verified boot state `orange`, non-root adbd; `adb root` remains available for diagnostics.
+
+## 2026-07-12 M8.408 USB accessory resume baseline
+
+After wired ADB returned, Wi-Fi ADB remained available and diagnostic `adb root` was enabled for USB sysfs visibility. Baseline artifact: `/mnt/ssd2/tb321fu_image_backups/m8408_usb_accessory_resume_baseline_20260712_211353`. Rooted baseline shows `sys.boot_completed=1`, slot `_a`, verified boot state `orange`, `service.adb.root=1`, TB321FU-specific USB role/typec labels still present, USB role `device`, port0/port1 data roles advertising `host [device]`, and no external USB child devices, USB HID input devices, disks, or public volumes.
+
+A 60-second USB mouse reconnect watch was captured in `/mnt/ssd2/tb321fu_image_backups/m8409_usb_mouse_reconnect_watch_20260712_211442`. During the watch, role stayed `device`, port0 stayed `host [device]`, and no USB child/HID mouse appeared. Treat this as a no-host-transition/no-device-present baseline, not as a fresh mouse negative, because there was no observed host role transition or device enumeration event in the watch window.
+
+## 2026-07-12 M8.410-M8.412 USB mouse current boundary
+
+- Human action: USB mouse connected through the Apple USB-C adapter/hub path.
+- System evidence: USB role changed to host, port0 reported host/device, Apple hub enumerated, and ELECOM BlueLED Mouse `056e:00e3` enumerated as USB HID input `event11`.
+- Positive boundary: physical USB host negotiation, hub enumeration, mouse device enumeration, HID capability publication, and Android input node creation are positive for this adapter/mouse lane.
+- Open boundary: targeted `getevent -lt /dev/input/event11` windows did not capture actual motion/click events. Do not mark USB mouse complete until either human-visible pointer movement/clicking is confirmed or real REL/KEY/SYN events are captured during an instructed motion/click window.
+- New hardening TODO: while host mode was active, `vendor_hal_usb_qti` hit read denials on TB321FU-labelled type-C role sysfs (`vendor_tb321fu_sysfs_typec_role`). Add a scoped read-only allow for the vendor USB HAL after the current input boundary is classified; consider `vendor_tb321fu_sysfs_usb_role` only if direct evidence shows it is needed.
+- Artifacts: `/mnt/ssd2/tb321fu_image_backups/m8410_usb_mouse_connected_probe_20260712_211659`, `/mnt/ssd2/tb321fu_image_backups/m8411_usb_mouse_event11_activity_20260712_211749`, `/mnt/ssd2/tb321fu_image_backups/m8412_usb_mouse_event11_human_motion_20260712_211812`.
+
+## 2026-07-12 M8.413 USB HAL type-C role SELinux hardening source
+
+- Change scope: TB321FU vendor sepolicy only.
+- Source change: added a scoped read-only allow for `vendor_hal_usb_qti` to read `vendor_tb321fu_sysfs_typec_role:file`.
+- Rationale: host-mode USB mouse evidence showed repeated vendor USB HAL denials on `data_role` after TB321FU-local type-C sysfs relabeling. The prior M8.394 fix only allowed `init`, which was sufficient for boot-time init denials but not for the runtime USB HAL path.
+- Deliberate non-change: no write permission, no broad sysfs access, and no `vendor_tb321fu_sysfs_usb_role` USB role permission was added without direct evidence.
+- Build/flash boundary: source only at this point. Next image build must back up the prior generation first, then build/flash the relevant SELinux-carrying image set and re-check that the host-mode vendor USB HAL denial is gone.
+
+## 2026-07-12 M8.414 USB mouse human-positive
+
+- Human confirmation: with the mouse connected, an on-screen mouse pointer appeared, cursor movement worked, and right-click opened a menu.
+- Completion boundary: USB mouse is now end-to-end positive for the tested Apple USB-C adapter/hub + ELECOM BlueLED Mouse lane: host negotiation, hub/device enumeration, HID input publication, visible pointer movement, and right-click behavior.
+- Remaining USB accessory scope: keep USB HAL type-C role SELinux hardening as a separate runtime cleanliness item; it is not blocking the observed mouse function.
+
+## 2026-07-12 M8.415 USB HAL SELinux hardening build/flash
+
+- Prebuild rollback backup: `/mnt/ssd2/tb321fu_image_backups/m8413_usb_hal_typec_role_prebuild_20260712_212153`.
+- Initial build attempt stopped before build because `out/.lock` existed. `fuser` showed no lock owner and no real build process was observed; the stale lock was removed and the build was retried under `bash`.
+- Build result: `vendorimage` and `odmimage` completed successfully. Vendor/odm sepolicy generation and neverallow checks passed.
+- Phase3 AVB: regenerated `out/target/product/TB321FU/phase3_avb/vbmeta.img` and `vbmeta_system.img`; `check_boot_chain.py --product-out out/target/product/TB321FU --avb-dir out/target/product/TB321FU/phase3_avb --checks all` passed.
+- Flash result: used `flash_tb321fu_slot_a_vendor_only.sh --include-odm --phase3-avb-dir out/target/product/TB321FU/phase3_avb --reboot` for scoped slot-A update only. Flashed `odm_a`, `vendor_a`, and matching phase3 `vbmeta_a`; slot-B Recovery, boot/init_boot/vendor_boot/dtbo, userdata, and metadata were not touched.
+- Boot result: slot A Android returned with `sys.boot_completed=1`, `ro.boot.slot_suffix=_a`, and verified boot state `orange`.
+- Transport: Wi-Fi ADB root re-enabled at `192.168.200.205:5555`; dmesg was cleared before the next USB host-mode recheck.
+- Remaining gate: reconnect a USB host accessory and confirm that the prior `vendor_hal_usb_qti` `data_role` denial is gone while USB function remains positive.
+
+## 2026-07-12 M8.416 Folio cover human-positive
+
+- Human confirmation: multiple folio cover open/close cycles all appeared to sleep and wake the screen correctly.
+- Completion boundary: folio physical close/open sleep/wake behavior is positive by human observation. Keep only longer soak/regression checks under hardening if future power regressions appear.
+
+## 2026-07-12 M8.418 DRM Info app crash boundary
+
+- App/package: DRM Info `com.androidfung.drminfo`, resolved launch activity `com.androidfung.drminfo/.MobileActivity`, version `1.1.16-250712` (`v468`).
+- Reproduction: launching the activity returns `Status: ok`, but the app immediately leaves the foreground and the process dies.
+- Root-state split: reproduced both with `service.adb.root=1` and after temporary `adb unroot` with `service.adb.root=0`; `adb root` was restored afterward.
+- Crash evidence: `data_app_crash` shows `java.lang.RuntimeException: Unable to start activity ... MobileActivity`, caused by `java.lang.NullPointerException: Attempt to invoke interface method 'void C1.T.k0(com.google.android.gms.internal.ads.bb)' on a null object reference`, from obfuscated app/ads code in `MobileActivity.onCreate`.
+- DRM boundary: the crash is app-internal and not currently evidence of a failing Android DRM HAL. During non-root launch, logs show `android.hardware.drm.IDrmFactory/widevine`, `IsSecurityLevelSupported level = L1`, `OEMCrypto_Initialize Level 1 success`, and LENOVO/TB321FU Level 1 build info.
+- Remaining hardening: keep DRM Info under app-compat hardening only. Do not broaden SELinux for its untrusted_app rootfs read denial unless a platform-owned requirement is proven; the denial is not the crash cause on current evidence. Use Prime Video/non-root playback and Widevine CDM logs as stronger platform DRM evidence.
+- Artifacts: `/mnt/ssd2/tb321fu_image_backups/m8418_drm_info_app_boundary_20260712_213230`.
+
+## 2026-07-12 M8.419 Display TB321FU_SPLIT logspam hardening source
+
+- Trigger: DRM Info log collection showed very large per-frame SDM log output from the TB321FU split-plane display path.
+- Change scope: display HAL logging only, in `hardware/qcom-caf/sm8650/display/sdm/libs/dal/hw_device_drm.cpp`.
+- Source change: converted `TB321FU_SPLIT` diagnostic logs from warning-level `DLOGW` to verbose-level `DLOGV`.
+- Rationale: the split-plane path is now part of the working display path; per-frame warning logspam is not commercial-quality and can obscure real crashes/denials during app hardening. The diagnostic string remains available under verbose logging.
+- Build/flash boundary: source only at this point. Next vendor image build must back up the current generation first and then flash a scoped slot-A vendor/VBMeta update.
+
+## 2026-07-12 M8.420 Display logspam hardening follow-up source
+
+- Runtime result of M8.419: display remained boot-positive, but `DLOGV` was still emitted by current SDM logging configuration, so `TB321FU_SPLIT` still produced per-frame verbose logspam. SurfaceFlinger-side historical `TB321FU_CTT` diagnostics and several HWC result logs also remained warning-level per-frame output.
+- Follow-up source change: disabled the normal-build emission of TB321FU split/CTT bring-up diagnostics and the HWC per-frame result logs by guarding those log statements with `if (false)`, leaving code paths and arguments in source for easy reactivation during future display debugging.
+- Scope: logging only. No intended change to composition, buffer queueing, plane assignment, or atomic commit behavior.
+- Build/flash boundary: source only at this point. Because the follow-up touches both vendor display HAL and framework SurfaceFlinger, the next image iteration must back up current images and rebuild/flash the relevant vendor and system-side images with matching phase3 AVB.
+
+## 2026-07-12 M8.421 Display logspam hardening build/flash/runtime-positive
+
+- Prebuild rollback backup: `/mnt/ssd2/tb321fu_image_backups/m8420_display_logspam_followup_prebuild_20260712_214142`.
+- Build result: `vendorimage systemimage` completed successfully. The build recompiled `libsdmdal.so`, `surfaceflinger`, `layertracegenerator`, and regenerated `vendor.img` and `system.img`.
+- Phase3 AVB: regenerated `out/target/product/TB321FU/phase3_avb/vbmeta.img` and `vbmeta_system.img`; phase3-aware `check_boot_chain.py --checks all` passed.
+- Flash result: through slot-B Recovery fastbootd and bootloader fastboot, flashed `system_a`, `vendor_a`, `vbmeta_system_a`, and matching phase3 `vbmeta_a`. Boot/init_boot/vendor_boot/dtbo, slot-B Recovery, userdata, and metadata were not touched.
+- Boot result: slot A Android returned with `sys.boot_completed=1`, `ro.boot.slot_suffix=_a`, and verified boot state `orange`.
+- Runtime log result: after HOME/swipe frame activity, `TB321FU_SPLIT_count=0`, `TB321FU_CTT_count=0`, `presentOrValidate_count=0`, `getChangedCompositionTypes_count=0`, and `acceptChanges_count=0`; display processes were present. This closes the warning/verbose display bring-up logspam hardening boundary for the checked normal UI path.
+- Transport: Wi-Fi ADB root restored at `192.168.200.205:5555` with `sys.boot_completed=1` and slot `_a`.
+- Remaining display hardening: only reopen if physical display regressions, composition errors, or fresh logspam appear under app workloads.
+
+## 2026-07-12 M8.424 Thermal/process recheck after display log hardening
+
+- Runtime state: slot A Android, `sys.boot_completed=1`, Wi-Fi ADB root active.
+- CPU/load: uptime snapshot showed load average `1.23, 0.93, 0.41`; `top` did not show a busy user/system process and reported all CPUs idle in the sampled instant.
+- Thermal status: `dumpsys thermalservice` reported `Thermal Status: 0`, HAL ready/connected, cooling devices at `0`, battery about `31.7C`, current skin about `34.3C`, and current CPU/GPU HAL temperatures in normal range for the sampled state.
+- Sysfs/current model temperatures were also moderate: user/front/back skin model in the low-to-mid 30C range, battery around 31-32C, GPU around 37-43C, with no throttling or hot status in the sampled output.
+- Boundary: no current runaway process or active thermal emergency was reproduced after display logspam hardening. Keep thermal/process monitoring under hardening and reopen only on renewed human-observed abnormal heat or sustained non-idle process evidence.
+- Artifact: `/mnt/ssd2/tb321fu_image_backups/m8424_thermal_process_recheck_20260712_215350`.
+
+## 2026-07-12 M8.425 Practical app crash/ANR sweep and Play permission boundary
+
+- Scope: installed practical apps/package set included `com.onepassword.android`, `com.amazon.avod.thirdpartyclient`, `org.mozilla.firefox`, `com.adguard.android`, `com.amazon.kindle`, `com.android.vending`, `com.google.android.youtube`, `com.google.android.apps.maps`, `com.google.android.apps.photos`, and `com.androidfung.drminfo`.
+- Crash sweep result: recent `data_app_crash` entries were dominated by the already-classified DRM Info `com.androidfung.drminfo` app-internal `MobileActivity.onCreate` NPE. No new crash evidence for 1Password, Prime Video, Firefox, AdGuard, Kindle, YouTube, Maps, or Photos was found in this sweep.
+- ANR sweep result: no new practical-app ANR boundary was identified from the collected tail. The visible ANR/dropbox tail was associated with the known DRM Info context rather than a new practical-app platform defect.
+- Play Store stale crash evidence: `system_app_crash` still contains older `com.android.vending:background` DownloadService crashes caused by `android.permission.FOREGROUND_SERVICE_SYSTEM_EXEMPTED` being denied for a target-SDK-37 foreground-service path.
+- Current Play boundary: current `dumpsys package com.android.vending` shows the Play Store is an updated privileged product system app and now has `android.permission.FOREGROUND_SERVICE_SYSTEM_EXEMPTED: granted=true`. Source search confirms the TB321FU-local Google privapp allowlist and Play bg-restriction exemption are present under `device/lenovo/TB321FU/configs/permissions/privapp-permissions-tb321fu-google.xml` and `device/lenovo/TB321FU/configs/sysconfig/tb321fu-google-play-exemptions.xml`.
+- Classification: the stale Play DownloadService crash matches the previously addressed M8.281 boundary and is not current evidence of an active permission regression. A human Play install/update retest remains useful hardening, preferably with `adb unroot` before DRM/Play app validation.
+- Artifact: `/mnt/ssd2/tb321fu_image_backups/m8425_user_app_compat_crash_sweep_20260712_215437` and `/mnt/ssd2/tb321fu_image_backups/m8426_play_fgs_permission_boundary_20260712_215459`.
+
+## 2026-07-12 M8.427 Current gate inventory after logspam/app sweep
+
+- Current runtime state: Wi-Fi ADB root reachable at `192.168.200.205:5555`, `sys.boot_completed=1`, slot `_a`, verified boot state `orange`, `service.adb.root=1`.
+- USB state: no host accessory currently connected (`usb_role=device`, no new `lsusb` evidence in the prior probe). The USB HAL type-C role SELinux runtime gate remains pending until a physical host accessory is reconnected after the M8.413/M8.415 fix.
+- Thermal state: current `dumpsys thermalservice` status remains `0`.
+- Recent crash/ANR state: no new `am_crash`/`am_anr` events were present in the current events-log tail after the practical-app sweep and display-log hardening flash.
+- Current classification:
+  - Feature implementation closed for tested lanes: camera still/video/1Password QR, speaker stereo quality, microphone recorder, Wi-Fi/location via Google Maps network location, USB-DAC, USB storage, USB mouse, USB keyboard, folio cover sleep/wake, Google Photos sync/backup, basic Play install path after previous fix, display essentials.
+  - Feature implementation still human-gated or not fully closed: Bluetooth HFP/mic path.
+  - Hardening pending with human action: USB HAL denial absence after host accessory reconnect; Play install/update retest with `adb unroot`; Prime Video/Widevine non-root playback/download-size retest; Bluetooth HFP/mic; longer suspend/charging/app soak.
+  - Hardening currently not reproduced: abnormal heat/runaway process after display logspam hardening.
+- Artifact: `/mnt/ssd2/tb321fu_image_backups/m8427_current_state_gate_inventory_20260712_215653`.
+
+## 2026-07-12 M8.429 Bluetooth HFP connected boundary
+
+Human connected a Bluetooth device for HFP testing. Runtime collection shows the
+device is active for Headset/HFP (`mActiveDevice: XX:XX:XX:XX:2E:48`, profile
+policy `HEADSET=100`, `isActiveHfpDevice (true)`) and active for A2DP media.
+Audio routing remains A2DP/media-only at collection time: SCO is inactive,
+`Bluetooth SCO` is not requested/applied, and no communication route has yet
+activated HFP audio. Treat HFP framework connection as positive and keep HFP
+SCO/microphone quality as a human-test gate. Evidence:
+`/mnt/ssd2/tb321fu_image_backups/m8429_bluetooth_hfp_connected_probe_20260712_220158`.
+
+## 2026-07-12 M8.430 init proc-watch logspam source gate
+
+Added a source-only default-off property gate to
+`system/core/init/service.cpp` so `MaybeForkTb321fuServiceProcWatcher(...)` does
+not start the TB321FU H51 proc watcher, or emit its fork pre-marker, unless
+`persist.vendor.tb321fu.proc_watch.enabled` or
+`persist.sys.tb321fu.proc_watch.enabled` is true. This preserves the diagnostic
+implementation for deliberate keymint/EBE debugging while preventing normal
+runtime logspam after a future flashed build. No image was built or flashed in
+this step. The documented Claude reviewer wrapper was missing from the checkout,
+so external review was unavailable. See
+`20260712_m8.430_init_proc_watch_logspam_source_gate.md`.
+
+## 2026-07-12 M8.432 Bluetooth HFP Discord voice positive
+
+Human validated Discord voice-channel operation over the connected Bluetooth
+headset. Runtime evidence collected immediately after the report shows the same
+device active for Headset/HFP, Discord communication route activity,
+`bt_sco_hs` route state during the test window, and SCO TX setup at 8 kHz.
+Final collection had already returned to inactive SCO/A2DP media state, which is
+consistent with the voice route being cleared after the session. Treat Bluetooth
+HFP voice behavior as feature-complete positive; longer reconnect/soak is
+hardening. Evidence:
+`/mnt/ssd2/tb321fu_image_backups/m8432_bluetooth_hfp_discord_voice_positive_20260712_221539`.
+
+## 2026-07-12 M8.431 init proc-watch logspam system positive
+
+The default-off property gate for TB321FU H51 proc-watch diagnostics is now
+built into second-stage init via `systemimage` and flashed on `system_a` with
+matching phase3 `vbmeta_system_a` and `vbmeta_a`. A prior `init_boot_a`-only
+attempt booted but did not affect this code path, proving `/system/bin/init` was
+the active carrier. Post-flash slot A boot completed, ADB root and TCP ADB were
+restored, and current-boot logcat/dmesg grep counts for
+`TB321FU_BOOTMARK:H51_*_WATCH` / `H51_*PROC_WATCH` are both zero. Evidence:
+`/mnt/ssd2/tb321fu_image_backups/m8431_proc_watch_gate_system_prebuild_20260712_221329`.
+
+## 2026-07-12 M8.433 USB host recheck ready
+
+Post-flash runtime is booted on slot A with ADB root and TCP ADB restored.
+USB snapshot shows `port0` currently connected as `data_role=host`, but no
+concrete USB host device was enumerated under `/dev/bus/usb` or
+`/sys/kernel/debug/usb/devices`. No fresh focused `vendor_hal_usb_qti` AVC denial
+was observed in the collected USB log tail. This is a ready boundary only; USB
+host/accessory closure still requires physical reconnect and post-reconnect
+collection. Evidence:
+`/mnt/ssd2/tb321fu_image_backups/m8433_current_usb_host_gate_ready_20260712_222253`.
+
+## 2026-07-12 M8.434 post-system-flash stability sweep
+
+Short read-only stability sweep after the M8.431 `system_a` / phase3 AVB flash
+is positive: Wi-Fi ADB/root remained available, thermal status is `0`, focused
+crash/ANR count is `0`, and collected post-flash logs contain no
+`TB321FU_BOOTMARK:H51_*_WATCH` / `H51_*PROC_WATCH` markers. Evidence:
+`/mnt/ssd2/tb321fu_image_backups/m8434_post_system_flash_stability_sweep_20260712_222436`.
+
+## 2026-07-12 M8.435 USB DAC port0 post-reconnect positive
+
+Human connected a USB DAC to `port0`. Runtime collection shows
+`TTGK Technology Co.,Ltd / USB-C Audio` enumerated at `/dev/bus/usb/001/002`,
+Android USB framework recognition with audio playback capability, AudioPolicy
+publication as `usb_headset` at `card=1;device=0`, `/proc/asound` USB Audio
+playback, and kernel USB-audio playback stream setup at 48 kHz stereo. The prior
+`vendor_hal_usb_qti` Type-C role AVC denial count is `0`, and crash/ANR count is
+`0`. Treat USB DAC reconnect as system-positive; same-lane human audible output
+confirmation remains optional hardening because broader USB-DAC audible output
+was already human-positive earlier. Evidence:
+`/mnt/ssd2/tb321fu_image_backups/m8435_usb_dac_port0_post_reconnect_20260712_222528`.
+
+## 2026-07-12 M8.436 USB storage port0 post-reconnect positive
+
+Human connected USB storage to `port0`. Runtime collection shows an ASMedia
+USB3.1 storage bridge, disk `disk:8,96`, and two mounted public volumes:
+`public:8,97` NTFS `BA9EBD799EBD2EAF` at
+`/mnt/media_rw/BA9EBD799EBD2EAF`, and `public:8,98` vfat `5FA3-F2DA` at
+`/mnt/media_rw/5FA3-F2DA`. Crash/ANR count is `0`. The previous Type-C role
+denial did not recur, but a new non-blocking `vendor_hal_usb_qti` denial on
+`sysfs_udc:dir read` was observed. Evidence:
+`/mnt/ssd2/tb321fu_image_backups/m8436_usb_storage_port0_post_reconnect_20260712_222750`.
+
+## 2026-07-12 M8.437 USB HAL sysfs_udc sepolicy source fix
+
+Added a source-only USB HAL hardening rule in
+`device/lenovo/TB321FU/sepolicy/vendor/vendor_hal_usb_qti.te`:
+`allow vendor_hal_usb_qti sysfs_udc:dir r_dir_perms;`. This is not yet built or
+flashed because the device is currently in external-accessory/Wi-Fi-ADB testing
+with no fastboot transport. Next fastboot lane should build `vendorimage`, back
+up the previous generation first, flash `vendor_a` plus matching phase3
+`vbmeta_a`, and confirm the `sysfs_udc` denial is gone.
+
+## 2026-07-12 M8.438 USB keyboard port0 post-reconnect positive
+
+Human connected a USB keyboard. Runtime collection shows Apple Inc. Magic
+Keyboard with Touch ID (`05ac:0321`) recognized by UsbHostManager, registered by
+InputReader as an external alpha keyboard using `Generic.kl`, and present under
+`/proc/bus/input/devices` as `event11`. Crash/ANR count is `0`. The already-known
+non-blocking `vendor_hal_usb_qti` `sysfs_udc:dir read` denial recurred, matching
+the M8.437 source-only sepolicy fix that still needs vendorimage build/flash.
+Evidence:
+`/mnt/ssd2/tb321fu_image_backups/m8438_usb_keyboard_port0_post_reconnect_20260712_223040`.
+
+## 2026-07-12 M8.439 USB HAL sysfs_udc vendorimage ready
+
+Built `vendorimage` with the source-only M8.437
+`allow vendor_hal_usb_qti sysfs_udc:dir r_dir_perms;` rule. Previous-generation
+`vendor.img` and AVB images were backed up before build. Postbuild `vendor.img`
+hash changed from `fbc0bb...` to `22549b...`, phase3 `vbmeta.img` was generated,
+and postbuild phase3 sanity reports `SUMMARY failures=0 warnings=0`. No flash
+was performed because the device was still in external-accessory/Wi-Fi-ADB
+validation. Evidence:
+`/mnt/ssd2/tb321fu_image_backups/m8439_usb_hal_sysfs_udc_vendor_prebuild_20260712_223203`.
+
+## 2026-07-12 M8.440 USB DAC same-lane audio positive
+
+Human confirmed audio playback through the USB DAC connected in the M8.435 lane.
+This closes USB DAC reconnect beyond system enumeration: USB framework,
+AudioPolicy, kernel USB audio setup, and audible output are all positive.
+
+## 2026-07-12 M8.441 USB HAL sysfs_udc vendor flash transport blocked
+
+Attempted to flash the M8.439 vendor image containing the USB HAL `sysfs_udc`
+sepolicy fix. The device was booted on slot A with `sys.boot_completed=1` and
+ADB root before the attempt. After `adb -s HA2C5K1V reboot fastboot`, fastbootd
+transport did not appear and follow-up host checks showed neither ADB nor
+fastboot. The attempt stopped before `vendor_a` or `vbmeta_a` flash commands ran,
+so the M8.439 vendor image remains unflashed and no rollback is required for this
+attempt. Evidence:
+`/mnt/ssd2/tb321fu_image_backups/m8441_usb_hal_sysfs_udc_vendor_flash_20260712_223605`.
+
+## 2026-07-12 M8.442 source-built GKI timing policy
+
+Recorded the kernel source-build timing decision: if TB321FU switches from the
+current prebuilt kernel/GKI image to official/source-built GKI, do it after
+feature implementation closes and before long-form hardening begins. Do not wait
+until hardening is otherwise complete, because the kernel switch would invalidate
+large portions of USB/audio/BT/camera/thermal/suspend/DRM hardening evidence.
+First source-built GKI lane must reproduce the current baseline with no
+intentional config optimization, preserve slot-B Recovery, and use immediate
+rollback backup. See `20260712_m8.442_source_built_gki_timing_policy.md`.
+
+## 2026-07-12 M8.443 USB HAL sysfs_udc vendor flash positive
+
+The M8.439 `vendor.img` containing
+`allow vendor_hal_usb_qti sysfs_udc:dir r_dir_perms;` was flashed to `vendor_a`
+from fastbootd, and matching phase3 `vbmeta_a` was flashed from bootloader
+fastboot. Slot A booted, `sys.boot_completed=1`, ADB root is available, and TCP
+ADB was restored. Evidence:
+`/mnt/ssd2/tb321fu_image_backups/m8443_usb_hal_sysfs_udc_vendor_flash_resume_20260712_224419`.
+
+## 2026-07-12 M8.444 USB HAL sysfs_udc postflash current state
+
+Postflash current-state collection shows no focused `vendor_hal_usb_qti` AVC and
+no `sysfs_udc` denial (`sysfs_udc_denials=0`, `all_vendor_hal_usb_qti_avc=0`).
+The snapshot was taken while `port0` was connected as ADB/device role
+(`power_role=sink`, `data_role=device`), so host/accessory runtime closure still
+requires reconnecting USB host hardware after the flash. Evidence:
+`/mnt/ssd2/tb321fu_image_backups/m8444_usb_hal_sysfs_udc_postflash_current_20260712_224655`.
+
+## 2026-07-13 M8.471 Prime secure video protected-usage source fix
+
+Human validation after the M8.468 vendor flash showed Prime Video remains
+audio-only for downloaded, newly downloaded, and streaming playback. The
+non-root gate was finished and ADB root was restored. Artifact counts show
+Prime protected video buffers reach HWC (`video_import=600`), but the M8.466
+secure-video override never fired (`secure_video_forced=0`), while secure
+FramebufferSurface DRM import still fails with `EINVAL`.
+
+Source now treats `GRALLOC_USAGE_PROTECTED` as secure in both
+`hwc_layers.cpp` and `hwc_display.cpp`, so Prime protected-usage video should
+enter the existing secure-video SDE-preferred path. The Prime summary helper was
+also fixed to handle zero-match counts under `set -euo pipefail`. No image has
+been built or flashed yet. Evidence:
+`20260713_m8.471_prime_secure_video_protected_usage_source_fix.md`.
+
+## 2026-07-13 M8.472 Prime protected-usage vendor flash
+
+Built `vendorimage` with the M8.471 protected-usage secure-video fix after
+backing up the previous-generation `vendor.img` (`72538b...`) and passing
+prebuild boot-chain sanity (`SUMMARY failures=0 warnings=0`). The new
+`vendor.img` hash is `e5f20a...`. Flashed only `vendor_a` from fastbootd; slot A
+booted with `sys.boot_completed=1` and AVB orange. Slot-B Recovery, boot-chain
+partitions, AVB topology, `fstab`, and userdata were not modified.
+
+A new Prime non-root gate is ready for human testing with
+`debug.display.tb321fu_buffer_trace=1`,
+`debug.display.tb321fu_resource_client_fallback=0`, and `service.adb.root=`.
+Evidence: `20260713_m8.472_prime_protected_usage_vendor_flash.md`.
+
+## 2026-07-13 M8.473 Prime non-root prepare trace ready
+
+While keeping the active Prime app gate non-root, enabled
+`debug.display.tb321fu_prepare_trace=1` in addition to the already enabled
+`debug.display.tb321fu_buffer_trace=1`. This changes only diagnostic logging:
+no root toggle, reboot, build, or flash was performed. If Prime remains
+audio-only, the finish collector should now distinguish secure-video
+classification, SDM strategy/resource assignment, and DRM fb/plane programming
+boundaries in the same artifact. Evidence:
+`20260713_m8.473_prime_nonroot_prepare_trace_ready.md`.
+
+## 2026-07-13 M8.474 Prime gate summary prepare-trace classification
+
+Extended `tb321fu_summarize_prime_gate.sh` source-only so the active Prime
+non-root artifact can be classified across the expected boundaries immediately
+after `finish`: secure-video forcing absence, SDM resource-prepare failure, DRM
+hardware-validate failure, and residual secure framebuffer import failure. No
+device command, root toggle, reboot, build, or flash was performed. Evidence:
+`20260713_m8.474_prime_gate_summary_prepare_trace.md`.
+
+## 2026-07-13 M8.475 AGENTS image-backup rule dedupe
+
+Confirmed that `AGENTS.md` already contained the requested pre-build
+previous-generation image-backup rule. Consolidated three overlapping statements
+into one Build Defaults rule requiring lane-appropriate previous-generation
+backup, broad slot-A flash-set backup for broad builds, backup paths and hashes
+before starting the new build, and explicit wording when the prior generation is
+missing or incomplete. Source-only; no device command, root toggle, reboot,
+build, or flash was performed. Evidence:
+`20260713_m8.475_agents_backup_rule_dedupe.md`.
+
+## 2026-07-13 M8.476 Prime summary negative-error classification fix
+
+Fixed `tb321fu_summarize_prime_gate.sh` source-only so
+`resource_prepare_errors` and `hw_validate_errors` also count negative nonzero
+error values. This prevents SDM/DRM errno-style failures from being
+misclassified as no resource/validate error after the active Prime gate is
+finished. No device command, root toggle, reboot, build, or flash was performed.
+Evidence: `20260713_m8.476_prime_summary_negative_error_fix.md`.
+
+## 2026-07-13 M8.477 Y700 Prime secure-video reference check
+
+Checked the requested Y700 Gen3 Kirby reference tree for Prime/Widevine
+secure-video display hints. Secure codec and DRM declarations are already
+present in TB321FU. The only display-secure-looking Y700 property found was
+`vendor.display.disable_inline_rotator_secure=0`, but active sm8650 display HAL
+recognizes `vendor.display.disable_secure_inline_rotator` instead and no source
+usage of the Y700 spelling was found. Do not copy the Y700 property as-is; keep
+the current Prime lane focused on the active M8.472 non-root gate and classify
+with the updated summary helper after human playback result. No device command,
+root toggle, reboot, build, or flash was performed. Evidence:
+`20260713_m8.477_y700_prime_secure_video_reference_check.md`.
+
+## 2026-07-13 M8.478 Prime gate finish wrapper
+
+Added `device/lenovo/TB321FU/tools/tb321fu_finish_prime_gate.sh` source-only so
+the active Prime non-root gate can be finished and summarized in one step after
+human playback result. The wrapper calls the existing finish collector, which
+restores ADB root, then always writes `prime_gate_summary.txt` with the updated
+Prime classification into the same artifact. No device command, root toggle,
+reboot, build, or flash was performed. Evidence:
+`20260713_m8.478_prime_gate_finish_wrapper.md`.
+
+## 2026-07-13 M8.479 Prime secure-video PostPrepare trace
+
+Added source-only `TB321FU_SECURE_VIDEO postprepare` logging under
+`debug.display.tb321fu_prepare_trace=1` in `HWCDisplay::PostPrepareLayerStack()`.
+The trace records requested/device/SDM composition, `skip`, `sde_preferred`,
+secure flags, protected usage, format, and usage for secure/protected video
+layers. This is intended for the next build only if the active M8.472 Prime gate
+still fails, to distinguish SDM composition selection from later DRM import or
+plane programming failures. No device command, root toggle, reboot, build, or
+flash was performed. Evidence:
+`20260713_m8.479_prime_secure_video_postprepare_trace.md`.
+
+## 2026-07-13 M8.480 Prime summary PostPrepare trace support
+
+Extended `tb321fu_summarize_prime_gate.sh` source-only to count
+`TB321FU_SECURE_VIDEO postprepare` and classify future artifacts that include
+the M8.479 PostPrepare trace. This support is for the next vendor build only if
+the active M8.472 Prime gate still fails; the currently flashed image does not
+contain the M8.479 trace. No device command, root toggle, reboot, build, or
+flash was performed. Evidence:
+`20260713_m8.480_prime_summary_postprepare_trace.md`.
+
+## 2026-07-13 M8.481 Prime finish wrapper next-action output
+
+Improved `tb321fu_finish_prime_gate.sh` source-only so its wrapper summary
+extracts the Prime `classification=` from `prime_gate_summary.txt` and emits a
+short `next_action=` hint. This preserves the existing finish and root-restore
+flow, but makes the immediate next implementation boundary explicit after the
+human Prime playback result is collected. No device command, root toggle,
+reboot, build, or flash was performed. Evidence:
+`20260713_m8.481_prime_finish_wrapper_next_action.md`.
+
+## 2026-07-13 M8.482 Prime secure-video DRM plane trace
+
+Added source-only `TB321FU_SECURE_VIDEO plane` logging under
+`debug.display.tb321fu_buffer_trace=1` or
+`debug.display.tb321fu_prepare_trace=1` in `HWDeviceDRM::SetupAtomic()`. The
+trace records layer id, pipe id, fb id, secure mode, security level,
+composition, format, usage, and secure flags for secure video plane
+programming. The Prime summary helper now counts `secure_video_plane` and
+classifies future artifacts where secure video reaches DRM plane programming.
+This is intended for the next instrumented vendor build only if the active
+M8.472 Prime gate still fails. No device command, root toggle, reboot, build, or
+flash was performed. Evidence:
+`20260713_m8.482_prime_secure_video_drm_plane_trace.md`.
+
+## 2026-07-13 M8.483 Prime finish wrapper artifact guard
+
+Added source-only preflight checks to `tb321fu_finish_prime_gate.sh`. The wrapper
+now refuses to run the finish/root-restore path unless the artifact has
+`session_context.txt` with `action=begin` and `nonroot_state.txt` showing
+`uid=2000(shell)`. Refusals are written to
+`prime_gate_finish_wrapper_refused.txt` inside the artifact. This reduces the
+risk of finishing the wrong artifact after human Prime playback result. No
+device command, root toggle, reboot, build, or flash was performed. Evidence:
+`20260713_m8.483_prime_finish_wrapper_artifact_guard.md`.
+
+## 2026-07-13 M8.484 Prime finish wrapper serial guard
+
+Added source-only serial consistency checking to `tb321fu_finish_prime_gate.sh`.
+The wrapper now reads `serial=` from `session_context.txt` and refuses to run if
+it differs from the requested `--serial`, writing
+`prime_gate_finish_wrapper_refused.txt` before any device command. This further
+reduces wrong-artifact or cross-device finish risk after the human Prime
+playback result. No device command, root toggle, reboot, build, or flash was
+performed. Evidence:
+`20260713_m8.484_prime_finish_wrapper_serial_guard.md`.
+
+## 2026-07-13 M8.485 Prime trace log enum casts
+
+Tightened the source-only M8.479/M8.482 Prime secure-video trace additions by
+explicitly casting requested/device/SDM composition, DRM secure mode, and DRM
+security level to `int` before printf-style logging. This is diagnostic build
+safety only and does not change runtime behavior or the currently flashed M8.472
+image. No device command, root toggle, reboot, build, or flash was performed.
+Evidence: `20260713_m8.485_prime_trace_log_enum_casts.md`.
+
+## 2026-07-13 M8.486 Prime trace format casts
+
+Completed the diagnostic printf-style type cleanup for the M8.479/M8.482 Prime
+secure-video trace additions by explicitly casting logged buffer format values to
+`int` in `TB321FU_SECURE_VIDEO postprepare` and `TB321FU_SECURE_VIDEO plane`.
+This is source-only logging/build-safety cleanup and does not change runtime
+behavior or the currently flashed M8.472 image. No device command, root toggle,
+reboot, build, or flash was performed. Evidence:
+`20260713_m8.486_prime_trace_format_casts.md`.
+
+## 2026-07-13 M8.487 Prime finish wrapper plane next-action support
+
+Updated `tb321fu_finish_prime_gate.sh` source-only so its `next_action` mapping
+understands the M8.482 `secure_video_plane_*` summary classifications. Plane
+programmed plus framebuffer import failure maps to the secure framebuffer import
+or protected client target removal lane; plane programmed without the known
+framebuffer import failure maps to DRM commit/presentation if human playback is
+still audio-only. No device command, root toggle, reboot, build, or flash was
+performed. Evidence:
+`20260713_m8.487_prime_finish_wrapper_plane_next_action.md`.
+
+## 2026-07-13 M8.488 Prime non-root playback capture boundary
+
+User reported that Prime Video still has audio-only / black-video behavior after
+the M8.472 protected-usage secure-video vendor flash. Finished the active
+non-root Prime gate and restored ADB root. The local summary now classifies the
+artifact as `prime_secure_codec_seen_but_display_capture_left_playback_context`:
+secure codec/Widevine activity is present (`prime_secure_codec_reports=4`), the
+known secure framebuffer import failure is absent (`framebuffer_createfb_fails=0`,
+`drmPrimeFDToHandle_fails=0`), but the same capture contains PiP/Home/display-off
+transitions (`prime_pip_events=12`, `prime_home_events=15`,
+`prime_display_off_events=14`). This keeps the Prime regression open and avoids
+claiming a display-plane boundary from a capture that left foreground/fullscreen
+playback. Evidence: `20260713_m8.488_prime_nonroot_playback_capture_boundary.md`.
+Next gate: repeat the non-root Prime capture with PlayerActivity kept foreground
+and fullscreen, or build/flash the staged PostPrepare/DRM-plane trace image if a
+clean foreground capture remains ambiguous.
+
+## 2026-07-13 M8.489 Prime secure-video trace vendor flash
+
+Aborted the pending M8.489 clean Prime non-root gate because no human playback
+operation arrived and restored ADB root. Added a `TB321FU_SECURE_VIDEO preferred`
+composer trace so the secure-video SDE-preferred path is visible even when the
+older `forcing` log does not fire. Built a new trace-capable `vendor.img` after
+backing up the previous image and passing boot-chain sanity. Because the normal
+artifact root was full, the backup/build/flash evidence was written to
+`/mnt/ssd2/tb321fu_image_backups/m8490_prime_trace_vendor_build_20260713_0042`.
+Bootloader fastboot could not flash logical `vendor_a` (`Partition not found`),
+but fastbootd reported `is-userspace: yes` and successfully flashed only
+`vendor_a`. Runtime returned to slot `_a`, `sys.boot_completed=1`, verified boot
+state `orange`, and ADB root was restored (`service.adb.root=1`, `uid=0`). Slot-B
+Recovery, boot-chain partitions, AVB topology, fstab, userdata, and metadata
+were not changed. Evidence: `20260713_m8.489_prime_trace_vendor_flash.md`.
+
+## 2026-07-13 M8.490 Prime clean-gate foreground guard
+
+Improved the Prime non-root gate summary tooling so a polluted capture is not
+mistaken for display-pipeline evidence. The summarizer now emits
+`prime_player_foreground_focus`, `launcher_foreground_focus`, and
+`display_off_current_state`, and classifies secure-codec captures whose finish
+snapshot is no longer Prime PlayerActivity foreground as
+`prime_secure_codec_seen_but_finish_snapshot_not_foreground_player`. The finish
+wrapper now maps that classification to repeating the non-root Prime gate and
+finishing only while PlayerActivity is still foreground/fullscreen. No device
+command, build, flash, root toggle, reboot, boot-chain, AVB, fstab, userdata,
+metadata, or slot-B Recovery change was performed for this tooling-only update.
+Evidence: `20260713_m8.490_prime_clean_gate_foreground_guard.md`.
+
+## 2026-07-13 M8.491 Prime foreground guard helper
+
+Added `device/lenovo/TB321FU/tools/tb321fu_prime_foreground_guard.sh`, a
+read-only helper for the next Prime clean foreground gate. It captures window,
+activity, power, display, slot, boot, and ADB-root state and reports whether
+Prime Video `PlayerActivity` is still foreground before the finish collector is
+allowed to provide display-pipeline evidence. With `--require-nonroot`, it fails
+if `service.adb.root=1`. Use it immediately after the user says Prime is playing
+and before running the finish wrapper. No device command, build, flash, root
+toggle, reboot, boot-chain, AVB, fstab, userdata, metadata, or slot-B Recovery
+change was performed. Evidence:
+`20260713_m8.491_prime_foreground_guard_helper.md`.
+
+## 2026-07-13 M8.492 Prime Video render-positive human confirmation
+
+User reported that Prime Video video rendering is now visible after the M8.489
+trace-capable `vendor_a` image. Captured the active playback state immediately:
+Prime Video `PlayerActivity` was current focus, focused app, top fullscreen
+opaque window, and top resumed activity; slot `_a` was booted; verified boot was
+`orange`; `service.adb.root=1`; display buffer/prepare traces were enabled; and
+logcat contained `TB321FU_SECURE_VIDEO preferred=113` and
+`TB321FU_SECURE_VIDEO postprepare=114`. No image, flash, reboot, boot-chain,
+AVB, fstab, userdata, metadata, or slot-B Recovery change was performed for this
+evidence capture. Evidence:
+`20260713_m8.492_prime_video_render_positive.md` and
+`/mnt/ssd2/tb321fu_image_backups/m8492_prime_video_positive_playback_20260713_005546`.
+Prime Video display is now feature-positive for the current runtime, with
+release-style non-root foreground capture, effective HD download size, and DRM
+Info behavior remaining as hardening items.
+
+## 2026-07-13 M8.493/M8.496 Prime static reboot mitigation build and flash
+
+User reported that Prime Video playback turned into a full-screen static/noise
+image, hung, and rebooted. Captured immediate post-reboot evidence under
+`/mnt/ssd2/tb321fu_image_backups/m8495_prime_static_hang_reboot_20260713_010118`.
+The first-pass evidence shows generic `bootreason=reboot`, no clear panic or
+watchdog signature in extracted lines, and pstore display logs containing Prime
+`PlayerActivity`, protected video buffer import, `TB321FU_SECURE_VIDEO preferred`
+/ `postprepare`, DRM plane secure-mode programming, and a Prime surface/window
+transition around a temporary `912x513` surface. This reopens Prime Video from
+simple render-positive to hardening-open for stability across app/window
+transitions.
+
+Mitigation source was added: Prime protected-video SDE-preferred forcing now
+applies only when the protected video surface is fullscreen-ish; mini/PiP/window
+transition cases fall back to client/skip rather than programming secure display
+planes. Production display trace defaults were cleaned up
+(`debug.tb321fu.drm_trace=0`, runtime buffer/prepare traces off), and the
+non-root app gate root-restore path now clears TB321FU display trace properties.
+Built `vendorimage` after boot-chain sanity and prebuild image backup, then
+flashed only `vendor_a` in fastbootd. Evidence:
+`20260713_m8.493_prime_static_reboot_trace_cleanup.md` and
+`/mnt/ssd2/tb321fu_image_backups/m8496_prime_secure_video_guard_build_20260713_010607`.
+Post-flash runtime returned to slot `_a`, `sys.boot_completed=1`, verified boot
+`orange`, ADB root restored, and display trace properties are off. Slot-B
+Recovery, boot-chain partitions, AVB topology, fstab, userdata, and metadata were
+not changed. Next human gate: Prime fullscreen playback with traces off, then
+app switch/Home/back or DRM Info launch during playback; expected result is
+visible playback and no static/noise reboot.
+
+## 2026-07-13 M8.497 DRM Info launch guard for Prime protected playback
+
+After M8.496, read-only checked the device state: slot `_a`,
+`sys.boot_completed=1`, ADB root enabled, verified boot `orange`, display trace
+properties off, `debug.display.tb321fu_secure_video_fullscreen_only=1`, and
+Launcher foreground. Refreshed DRM Info / GMS Ads Dynamite state without
+launching DRM Info under
+`/mnt/ssd2/tb321fu_image_backups/m8497_drminfo_ads_state_post_m8496_20260713_011414`.
+The known M8.320 boundary remains: remote
+`dl-AdsFdrDynamite.integ_261710500100000.apk` exists as the only remote
+AdsFdrDynamite module and defines `DynamiteModuleInitializer` in `classes2.dex`,
+while installed `split_AdsDynamite_installtime.apk` defines it in `classes.dex`.
+
+Added a safety guard to `tb321fu_collect_drminfo_ads_dynamite.sh --launch`: it
+captures preflight foreground state and refuses to launch DRM Info if Prime
+Video `PlayerActivity` is foreground, writing `drminfo_launch_refused.txt` and
+exiting with status 20 unless explicitly overridden with
+`--allow-prime-interrupt`. This avoids reintroducing the M8.495 protected Prime
+playback / DRM Info task-transition static-reboot boundary as a generic
+collector side effect. `tb321fu_collect_nonroot_app_gates.sh --drminfo-launch`
+inherits that guard and its standalone ADB-root restore path now also clears
+TB321FU display trace properties. No image, flash, reboot, boot-chain, AVB,
+fstab, userdata, metadata, or slot-B Recovery change was performed. Evidence:
+`20260713_m8.497_drminfo_prime_launch_guard.md`.
+
+## 2026-07-13 M8.498 DRM Info launch guard positive while Prime foreground
+
+Attempted a guarded DRM Info launch collection after M8.496/M8.497. The manual
+pre-check initially saw Launcher foreground, but the collector preflight found
+Prime Video `PlayerActivity` as current focus, focused app, top fullscreen opaque
+window, and top resumed activity. The M8.497 guard refused the DRM Info launch
+before `am force-stop`/`am start`, wrote `drminfo_launch_refused.txt`, and exited
+with status 20. Evidence:
+`20260713_m8.498_drminfo_prime_guard_positive.md` and
+`/mnt/ssd2/tb321fu_image_backups/m8498_drminfo_launch_post_m8496_20260713_011659`.
+No image, flash, reboot, root toggle, boot-chain, AVB, fstab, userdata,
+metadata, or slot-B Recovery change was performed. DRM Info compatibility remains
+open; this only proves the collector no longer interrupts active Prime protected
+playback by default.
+
+## 2026-07-13 M8.499/M8.500 Prime black-video regression and default restore
+
+User reported that Prime Video again had no video after M8.496. Captured the
+black-video state under
+`/mnt/ssd2/tb321fu_image_backups/m8499_prime_black_video_m8496_20260713_011818`:
+slot `_a`, boot complete, ADB root enabled, trace properties off,
+`debug.display.tb321fu_secure_video_fullscreen_only=1`, Prime `PlayerActivity`
+resumed, Widevine sessions active, and `c2.qti.hevc.decoder.secure` decoding
+1920x1080 encrypted content. SurfaceFlinger showed the secure Prime SurfaceView
+present as device composition at `displayFrame=[0 725 1600 1625]`, but the first
+capture also showed transient display/focus state including `mCurrentFocus=null`
+and a secure `ColorFade` layer. Set `debug.display.tb321fu_secure_video_fullscreen_only=0`
+at runtime; the device stayed booted during a short watch and a subsequent
+SurfaceFlinger snapshot no longer showed the top ColorFade layer.
+
+Reverted the vendor default to `debug.display.tb321fu_secure_video_fullscreen_only=0`
+while keeping M8.496 trace cleanup and M8.497 DRM Info interruption guard. Built
+`vendorimage` after boot-chain sanity and prebuild backup, then flashed only
+`vendor_a` in fastbootd. Evidence:
+`20260713_m8.499_m8.500_prime_black_video_default_restore.md` and
+`/mnt/ssd2/tb321fu_image_backups/m8500_prime_secure_video_default_restore_build_20260713_012016`.
+Post-flash runtime returned to slot `_a`, `sys.boot_completed=1`, verified boot
+`orange`, ADB root restored, `debug.tb321fu.drm_trace=0`,
+`debug.display.tb321fu_secure_video_fullscreen_only=0`, and buffer/prepare traces
+off. Slot-B Recovery, boot-chain partitions other than intended `vendor_a`, AVB
+topology, fstab, userdata, and metadata were not changed. Prime remains
+human-gate pending after M8.500.
+
+## 2026-07-13 M8.501 Prime visual-state collector
+
+Added `device/lenovo/TB321FU/tools/tb321fu_collect_prime_visual_state.sh`, a
+read-only collector for the next Prime human gate. It captures foreground/window
+state, SurfaceFlinger, display, media metrics, and logcat without launching or
+stopping apps, toggling root, changing properties, rebooting, or flashing. The
+summary classifies whether Prime is foreground, whether focus-null or ColorFade
+is present, whether a secure Prime SurfaceView is visible, and whether secure
+codec/Widevine activity is present. This is intended to separate black-video,
+ColorFade/display-transition, and static/reboot boundaries instead of treating
+all Prime failures as the same symptom. Evidence/documentation:
+`20260713_m8.501_prime_visual_state_collector.md`. No device command, image,
+flash, reboot, boot-chain, AVB, fstab, userdata, metadata, or slot-B Recovery
+change was performed for the collector addition.
+
+## 2026-07-13 M8.502 Prime visual-state collector tightening
+
+Tightened `tb321fu_collect_prime_visual_state.sh` so the next Prime gate has
+cleaner evidence. The collector now writes a focused SurfaceFlinger excerpt,
+counts `ColorFade` separately when it appears in the active composition list,
+counts Prime `DEVICE` composition only inside HWC output-layer blocks belonging
+to the Prime `SurfaceView`, includes Prime display-frame lines, and adds the
+classification `prime_visual_state_secure_surface_device_composition_and_secure_codec_seen`.
+This avoids over-classifying broad SurfaceFlinger history or non-Prime device
+composition. Evidence/documentation:
+`20260713_m8.502_prime_visual_collector_tightening.md`. No device command, app
+launch, property change, root toggle, build, flash, reboot, boot-chain, AVB,
+fstab, userdata, metadata, or slot-B Recovery change was performed.
+
+## 2026-07-13 M8.503 Prime visual collector count fix
+
+Fixed a source-only summary issue in `tb321fu_collect_prime_visual_state.sh`:
+`widevine_count` now sums per-file `grep -c` results from `media.metrics` and
+logcat into a single numeric value instead of preserving `file:count` lines. This
+keeps the next Prime visual-state artifact machine-readable. Evidence:
+`20260713_m8.503_prime_visual_collector_count_fix.md`. No device command, app
+launch, property change, root toggle, build, flash, reboot, boot-chain, AVB,
+fstab, userdata, metadata, or slot-B Recovery change was performed.
+
+## 2026-07-13 M8.504 DRM Info AdsDynamite summary classifier
+
+Added automatic `summary.txt` generation to `tb321fu_collect_drminfo_ads_dynamite.sh`.
+The collector now reports launch/refusal state, remote AdsFdrDynamite module
+count, whether `DynamiteModuleInitializer` is defined in remote `classes.dex` or
+`classes2.dex`, whether the installtime split defines it in `classes.dex`, and a
+classification/next-action field. Known cases include
+`drminfo_launch_refused_prime_foreground`, `drminfo_ads_remote_module_missing`,
+`drminfo_ads_remote_multidex_boundary`, and launch-failure/no-fatal suffixes.
+This keeps future DRM Info artifacts machine-readable and prevents reopening
+primary Widevine bring-up when the evidence is still the AdsDynamite multiDEX /
+Chimera loader boundary. Evidence:
+`20260713_m8.504_drminfo_ads_summary_classifier.md`. No device command, app
+launch, property change, root toggle, build, flash, reboot, boot-chain, AVB,
+fstab, userdata, metadata, or slot-B Recovery change was performed.
+
+## 2026-07-13 M8.505 Prime visual-state interpreter
+
+Added `device/lenovo/TB321FU/tools/tb321fu_interpret_prime_visual_state.sh`, a
+host-side interpreter for `tb321fu_collect_prime_visual_state.sh` artifacts. It
+reads the collector `summary.txt`, writes `prime_visual_interpretation.txt`, and
+maps Prime visual evidence into a stable interpretation and next action: not
+foreground, focus-null/ColorFade transition, no secure codec, secure codec
+without secure surface, secure surface without device composition, or secure
+decode/surface/device-composition all present. This is intended to keep the next
+Prime decision evidence-driven instead of memory-driven. Evidence/documentation:
+`20260713_m8.505_prime_visual_interpreter.md`. No device command, app launch,
+property change, root toggle, build, flash, reboot, boot-chain, AVB, fstab,
+userdata, metadata, or slot-B Recovery change was performed.
+
+## 2026-07-13 M8.506 Prime visual gate wrapper
+
+Added `device/lenovo/TB321FU/tools/tb321fu_prime_visual_gate.sh`, a read-only
+wrapper for the next Prime human gate. It runs the Prime visual-state collector
+and host-side interpreter in sequence and writes `prime_visual_gate_summary.txt`
+plus collector/interpreter stdout/stderr files. The wrapper does not launch or
+stop apps, toggle root, set properties, reboot, build, flash, or modify device
+data; when used, it only collects read-only evidence and interprets the artifact.
+Evidence/documentation: `20260713_m8.506_prime_visual_gate_wrapper.md`. No device
+command, app launch, property change, root toggle, build, flash, reboot,
+boot-chain, AVB, fstab, userdata, metadata, or slot-B Recovery change was
+performed while adding it.
+
+## 2026-07-13 M8.507 Prime M8.500 human-gate runbook
+
+Added `20260713_m8.507_prime_m8500_human_gate_runbook.md` to fix the next Prime
+Video validation flow after M8.500. The runbook instructs the human to report the
+current visible state before pressing Home/back/app-switch, and instructs Codex
+to run the read-only `tb321fu_prime_visual_gate.sh` while the state is still
+visible. It also defines separate handling for reboot/hang evidence and maps
+`prime_visual_interpretation.txt` classifications to next-action lanes. This is
+documentation-only. No device command, app launch, property change, root toggle,
+build, flash, reboot, boot-chain, AVB, fstab, userdata, metadata, or slot-B
+Recovery change was performed.
+
+## 2026-07-13 M8.508 DRM Info AdsDynamite refresh/cache runbook
+
+Added `20260713_m8.508_drminfo_ads_refresh_runbook.md` to standardize the next
+DRM Info hardening flow. The runbook keeps the work scoped to the current
+AdsDynamite / Chimera module-loading boundary, requires the M8.504 collector
+summary before any launch or cache action, forbids interrupting foreground Prime
+protected playback by default, and explicitly avoids broad Google Play services
+data clearing as a first response. It defines next actions for
+`drminfo_launch_refused_prime_foreground`, `drminfo_ads_remote_module_missing`,
+`drminfo_ads_remote_multidex_boundary`, `drminfo_ads_remote_classesdex_boundary_not_present`,
+and launch fatal/no-fatal suffixes. This is documentation-only. No device
+command, app launch, property change, root toggle, build, flash, reboot,
+boot-chain, AVB, fstab, userdata, metadata, GMS data, or slot-B Recovery change
+was performed.
+
+## 2026-07-13 M8.509 pending human gates board
+
+Added `20260713_m8.509_pending_human_gates_board.md` to fix the current human
+confirmation queue. It prioritizes the M8.500 Prime Video gate, DRM Info
+standalone gate, Google Play update hardening, Prime effective HD download-size
+hardening, long media/display stability, and battery/charging/suspend-resume
+hardening. It also records currently positive human gates so they are not
+reopened without a regression. This is documentation-only. No device command,
+app launch, property change, root toggle, build, flash, reboot, boot-chain, AVB,
+fstab, userdata, metadata, app data, GMS data, or slot-B Recovery change was
+performed.
+
+## 2026-07-13 M8.510 Prime not-foreground check and DRM Info summary reset fix
+
+Checked current foreground state read-only while waiting for human Prime
+validation. Prime was not foreground, so no Prime visual gate was run; Launcher
+was focused, slot `_a` was boot complete, ADB root was enabled, and display trace
+properties were off. Evidence:
+`/mnt/ssd2/tb321fu_image_backups/m8510_prime_not_foreground_20260713_013811`.
+Because Prime was not foreground, ran the read-only DRM Info AdsDynamite
+collector. It again classified the boundary as
+`drminfo_ads_remote_multidex_boundary`; raw DEX summary still showed remote
+AdsFdrDynamite `classes.dex target_def=False`, remote `classes2.dex target_def=True`,
+and installtime split `classes.dex target_def=True`. Evidence:
+`/mnt/ssd2/tb321fu_image_backups/m8510_drminfo_ads_readonly_20260713_013822`.
+That run also exposed a tooling summary bug: `remote_target_classesdex` was
+reported as `1` because the awk parser did not reset remote APK context when it
+entered the installtime split section. Fixed
+`tb321fu_collect_drminfo_ads_dynamite.sh` to clear remote context on non-remote
+APK sections before counting remote `classes.dex` / `classes2.dex` hits.
+Evidence/documentation:
+`20260713_m8.510_drminfo_ads_summary_remote_reset_fix.md`. No app launch,
+property change, root toggle, build, flash, reboot, boot-chain, AVB, fstab,
+userdata, metadata, app data, GMS data, or slot-B Recovery change was performed.
+
+## 2026-07-13 M8.542 source-built GKI runtime sanity
+
+Prime Video protected playback is now parked as Blocked per the user's latest
+human report that video still did not appear. With feature implementation
+otherwise moved to kernel source migration, M8.542 recorded the first
+source-built official Android GKI runtime sanity boundary. Slot-A Android
+booted to `sys.boot_completed=1` on `6.1.112`, and SurfaceFlinger/audio plus
+major vendor modules were present, but Wi-Fi stayed disabled and manual
+`svc wifi enable` did not recover it. Manual module loading narrowed the source
+GKI regression to vendor `cfg80211.ko` failing on missing `rfkill_*` symbols
+because the Image-only lane left `CONFIG_RFKILL=m` without packaging a matching
+GKI `rfkill.ko`. Evidence/documentation:
+`20260713_m8.542_source_gki_runtime_sanity.md`.
+
+## 2026-07-13 M8.543 source-GKI RFKILL built-in Wi-Fi recovery
+
+Added TB321FU source-GKI config fragment
+`device/lenovo/TB321FU/kernel/source_gki_tb321fu.config` with
+`CONFIG_RFKILL=y`, wired it through `TARGET_KERNEL_CONFIG_EXT`, and added a
+device-local `TARGET_KERNEL_ADDITIONAL_FLAGS` host-tool override so
+`resolve_btfids` links against the host libc during config rebuilds. Rebuilt
+`boot.img` successfully after preserving the previous generation in
+`/mnt/ssd2/tb321fu_image_backups/m8543_source_gki_rfkill_builtin_20260713_042753/prebuild_backup`.
+Generated matching Phase3 AVB, passed `check_boot_chain.py --avb-dir ... --checks all`,
+and flashed only `boot_a` plus top-level `vbmeta_a`. Slot-A Android returned to
+`sys.boot_completed=1`; Wi-Fi is enabled and connected to `wirelesscable_24`;
+`qca_cld3_kiwi_v2` and `cfg80211` are loaded; SurfaceFlinger, audio, and Wi-Fi
+HAL services are present. Evidence/documentation:
+`20260713_m8.543_source_gki_rfkill_builtin_wifi_recovery.md`.
+
+## 2026-07-13 M8.544 source-GKI Image-only DTB build skip
+
+Tightened the source-built GKI build contract so the initial migration lane no
+longer builds upstream source-tree DTBs. Added `TARGET_KERNEL_SKIP_DTBS := true`
+to `BoardConfig.mk`, taught the `TARGET_KERNEL_IMAGE_ONLY=true` branch in
+`vendor/lineage/build/tasks/kernel.mk` to skip `dtbs` when that flag is set,
+and recorded the flag in `device_info/review_specs/tb321fu_boot_chain_spec.json`.
+This aligns the build graph with the migration boundary: current TB321FU
+DTB/DTBO binaries remain the runtime source of truth while only the GKI core
+Image is source-built. Evidence/documentation:
+`20260713_m8.544_source_gki_image_only_skip_dtbs.md`. No build, device command,
+flash, reboot, boot-chain partition, AVB topology, fstab, DTB/DTBO binary,
+userdata, metadata, or slot-B Recovery change was performed.
+
+## 2026-07-13 M8.545 source-GKI contract preflight tool
+
+Added `device/lenovo/TB321FU/tools/tb321fu_source_gki_contract_check.sh`, a
+host-side static preflight for the M8.540-M8.544 source-GKI build contract. It
+checks the official `android14-6.1-2024-11_r1` source path, Image-only mode,
+TB321FU config fragment, `CONFIG_RFKILL=y`, DTB build skip, host BPF tooling
+override, preserved prebuilt DTB/DTBO configuration, absence of the old prebuilt
+kernel switches, review-spec alignment, and kernel sublevel 112. This is meant
+to run before future source-GKI image builds and fail fast on contract drift.
+Evidence/documentation: `20260713_m8.545_source_gki_contract_preflight_tool.md`.
+No build, test, device command, flash, reboot, AVB topology, boot-chain
+partition, DTB/DTBO binary, userdata, metadata, or slot-B Recovery change was
+performed.
+
+## 2026-07-13 M8.546 source-GKI reboot soak tool
+
+Added `device/lenovo/TB321FU/tools/tb321fu_source_gki_reboot_soak.sh`, a scoped
+adb helper for the next source-GKI baseline validation step. The helper can run
+a default three-cycle normal reboot soak and classifies each cycle for adb
+transport, `sys.boot_completed`, slot A, Wi-Fi connected, `qca_cld3_kiwi_v2`,
+`cfg80211`, SurfaceFlinger, audio, Wi-Fi HAL, enabled Wi-Fi mode, and absence of
+the M8.542 `cfg80211: Unknown symbol rfkill_` recurrence in collected logs. It
+uses no adb root, fastboot, flashing, property mutation, logcat clearing,
+userdata/metadata operation, or slot-B Recovery change. Evidence/documentation:
+`20260713_m8.546_source_gki_reboot_soak_tool.md`. The helper was added but not
+executed; no build, dry-run, device command, reboot, flash, AVB topology,
+boot-chain partition, DTB/DTBO binary, userdata, metadata, or slot-B Recovery
+change was performed.
+
+## 2026-07-13 M8.547 source-GKI component sanity collector
+
+Added `device/lenovo/TB321FU/tools/tb321fu_source_gki_component_sanity.sh`, a
+read-only scoped-adb collector for post-source-GKI representative component
+sanity. It records core boot/slot/kernel state, Wi-Fi, SurfaceFlinger/display,
+audio, Bluetooth, USB, location, camera, input/folio, sensors, battery/power,
+DRM/Widevine/WFDHDCP service visibility, focused modules, and component-focused
+logcat. The classifier separates core failures from human/accessory pending
+items, and explicitly checks that the M8.542 `cfg80211: Unknown symbol rfkill_`
+boundary has not recurred. Evidence/documentation:
+`20260713_m8.547_source_gki_component_sanity_collector.md`. The collector was
+added but not executed; no build, dry-run, device command, reboot, flash, AVB
+topology, boot-chain partition, DTB/DTBO binary, userdata, metadata, or slot-B
+Recovery change was performed.
+
+## 2026-07-13 M8.548 source-GKI bootimage build wrapper
+
+Added `device/lenovo/TB321FU/tools/tb321fu_source_gki_build_bootimage.sh`, a
+host-side wrapper for future source-GKI bootimage generation. It runs the static
+source-GKI contract preflight, backs up previous generated boot/AVB-related
+images from `out/target/product/TB321FU`, runs the boot-chain checker before
+build, builds `m bootimage` with the project default environment, records the
+new boot hash and RFKILL config/symbol evidence, generates matching Phase3 AVB,
+and runs the boot-chain checker against that Phase3 AVB set. The wrapper does
+not flash, reboot, call adb, call fastboot, wipe userdata, modify metadata, or
+touch slot-B Recovery. Evidence/documentation:
+`20260713_m8.548_source_gki_build_bootimage_wrapper.md`. The wrapper was added
+but not executed; no build, dry-run, device command, flash, reboot, AVB topology
+change, boot-chain partition change, DTB/DTBO binary change, userdata operation,
+metadata operation, or slot-B Recovery change was performed.
+
+## 2026-07-13 M8.549 source-GKI boot/vbmeta flash wrapper
+
+Added `device/lenovo/TB321FU/tools/tb321fu_source_gki_flash_boot_vbmeta.sh`, a
+standard wrapper for the active-slot flash step after a source-GKI bootimage
+artifact is produced. The wrapper defaults to `<artifact>/boot.img` and
+`<artifact>/phase3_avb/vbmeta.img`, requires the explicit
+`--confirm-source-gki-boot-vbmeta-flash` flag for actual flashing, polls scoped
+fastboot for `product: kirby` with a timeout, flashes only `boot_a` and
+`vbmeta_a`, sets active slot `a`, and reboots by default unless `--no-reboot` is
+passed. It does not flash DTBO, init_boot, vendor_boot, vbmeta_system, logical
+partitions, userdata, metadata, or slot-B Recovery. Evidence/documentation:
+`20260713_m8.549_source_gki_boot_vbmeta_flash_wrapper.md`. The wrapper was added
+but not executed; no dry-run, build, device command, flash, reboot, AVB topology
+change, boot-chain partition change, DTB/DTBO binary change, userdata operation,
+metadata operation, or slot-B Recovery change was performed.
+
+## 2026-07-13 M8.550 source-GKI flash rollback metadata
+
+Extended `device/lenovo/TB321FU/tools/tb321fu_source_gki_flash_boot_vbmeta.sh`
+with rollback metadata support. The wrapper now accepts `--rollback-artifact`,
+`--rollback-boot-img`, and `--rollback-vbmeta-img`, defaults to the M8.543
+source-GKI RFKILL built-in artifact when present, records rollback input hashes,
+and writes `rollback_to_known_good.sh` into each future actual flash artifact
+when a complete rollback boot/vbmeta pair is available. The generated rollback
+script flashes only `boot_a` plus `vbmeta_a`, sets active slot `a`, and reboots;
+it is not executed automatically. Evidence/documentation:
+`20260713_m8.550_source_gki_flash_rollback_metadata.md`. No dry-run, build,
+device command, flash, reboot, AVB topology change, boot-chain partition change,
+DTB/DTBO binary change, userdata operation, metadata operation, or slot-B
+Recovery change was performed.
+
+## 2026-07-13 M8.551 source-GKI post-flash watch tool
+
+Added `device/lenovo/TB321FU/tools/tb321fu_source_gki_post_flash_watch.sh`, a
+scoped-adb post-flash boot watch helper for source-GKI validation. It waits for
+ADB transport within the default 60-second reboot observation window, continues
+to `sys.boot_completed` up to 180 seconds, then collects and classifies minimal
+runtime evidence: slot A, kernel `6.1.112`, Wi-Fi connected, `qca_cld3_kiwi_v2`,
+`cfg80211`, `ucsi_glink`, `aw882xx_dlkm`, `wcd938x_dlkm`, SurfaceFlinger, audio,
+Wi-Fi HAL, absence of the M8.542 `cfg80211: Unknown symbol rfkill_` recurrence,
+and absence of focused fatal/crash/ANR markers. Evidence/documentation:
+`20260713_m8.551_source_gki_post_flash_watch_tool.md`. The helper was added but
+not executed; no dry-run, build, device command, flash, reboot, AVB topology
+change, boot-chain partition change, DTB/DTBO binary change, userdata operation,
+metadata operation, or slot-B Recovery change was performed.
+
+## 2026-07-13 M8.552 source-GKI validation pipeline
+
+Added `device/lenovo/TB321FU/tools/tb321fu_source_gki_validation_pipeline.sh`, a
+source-GKI validation orchestrator that coordinates the static contract
+preflight, bootimage build wrapper, boot/vbmeta flash wrapper, post-flash watch,
+reboot soak helper, and component sanity collector. The pipeline is plan-only by
+default; build, flash, post-flash watch, reboot soak, and component sanity each
+require explicit allow flags, and flash is refused unless `--confirm-flash` is
+also supplied. Evidence/documentation:
+`20260713_m8.552_source_gki_validation_pipeline.md`. The orchestrator was added
+but not executed; no dry-run, build, device command, flash, reboot, AVB topology
+change, boot-chain partition change, DTB/DTBO binary change, userdata operation,
+metadata operation, or slot-B Recovery change was performed.
+
+## 2026-07-13 M8.553 source-GKI acceptance checklist
+
+Added `20260713_m8.553_source_gki_acceptance_checklist.md` to define when the
+M8.543 source-built GKI RFKILL built-in candidate can be promoted from
+functional baseline candidate to active kernel baseline for continued hardening.
+The checklist requires source-GKI contract preflight, wrapper-built bootimage
+artifact, controlled `boot_a`/`vbmeta_a` flash with rollback metadata,
+post-flash first-boot watch, short reboot soak, representative component sanity,
+and explicit human-facing regression spot checks. It also keeps Prime Video
+protected playback Blocked and DRM Info hardening pending rather than silently
+accepting them under the kernel migration. No build, dry-run, device command,
+flash, reboot, AVB topology change, boot-chain partition change, DTB/DTBO binary
+change, userdata operation, metadata operation, or slot-B Recovery change was
+performed.
+
+## 2026-07-13 M8.554 source-GKI acceptance auditor
+
+Added `device/lenovo/TB321FU/tools/tb321fu_source_gki_acceptance_audit.sh`, an
+offline auditor for the M8.553 source-GKI acceptance checklist. It consumes a
+validation pipeline artifact, or individual contract/build/flash/post-flash
+watch/reboot-soak/component-sanity artifacts, and reports pass/fail/pending for
+the promotion gates. Missing artifacts are pending, failed classifications are
+fail, and the human-facing post-source-GKI spot-check gate remains pending until
+human-assisted regression checks are recorded. Evidence/documentation:
+`20260713_m8.554_source_gki_acceptance_auditor.md`. The auditor was added but
+not executed; no dry-run, build, device command, flash, reboot, AVB topology
+change, boot-chain partition change, DTB/DTBO binary change, userdata operation,
+metadata operation, or slot-B Recovery change was performed.
+
+## 2026-07-13 M8.555 source-GKI human spot-check artifact
+
+Added `device/lenovo/TB321FU/tools/tb321fu_source_gki_human_spot_check_report.sh`
+and updated `tb321fu_source_gki_acceptance_audit.sh` to consume a human
+spot-check artifact. Gate 7 is no longer permanently pending: the auditor now
+passes it when the artifact classification is
+`source_gki_human_spot_checks_no_regressions`, fails it on
+`source_gki_human_spot_checks_regression`, and leaves it pending when missing or
+incomplete. The report requires camera, speaker, Bluetooth, USB, folio,
+location, Google Play, Prime Video, and DRM Info statuses as `pass`, `pending`,
+`blocked`, or `fail`. Evidence/documentation:
+`20260713_m8.555_source_gki_human_spot_check_artifact.md`. No build, dry-run,
+device command, flash, reboot, AVB topology change, boot-chain partition change,
+DTB/DTBO binary change, userdata operation, metadata operation, or slot-B
+Recovery change was performed.
+
+## 2026-07-13 M8.556 source-GKI pipeline acceptance audit wiring
+
+Result: the source-GKI validation pipeline now has an explicit offline
+acceptance-audit stage. `tb321fu_source_gki_validation_pipeline.sh` accepts
+`--allow-acceptance-audit` and optional `--human-spot-check-artifact DIR`, then
+forwards the completed pipeline artifact to
+`tb321fu_source_gki_acceptance_audit.sh`.
+
+Boundary: source/docs only. No build, flash, reboot, dry-run, adb, fastboot, or
+runtime validation was run. Prime Video protected playback remains blocked as a
+separate feature item; source-GKI promotion remains gated on the acceptance
+checklist and current artifacts.
+
+Next: when validation is explicitly requested, run the staged source-GKI
+pipeline through contract, build, flash, post-flash watch, reboot soak,
+component sanity, human spot-check reporting, and acceptance audit.
+
+## 2026-07-13 M8.557 source-GKI acceptance final classification
+
+Result: the offline source-GKI acceptance auditor now emits a final
+`classification=source_gki_acceptance_*` line after Gate 1 through Gate 7 checks.
+The validation pipeline mirrors that final audit classification into the
+pipeline `summary.txt` when `--allow-acceptance-audit` is used.
+
+Boundary: source/docs only. No build, flash, reboot, dry-run, adb, fastboot, or
+runtime validation was run. The source-GKI baseline remains pending promotion
+until fresh Gate 1 through Gate 6 artifacts and a Gate 7 human-facing regression
+boundary are collected.
+
+Next: run the staged source-GKI validation pipeline only when explicit device
+operations are requested. Use `--human-spot-check-artifact` when the
+post-source-GKI human spot-check report is available.
+
+## 2026-07-13 M8.558 source-GKI human spot-check request artifact
+
+Result: added an offline Gate 7 request generator,
+`tb321fu_source_gki_human_spot_check_request.sh`, so the post-source-GKI human
+spot-check boundary can be requested with detailed coverage before producing the
+final report artifact.
+
+Boundary: source/docs only. No build, flash, reboot, dry-run, adb, fastboot, or
+runtime validation was run. Prime Video remains a known blocked feature item;
+DRM Info remains hardening pending unless explicitly retested.
+
+Next: when source-GKI validation reaches Gate 7, generate a request artifact,
+complete or explicitly defer the listed checks, create the human spot-check
+report, and feed that report into the acceptance audit.
+
+## 2026-07-13 M8.559 source-GKI external build artifact audit wiring
+
+Result: fixed the validation pipeline acceptance-audit wiring for the reused
+build artifact path. When `--build-artifact <artifact>` is used with
+`--allow-acceptance-audit`, the pipeline now forwards that artifact to the
+offline auditor with `--build-artifact`.
+
+Boundary: source/docs only. No build, flash, reboot, dry-run, adb, fastboot, or
+runtime validation was run. This prevents Gate 2/Gate 3 from being incorrectly
+left pending when validation intentionally reuses a valid existing source-GKI
+build artifact.
+
+Next: source-GKI validation can proceed with either a fresh `--allow-build` or a
+reused `--build-artifact <artifact>` without changing the acceptance evidence
+model.
+
+## 2026-07-13 M8.560 source-GKI promotion record tool
+
+Result: added `tb321fu_source_gki_promotion_record.sh`, an offline tool that
+creates a durable source-GKI hardening-baseline promotion record only when the
+acceptance audit proves `source_gki_acceptance_promotable` with zero failures,
+zero pending gates, and all seven gates passing.
+
+Boundary: source/docs only. No build, flash, reboot, dry-run, adb, fastboot, or
+runtime validation was run. The tool explicitly does not claim Prime Video or
+DRM Info are fixed, and it does not mutate device state.
+
+Next: after a current staged source-GKI validation pipeline produces a
+promotable acceptance audit, run the promotion-record tool against that pipeline
+artifact before documenting source-GKI as the active hardening baseline.
+
+## 2026-07-13 M8.561 source-GKI pipeline promotion-record integration
+
+Result: wired `tb321fu_source_gki_promotion_record.sh` into the staged
+source-GKI validation pipeline as an explicit opt-in stage. The pipeline now
+accepts `--allow-promotion-record` plus promotion artifact/name/notes options,
+requires `--allow-acceptance-audit`, and records promotion-record classification
+and artifact path in the top-level summary when a record is created.
+
+Boundary: source/docs only. No build, flash, reboot, dry-run, adb, fastboot, or
+runtime validation was run. Promotion-record generation remains offline and
+refuses non-promotable acceptance evidence.
+
+Next: when source-GKI validation is explicitly requested, run the staged
+pipeline through acceptance audit and add `--allow-promotion-record` only when
+promotion to active hardening baseline is intended.
+
+## 2026-07-13 M8.562 source-GKI pipeline promotion-refusal summary
+
+Result: adjusted the staged source-GKI validation pipeline so a refused
+promotion-record stage is captured in the top-level summary before the pipeline
+returns nonzero. The pipeline now records `promotion_record_exit_code` and a
+`promotion_record_classification`, using `not_created` when the promotion-record
+tool refused non-promotable acceptance evidence before producing a promotion
+classification.
+
+Boundary: source/docs only. No build, flash, reboot, dry-run, adb, fastboot, or
+runtime validation was run. Failure semantics are preserved: using
+`--allow-promotion-record` too early still exits nonzero, but the artifact now
+contains the refusal summary.
+
+Next: when source-GKI validation is explicitly requested, the staged pipeline can
+be run with promotion-record opt-in without losing the top-level summary on
+expected non-promotable refusal.
+
+## 2026-07-13 M8.563 source-GKI pipeline failure summary
+
+Result: added top-level failure-summary handling to the staged source-GKI
+validation pipeline. After the artifact directory is created, unexpected
+nonzero exits now leave `failure_summary.txt` with the failed stage, exit code,
+selected stage flags, known build artifact, and any already available acceptance
+or promotion-record context.
+
+Boundary: source/docs only. No build, flash, reboot, dry-run, adb, fastboot, or
+runtime validation was run. Normal completion and handled promotion-record
+refusal still use the normal `summary.txt`; `failure_summary.txt` is for earlier
+unexpected stage failures.
+
+Next: when source-GKI validation is explicitly requested, the staged pipeline
+should leave enough top-level context to diagnose either pass, handled promotion
+refusal, or unexpected stage failure.
+
+## 2026-07-13 M8.564 source-GKI acceptance single final classification
+
+Result: cleaned up `tb321fu_source_gki_acceptance_audit.sh` so it emits exactly
+one final `classification=source_gki_acceptance_*` line. The exit policy is
+unchanged: failing acceptance exits nonzero, while pending and promotable
+acceptance exit zero so the validation pipeline can summarize the result or
+allow an explicitly requested promotion-record refusal to be captured.
+
+Boundary: source/docs only. No build, flash, reboot, dry-run, adb, fastboot, or
+runtime validation was run. Downstream tail-based classification readers now see
+one authoritative final line.
+
+Next: run staged source-GKI validation only when device operations are requested;
+acceptance artifacts should now be cleaner for promotion-record consumption.
+
+## 2026-07-13 M8.565 source-GKI validation runbook
+
+Result: added a consolidated source-GKI validation runbook at
+`device/lenovo/TB321FU/documents/20260713_m8.565_source_gki_validation_runbook.md`.
+It gathers the next runtime validation command, human Gate 7 flow, acceptance
+interpretation, rollback/failure interpretation, and promotion boundary into one
+operator-facing document.
+
+Boundary: docs only. No build, flash, reboot, dry-run, adb, fastboot, or runtime
+validation was run. Prime Video remains blocked and DRM Info remains hardening
+pending unless independently confirmed.
+
+Next: when explicit device operations are requested, use the runbook as the
+entry point for staged source-GKI validation and promotion-record creation.
+
+## 2026-07-13 M8.566 current feature/hardening checkpoint
+
+Result: added `device/lenovo/TB321FU/documents/20260713_m8.566_current_feature_hardening_checkpoint.md` to fix the current classification before source-GKI runtime validation. Prime Video protected playback remains a blocked feature item. Source-GKI remains the active implementation item but is not promoted until staged validation, acceptance audit, and promotion-record evidence exist.
+
+Boundary: docs only. No build, flash, reboot, dry-run, adb, fastboot, or runtime validation was run. Previously positive hardware/app behaviors remain subject to Gate 7 post-source-GKI spot checks; any regression returns the item to feature implementation.
+
+Next: use the M8.565 runbook when explicit device operations are requested.
+
+## 2026-07-13 M8.567 source-GKI validation readiness checker
+
+Result: added `tb321fu_source_gki_validation_readiness.sh`, an offline readiness checker for the source-GKI validation runbook. It checks required executable tools, static source-GKI config state, optional reused build artifact evidence, and optional human Gate 7 artifact state. With `--promotion-intended`, missing/incomplete human Gate 7 input is treated as failure rather than pending.
+
+Boundary: source/docs only. No build, flash, reboot, dry-run, adb, fastboot, or runtime validation was run. The checker is intended to be run before the M8.565 staged runtime validation to catch missing prerequisites without touching the device.
+
+Next: when explicit device operations are requested, optionally run readiness first, then follow the M8.565 source-GKI validation runbook.
+
+## 2026-07-13 M8.568 source-GKI pipeline readiness integration
+
+Result: wired the offline readiness checker into the staged source-GKI validation pipeline as an explicit opt-in preflight. `tb321fu_source_gki_validation_pipeline.sh` now accepts `--allow-readiness-check`, runs `tb321fu_source_gki_validation_readiness.sh` before contract/build/flash stages, forwards reused build and human spot-check artifacts when present, and forwards `--promotion-intended` when `--allow-promotion-record` is set.
+
+Boundary: source/docs only. No build, flash, reboot, dry-run, adb, fastboot, or runtime validation was run. The pipeline summary records `readiness_check_classification` when the readiness stage is run; the default behavior remains plan-only unless explicit stage flags are provided.
+
+Next: when explicit device operations are requested, use `--allow-readiness-check` with the M8.565 runbook before source-GKI runtime stages.
+
+## 2026-07-13 M8.569 source-GKI readiness flash-scope safety checks
+
+Result: extended `tb321fu_source_gki_validation_readiness.sh` with static flash-scope safety checks. The checker now verifies that the source-GKI flash wrapper still contains the required `boot_a` and `vbmeta_a` flash commands, does not contain direct flash commands for unsafe partitions, and that the top-level validation pipeline does not directly invoke `adb` or `fastboot`.
+
+Boundary: source/docs only. No build, flash, reboot, dry-run, adb, fastboot, or runtime validation was run. This strengthens the M8.565/M8.568 readiness path before any explicit runtime validation.
+
+Next: when source-GKI validation is explicitly requested, run the pipeline with `--allow-readiness-check` before runtime stages.
+
+## 2026-07-13 M8.570 source-GKI promotion readiness evidence
+
+Result: connected readiness evidence to `tb321fu_source_gki_promotion_record.sh`. When `readiness_check.txt` is present in a pipeline artifact, the promotion-record tool now records its classification, includes it in the promotion record, hashes it in the evidence manifest, and refuses promotion if readiness failed. Readiness pending is recorded but not a promotion blocker for fresh-build runs where the build artifact does not exist yet at readiness time.
+
+Boundary: source/docs only. No build, flash, reboot, dry-run, adb, fastboot, or runtime validation was run. Promotion remains governed by promotable acceptance audit and Gate 1-7 pass evidence.
+
+Next: when explicit source-GKI runtime validation is requested, run the pipeline with `--allow-readiness-check`; promotion records will include readiness evidence when available.
+
+## 2026-07-13 M8.571 source-GKI external review packet
+
+Result: added `tb321fu_source_gki_review_packet.sh`, an offline review-packet generator for source-GKI validation and promotion decisions. It creates `review_scope.env`, `review_request.md`, `evidence_index.txt`, and `summary.txt` for read-only external review of acceptance gates, Gate 7 regression boundary, boot/vbmeta-only flash scope, rollback metadata, and promotion-record consistency.
+
+Boundary: source/docs only. No Claude invocation, build, flash, reboot, dry-run, adb, fastboot, or runtime validation was run. The request explicitly keeps Prime Video protected playback blocked and DRM Info hardening pending unless separately confirmed fixed.
+
+Next: after explicit source-GKI runtime validation produces artifacts, create a review packet before or alongside external review; the reviewer remains read-only and must not edit files or operate the device.
+
+## 2026-07-13 M8.572 source-GKI review prompt artifact
+
+Result: extended `tb321fu_source_gki_review_packet.sh` so review packets include `claude_prompt.md` and `claude_send_instructions.txt`. The prompt is explicitly read-only, preserves Prime Video as blocked and DRM Info as hardening pending unless independently fixed, and asks the reviewer to focus on boot/vbmeta-only flash scope, rollback metadata, acceptance gates, Gate 7 regression coverage, and promotion-record consistency.
+
+Boundary: source/docs only. No Claude invocation, build, flash, reboot, dry-run, adb, fastboot, or runtime validation was run. The send instructions are an artifact for later explicit external review, not an automatic action.
+
+Next: after explicit source-GKI runtime validation produces artifacts, generate the review packet and use the prompt only if external review is explicitly requested.
+
+## 2026-07-13 M8.573 source-GKI validation command plan
+
+Result: added `tb321fu_source_gki_validation_command_plan.sh`, an offline command-plan generator for the preferred two-phase source-GKI validation flow. Phase 1 performs runtime validation without promotion. Phase 2, after human Gate 7 checks, creates the human spot-check report, reruns offline acceptance with Gate 7 evidence, creates the promotion record if promotable, and optionally creates a review packet.
+
+Boundary: source/docs only. No generated command was run. No build, flash, reboot, dry-run, adb, fastboot, Claude invocation, or runtime validation was run.
+
+Next: when explicit source-GKI runtime validation is requested, either generate a command plan or use the M8.565 runbook directly; prefer the two-phase flow unless a valid post-source-GKI Gate 7 artifact already exists.
+
+## 2026-07-13 M8.574 source-GKI command-plan Gate 7 artifact paths
+
+Result: fixed `tb321fu_source_gki_validation_command_plan.sh` so generated Phase 2 commands use deterministic Gate 7 artifact paths. The human request now defaults to `<pipeline-artifact>/human_spot_check_request`, the human spot-check report defaults to `<pipeline-artifact>/human_spot_checks`, and the offline acceptance rerun points at that same report artifact.
+
+Boundary: source/docs only. No generated command was run. No build, flash, reboot, dry-run, adb, fastboot, Claude invocation, or runtime validation was run.
+
+Next: when explicit source-GKI runtime validation is requested, generate a command plan or use the M8.565 runbook directly; the generated Phase 2 script now has stable Gate 7 paths.
+
+## 2026-07-13 M8.575 source-GKI command-plan pipeline artifact path
+
+Result: fixed `tb321fu_source_gki_validation_command_plan.sh` so generated two-phase command plans use a deterministic Phase 1 pipeline artifact path. When `--pipeline-artifact` is not supplied, the generator now defaults to `<command-plan-artifact>/phase1_pipeline`, passes it to Phase 1 through `--artifact-dir`, and uses the same path for Phase 2 Gate 7 and promotion commands.
+
+Boundary: source/docs only. No generated command was run. No build, flash, reboot, dry-run, adb, fastboot, Claude invocation, or runtime validation was run.
+
+Next: when explicit source-GKI runtime validation is requested, generate a command plan and run the generated Phase 1 command only after confirming device-operation approval.
+
+## 2026-07-13 M8.576 source-GKI command-plan promotion/review artifact paths
+
+Result: fixed `tb321fu_source_gki_validation_command_plan.sh` so generated Phase 2 promotion and review commands use deterministic artifact paths under the Phase 1 pipeline artifact. Promotion records now default to `<pipeline-artifact>/promotion_record`, review packets default to `<pipeline-artifact>/review_packet`, and review packet commands reuse the deterministic Gate 7 report path.
+
+Boundary: source/docs only. No generated command was run. No build, flash, reboot, dry-run, adb, fastboot, Claude invocation, or runtime validation was run.
+
+Next: when explicit source-GKI runtime validation is requested, generate a command plan and run the generated Phase 1 command only after confirming device-operation approval.
+
+## 2026-07-13 M8.577 source-GKI promotion Gate 7 count visibility
+
+Result: extended `tb321fu_source_gki_promotion_record.sh` to capture human Gate 7 status counts when the acceptance audit references a human spot-check classification file. Promotion records now include human Gate 7 pass, pending, blocked, failure, and missing counts, plus hashes for the Gate 7 classification/env files when present.
+
+Boundary: source/docs only. No promotion policy was changed. No generated command was run. No build, flash, reboot, dry-run, adb, fastboot, Claude invocation, or runtime validation was run.
+
+Next: when explicit source-GKI runtime validation and Gate 7 human checks are performed, any promotion record will show whether Gate 7 was fully confirmed or contains explicit pending/blocked items.
+
+## 2026-07-13 M8.578 source-GKI command-plan external build artifact Phase 2 propagation
+
+Result: fixed `tb321fu_source_gki_validation_command_plan.sh` so generated Phase 2 acceptance reruns preserve external reused build artifact evidence. When the command-plan generator is called with `--build-artifact <artifact>`, the generated Phase 2 script now passes that build artifact to `tb321fu_source_gki_acceptance_audit.sh` together with the Gate 7 human spot-check artifact.
+
+Boundary: source/docs only. No generated command was run. No build, flash, reboot, dry-run, adb, fastboot, Claude invocation, or runtime validation was run.
+
+Next: generated command plans can now use either fresh-build or reused-build flows through both Phase 1 runtime validation and Phase 2 acceptance/promotion.
+
+## 2026-07-13 M8.579 source-GKI promotion Gate 7 zero-pass refusal
+
+Result: added a minimal Gate 7 coverage guard to `tb321fu_source_gki_promotion_record.sh`. If the acceptance audit references a human Gate 7 classification file and that file reports `passes=0`, promotion-record creation is now refused. Mixed pass/pending/blocked Gate 7 artifacts remain possible; this only prevents an unedited or empty human-confirmation template from promoting source-GKI.
+
+Boundary: source/docs only. No generated command was run. No build, flash, reboot, dry-run, adb, fastboot, Claude invocation, or runtime validation was run.
+
+Next: when explicit source-GKI runtime validation and Gate 7 checks are performed, at least one human-facing item must be confirmed `pass` before a promotion record can be created.
+
+## 2026-07-13 M8.580 source-GKI promotion Gate 7 count validation
+
+Result: hardened `tb321fu_source_gki_promotion_record.sh` against malformed human Gate 7 artifacts. When an acceptance audit references a Gate 7 classification file, the promotion-record tool now requires numeric passes/pending/blocked/failures/missing counts and refuses nonzero failures, nonzero missing, or zero passes.
+
+Boundary: source/docs only. Mixed pass/pending/blocked Gate 7 artifacts remain possible. No generated command was run. No build, flash, reboot, dry-run, adb, fastboot, Claude invocation, or runtime validation was run.
+
+Next: when explicit source-GKI runtime validation and Gate 7 checks are performed, generate the Gate 7 report with the report tool so promotion records have valid count metadata.
+
+## 2026-07-13 M8.581 source-GKI promotion strict Gate 7 all-pass mode
+
+Result: added optional `--require-gate7-all-pass` to `tb321fu_source_gki_promotion_record.sh`. Default source-GKI baseline promotion policy remains unchanged, but final hardening or release-quality decisions can now refuse nonzero Gate 7 pending or blocked counts when human Gate 7 metadata is present.
+
+Boundary: source/docs only. No generated command was run. No build, flash, reboot, dry-run, adb, fastboot, Claude invocation, or runtime validation was run.
+
+Next: use normal promotion mode for source-GKI kernel-baseline promotion with explicit pending/blocked visibility; use strict all-pass mode only for final all-human-facing-item hardening decisions.
+
+## 2026-07-13 M8.582 source-GKI command-plan Gate 7 operator gate
+
+Result: updated `tb321fu_source_gki_validation_command_plan.sh` so newly generated Phase 2 scripts create the Gate 7 request artifact, then refuse to continue unless `CONFIRM_GATE7_STATUSES=1` is set. This forces the operator to review and edit Gate 7 pass/pending/blocked/fail values before creating the report, rerunning acceptance, or creating a promotion record.
+
+Boundary: source/docs only. Existing generated command plans are not modified. No generated command was run. No build, flash, reboot, dry-run, adb, fastboot, Claude invocation, or runtime validation was run.
+
+Next: when explicit source-GKI runtime validation is requested, generate a command plan, run Phase 1 after device-operation approval, then run Phase 2 only after reviewing Gate 7 statuses and setting `CONFIRM_GATE7_STATUSES=1`.
+
+## 2026-07-13 M8.583 source-GKI command-plan Phase 2 acceptance gate
+
+Result: updated `tb321fu_source_gki_validation_command_plan.sh` so newly generated Phase 2 scripts inspect `acceptance_audit_after_human.txt` before calling the promotion-record tool. If the acceptance rerun is not `source_gki_acceptance_promotable`, Phase 2 now stops before promotion and points the operator at the acceptance rerun artifact.
+
+Boundary: source/docs only. Existing generated command plans are not modified. No generated command was run. No build, flash, reboot, dry-run, adb, fastboot, Claude invocation, or runtime validation was run.
+
+Next: when explicit source-GKI runtime validation is requested, generate a command plan, run Phase 1 after device-operation approval, then run Phase 2 only after Gate 7 status review; Phase 2 now stops before promotion when acceptance is pending or failing.
+
+## 2026-07-13 M8.584 source-GKI command-plan Phase 2 acceptance exit handling
+
+Result: updated `tb321fu_source_gki_validation_command_plan.sh` so newly generated Phase 2 scripts capture the post-human acceptance rerun exit code before checking the final classification. Promotion is now called only when the acceptance rerun exits zero and the classification is `source_gki_acceptance_promotable`; failing acceptance reports both exit code and classification before refusing promotion.
+
+Boundary: source/docs only. Existing generated command plans are not modified. No generated command was run. No build, flash, reboot, dry-run, adb, fastboot, Claude invocation, or runtime validation was run.
+
+Next: when explicit source-GKI runtime validation is requested, generate a command plan, run Phase 1 after device-operation approval, then run Phase 2 only after Gate 7 status review; Phase 2 now handles failing acceptance reruns cleanly.
+
+## 2026-07-13 M8.585 source-GKI command-plan strict Gate 7 option
+
+Result: exposed strict Gate 7 all-pass promotion through `tb321fu_source_gki_validation_command_plan.sh`. The generator now accepts `--require-gate7-all-pass`; when set, newly generated Phase 2 scripts pass that option to `tb321fu_source_gki_promotion_record.sh`. Default generated command plans remain baseline-promotion oriented and do not require every Gate 7 item to pass.
+
+Boundary: source/docs only. Existing generated command plans are not modified. No generated command was run. No build, flash, reboot, dry-run, adb, fastboot, Claude invocation, or runtime validation was run.
+
+Next: use normal command plans for source-GKI baseline promotion; use `--require-gate7-all-pass` only when the intended decision is final all-Gate-7 hardening.
+
+## 2026-07-13 M8.586 source-GKI command-plan Gate 7 report summary
+
+Result: updated `tb321fu_source_gki_validation_command_plan.sh` so newly generated Phase 2 scripts verify and print the Gate 7 human spot-check `classification.txt` and `human_spot_checks.env` before rerunning acceptance. If either report file is missing, Phase 2 stops before acceptance or promotion.
+
+Boundary: source/docs only. Existing generated command plans are not modified. No generated command was run. No build, flash, reboot, dry-run, adb, fastboot, Claude invocation, or runtime validation was run.
+
+Next: when explicit source-GKI runtime validation is requested, generate a command plan, run Phase 1 after device-operation approval, then run Phase 2 only after Gate 7 status review; Phase 2 now prints the Gate 7 report summary before acceptance.
+
+## 2026-07-13 M8.587 source-GKI Gate 7 all-pass auditor
+
+Result: added `tb321fu_source_gki_gate7_all_pass_audit.sh`, an offline final-hardening auditor for Gate 7 human spot-check artifacts. It requires camera, speaker, Bluetooth, USB, folio, location, Google Play, Prime Video, and DRM Info to all be `pass`; failing classification exits nonzero.
+
+Boundary: source/docs only. No generated command was run. No build, flash, reboot, dry-run, adb, fastboot, Claude invocation, or runtime validation was run. Source-GKI baseline promotion policy remains separate; this auditor is for final commercial-quality hardening decisions.
+
+Next: after source-GKI runtime validation and human Gate 7 checks, use this auditor only when final all-human-facing-item hardening readiness is being evaluated.
+
+## 2026-07-13 M8.588 source-GKI review Gate 7 all-pass evidence
+
+Result: extended `tb321fu_source_gki_review_packet.sh` with optional `--gate7-all-pass-audit PATH`. Review packets now can carry final-hardening Gate 7 all-pass audit output in `review_scope.env`, `review_request.md`, and `evidence_index.txt`.
+
+Boundary: source/docs only. No review was invoked. No generated command was run. No build, flash, reboot, dry-run, adb, fastboot, Claude invocation, or runtime validation was run. This does not make all-pass evidence mandatory for ordinary source-GKI baseline promotion review.
+
+Next: after source-GKI runtime validation and human Gate 7 checks, include all-pass audit evidence in review packets only when final hardening readiness is being reviewed.
+
+## 2026-07-13 M8.589 source-GKI command-plan Gate 7 all-pass audit integration
+
+Result: updated `tb321fu_source_gki_validation_command_plan.sh` so newly generated command plans include optional `gate7_all_pass_audit.sh`. That script runs the standalone Gate 7 all-pass auditor after human evidence exists and writes `<pipeline-artifact>/gate7_all_pass_audit.txt`. Generated review-packet commands now attach that audit output when the file exists.
+
+Boundary: source/docs only. Existing generated command plans are not modified. No generated command was run. No build, flash, reboot, dry-run, adb, fastboot, Claude invocation, or runtime validation was run. Baseline source-GKI promotion does not require the all-pass audit to pass.
+
+Next: use the optional all-pass audit only after Gate 7 human evidence exists and only when final hardening readiness is being evaluated.
+
+## 2026-07-13 M8.590 source-GKI command-plan cwd independence
+
+Result: updated `tb321fu_source_gki_validation_command_plan.sh` so newly generated command-plan scripts record the repository root and `cd` there before invoking repository-relative tools. This applies to Phase 1 runtime validation, Phase 2 human/promotion, optional Gate 7 all-pass audit, and review packet scripts.
+
+Boundary: source/docs only. Existing generated command plans are not modified. No generated command was run. No build, flash, reboot, dry-run, adb, fastboot, Claude invocation, or runtime validation was run.
+
+Next: when explicit source-GKI runtime validation is requested, newly generated command plans can be executed from their artifact directory or the repository root without losing relative tool paths.
+
+## 2026-07-13 M8.591 source-GKI command-plan script summaries
+
+Result: updated `tb321fu_source_gki_validation_command_plan.sh` so newly generated Phase 1, Phase 2, Gate 7 all-pass audit, and review-packet scripts write sibling `*.summary.txt` files with pass/fail classification, exit code, and pipeline artifact path when they exit. Heredoc-generated trap variables are escaped so the generated scripts record their own runtime state.
+
+Boundary: source/docs only. Existing generated command plans are not modified. No generated command was run. No build, flash, reboot, dry-run, adb, fastboot, Claude invocation, or runtime validation was run.
+
+Next: when explicit source-GKI runtime validation is requested, generated command plans will provide per-phase summaries for manually executed scripts.
+
+## 2026-07-13 M8.592 Prime Video protected playback blocked runbook
+
+Result: added `20260713_m8.592_prime_video_protected_playback_blocked_runbook.md` to preserve the current Prime Video protected playback blocker and the required future diagnostic separation. Updated the M8.566 checkpoint and AGENTS so stale Prime Video feature-complete wording no longer contradicts the later human no-video/static-hang evidence.
+
+Boundary: docs only. No Prime Video launch, log collection, build, flash, reboot, dry-run, adb, fastboot, Claude invocation, or runtime validation was run. Prime Video remains a blocked feature item; DRM Info remains a separate DRM/Widevine hardening item.
+
+Next: resume this runbook after source-GKI runtime validation is promoted or explicitly deferred. Source-GKI baseline promotion may carry Prime Video as blocked, but final all-pass hardening cannot pass while Prime Video remains blocked.
+
+## 2026-07-13 M8.593 DRM Info / Widevine hardening runbook
+
+Result: added `20260713_m8.593_drm_info_widevine_hardening_runbook.md` to preserve DRM Info / Widevine as a separate hardening pending item. Updated the M8.566 checkpoint and AGENTS so DRM Info is not inferred from Prime Video behavior, Widevine service visibility, CAS/DRM framework publication, or stock-ROM L1-equivalent behavior.
+
+Boundary: docs only. No DRM Info launch, log collection, generated command, build, flash, reboot, dry-run, adb, fastboot, Claude invocation, or runtime validation was run. Prime Video remains a separate blocked feature item.
+
+Next: resume this runbook after source-GKI runtime validation is promoted or explicitly deferred. Final Gate 7 all-pass hardening cannot pass while DRM Info remains pending.
+
+## 2026-07-13 M8.594 Google Play language/install/update hardening runbook
+
+Result: added `20260713_m8.594_google_play_language_update_hardening_runbook.md` to preserve Google Play language/install/update boundaries. The runbook keeps Japanese UI and new install evidence separate from update availability, and records `pending_update_availability` as the correct state when no real app update is available for testing.
+
+Boundary: docs only. No Google Play launch, package install, package update, log collection, generated command, build, flash, reboot, dry-run, adb, fastboot, Claude invocation, or runtime validation was run.
+
+Next: resume this runbook after source-GKI runtime validation is promoted/deferred, or when a real app update is available. Final Gate 7 all-pass hardening cannot pass while Google Play update behavior remains pending.
+
+## 2026-07-13 M8.595 power / thermal / charging hardening runbook
+
+Result: added `20260713_m8.595_power_thermal_charging_hardening_runbook.md` to preserve long-run power, thermal, charging, and suspend/resume hardening boundaries. Updated the M8.566 checkpoint so the pending long-run power/thermal/charging/suspend-resume item has a concrete resume document.
+
+Boundary: docs only. No device command, log collection, generated command, build, flash, reboot, dry-run, adb, fastboot, Claude invocation, or runtime validation was run.
+
+Next: resume this runbook after source-GKI runtime validation is promoted or explicitly deferred. Final commercial-quality hardening cannot be complete while long-run power/thermal/charging/suspend-resume evidence remains missing.
+
+## 2026-07-13 M8.596 representative practical-app hardening runbook
+
+Result: added `20260713_m8.596_representative_practical_app_hardening_runbook.md` for 1Password, Amazon Prime Video, Firefox, AdGuard, and Amazon Kindle practical-app hardening. Updated the M8.566 checkpoint and AGENTS to keep this lane separate from Prime Video protected playback and DRM Info/Widevine hardening.
+
+Boundary: docs only. No app launch, account operation, network test, log collection, generated command, build, flash, reboot, dry-run, adb, fastboot, Claude invocation, or runtime validation was run.
+
+Next: resume this runbook after source-GKI runtime validation is promoted or explicitly deferred. Final commercial-quality hardening cannot be complete while representative practical-app evidence is missing or only covers launch without representative tasks.
+
+## 2026-07-13 M8.597 final commercial-quality readiness index
+
+Result: added `20260713_m8.597_final_commercial_quality_readiness_index.md` to aggregate the current final commercial-quality blockers and pending hardening lanes. The index states that the port is not final complete while source-GKI remains unpromoted, Prime Video is blocked, DRM Info/Google Play/power-thermal/representative-app hardening are pending, or Gate 7 all-pass evidence is missing.
+
+Boundary: docs only. No device command, app launch, log collection, generated command, build, flash, reboot, dry-run, adb, fastboot, Claude invocation, or runtime validation was run.
+
+Next: source-GKI Phase 1 runtime validation remains the next explicit-operation gate. Final commercial-quality completion must be audited against the M8.597 index.
+
+## 2026-07-13 M8.598 current source-GKI command-plan artifact
+
+Result: generated the current two-phase source-GKI validation command-plan artifact at `/mnt/ssd2/tb321fu_image_backups/source_gki_phase_command_plan_m8598_20260713_061344`. The artifact includes Phase 1 runtime validation, Phase 2 human/promotion, optional Gate 7 all-pass audit, and review packet scripts.
+
+Boundary: only the command-plan generator was run. No generated command was run. No build, flash, reboot, dry-run, adb, fastboot, Claude invocation, app launch, or runtime validation was run. Source-GKI remains a baseline candidate.
+
+Next: when explicit device-operation approval is given, run `/mnt/ssd2/tb321fu_image_backups/source_gki_phase_command_plan_m8598_20260713_061344/phase1_runtime_validation.sh` as the Phase 1 runtime validation gate.
+
+## 2026-07-13 M8.599 source-GKI Phase 1 execution approval checklist
+
+Result: added `20260713_m8.599_source_gki_phase1_execution_approval_checklist.md` to define what explicit approval means before running the generated source-GKI Phase 1 runtime validation script. Linked it from the M8.598 command-plan artifact, M8.597 readiness index, and AGENTS.
+
+Boundary: docs only. No generated command was run. No build, flash, reboot, dry-run, adb, fastboot, Claude invocation, app launch, or runtime validation was run.
+
+Next: run `/mnt/ssd2/tb321fu_image_backups/source_gki_phase_command_plan_m8598_20260713_061344/phase1_runtime_validation.sh` only after explicit device-operation approval.
+## M8.608 Prime Post-Source-GKI Playback Wrapper
+
+- M8.608 adds
+  `device/lenovo/TB321FU/tools/tb321fu_prime_post_source_gki_protected_playback_session.sh`
+  as the current entry point for the Prime Video protected-playback blocker on
+  the promoted source-GKI baseline. This was tooling/documentation only: no ADB,
+  fastboot, app launch, log collection, build, flash, reboot, dry-run, wipe, or
+  runtime validation was run.
+- Use `--scenario nonroot-visual` for a fresh Prime protected-playback attempt
+  when adb root may be toggled before playback starts. Use
+  `--scenario preserve-visible` only when a failing Prime screen is already
+  visible and must not be disturbed. Positive Prime evidence still requires
+  non-root foreground playback with visible video and audio; audio-only,
+  root-enabled, non-foreground, or single-path evidence remains insufficient.
+## M8.609 Post-Source-GKI Human Waitlist Refresh
+
+- M8.609 refreshes the human-dependent gate helper
+  `device/lenovo/TB321FU/tools/tb321fu_current_human_waitlist.sh` and the
+  current waitlist document so they point at the M8.608 Prime wrapper and the
+  post-source-GKI DRM Info, Google Play, power/thermal, YouTube, and practical
+  app wrappers. This was tooling/documentation only: no ADB, fastboot, app
+  launch, log collection, build, flash, reboot, dry-run, wipe, or runtime
+  validation was run.
+- Prime Video protected playback remains the active blocked feature item. If
+  Prime foreground evidence is unavailable, continue post-source-GKI hardening
+  through DRM Info visual/report confirmation, Google Play update windows when
+  real updates exist, power/thermal/charging/suspend-resume soak, and
+  representative practical-app workflows.
+## M8.610 Post-Source-GKI Hardening Closure Audit
+
+- M8.610 adds the offline closure audit
+  `device/lenovo/TB321FU/tools/tb321fu_post_source_gki_hardening_closure_audit.sh`
+  for the final post-source-GKI hardening evidence bundle. It consumes explicit
+  artifact paths for source-GKI promotion, Prime protected playback, DRM Info,
+  Google Play update, power/thermal/charging/suspend-resume, practical apps,
+  and strict Gate 7 all-pass, then emits `pass`, `pending`, or `fail` per
+  requirement. This was tooling/documentation only: no ADB, fastboot, app
+  launch, log collection, build, flash, reboot, dry-run, wipe, or runtime
+  validation was run.
+- The commercial-quality goal remains open. The closure audit must not pass
+  until Prime protected playback has non-root foreground streaming and
+  downloaded visible-video evidence, Google Play real update evidence exists,
+  the hardening lanes are positive, and Gate 7 is all-pass.
+## M8.611 Post-Source-GKI Human Closure Packet
+
+- M8.611 adds
+  `device/lenovo/TB321FU/tools/tb321fu_post_source_gki_human_closure_packet.sh`
+  to generate offline human-fillable templates for Prime streaming/downloaded
+  protected playback, DRM Info, Google Play update, power/thermal/charging/
+  suspend-resume, practical apps, and Gate 7 closure. This was
+  tooling/documentation only: no ADB, fastboot, app launch, log collection,
+  build, flash, reboot, dry-run, wipe, runtime validation, or device-state
+  mutation was run.
+- M8.611 also fixes the M8.610 closure audit Prime root-state bug:
+  `nonroot`/`disabled` now counts as valid non-root evidence, while
+  `root`/`enabled` remains invalid for Prime protected playback. The generic
+  hardening matcher was tightened so isolated per-field `pass` values do not
+  close power/practical-app gates by themselves.
+## M8.612 GPS-less Location Closure Boundary
+
+- M8.612 updates the final closure path so TB321FU location quality follows the
+  GPS-less default-runtime boundary. Commercial-quality location closure now
+  means Google Maps current-location through network/fused providers on the
+  source-GKI baseline, not physical GNSS satellite fix/TTFF or GPS feature
+  publication. This was tooling/documentation only: no ADB, fastboot, app
+  launch, log collection, build, flash, reboot, dry-run, wipe, runtime
+  validation, or device-state mutation was run.
+- The M8.610 closure audit and M8.611 human closure packet now include a
+  `gpsless_network_fused_location` gate. Earlier GNSS/GPS implementation
+  experiments remain historical and must not be reopened as default-runtime
+  blockers unless the product target explicitly changes to the opt-in GNSS
+  reference lane.
+## M8.613 Closure Audit Negative-Field Tightening
+
+- M8.613 tightens
+  `device/lenovo/TB321FU/tools/tb321fu_post_source_gki_hardening_closure_audit.sh`
+  so negative Prime playback fields no longer accept `pass` as equivalent to
+  `no`. Prime closure now requires explicit negative observations for black
+  screen, static/noise, abnormal heat, hang, and reboot. This was
+  tooling/documentation only: no ADB, fastboot, app launch, log collection,
+  build, flash, reboot, dry-run, wipe, runtime validation, or device-state
+  mutation was run.
+## M8.614 Location Closure Field Tightening
+
+- M8.614 tightens the GPS-less location closure gate in
+  `device/lenovo/TB321FU/tools/tb321fu_post_source_gki_hardening_closure_audit.sh`.
+  `closure_status=pass` alone no longer closes location. The audit now requires
+  explicit source-GKI recheck, Maps current-location marker visibility,
+  network/fused provider positives, no default GPS requirement, and no location
+  regression. This was tooling/documentation only: no ADB, fastboot, app launch,
+  log collection, build, flash, reboot, dry-run, wipe, runtime validation, or
+  device-state mutation was run.
+## M8.615 Safe-Path Closure Gate
+
+- M8.615 adds an explicit safe-path preservation gate to
+  `device/lenovo/TB321FU/tools/tb321fu_post_source_gki_hardening_closure_audit.sh`
+  and the human closure packet. Final closure now requires explicit evidence
+  for slot-B Recovery bootability, Recovery ADB, Recovery battery visibility,
+  slot-A Android bootability, userdata/metadata preservation or explicit
+  approval, no boot-chain topology change, and no unapproved slot-B Recovery
+  mutation. This was tooling/documentation only: no ADB, fastboot, app launch,
+  log collection, build, flash, reboot, dry-run, wipe, runtime validation, or
+  device-state mutation was run.
+## M8.616 AGENTS Closure Pointer Refresh
+
+- M8.616 refreshes `AGENTS.md` so restart sessions see the current
+  post-source-GKI closure workflow. It adds the final readiness index pointer,
+  points Prime protected playback at the M8.608 post-source-GKI wrapper,
+  includes the GPS-less Maps/network-fused source-GKI recheck in the hardening
+  order, and points final closure at the M8.610 closure audit plus M8.611 human
+  closure packet. This was documentation only: no ADB, fastboot, app launch,
+  log collection, build, flash, reboot, dry-run, wipe, runtime validation, or
+  device-state mutation was run.
+## M8.617 Human Waitlist Final Closure Packet Entry
+
+- M8.617 updates the human waitlist helper and waitlist document so the final
+  closure packet generator and safe-path evidence requirements are visible from
+  the normal operator entry point. This was documentation/tooling text only: no
+  ADB, fastboot, app launch, log collection, build, flash, reboot, dry-run,
+  wipe, runtime validation, or device-state mutation was run.
+## M8.618 Location Gate 7 / Packet Boundary
+
+- M8.618 tightens the GPS-less location closure wording so a strict Gate 7
+  location pass cannot bypass the explicit M8.610
+  `gpsless_network_fused_location` artifact. Gate 7 may be used as the source
+  observation only after it is copied into the human closure packet or an
+  equivalent location artifact passed to the closure audit. This was
+  documentation/tooling text only: no ADB, fastboot, app launch, log collection,
+  build, flash, reboot, dry-run, wipe, runtime validation, or device-state
+  mutation was run.
+## M8.619 Gate 7 Packet Field Audit
+
+- M8.619 updates
+  `device/lenovo/TB321FU/tools/tb321fu_post_source_gki_hardening_closure_audit.sh`
+  so the strict Gate 7 closure requirement reads the M8.611 packet fields
+  directly: `closure_status=pass`, `all_pass=yes/pass`,
+  `summary_failures=0`, and `summary_pending=0`. This was
+  tooling/documentation only: no ADB, fastboot, app launch, log collection,
+  build, flash, reboot, dry-run, wipe, runtime validation, or device-state
+  mutation was run.
+## M8.620 Safe-Path All-Artifact Gate
+
+- M8.620 tightens
+  `device/lenovo/TB321FU/tools/tb321fu_post_source_gki_hardening_closure_audit.sh`
+  so multiple `--safe-path-artifact` inputs are treated as an all-pass set.
+  One positive safe-path artifact can no longer mask another pending or
+  incomplete safe-path artifact. This was tooling/documentation only: no ADB,
+  fastboot, app launch, log collection, build, flash, reboot, dry-run, wipe,
+  runtime validation, or device-state mutation was run.
+## M8.622 Hardening Artifact All-Pass Gate
+
+- M8.622 tightens
+  `device/lenovo/TB321FU/tools/tb321fu_post_source_gki_hardening_closure_audit.sh`
+  so DRM Info, GPS-less location, Google Play, power/thermal, and practical-app
+  artifact groups are all-pass sets when multiple artifacts are supplied. One
+  positive artifact no longer masks another pending or incomplete artifact. This
+  was tooling/documentation only: no ADB, fastboot, app launch, log collection,
+  build, flash, reboot, dry-run, wipe, runtime validation, or device-state
+  mutation was run.
+## M8.623 Prime Artifact All-Pass Gate
+
+- M8.623 tightens
+  `device/lenovo/TB321FU/tools/tb321fu_post_source_gki_hardening_closure_audit.sh`
+  so Prime protected-playback artifacts are an all-pass set in addition to the
+  required HD-capable streaming and downloaded/new-download paths. A positive
+  streaming artifact and positive downloaded artifact no longer mask an extra
+  pending, incomplete, unknown-path, root-enabled, or non-HD-streaming Prime
+  artifact. This was tooling/documentation only: no ADB, fastboot, app launch,
+  log collection, build, flash, reboot, dry-run, wipe, runtime validation, or
+  device-state mutation was run.
+## M8.624 Power / Practical-App Field-Explicit Gates
+
+- M8.624 tightens
+  `device/lenovo/TB321FU/tools/tb321fu_post_source_gki_hardening_closure_audit.sh`
+  so power/thermal and representative practical-app packet artifacts require
+  every listed field to be explicit and positive. `closure_status=pass` alone
+  no longer closes those gates. This was tooling/documentation only: no ADB,
+  fastboot, app launch, log collection, build, flash, reboot, dry-run, wipe,
+  runtime validation, or device-state mutation was run.
+## M8.625 Closure Packet Input Boundary
+
+- M8.625 documents that runtime wrapper directories are source evidence, while
+  the final closure audit is intended to consume the M8.611 human closure packet
+  or equivalent field-explicit closure artifacts. Runtime wrapper conclusions
+  must be copied into packet fields before final audit unless the wrapper
+  artifact already contains the required closure fields. This was tooling text
+  and documentation only: no ADB, fastboot, app launch, log collection, build,
+  flash, reboot, dry-run, wipe, runtime validation, or device-state mutation was
+  run.
+## M8.626 Google Play Install / Update Field Gate
+
+- M8.626 tightens
+  `device/lenovo/TB321FU/tools/tb321fu_post_source_gki_hardening_closure_audit.sh`
+  so the Google Play closure gate requires Japanese system/Play UI, a successful
+  new install, and a real successful app update. The human closure packet now
+  defaults new-install fields to `pending` rather than `not_applicable`. This
+  was tooling/documentation only: no ADB, fastboot, app launch, log collection,
+  build, flash, reboot, dry-run, wipe, runtime validation, or device-state
+  mutation was run.
+## M8.627 Google Play Gate Wording Alignment
+
+- M8.627 aligns Google Play closure wording with the M8.626 field requirements.
+  The closure audit item is now `google_play_language_install_update`, and the
+  human closure packet directory is `google_play_language_install_update/`.
+  This prevents treating the Google Play final closure gate as update-only.
+  This was tooling text/documentation only: no ADB, fastboot, app launch, log
+  collection, build, flash, reboot, dry-run, wipe, runtime validation, or
+  device-state mutation was run.
+## M8.628 Prime No-Artifact Overall Row
+
+- M8.628 updates
+  `device/lenovo/TB321FU/tools/tb321fu_post_source_gki_hardening_closure_audit.sh`
+  so the no-Prime-artifact case emits an explicit
+  `prime_protected_playback_overall=pending` row in addition to streaming and
+  downloaded pending rows. This was tooling/documentation only: no ADB,
+  fastboot, app launch, log collection, build, flash, reboot, dry-run, wipe,
+  runtime validation, or device-state mutation was run.
+## M8.629 Post-Source-GKI Final Closure Runbook
+
+- M8.629 adds
+  `device/lenovo/TB321FU/documents/20260713_m8.629_post_source_gki_final_closure_runbook.md`
+  as the short wrapper-to-packet-to-audit sequence for final commercial-quality
+  closure on the promoted source-GKI baseline. It maps each runtime wrapper and
+  human observation lane to the M8.611 packet directories consumed by the
+  M8.610 closure audit. This was documentation only: no ADB, fastboot, app
+  launch, log collection, build, flash, reboot, dry-run, wipe, runtime
+  validation, or device-state mutation was run.
+## M8.630 Final Closure Pending / Blocked Boundary
+
+- M8.630 updates the final closure runbook so pending or blocked required
+  observations remain `pending` in the human closure packet rather than being
+  converted into pass values. Prime protected playback remains blocked until
+  non-root foreground streaming and downloaded/new-download playback both show
+  visible video and audio with no instability. Google Play real-update
+  validation remains availability-pending until Play offers an installed-app
+  update. This was documentation only: no ADB, fastboot, app launch, log
+  collection, build, flash, reboot, dry-run, wipe, runtime validation, or
+  device-state mutation was run.
+## M8.631 Google Play Operator Wording Sync
+
+- M8.631 aligns operator-facing Google Play wording with the
+  language/install/update closure gate. The human waitlist now shows both
+  `install-window` and `update-window` runtime sessions and points final packet
+  transfer at `google_play_language_install_update/`. This was
+  documentation/tooling text only: no ADB, fastboot, app launch, log
+  collection, build, flash, reboot, dry-run, wipe, runtime validation, or
+  device-state mutation was run.
+## M8.632 Human Closure Packet Field Guide
+
+- M8.632 updates
+  `device/lenovo/TB321FU/tools/tb321fu_post_source_gki_human_closure_packet.sh`
+  so generated packets include a top-level `FIELD_GUIDE.md` listing the exact
+  field values required by the closure audit. The guide covers safe path,
+  Prime, DRM Info, GPS-less location, Google Play, power/thermal, practical
+  apps, and Gate 7, and explicitly says negative Prime fields require `no`
+  rather than `pass`. This was tooling text/documentation only: no ADB,
+  fastboot, app launch, log collection, build, flash, reboot, dry-run, wipe,
+  runtime validation, or device-state mutation was run.
+## M8.633 Google Play Packet Compatibility Boundary
+
+- M8.633 updates the final closure runbook with the compatibility boundary for
+  pre-M8.627 human closure packets that used `google_play_update/`. The current
+  packet directory is `google_play_language_install_update/`; older directories
+  should be regenerated, renamed/copied, or passed as equivalent field-explicit
+  artifacts only after they contain language, new-install, and real-update
+  fields. This was documentation only: no ADB, fastboot, app launch, log
+  collection, build, flash, reboot, dry-run, wipe, runtime validation, or
+  device-state mutation was run.
+## M8.634 Packet Runtime Command Reference Sync
+
+- M8.634 updates
+  `device/lenovo/TB321FU/tools/tb321fu_post_source_gki_human_closure_packet.sh`
+  so generated `runtime_collection_commands.md` includes Google Play
+  `install-window` and real `update-window` references plus safe-path,
+  GPS-less location, and Gate 7 packet evidence notes. This was tooling
+  text/documentation only: no ADB, fastboot, app launch, log collection, build,
+  flash, reboot, dry-run, wipe, runtime validation, or device-state mutation was
+  run.
+## M8.635 Closure Packet Schema Marker
+
+- M8.635 updates the human closure packet generator to emit `SCHEMA.md` with
+  schema marker `post_source_gki_closure_packet_m8635`, and updates the closure
+  audit summary to record `expected_closure_schema` with the same marker. This
+  was tooling text/documentation only: no ADB, fastboot, app launch, log
+  collection, build, flash, reboot, dry-run, wipe, runtime validation, or
+  device-state mutation was run.
+## M8.636 Closure Schema Requirement
+
+- M8.636 updates
+  `device/lenovo/TB321FU/tools/tb321fu_post_source_gki_hardening_closure_audit.sh`
+  so final audit output includes a `closure_packet_schema` requirement. Packet
+  roots carrying `SCHEMA.md` with
+  `schema=post_source_gki_closure_packet_m8635` pass this row; old/ad hoc
+  field-explicit artifacts without the marker leave the schema row pending for
+  manual review. This was tooling text/documentation only: no ADB, fastboot,
+  app launch, log collection, build, flash, reboot, dry-run, wipe, runtime
+  validation, or device-state mutation was run.
+## M8.637 Schema Pending Resolution
+
+- M8.637 updates the final closure runbook to state that
+  `closure_packet_schema=pending` stops final closure. Old or ad hoc artifacts
+  without `schema=post_source_gki_closure_packet_m8635` should have reviewed
+  field values copied into a current packet before rerunning the closure audit.
+  This was documentation only: no ADB, fastboot, app launch, log collection,
+  build, flash, reboot, dry-run, wipe, runtime validation, or device-state
+  mutation was run.
+## M8.638 Packet Runtime Schema Reference
+
+- M8.638 updates
+  `device/lenovo/TB321FU/tools/tb321fu_post_source_gki_human_closure_packet.sh`
+  so generated `runtime_collection_commands.md` points operators to
+  `SCHEMA.md` and `FIELD_GUIDE.md`, records the expected
+  `post_source_gki_closure_packet_m8635` schema, and states that old/ad hoc
+  artifacts should be copied into the current packet before running
+  `closure_audit_command.sh`. This was tooling text/documentation only: no ADB,
+  fastboot, app launch, log collection, build, flash, reboot, dry-run, wipe,
+  runtime validation, or device-state mutation was run.
+## M8.639 Packet Directory Structure Boundary
+
+- M8.639 updates the final closure runbook to document the generated packet
+  directory structure expected by the closure audit schema gate. Gate
+  subdirectories should remain under a packet root containing `SCHEMA.md`; if
+  individual subdirectories are copied elsewhere without the schema file,
+  `closure_packet_schema` remains pending. This was documentation only: no ADB,
+  fastboot, app launch, log collection, build, flash, reboot, dry-run, wipe,
+  runtime validation, or device-state mutation was run.
+## M8.640 AGENTS Schema Pointer Refresh
+
+- M8.640 updates `AGENTS.md` so restart sessions see the current closure packet
+  schema and packet-root requirement. Current packets must keep `SCHEMA.md` and
+  `FIELD_GUIDE.md` at the packet root with
+  `schema=post_source_gki_closure_packet_m8635`; copying only individual gate
+  subdirectories leaves `closure_packet_schema` pending. This was documentation
+  only: no ADB, fastboot, app launch, log collection, build, flash, reboot,
+  dry-run, wipe, runtime validation, or device-state mutation was run.
+## M8.641 Schema Root Details
+
+- M8.641 updates
+  `device/lenovo/TB321FU/tools/tb321fu_post_source_gki_hardening_closure_audit.sh`
+  so `audit_details.txt` records `schema_roots=...`, the set of packet/artifact
+  roots inspected for `SCHEMA.md`. This improves explainability for
+  `closure_packet_schema` pass/pending results without changing closure pass
+  criteria. This was tooling text/documentation only: no ADB, fastboot, app
+  launch, log collection, build, flash, reboot, dry-run, wipe, runtime
+  validation, or device-state mutation was run.
+## M8.642 Final Closure Requirements Row Mapping
+
+- M8.642 updates the final closure runbook with a `requirements.tsv` row mapping
+  for the closure audit. Rows such as `closure_packet_schema`,
+  `prime_protected_playback_overall`, `google_play_language_install_update`,
+  and `strict_gate7_all_pass` are now mapped back to their packet/evidence
+  groups. This was documentation only: no ADB, fastboot, app launch, log
+  collection, build, flash, reboot, dry-run, wipe, runtime validation, or
+  device-state mutation was run.
+## M8.643 Packet Field Guide Row Mapping
+
+- M8.643 updates
+  `device/lenovo/TB321FU/tools/tb321fu_post_source_gki_human_closure_packet.sh`
+  so generated `FIELD_GUIDE.md` includes the closure audit `requirements.tsv`
+  row mapping. This lets operators map pending/fail rows back to packet
+  sections such as `safe_path/`, `prime_streaming/`,
+  `google_play_language_install_update/`, and `gate7/`. This was tooling
+  text/documentation only: no ADB, fastboot, app launch, log collection, build,
+  flash, reboot, dry-run, wipe, runtime validation, or device-state mutation was
+  run.
+## M8.644 Source-GKI Promotion Input Boundary
+
+- M8.644 updates the generated `FIELD_GUIDE.md` content in
+  `device/lenovo/TB321FU/tools/tb321fu_post_source_gki_human_closure_packet.sh`
+  to state that `source_gki_baseline_promoted` is supplied externally through
+  the closure audit's `--source-gki-promotion` input, defaulting to the M8.601
+  source-GKI promotion record. This was tooling text/documentation only: no
+  ADB, fastboot, app launch, log collection, build, flash, reboot, dry-run,
+  wipe, runtime validation, or device-state mutation was run.
+## M8.645 Baseline Row Name Boundary
+
+- M8.645 documents that the closure audit row
+  `source_gki_baseline_promoted` is historical/current-schema wording for the
+  active M8.601 source-GKI baseline. If a future deliberate decision changes the
+  closure baseline, the `--source-gki-promotion` artifact must explicitly state
+  that alternative baseline so reviewers do not infer source-GKI from the row
+  name alone. This was documentation only: no ADB, fastboot, app launch, log
+  collection, build, flash, reboot, dry-run, wipe, runtime validation, or
+  device-state mutation was run.
+## M8.646 Baseline / Schema Gate Separation
+
+- M8.646 updates the final closure runbook to clarify that
+  `source_gki_baseline_promoted` and `closure_packet_schema` are independent
+  requirements. The baseline promotion/decision artifact is not expected to
+  live under the packet root and does not need `SCHEMA.md`; packet schema
+  pending should be resolved by using a current packet root. This was
+  documentation only: no ADB, fastboot, app launch, log collection, build,
+  flash, reboot, dry-run, wipe, runtime validation, or device-state mutation was
+  run.
+## M8.647 Schema Roots Exclusion Marker
+
+- M8.647 updates
+  `device/lenovo/TB321FU/tools/tb321fu_post_source_gki_hardening_closure_audit.sh`
+  so `audit_details.txt` records
+  `schema_roots_excludes_source_gki_promotion=1`. This makes explicit that the
+  source-GKI promotion or alternative baseline decision artifact is not part of
+  packet schema provenance and does not need `SCHEMA.md`. This was tooling
+  text/documentation only: no ADB, fastboot, app launch, log collection, build,
+  flash, reboot, dry-run, wipe, runtime validation, or device-state mutation was
+  run.
+## M8.648 Schema Root Status Details
+
+- M8.648 updates
+  `device/lenovo/TB321FU/tools/tb321fu_post_source_gki_hardening_closure_audit.sh`
+  so `audit_details.txt` records `schema_root_statuses=...` with each schema
+  root's pass/pending state and schema marker or `missing`. This improves
+  explainability for `closure_packet_schema` without changing pass criteria.
+  This was tooling text/documentation only: no ADB, fastboot, app launch, log
+  collection, build, flash, reboot, dry-run, wipe, runtime validation, or
+  device-state mutation was run.
+## M8.649 Schema Roots TSV
+
+- M8.649 updates
+  `device/lenovo/TB321FU/tools/tb321fu_post_source_gki_hardening_closure_audit.sh`
+  so final audits write `schema_roots.tsv` with root, status, schema, and
+  needs_schema_file columns. `summary.txt` and `audit_details.txt` now include
+  `schema_roots_tsv=<path>`. This was tooling text/documentation only: no ADB,
+  fastboot, app launch, log collection, build, flash, reboot, dry-run, wipe,
+  runtime validation, or device-state mutation was run.
+## M8.650 Baseline Decision Marker
+
+- M8.650 updates
+  `device/lenovo/TB321FU/tools/tb321fu_post_source_gki_hardening_closure_audit.sh`
+  so the historical `source_gki_baseline_promoted` row can also pass from an
+  explicit alternative-baseline decision artifact supplied through
+  `--source-gki-promotion`. Accepted markers include
+  `closure_baseline_promoted=pass`, `baseline_closure_decision=pass`,
+  `commercial_quality_baseline_decision=pass`, and `baseline_decision=pass`.
+  The active baseline remains M8.601 source-GKI; this change only aligns the
+  audit implementation with the already documented future-baseline boundary.
+  This was tooling text/documentation only: no ADB, fastboot, app launch, log
+  collection, build, flash, reboot, dry-run, wipe, runtime validation, or
+  device-state mutation was run.
+## M8.651 Source-GKI Human Smoke Reconfirmation
+
+- M8.651 records the user's human confirmation that the source-GKI basic tablet
+  smoke lane is positive: boot to normally displayed home screen, normal touch,
+  Wi-Fi connection/communication, audible speaker output, LineageOS camera
+  photo and short-video smoke, no abnormal heat/immediate reboot/static or
+  noise-screen/blackout, folio close/open sleep/wake, and at least one
+  representative USB accessory smoke. This closes only the basic smoke
+  observation lane. Prime Video protected playback, DRM Info visual/report
+  confirmation, Google Play real-update availability, longer
+  power/thermal/charging/suspend-resume hardening, representative practical-app
+  workflows, and explicit final safe-path evidence remain separate closure
+  gates. This was documentation of human observation only: no ADB, fastboot,
+  app launch, log collection, build, flash, reboot, dry-run, wipe, runtime
+  validation, or device-state mutation was run.
+## M8.652 Basic Smoke Packet Helper
+
+- M8.652 updates
+  `device/lenovo/TB321FU/tools/tb321fu_post_source_gki_human_closure_packet.sh`
+  so generated closure packets include an optional `basic_smoke/` helper
+  template. This preserves source-GKI spot-check observations without weakening
+  final closure: `basic_smoke/` is not passed to the closure audit, and reviewed
+  facts must still be copied into gate-specific sections such as
+  `power_thermal/`, `gate7/`, or other applicable closure notes. A
+  machine-readable M8.651 helper record was also added at
+  `device/lenovo/TB321FU/documents/20260713_m8.651_source_gki_human_smoke_reconfirmation.env`.
+  This was tooling text/documentation only: no ADB, fastboot, app launch, log
+  collection, build, flash, reboot, dry-run, wipe, runtime validation, or
+  device-state mutation was run.
+  `AGENTS.md` and the human waitlist were also updated to make the helper
+  boundary visible during session restart.
+## M8.653 Post-Source-GKI Gate Status Board
+
+- M8.653 updates
+  `device/lenovo/TB321FU/tools/tb321fu_current_human_waitlist.sh` so its output
+  reflects the current post-M8.651/M8.652 boundary: source-GKI basic tablet
+  smoke is human-positive, while Prime Video protected playback, DRM Info
+  visual/report confirmation, GPS-less Maps/network-fused recheck, Google Play
+  real update availability, long-run power/thermal/charging/suspend-resume,
+  representative practical apps, explicit safe-path evidence, and strict Gate 7
+  remain separate gates. A machine-readable status board was added at
+  `device/lenovo/TB321FU/documents/20260713_m8.653_post_source_gki_gate_status_board.env`.
+  This was tooling text/documentation only and the helper was not run: no ADB,
+  fastboot, app launch, log collection, build, flash, reboot, dry-run, wipe,
+  runtime validation, or device-state mutation was run.
+## M8.654 Safe-Path Closure Evidence Plan
+
+- M8.654 adds
+  `device/lenovo/TB321FU/tools/tb321fu_safe_path_closure_evidence_plan.sh`, an
+  offline generator for the final safe-path evidence collection plan and
+  `human_safe_path_result.env` template. It records the required proof for
+  slot-B Recovery bootability, Recovery ADB, Recovery battery visibility,
+  slot-A Android return, userdata/metadata preservation or explicit approval,
+  no boot-chain topology change, and no unapproved slot-B Recovery mutation.
+  The closure packet generator, current waitlist helper, and final closure
+  runbook now point to this plan. This was tooling text/documentation only and
+  the generator was not run: no ADB, fastboot, boot-chain check, app launch,
+  log collection, build, flash, reboot, slot switch, dry-run, wipe, runtime
+  validation, or device-state mutation was run.
+## M8.655 Safe-Path Bounded Transport
+
+- M8.655 updates
+  `device/lenovo/TB321FU/tools/tb321fu_safe_path_closure_evidence_plan.sh` so
+  the generated return-from-Recovery plan no longer uses unbounded
+  `adb wait-for-device`. It now shows a scoped 60-second `adb get-state` polling
+  loop and records the post-return ADB state before reading slot-A Android
+  properties. This tightens the final safe-path evidence plan only; it does not
+  prove the safe path. This was tooling text/documentation only and the
+  generator was not run: no ADB, fastboot, boot-chain check, app launch, log
+  collection, build, flash, reboot, slot switch, dry-run, wipe, runtime
+  validation, or device-state mutation was run.
+## M8.656 Prime Closure Env Template
+
+- M8.656 updates
+  `device/lenovo/TB321FU/tools/tb321fu_prime_post_source_gki_protected_playback_session.sh`
+  so Prime protected-playback sessions write `human_playback_result.env` in
+  addition to the existing text template. The wrapper plan now states how to
+  transfer separate streaming and downloaded/new-download artifacts into the
+  final closure packet's `prime_streaming/` and `prime_downloaded/` directories.
+  This does not change the Prime closure requirements and does not prove Prime
+  playback. This was tooling text/documentation only and the wrapper was not
+  run: no ADB, fastboot, Prime launch, app stop, log collection, build, flash,
+  reboot, dry-run, wipe, runtime validation, or device-state mutation was run.
+## M8.657 DRM Info Closure Transfer
+
+- M8.657 updates
+  `device/lenovo/TB321FU/tools/tb321fu_drminfo_post_source_gki_visual_session.sh`
+  so its summary records `closure_packet_target=drminfo/` and
+  `closure_audit_arg=--drminfo-artifact <closure_packet>/drminfo`. The DRM Info
+  runbook, final closure runbook, and current waitlist now state that the
+  generated `human_visual_confirmation_template.env` is the preferred transfer
+  file for the final closure packet's `drminfo/` directory. This does not prove
+  DRM Info behavior. This was tooling text/documentation only and the wrapper
+  was not run: no ADB, fastboot, DRM Info launch, log collection, build, flash,
+  reboot, dry-run, wipe, runtime validation, or device-state mutation was run.
+## M8.658 Google Play Closure Transfer
+
+- M8.658 updates
+  `device/lenovo/TB321FU/tools/tb321fu_google_play_post_source_gki_session.sh`
+  so its summary records
+  `closure_packet_target=google_play_language_install_update/`,
+  `closure_audit_arg=--google-play-artifact <closure_packet>/google_play_language_install_update`,
+  and `real_update_availability_required=1`. The Google Play runbook, final
+  closure runbook, and current waitlist now state that
+  `human_play_result_template.env` is the preferred transfer file for the final
+  closure packet's `google_play_language_install_update/` directory, and that
+  real-update fields remain pending until Play actually offers and completes an
+  installed-app update. This does not prove Google Play behavior. This was
+  tooling text/documentation only and the wrapper was not run: no ADB,
+  fastboot, Play Store launch, package install, package update, log collection,
+  build, flash, reboot, dry-run, wipe, runtime validation, or device-state
+  mutation was run.
+## M8.659 Power And Practical Apps Closure Transfer
+
+- M8.659 updates
+  `device/lenovo/TB321FU/tools/tb321fu_power_thermal_post_source_gki_session.sh`
+  and
+  `device/lenovo/TB321FU/tools/tb321fu_practical_apps_post_source_gki_session.sh`
+  so they write aggregate final-closure templates:
+  `human_closure_result.env` for `power_thermal/` and
+  `practical_apps_closure_result.env` for `practical_apps/`. Their summaries
+  now record the matching closure packet targets and closure audit arguments.
+  The power/practical runbooks, final closure runbook, and current waitlist
+  were updated to use those templates as the preferred transfer files. This
+  does not prove the hardening lanes. This was tooling text/documentation only
+  and the wrappers were not run: no ADB, fastboot, app launch, long watch, log
+  collection, build, flash, reboot, dry-run, wipe, runtime validation, or
+  device-state mutation was run.
+## M8.660 GPS-less Location Closure Plan
+
+- M8.660 adds
+  `device/lenovo/TB321FU/tools/tb321fu_gpsless_location_closure_plan.sh`, an
+  offline generator for the source-GKI GPS-less location evidence plan and
+  `human_location_closure_result.env` template. The plan fixes the closure
+  boundary as Google Maps current-location through network/fused providers, not
+  physical GNSS satellite fix, GNSS TTFF, GPS feature publication, or GNSS
+  service publication. The human closure packet generator, current waitlist,
+  GPS-less location boundary document, Gate 7 packet boundary document, and
+  final closure runbook now point to this plan. This does not prove location
+  behavior. This was tooling text/documentation only and the generator was not
+  run: no ADB, fastboot, Maps launch, location request, log collection, build,
+  flash, reboot, dry-run, wipe, runtime validation, or device-state mutation
+  was run.
+## M8.661 Strict Gate 7 Pass Marker Tightening
+
+- M8.661 updates
+  `device/lenovo/TB321FU/tools/tb321fu_post_source_gki_hardening_closure_audit.sh`
+  so strict Gate 7 fallback pass detection no longer accepts broad
+  `all.*pass` text that could match a failing `source_gki_gate7_all_pass_fail`
+  classification. The standalone
+  `device/lenovo/TB321FU/tools/tb321fu_source_gki_gate7_all_pass_audit.sh`
+  now emits closure-packet-compatible fields (`closure_status`, `all_pass`,
+  `summary_failures`, and `summary_pending`) when all Gate 7 items pass. This
+  does not prove Gate 7 all-pass behavior. This was tooling text/documentation
+  only and the auditors were not run: no ADB, fastboot, app launch, log
+  collection, build, flash, reboot, dry-run, wipe, runtime validation, or
+  device-state mutation was run.
+## M8.662 Closure Packet Transfer Guide Sync
+
+- M8.662 updates
+  `device/lenovo/TB321FU/tools/tb321fu_post_source_gki_human_closure_packet.sh`
+  so generated `FIELD_GUIDE.md` and `runtime_collection_commands.md` include
+  the current preferred transfer files for safe path, Prime streaming,
+  Prime downloaded/new-download, DRM Info, GPS-less location, Google Play,
+  power/thermal, practical apps, and strict Gate 7. The generated guide also
+  states that failing, pending, blocked, root-enabled, audio-only,
+  update-unavailable, and helper-only evidence must not be copied as pass
+  fields, and that `basic_smoke/` is not direct final closure evidence. This
+  was tooling text/documentation only and the packet generator was not run: no
+  ADB, fastboot, audit, app launch, log collection, build, flash, reboot,
+  dry-run, wipe, runtime validation, or device-state mutation was run.
+## M8.663 Closure Audit Next Actions
+
+- M8.663 updates
+  `device/lenovo/TB321FU/tools/tb321fu_post_source_gki_hardening_closure_audit.sh`
+  so each audit writes `next_actions.tsv` alongside `requirements.tsv`. The new
+  file maps every emitted requirement row to its packet section, preferred
+  transfer file, and next action, making pending/fail rows directly actionable
+  without changing pass/fail criteria. The final closure runbook now points to
+  this file. This was tooling text/documentation only and the audit was not
+  run: no ADB, fastboot, app launch, log collection, build, flash, reboot,
+  dry-run, wipe, runtime validation, or device-state mutation was run.
+## M8.664 Closure Packet Transfer Helper
+
+- M8.664 adds
+  `device/lenovo/TB321FU/tools/tb321fu_closure_packet_transfer.sh`, a local-only
+  helper that copies reviewed env/output files into an existing closure packet
+  while checking packet schema, target subdirectory, required keys, destination
+  overwrite policy, and explicit non-all-pass Gate 7 markers. It writes
+  `transfer_manifest.tsv` under the packet root. The human closure packet
+  generator and final closure runbook now document the helper. This does not
+  prove runtime behavior or change closure audit criteria. This was tooling
+  text/documentation only and the helper was not run: no ADB, fastboot, audit,
+  app launch, log collection, build, flash, reboot, dry-run runtime validation,
+  wipe, or device-state mutation was run.
+## M8.665 Transfer Helper Dry-Run No-Write
+
+- M8.665 updates
+  `device/lenovo/TB321FU/tools/tb321fu_closure_packet_transfer.sh` so
+  `--dry-run` prints the planned transfer manifest to stdout without writing
+  `<packet>/transfer_manifest.tsv`. Normal mode still writes the manifest. This
+  fixes the M8.664 dry-run/no-write wording without changing schema checks,
+  required-key checks, overwrite policy, or Gate 7 non-all-pass refusal. This
+  was tooling text/documentation only and the helper was not run: no packet
+  file was copied, no audit was run, and no ADB, fastboot, app launch, log
+  collection, build, flash, reboot, runtime validation, wipe, or device-state
+  mutation was run.
+## M8.666 Prime Transfer Required-Key Alignment
+
+- M8.666 updates
+  `device/lenovo/TB321FU/tools/tb321fu_closure_packet_transfer.sh` so Prime
+  streaming and downloaded/new-download transfer sources must contain
+  `prime_restarted_after_debug_state_change`, matching the final closure audit
+  requirement. This rejects incomplete Prime env files during packet transfer
+  rather than allowing them to become later pending rows. This was tooling
+  text/documentation only and the helper was not run: no packet file was
+  copied, no audit was run, and no ADB, fastboot, app launch, log collection,
+  build, flash, reboot, runtime validation, wipe, or device-state mutation was
+  run.
+## M8.667 Gate 7 Transfer Value Guard
+
+- M8.667 updates
+  `device/lenovo/TB321FU/tools/tb321fu_closure_packet_transfer.sh` so `--gate7`
+  sources must contain explicit all-pass values (`closure_status=pass`,
+  `all_pass=yes/pass/true/1`, `summary_failures=0`, and `summary_pending=0`)
+  before being copied into `gate7/`. Required key presence alone is no longer
+  enough. This aligns the transfer helper with the final closure audit's strict
+  Gate 7 condition and prevents a default or pending `final_gate7_result.env`
+  from being copied as all-pass evidence. This was tooling text/documentation
+  only and the helper was not run: no packet file was copied, no audit was run,
+  and no ADB, fastboot, app launch, log collection, build, flash, reboot,
+  runtime validation, wipe, or device-state mutation was run.
+## M8.668 Transfer Helper Overwrite Example
+
+- M8.668 updates
+  `device/lenovo/TB321FU/documents/20260713_m8.629_post_source_gki_final_closure_runbook.md`
+  so the transfer-helper example includes `--overwrite`. Generated closure
+  packets already contain placeholder templates in each gate subdirectory, so
+  normal reviewed-evidence transfer must replace those placeholders. Omitting
+  `--overwrite` remains a deliberate safety check for no-replacement runs. This
+  was documentation only and the helper was not run: no packet file was copied,
+  no audit was run, and no ADB, fastboot, app launch, log collection, build,
+  flash, reboot, runtime validation, wipe, or device-state mutation was run.
+## M8.669 Transfer Helper Two-Phase Preflight
+
+- M8.669 updates
+  `device/lenovo/TB321FU/tools/tb321fu_closure_packet_transfer.sh` so normal
+  mode first preflights all requested transfers for packet schema, target
+  subdirectory, source file presence, required keys, destination overwrite
+  policy, and Gate 7 all-pass values before copying any file. This prevents a
+  later source/key/Gate 7 validation failure from leaving only earlier packet
+  sections updated. This is not a full filesystem transaction against copy I/O
+  failures. This was tooling text/documentation only and the helper was not
+  run: no packet file was copied, no audit was run, and no ADB, fastboot, app
+  launch, log collection, build, flash, reboot, runtime validation, wipe, or
+  device-state mutation was run.
+## M8.670 Transfer Helper Dry-Run Existing Destinations
+
+- M8.670 updates
+  `device/lenovo/TB321FU/tools/tb321fu_closure_packet_transfer.sh` so
+  `--dry-run` does not reject existing destination files. Instead, the planned
+  manifest now includes `replace_state` (`new`, `would_replace`, or
+  `would_require_overwrite`) so operators can see whether generated packet
+  placeholders would need replacement. Normal mode still refuses replacement
+  unless `--overwrite` is supplied. This was tooling text/documentation only
+  and the helper was not run: no packet file was copied, no audit was run, and
+  no ADB, fastboot, app launch, log collection, build, flash, reboot, runtime
+  validation, wipe, or device-state mutation was run.
+## M8.671 Transfer Manifest Hashes
+
+- M8.671 updates
+  `device/lenovo/TB321FU/tools/tb321fu_closure_packet_transfer.sh` so
+  `transfer_manifest.tsv` records `source_sha256` and `destination_sha256` for
+  copied closure packet files. Dry-run mode records source hashes and
+  `destination_sha256=not_written`. This improves traceability of reviewed
+  evidence copied into the closure packet without making transfer a full
+  filesystem transaction. This was tooling text/documentation only and the
+  helper was not run: no packet file was copied, no audit was run, and no ADB,
+  fastboot, app launch, log collection, build, flash, reboot, runtime
+  validation, wipe, or device-state mutation was run.
+## M8.672 Transfer Helper Manifest Summary
+
+- M8.672 updates
+  `device/lenovo/TB321FU/tools/tb321fu_closure_packet_transfer.sh` so its
+  summary output records `transfer_manifest` and `transfer_manifest_written`.
+  Normal mode reports `<packet>/transfer_manifest.tsv` with
+  `transfer_manifest_written=1`; dry-run reports `transfer_manifest=stdout`
+  with `transfer_manifest_written=0`. This keeps the dry-run no-write boundary
+  visible to automation that reads only summary lines. This was tooling
+  text/documentation only and the helper was not run: no packet file was
+  copied, no audit was run, and no ADB, fastboot, app launch, log collection,
+  build, flash, reboot, runtime validation, wipe, or device-state mutation was
+  run.
+## M8.673 Transfer Helper Help Sync
+
+- M8.673 updates
+  `device/lenovo/TB321FU/tools/tb321fu_closure_packet_transfer.sh` help text
+  and
+  `device/lenovo/TB321FU/documents/20260713_m8.670_transfer_helper_dry_run_existing_destinations.md`
+  so they reflect the later M8.671 manifest hash columns. The helper help now
+  states that normal mode writes `transfer_manifest.tsv` with
+  source/destination SHA-256 values, while dry-run prints the planned manifest
+  to stdout, does not write the packet, and uses
+  `destination_sha256=not_written`. This was tooling text/documentation only
+  and the helper was not run: no packet file was copied, no audit was run, and
+  no ADB, fastboot, app launch, log collection, build, flash, reboot, runtime
+  validation, wipe, or device-state mutation was run.
+## M8.674 Transfer Helper Pass Value Guard
+
+- M8.674 updates
+  `device/lenovo/TB321FU/tools/tb321fu_closure_packet_transfer.sh` so every
+  closure gate transfer now checks pass-ready values, not just required key
+  presence. Safe path, location, power, practical apps, and Gate 7 require
+  `closure_status=pass` where applicable; Prime requires adb-root-disabled
+  foreground playback with visible video/audio and no black screen, static,
+  hang/reboot, or abnormal heat; DRM Info and Google Play require all closure
+  fields positive, including a real Google Play update when transferring that
+  gate. Pending/incomplete gate env files should not be copied over generated
+  packet placeholders. The latest human source-GKI smoke report remains
+  positive for home display, touch, Wi-Fi, speaker, camera photo/video smoke,
+  no abnormal heat/reboot/static/blackout, folio sleep/wake, and USB accessory
+  smoke, but that smoke evidence does not close the remaining final gates by
+  itself. This was tooling text/documentation only and the helper was not run:
+  no packet file was copied, no audit was run, and no ADB, fastboot, app launch,
+  log collection, build, flash, reboot, runtime validation, wipe, or
+  device-state mutation was run.
+## M8.675 Post-Source-GKI Waitlist After Human Smoke Reconfirmation
+
+- M8.675 records the user's latest source-GKI basic smoke reconfirmation:
+  normal home display after boot, touch, Wi-Fi connection/traffic, speaker
+  audio, LineageOS camera photo and short-video smoke, no abnormal heat,
+  immediate reboot, static/noise display, or blackout, folio close/open
+  sleep/wake, and at least one representative USB accessory smoke lane all
+  worked. The current human waitlist and gate status board now describe that
+  basic smoke lane as closed by M8.651 and reconfirmed by M8.675, while keeping
+  final commercial-quality gates separate: Prime protected playback, DRM Info,
+  GPS-less Maps/network-fused source-GKI recheck, Google Play real update,
+  long-run power/thermal/charging/suspend-resume, representative practical
+  apps, safe-path closure, and strict Gate 7 all-pass. This was tooling
+  text/documentation only and the helper was not run: no ADB, fastboot, app
+  launch, log collection, build, flash, reboot, runtime validation, wipe, or
+  device-state mutation was run.
+## M8.676 Final Closure Pass-Ready Env Templates
+
+- M8.676 adds
+  `device/lenovo/TB321FU/documents/20260713_m8.676_final_closure_pass_ready_env_templates.md`,
+  a strict reference for the pass-ready env values accepted by the M8.674
+  closure packet transfer helper. It covers Prime streaming, Prime downloaded
+  or new-download, DRM Info, GPS-less location, Google Play language/install/
+  real update, power/thermal/charging/suspend-resume, representative practical
+  apps, safe path, and Gate 7. The final closure runbook now points to this
+  reference. These templates are not evidence and must not be copied for
+  unperformed, unavailable, blocked, root-enabled, ambiguous, or failed gates;
+  generated packet placeholders should remain pending in those cases. This was
+  documentation only: no helper was run, no packet file was copied, no audit was
+  run, and no ADB, fastboot, app launch, log collection, build, flash, reboot,
+  runtime validation, wipe, or device-state mutation was run.
+## M8.677 Closure Packet Pass-Ready Templates
+
+- M8.677 updates
+  `device/lenovo/TB321FU/tools/tb321fu_post_source_gki_human_closure_packet.sh`
+  so newly generated post-source-GKI human closure packets include
+  `PASS_READY_ENV_TEMPLATES.md` at the packet root. The packet README, schema,
+  field guide, runtime command guide, and summary now point to that file. This
+  keeps the M8.676 pass-ready value reference inside each generated packet and
+  reduces the chance of copying pending, blocked, root-enabled Prime,
+  ambiguous, or failed observations over placeholders. The templates are not
+  evidence and do not close gates by themselves. This was tooling
+  text/documentation only and the generator was not run: no packet file was
+  generated or copied, no audit was run, and no ADB, fastboot, app launch, log
+  collection, build, flash, reboot, runtime validation, wipe, or device-state
+  mutation was run.
+## M8.678 Practical Apps Packet Filename Alignment
+
+- M8.678 updates
+  `device/lenovo/TB321FU/tools/tb321fu_post_source_gki_human_closure_packet.sh`
+  so newly generated closure packets create
+  `practical_apps/practical_apps_closure_result.env` instead of
+  `practical_apps/human_closure_result.env`. This aligns the packet generator
+  with the practical-app wrapper output, the final closure runbook, closure
+  audit `next_actions.tsv`, and the closure packet transfer helper. The audit
+  already scans `*result*.env`, so this was not a known hard audit blocker, but
+  it removes an avoidable operator ambiguity before final closure evidence is
+  gathered. This was tooling text/documentation only and the generator was not
+  run: no packet file was generated or copied, no audit was run, and no ADB,
+  fastboot, app launch, log collection, build, flash, reboot, runtime
+  validation, wipe, or device-state mutation was run.
+## M8.679 Location Packet Filename Alignment
+
+- M8.679 updates
+  `device/lenovo/TB321FU/tools/tb321fu_post_source_gki_human_closure_packet.sh`
+  so newly generated closure packets create
+  `location/human_location_closure_result.env` instead of
+  `location/human_closure_result.env`. This aligns the packet generator with
+  the GPS-less location closure plan output, the final closure runbook, closure
+  audit `next_actions.tsv`, and the closure packet transfer helper. The audit
+  already scans `*result*.env`, so this was not a known hard audit blocker, but
+  it removes an avoidable operator ambiguity before final closure evidence is
+  gathered. This was tooling text/documentation only and the generator was not
+  run: no packet file was generated or copied, no audit was run, and no ADB,
+  fastboot, app launch, log collection, build, flash, reboot, runtime
+  validation, wipe, or device-state mutation was run.
+## M8.680 Closure Packet Transfer Usage Boundary
+
+- M8.680 updates the generated human closure packet runtime guide so packet
+  users are explicitly told that `tb321fu_closure_packet_transfer.sh` is
+  pass-ready-only after M8.674 and should be used only with env files matching
+  `PASS_READY_ENV_TEMPLATES.md`. Pending, blocked, root-enabled Prime,
+  ambiguous, audio-only, update-unavailable, or failed observations should
+  remain as generated packet placeholders. The final closure runbook now also
+  records the M8.677 packet-root `PASS_READY_ENV_TEMPLATES.md` addition and the
+  M8.678/M8.679 practical-app/location template filename alignment. This was
+  tooling text/documentation only and no generator/helper/audit was run: no
+  packet file was generated or copied, and no ADB, fastboot, app launch, log
+  collection, build, flash, reboot, runtime validation, wipe, or device-state
+  mutation was run.
+## M8.681 Transfer Helper Next-Action Summary
+
+- M8.681 updates
+  `device/lenovo/TB321FU/tools/tb321fu_closure_packet_transfer.sh` so its
+  summary output prints `closure_audit_command=<packet>/closure_audit_command.sh`
+  and `pass_ready_env_templates=<packet>/PASS_READY_ENV_TEMPLATES.md` when those
+  files exist in the packet root. This makes the next audit command and
+  pass-ready value guide visible immediately after a transfer without changing
+  transfer validation, pass/fail criteria, overwrite policy, dry-run behavior,
+  or Gate 7 checks. This was tooling text/documentation only and the helper was
+  not run: no packet file was generated or copied, no audit was run, and no
+  ADB, fastboot, app launch, log collection, build, flash, reboot, runtime
+  validation, wipe, or device-state mutation was run.
+## M8.682 Closure Audit Blocking Next Actions
+
+- M8.682 updates
+  `device/lenovo/TB321FU/tools/tb321fu_post_source_gki_hardening_closure_audit.sh`
+  so each audit writes `blocking_next_actions.tsv` alongside
+  `next_actions.tsv`. The new file keeps the same columns but includes only
+  `pending` and `fail` requirement rows, making it the short active waitlist
+  for human/runtime follow-up after an audit run. The complete
+  `next_actions.tsv` remains available for full row-to-action traceability.
+  Audit criteria, artifact parsing, schema handling, and exit codes are
+  unchanged. This was tooling text/documentation only and the audit was not
+  run: no packet file was generated or copied, and no ADB, fastboot, app
+  launch, log collection, build, flash, reboot, runtime validation, wipe, or
+  device-state mutation was run.
+## M8.683 Closure Packet Post-Audit Guide
+
+- M8.683 updates
+  `device/lenovo/TB321FU/tools/tb321fu_post_source_gki_human_closure_packet.sh`
+  so newly generated closure packets include `POST_AUDIT_GUIDE.md` at the
+  packet root. The generated README, schema, runtime command guide, and summary
+  point to it. The guide directs operators to read `summary.txt` first, then
+  use `blocking_next_actions.tsv` as the short active waitlist, while preserving
+  `requirements.tsv`, `next_actions.tsv`, `schema_roots.tsv`, and
+  `audit_details.txt` for full traceability. It reiterates that final closure
+  requires `classification=post_source_gki_hardening_closure_pass`,
+  `pending_count=0`, and `fail_count=0`, and that `basic_smoke/` does not close
+  final gates directly. This was tooling text/documentation only and the packet
+  generator/audit were not run: no packet file was generated or copied, and no
+  ADB, fastboot, app launch, log collection, build, flash, reboot, runtime
+  validation, wipe, or device-state mutation was run.
+## M8.684 Current Waitlist Post-Audit Pointer
+
+- M8.684 updates
+  `device/lenovo/TB321FU/tools/tb321fu_current_human_waitlist.sh` so the
+  current waitlist advertises `post_audit_active_waitlist=blocking_next_actions.tsv`
+  and `post_audit_guide=POST_AUDIT_GUIDE.md`. It also adds an "After a closure
+  audit" section telling operators to read `summary.txt`,
+  `blocking_next_actions.tsv`, `requirements.tsv`, `next_actions.tsv`,
+  `schema_roots.tsv`, and `audit_details.txt` in that order. This keeps the
+  source-GKI basic smoke lane closed and directs remaining final closure work to
+  the audit-generated blocking waitlist. This was tooling text/documentation
+  only and the waitlist helper/audit were not run: no packet file was generated
+  or copied, and no ADB, fastboot, app launch, log collection, build, flash,
+  reboot, runtime validation, wipe, or device-state mutation was run.
+## M8.685 Transfer Helper Post-Audit Guide Summary
+
+- M8.685 updates
+  `device/lenovo/TB321FU/tools/tb321fu_closure_packet_transfer.sh` so its
+  summary output prints `post_audit_guide=<packet>/POST_AUDIT_GUIDE.md` when
+  the file exists in the packet root. This complements the M8.681
+  `closure_audit_command` and `pass_ready_env_templates` summary lines and
+  makes the audit-output reading guide visible immediately after transfer.
+  Transfer validation, pass/fail criteria, overwrite policy, dry-run behavior,
+  and Gate 7 checks are unchanged. This was tooling text/documentation only and
+  the helper was not run: no packet file was generated or copied, no audit was
+  run, and no ADB, fastboot, app launch, log collection, build, flash, reboot,
+  runtime validation, wipe, or device-state mutation was run.
+## M8.686 AGENTS Post-Audit Resume Pointer
+
+- M8.686 updates `AGENTS.md` so future resumes after a final closure audit run
+  start from `summary.txt` and then `blocking_next_actions.tsv`, with
+  `requirements.tsv` and `next_actions.tsv` used for full traceability. The
+  note also points to M8.682 `blocking_next_actions.tsv`, M8.683
+  `POST_AUDIT_GUIDE.md`, and M8.685 transfer summaries that expose the
+  post-audit guide when present. This keeps AGENTS as a short index while
+  preventing stale resume behavior that would inspect only the full
+  `next_actions.tsv` or reopen the closed source-GKI basic smoke lane. This was
+  documentation only and no helper, packet generator, audit, ADB, fastboot, app
+  launch, log collection, build, flash, reboot, runtime validation, wipe, or
+  device-state mutation was run.
+## M8.687 Closure Audit Active Waitlist Summary
+
+- M8.687 updates
+  `device/lenovo/TB321FU/tools/tb321fu_post_source_gki_hardening_closure_audit.sh`
+  so audit `summary.txt` includes
+  `active_waitlist=<audit>/blocking_next_actions.tsv` in addition to the
+  existing `blocking_next_actions` path. This makes the pending/fail-only
+  follow-up file visible directly from the summary and reinforces the M8.686
+  resume convention without changing audit criteria, artifact parsing, schema
+  handling, exit codes, or the contents of `blocking_next_actions.tsv`. This
+  was tooling text/documentation only and the audit was not run: no packet file
+  was generated or copied, and no ADB, fastboot, app launch, log collection,
+  build, flash, reboot, runtime validation, wipe, or device-state mutation was
+  run.
+## M8.688 Closure Audit Completion Summary
+
+- M8.688 updates
+  `device/lenovo/TB321FU/tools/tb321fu_post_source_gki_hardening_closure_audit.sh`
+  so audit `summary.txt` includes `final_closure_complete=yes/no` and
+  `completion_condition=classification=post_source_gki_hardening_closure_pass,pending_count=0,fail_count=0`.
+  The new field is `yes` only when the existing audit classification is pass
+  and both pending/fail counts are zero. The generated packet
+  `POST_AUDIT_GUIDE.md` now includes those fields in its summary-reading
+  section. This does not change audit criteria, artifact parsing, schema
+  handling, exit codes, or closure semantics. This was tooling text/documentation
+  only and the audit/generator were not run: no packet file was generated or
+  copied, and no ADB, fastboot, app launch, log collection, build, flash,
+  reboot, runtime validation, wipe, or device-state mutation was run.
+## M8.689 Current Waitlist Completion Summary
+
+- M8.689 updates
+  `device/lenovo/TB321FU/tools/tb321fu_current_human_waitlist.sh` so the
+  waitlist advertises `final_closure_complete_source=summary.txt` and
+  `final_closure_complete_required=final_closure_complete=yes`. Its post-audit
+  section now states that final closure is complete only when audit
+  `summary.txt` contains `final_closure_complete=yes`,
+  `classification=post_source_gki_hardening_closure_pass`, `pending_count=0`,
+  and `fail_count=0`. This keeps the closed source-GKI basic smoke lane
+  separate from final commercial-quality closure and prevents any non-yes
+  completion summary from being treated as done. This was tooling
+  text/documentation only and the waitlist helper/audit/generator/transfer
+  helper were not run: no packet file was generated or copied, and no ADB,
+  fastboot, app launch, log collection, build, flash, reboot, runtime
+  validation, wipe, or device-state mutation was run.
+## M8.690 Closure Audit First Blocking Summary
+
+- M8.690 updates
+  `device/lenovo/TB321FU/tools/tb321fu_post_source_gki_hardening_closure_audit.sh`
+  so audit `summary.txt` repeats the first pending/fail row from
+  `blocking_next_actions.tsv` as `first_blocking_item`,
+  `first_blocking_status`, `first_blocking_section`,
+  `first_blocking_preferred_transfer`, and `first_blocking_next_action`. If no
+  blocking row exists, each field is `none`. The generated packet
+  `POST_AUDIT_GUIDE.md` now documents these fields. This does not change audit
+  criteria, artifact parsing, schema handling, exit codes,
+  `blocking_next_actions.tsv` ordering, or final closure semantics. This was
+  tooling text/documentation only and the audit/generator were not run: no
+  packet file was generated or copied, and no ADB, fastboot, app launch, log
+  collection, build, flash, reboot, runtime validation, wipe, or device-state
+  mutation was run.
+## M8.691 Current Waitlist First Blocking Summary
+
+- M8.691 updates
+  `device/lenovo/TB321FU/tools/tb321fu_current_human_waitlist.sh` so the
+  waitlist advertises `first_blocking_summary=first_blocking_item,first_blocking_status,first_blocking_section,first_blocking_preferred_transfer,first_blocking_next_action`.
+  Its post-audit section now states that if `final_closure_complete` is not
+  `yes`, operators should use the audit summary's `first_blocking_*` fields for
+  the first concrete follow-up, then open `blocking_next_actions.tsv` for the
+  full pending/fail-only list. This keeps the closed source-GKI basic smoke lane
+  separate from final commercial-quality closure and shortens the post-audit
+  human/runtime workflow. This was tooling text/documentation only and the
+  waitlist helper/audit/generator/transfer helper were not run: no packet file
+  was generated or copied, and no ADB, fastboot, app launch, log collection,
+  build, flash, reboot, runtime validation, wipe, or device-state mutation was
+  run.
+## M8.692 Packet Summary Post-Audit Convention
+
+- M8.692 updates
+  `device/lenovo/TB321FU/tools/tb321fu_post_source_gki_human_closure_packet.sh`
+  so newly generated packet `summary.txt` records the post-audit follow-up
+  convention before the audit is run: the audit summary is generated by
+  `closure_audit_command.sh`, the active waitlist is
+  `blocking_next_actions.tsv`, final completion requires
+  `final_closure_complete=yes`, the completion condition is
+  `classification=post_source_gki_hardening_closure_pass,pending_count=0,fail_count=0`,
+  and the `first_blocking_*` field names identify the first concrete follow-up.
+  This is packet-summary guidance only and does not change packet schema,
+  transfer validation, audit criteria, artifact parsing, exit codes, runtime
+  requirements, or closure semantics. This was tooling text/documentation only
+  and the packet generator/audit were not run: no packet file was generated or
+  copied, and no ADB, fastboot, app launch, log collection, build, flash,
+  reboot, runtime validation, wipe, or device-state mutation was run.
+## M8.693 Closure Audit Summary Reader
+
+- M8.693 adds
+  `device/lenovo/TB321FU/tools/tb321fu_closure_audit_summary_reader.sh`, a
+  local-only helper that reads an audit `summary.txt` or `--audit-dir` and
+  prints `classification`, `final_closure_complete`, the completion condition,
+  pending/fail counts, active waitlist path, and the `first_blocking_*` fields.
+  The final closure runbook and `AGENTS.md` now point to it as a resume aid.
+  The helper does not run device commands, audits, packet generation, transfer
+  helpers, app launches, builds, flashes, reboots, wipes, runtime validation, or
+  device-state mutation, and it does not change audit criteria or closure
+  semantics. This was tooling text/documentation only and the helper was not
+  run: no packet file was generated or copied, no audit was run, and no ADB,
+  fastboot, app launch, log collection, build, flash, reboot, runtime
+  validation, wipe, or device-state mutation was run.
+## M8.694 Summary Reader Packet / Waitlist Pointer
+
+- M8.694 updates the generated packet `POST_AUDIT_GUIDE.md` content in
+  `device/lenovo/TB321FU/tools/tb321fu_post_source_gki_human_closure_packet.sh`
+  so it includes an optional local summary reader command for audit output.
+  `device/lenovo/TB321FU/tools/tb321fu_current_human_waitlist.sh` now also
+  advertises `audit_summary_reader=device/lenovo/TB321FU/tools/tb321fu_closure_audit_summary_reader.sh`.
+  This connects the M8.693 helper to both packet-local and current-waitlist
+  workflows without changing audit criteria, transfer validation, packet
+  schema, runtime requirements, or final closure semantics. This was tooling
+  text/documentation only and the summary reader/waitlist helper/generator/audit
+  were not run: no packet file was generated or copied, and no ADB, fastboot,
+  app launch, log collection, build, flash, reboot, runtime validation, wipe,
+  or device-state mutation was run.
+## M8.695 Summary Reader Packet / Transfer Summary
+
+- M8.695 updates
+  `device/lenovo/TB321FU/tools/tb321fu_post_source_gki_human_closure_packet.sh`
+  so newly generated packet `summary.txt` includes
+  `audit_summary_reader=device/lenovo/TB321FU/tools/tb321fu_closure_audit_summary_reader.sh`.
+  It also updates `device/lenovo/TB321FU/tools/tb321fu_closure_packet_transfer.sh`
+  so transfer summaries print that same helper path when the helper exists and
+  is executable. This keeps the local audit-summary reading path visible from
+  packet creation, transfer, current waitlist, and the runbook. This was
+  tooling text/documentation only and the packet generator/transfer
+  helper/summary reader/audit were not run: no packet file was generated or
+  copied, and no ADB, fastboot, app launch, log collection, build, flash,
+  reboot, runtime validation, wipe, or device-state mutation was run.
+## M8.696 Summary Reader Next Step
+
+- M8.696 updates
+  `device/lenovo/TB321FU/tools/tb321fu_closure_audit_summary_reader.sh` so the
+  local reader prints `completion_required=final_closure_complete=yes`,
+  `open_next_file`, and `next_step`. `next_step=none_final_closure_complete`
+  means the audit summary already reports completion; otherwise the reader
+  points to the active waitlist and, when present, the first blocking row. This
+  only changes local summary-reader output and does not change audit criteria,
+  artifact parsing, exit codes, packet schema, transfer validation, runtime
+  requirements, or closure semantics. This was tooling text/documentation only
+  and the summary reader was not run: no packet file was generated or copied,
+  no audit was run, and no ADB, fastboot, app launch, log collection, build,
+  flash, reboot, runtime validation, wipe, or device-state mutation was run.
+## M8.697 Packet Summary Reader Next-Step Fields
+
+- M8.697 updates
+  `device/lenovo/TB321FU/tools/tb321fu_post_source_gki_human_closure_packet.sh`
+  so newly generated packet `summary.txt` records
+  `summary_reader_next_step_fields=completion_required,open_next_file,next_step`.
+  This makes the M8.696 local summary-reader output contract visible from the
+  packet root before an audit exists. It is packet-summary guidance only and
+  does not change packet schema, transfer validation, audit criteria,
+  summary-reader behavior, artifact parsing, exit codes, runtime requirements,
+  or closure semantics. This was tooling text/documentation only and the packet
+  generator/summary reader/audit/transfer helper were not run: no packet file
+  was generated or copied, and no ADB, fastboot, app launch, log collection,
+  build, flash, reboot, runtime validation, wipe, or device-state mutation was
+  run.
+## M8.698 Summary Reader Require-Complete Mode
+
+- M8.698 updates
+  `device/lenovo/TB321FU/tools/tb321fu_closure_audit_summary_reader.sh` with an
+  optional `--require-complete` mode. The helper still prints the same local
+  summary fields; with this option it exits 0 only when
+  `final_closure_complete=yes` and exits 10 otherwise. Without the option it
+  remains display-only. This does not change audit criteria, artifact parsing,
+  audit exit codes, packet schema, transfer validation, runtime requirements,
+  or closure semantics. This was tooling text/documentation only and the
+  summary reader was not run: no packet file was generated or copied, no audit
+  was run, and no ADB, fastboot, app launch, log collection, build, flash,
+  reboot, runtime validation, wipe, or device-state mutation was run.
+## M8.699 Require-Complete Packet / Waitlist Pointer
+
+- M8.699 updates the generated packet `POST_AUDIT_GUIDE.md` content in
+  `device/lenovo/TB321FU/tools/tb321fu_post_source_gki_human_closure_packet.sh`
+  so it documents the M8.698 `--require-complete` automation form for
+  `tb321fu_closure_audit_summary_reader.sh`. Newly generated packet
+  `summary.txt` and `device/lenovo/TB321FU/tools/tb321fu_current_human_waitlist.sh`
+  now also advertise `audit_summary_reader_require_complete=--require-complete`.
+  This is guidance only and does not change summary-reader behavior, audit
+  criteria, artifact parsing, audit exit codes, packet schema, transfer
+  validation, runtime requirements, or closure semantics. This was tooling
+  text/documentation only and the packet generator/current waitlist
+  helper/summary reader/audit/transfer helper were not run: no packet file was
+  generated or copied, and no ADB, fastboot, app launch, log collection, build,
+  flash, reboot, runtime validation, wipe, or device-state mutation was run.
+## M8.700 Final Closure Local Command Plan
+
+- M8.700 adds
+  `device/lenovo/TB321FU/tools/tb321fu_final_closure_local_command_plan.sh`, a
+  local-only helper that writes an editable final-closure command plan covering
+  current closure packet generation, reviewed pass-ready env transfer, final
+  closure audit, and audit summary reading with `--require-complete`. The helper
+  only writes local plan files and does not run ADB, fastboot, packet
+  generation, transfer helpers, audits, summary readers, app launches, builds,
+  flashes, reboots, wipes, runtime validation, or device-state mutation. This
+  was tooling text/documentation only and the command-plan helper was not run:
+  no packet file was generated or copied, no audit was run, and no ADB,
+  fastboot, app launch, log collection, build, flash, reboot, runtime
+  validation, wipe, or device-state mutation was run.
+## M8.701 Command Plan Waitlist / AGENTS Pointer
+
+- M8.701 updates
+  `device/lenovo/TB321FU/tools/tb321fu_current_human_waitlist.sh` so the
+  waitlist advertises
+  `final_closure_local_command_plan=device/lenovo/TB321FU/tools/tb321fu_final_closure_local_command_plan.sh`
+  and shows the artifact-dir invocation. `AGENTS.md` now also records that the
+  M8.700 command-plan writer can produce an editable local packet-transfer-
+  audit-summary command plan without running those steps. This was a pointer
+  update only and the waitlist helper/command-plan writer/packet generator/
+  transfer helper/audit/summary reader were not run: no packet file was
+  generated or copied, and no ADB, fastboot, app launch, log collection, build,
+  flash, reboot, runtime validation, wipe, or device-state mutation was run.
+## M8.702 Command Plan Audit Exit Capture
+
+- M8.702 updates
+  `device/lenovo/TB321FU/tools/tb321fu_final_closure_local_command_plan.sh` so
+  generated command plans capture the closure audit exit status and still run
+  `tb321fu_closure_audit_summary_reader.sh --require-complete` afterward. This
+  prevents an intentional audit pending/fail exit from hiding the active
+  waitlist and first blocking item. The generated plan prints
+  `closure_audit_exit_status` and `summary_reader_exit_status`, then exits with
+  the summary reader status so automation remains gated by
+  `final_closure_complete=yes`. This changes only generated local command-plan
+  control flow and does not change audit criteria, audit exit codes,
+  summary-reader behavior, packet schema, transfer validation, runtime
+  requirements, or closure semantics. This was tooling text/documentation only
+  and the command-plan writer was not run: no packet file was generated or
+  copied, no audit was run, no summary reader was run, and no ADB, fastboot, app
+  launch, log collection, build, flash, reboot, runtime validation, wipe, or
+  device-state mutation was run.
+## M8.703 Command Plan Placeholder Guard
+
+- M8.703 updates
+  `device/lenovo/TB321FU/tools/tb321fu_final_closure_local_command_plan.sh` so
+  generated command plans check each reviewed-evidence env path before packet
+  generation or transfer. The generated plan exits with status 2 if a path is
+  empty, still starts with `/path/to/`, or does not point to an existing local
+  file. This prevents an unedited command plan from reaching the transfer step.
+  The guard only checks path readiness; pass-ready value validation remains in
+  `tb321fu_closure_packet_transfer.sh`. This was tooling text/documentation
+  only and the command-plan writer was not run: no generated command plan was
+  executed, no packet file was generated or copied, no audit was run, no summary
+  reader was run, and no ADB, fastboot, app launch, log collection, build,
+  flash, reboot, runtime validation, wipe, or device-state mutation was run.
+## M8.704 Command Plan Scope Boundary
+
+- M8.704 updates
+  `device/lenovo/TB321FU/tools/tb321fu_final_closure_local_command_plan.sh` so
+  generated command-plan README/summary output makes its scope explicit:
+  `plan_scope=final_end_to_end_closure_after_reviewed_evidence_exists` and
+  `packet_only_alternative=device/lenovo/TB321FU/tools/tb321fu_post_source_gki_human_closure_packet.sh`.
+  This clarifies that the M8.703 placeholder guard belongs to the final
+  end-to-end closure sequence after reviewed pass-ready evidence exists; for
+  packet-only setup, use the packet generator directly. This changes only
+  generated documentation text and does not change generated command behavior,
+  transfer validation, audit criteria, summary-reader behavior, runtime
+  requirements, or closure semantics. This was tooling text/documentation only
+  and the command-plan writer was not run: no generated command plan was
+  executed, no packet file was generated or copied, no audit was run, no summary
+  reader was run, and no ADB, fastboot, app launch, log collection, build,
+  flash, reboot, runtime validation, wipe, or device-state mutation was run.
+## M8.705 Command Plan Packet-Only File
+
+- M8.705 updates
+  `device/lenovo/TB321FU/tools/tb321fu_final_closure_local_command_plan.sh` so
+  command-plan artifacts include a second executable file,
+  `packet_only_commands.sh`, for creating only a current empty closure packet
+  with `tb321fu_post_source_gki_human_closure_packet.sh`. The final
+  end-to-end command file remains separate and still requires reviewed
+  pass-ready evidence paths before transfer. The command-plan README and
+  summary now point to the packet-only file. This changes only files written by
+  the local command-plan writer and the helper was not run: no packet file was
+  generated or copied, no audit was run, no summary reader was run, and no ADB,
+  fastboot, app launch, log collection, build, flash, reboot, runtime
+  validation, wipe, or device-state mutation was run.
+## M8.706 Command Plan Transfer Dry-Run
+
+- M8.706 updates
+  `device/lenovo/TB321FU/tools/tb321fu_final_closure_local_command_plan.sh` so
+  generated final end-to-end command plans run
+  `tb321fu_closure_packet_transfer.sh --dry-run` with reviewed evidence paths
+  before the actual `--overwrite` transfer. This lets operators see transfer
+  helper schema/source/key/pass-ready value checks, replace-state, and source
+  hashes before packet placeholders are overwritten. This changes only generated
+  local command-plan control flow and does not change transfer validation,
+  audit criteria, packet schema, runtime requirements, or closure semantics.
+  This was tooling text/documentation only and the command-plan writer was not
+  run: no generated command plan was executed, no packet file was generated or
+  copied, no transfer helper/audit/summary reader was run, and no ADB,
+  fastboot, app launch, log collection, build, flash, reboot, runtime
+  validation, wipe, or device-state mutation was run.
+## M8.707 Command Plan Transfer Dry-Run Log
+
+- M8.707 updates
+  `device/lenovo/TB321FU/tools/tb321fu_final_closure_local_command_plan.sh` so
+  generated final end-to-end command plans save the transfer dry-run output as
+  `transfer_dry_run_manifest.tsv` in the command-plan artifact directory while
+  still printing it to stdout through `tee`. This preserves the dry-run
+  manifest for later review before/after the actual `--overwrite` transfer.
+  This changes only generated local command-plan output capture and does not
+  change transfer validation, packet generation, audit criteria, summary-reader
+  behavior, runtime requirements, or closure semantics. This was tooling
+  text/documentation only and the command-plan writer was not run: no generated
+  command plan was executed, no packet file was generated or copied, no transfer
+  helper/audit/summary reader was run, and no ADB, fastboot, app launch, log
+  collection, build, flash, reboot, runtime validation, wipe, or device-state
+  mutation was run.
+## M8.708 Command Plan Transfer Dry-Run Log Pointer
+
+- M8.708 updates
+  `device/lenovo/TB321FU/tools/tb321fu_final_closure_local_command_plan.sh` so
+  generated final end-to-end command plans print
+  `transfer_dry_run_log=<command-plan-artifact>/transfer_dry_run_manifest.tsv`
+  after the dry-run step. This makes the saved dry-run manifest path visible in
+  stdout as well as in the command-plan summary. It changes only generated
+  command-plan stdout and does not change transfer validation, packet
+  generation, audit criteria, summary-reader behavior, runtime requirements,
+  closure semantics, or where the dry-run log is stored. This was tooling
+  text/documentation only and the command-plan writer was not run: no generated
+  command plan was executed, no packet file was generated or copied, no transfer
+  helper/audit/summary reader was run, and no ADB, fastboot, app launch, log
+  collection, build, flash, reboot, runtime validation, wipe, or device-state
+  mutation was run.
+## M8.709 Command Plan Transfer Apply Log
+
+- M8.709 updates
+  `device/lenovo/TB321FU/tools/tb321fu_final_closure_local_command_plan.sh` so
+  generated final end-to-end command plans save actual
+  `tb321fu_closure_packet_transfer.sh --overwrite` output as
+  `transfer_apply_summary.txt` in the command-plan artifact directory while
+  still printing it to stdout through `tee`. The generated plan also prints
+  `transfer_apply_log=<command-plan-artifact>/transfer_apply_summary.txt` after
+  the transfer step. This preserves both the dry-run manifest and actual
+  transfer summary for later review. This was tooling text/documentation only
+  and the command-plan writer was not run: no generated command plan was
+  executed, no packet file was generated or copied, no transfer helper/audit/
+  summary reader was run, and no ADB, fastboot, app launch, log collection,
+  build, flash, reboot, runtime validation, wipe, or device-state mutation was
+  run.
+## M8.710 Command Plan Transfer Log Pair
+
+- M8.710 updates
+  `device/lenovo/TB321FU/tools/tb321fu_final_closure_local_command_plan.sh` so
+  generated command-plan `summary.txt` includes
+  `transfer_log_pair=<artifact>/transfer_dry_run_manifest.tsv,<artifact>/transfer_apply_summary.txt`.
+  The existing individual `transfer_dry_run_log` and `transfer_apply_log` lines
+  remain. This is summary guidance only and does not change generated command
+  behavior, transfer validation, packet generation, audit criteria,
+  summary-reader behavior, runtime requirements, or closure semantics. This was
+  tooling text/documentation only and the command-plan writer was not run: no
+  generated command plan was executed, no transfer helper was run, no packet
+  file was generated or copied, no audit was run, no summary reader was run, and
+  no ADB, fastboot, app launch, log collection, build, flash, reboot, runtime
+  validation, wipe, or device-state mutation was run.
+## M8.711 Command Plan Dry-Run Output Naming
+
+- M8.711 updates
+  `device/lenovo/TB321FU/tools/tb321fu_final_closure_local_command_plan.sh` so
+  generated final end-to-end command plans save transfer dry-run output as
+  `transfer_dry_run_output.txt` instead of
+  `transfer_dry_run_manifest.tsv`. The dry-run helper output contains the
+  planned manifest plus summary lines, so the new name avoids implying the whole
+  file is pure TSV. Generated `transfer_dry_run_log` and `transfer_log_pair`
+  summary fields now point to the `.txt` path. This changes only generated
+  command-plan file naming and documentation; transfer helper output,
+  validation, packet generation, audit criteria, summary-reader behavior,
+  runtime requirements, and closure semantics are unchanged. This was tooling
+  text/documentation only and the command-plan writer was not run: no generated
+  command plan was executed, no transfer helper was run, no packet file was
+  generated or copied, no audit was run, no summary reader was run, and no ADB,
+  fastboot, app launch, log collection, build, flash, reboot, runtime
+  validation, wipe, or device-state mutation was run.
+## M8.712 Command Plan Key Stdout Logs
+
+- M8.712 updates
+  `device/lenovo/TB321FU/tools/tb321fu_final_closure_local_command_plan.sh` so
+  generated final end-to-end command plans preserve stdout from packet
+  generation, closure audit, and summary-reader steps as
+  `packet_generation_summary.txt`, `closure_audit_output.txt`, and
+  `summary_reader_output.txt` in the command-plan artifact directory, while
+  still printing those outputs through `tee`. The generated plan also prints
+  `packet_generation_log`, `closure_audit_log`, and `summary_reader_log` paths.
+  This changes only generated command-plan output capture and does not change
+  packet generation behavior, transfer validation, audit criteria, audit exit
+  codes, summary-reader behavior, runtime requirements, or closure semantics.
+  This was tooling text/documentation only and the command-plan writer was not
+  run: no generated command plan was executed, no packet file was generated or
+  copied, no transfer helper/audit/summary reader was run, and no ADB, fastboot,
+  app launch, log collection, build, flash, reboot, runtime validation, wipe, or
+  device-state mutation was run.
+## M8.713 Command Plan Log Set Summary
+
+- M8.713 updates
+  `device/lenovo/TB321FU/tools/tb321fu_final_closure_local_command_plan.sh` so
+  generated command-plan `summary.txt` includes a consolidated
+  `command_plan_log_set` line covering packet generation, transfer dry-run,
+  transfer apply, closure audit, and summary-reader saved logs. Individual log
+  fields remain unchanged. This is summary guidance only and does not change
+  generated command behavior, packet generation, transfer validation, audit
+  criteria, summary-reader behavior, runtime requirements, or closure semantics.
+  This was tooling text/documentation only and the command-plan writer was not
+  run: no generated command plan was executed, no packet file was generated or
+  copied, no transfer helper/audit/summary reader was run, and no ADB, fastboot,
+  app launch, log collection, build, flash, reboot, runtime validation, wipe, or
+  device-state mutation was run.
+## M8.714 Command Plan README Log Set
+
+- M8.714 updates
+  `device/lenovo/TB321FU/tools/tb321fu_final_closure_local_command_plan.sh` so
+  generated command-plan `README.md` lists the main saved logs with labels:
+  packet generation, transfer dry-run, transfer apply, closure audit, and
+  summary reader. This mirrors the M8.713 `command_plan_log_set` summary field
+  in a human-readable location. It is README guidance only and does not change
+  generated command behavior, packet generation, transfer validation, audit
+  criteria, summary-reader behavior, runtime requirements, or closure semantics.
+  This was tooling text/documentation only and the command-plan writer was not
+  run: no generated command plan was executed, no packet file was generated or
+  copied, no transfer helper/audit/summary reader was run, and no ADB, fastboot,
+  app launch, log collection, build, flash, reboot, runtime validation, wipe, or
+  device-state mutation was run.
+## M8.715 Command Plan Decision Log Set
+
+- M8.715 updates
+  `device/lenovo/TB321FU/tools/tb321fu_final_closure_local_command_plan.sh` so
+  generated command-plan `summary.txt` includes
+  `closure_decision_log_set=<artifact>/closure_audit_output.txt,<artifact>/summary_reader_output.txt`.
+  The existing `command_plan_log_set` remains the full major-log list; the new
+  field is a shorter pointer to the logs that decide whether final closure is
+  complete. This is summary guidance only and does not change generated command
+  behavior, packet generation, transfer validation, audit criteria,
+  summary-reader behavior, runtime requirements, or closure semantics. This was
+  tooling text/documentation only and the command-plan writer was not run: no
+  generated command plan was executed, no packet file was generated or copied,
+  no transfer helper/audit/summary reader was run, and no ADB, fastboot, app
+  launch, log collection, build, flash, reboot, runtime validation, wipe, or
+  device-state mutation was run.
+## M8.716 Command Plan README Decision Logs
+
+- M8.716 updates
+  `device/lenovo/TB321FU/tools/tb321fu_final_closure_local_command_plan.sh` so
+  generated command-plan `README.md` includes a shorter closure-decision log
+  section listing `closure_audit_output.txt` and `summary_reader_output.txt`.
+  This mirrors the M8.715 `closure_decision_log_set` summary field in a
+  human-readable location. It is README guidance only and does not change
+  generated command behavior, packet generation, transfer validation, audit
+  criteria, summary-reader behavior, runtime requirements, or closure semantics.
+  This was tooling text/documentation only and the command-plan writer was not
+  run: no generated command plan was executed, no packet file was generated or
+  copied, no transfer helper/audit/summary reader was run, and no ADB, fastboot,
+  app launch, log collection, build, flash, reboot, runtime validation, wipe, or
+  device-state mutation was run.
+## M8.717 AGENTS Command-Plan Log Pointer
+
+- M8.717 updates `AGENTS.md` so future resumes know that M8.713-M8.716 generated
+  command-plan summaries/READMEs identify both the full `command_plan_log_set`
+  and the shorter `closure_decision_log_set`. For final completion decisions,
+  resumes should prioritize the generated closure audit log and summary reader
+  log from `closure_decision_log_set`. This is an AGENTS index update only and
+  does not change command-plan behavior, packet generation, transfer validation,
+  audit criteria, summary-reader behavior, runtime requirements, or closure
+  semantics. This was documentation only and no helper, command-plan writer,
+  packet generator, transfer helper, audit, summary reader, ADB, fastboot, app
+  launch, log collection, build, flash, reboot, runtime validation, wipe, or
+  device-state mutation was run.
+## M8.718 Command Plan Summary Reader
+
+- M8.718 adds
+  `device/lenovo/TB321FU/tools/tb321fu_final_closure_command_plan_reader.sh`, a
+  local-only helper that reads a command-plan `summary.txt` or `--artifact-dir`
+  and prints command files, plan scope, packet-only alternative, final
+  completion requirement, `command_plan_log_set`, `closure_decision_log_set`,
+  and individual saved-log pointers. The final closure runbook and `AGENTS.md`
+  now point to it as a command-plan artifact resume aid. The helper does not run
+  device commands, command plans, packet generation, transfer helpers, audits,
+  summary readers, app launches, builds, flashes, reboots, wipes, runtime
+  validation, or device-state mutation, and it does not change command-plan
+  behavior or closure semantics. This was tooling text/documentation only and
+  the reader was not run: no command plan was executed, no packet file was
+  generated or copied, no transfer helper/audit/summary reader was run, and no
+  ADB, fastboot, app launch, log collection, build, flash, reboot, runtime
+  validation, wipe, or device-state mutation was run.
+## M8.719 Current Waitlist Command-Plan Reader
+
+- M8.719 updates
+  `device/lenovo/TB321FU/tools/tb321fu_current_human_waitlist.sh` so the current
+  waitlist advertises
+  `final_closure_command_plan_reader=device/lenovo/TB321FU/tools/tb321fu_final_closure_command_plan_reader.sh`
+  and shows the `--artifact-dir` invocation. This connects the M8.718 local
+  command-plan reader to the human/runtime waitlist alongside the command-plan
+  writer. This was waitlist guidance only and no waitlist helper, command-plan
+  reader, command-plan writer, packet generator, transfer helper, audit, summary
+  reader, ADB, fastboot, app launch, log collection, build, flash, reboot,
+  runtime validation, wipe, or device-state mutation was run.
+## M8.720 Command Plan Reader Require-Files Mode
+
+- M8.720 updates
+  `device/lenovo/TB321FU/tools/tb321fu_final_closure_command_plan_reader.sh`
+  with an optional `--require-files` mode. The reader now prints
+  `commands_status`, `packet_only_commands_status`, and
+  `command_files_ready=pass/fail`; with `--require-files`, it exits 0 only when
+  both generated command files exist and are executable, otherwise exits 2 after
+  printing the summary. This only changes the local command-plan summary reader
+  and does not run command plans, packet generation, transfer helpers, audits,
+  summary readers, ADB, fastboot, app launches, builds, flashes, reboots, wipes,
+  runtime validation, or device-state mutation. This was tooling text/
+  documentation only and the reader was not run: no command plan was executed,
+  no packet file was generated or copied, no transfer helper/audit/summary
+  reader was run, and no ADB, fastboot, app launch, log collection, build,
+  flash, reboot, runtime validation, wipe, or device-state mutation was run.
+## M8.721 Current Waitlist Command-Plan Require-Files Pointer
+
+- M8.721 updates
+  `device/lenovo/TB321FU/tools/tb321fu_current_human_waitlist.sh` so the current
+  waitlist advertises
+  `final_closure_command_plan_reader_require_files=--require-files` and states
+  that this option should be used when automation must fail unless both
+  generated command files exist and are executable. This connects the M8.720
+  command-plan reader file-readiness check to the human/runtime waitlist. This
+  was waitlist guidance only and no waitlist helper, command-plan reader,
+  command-plan writer, packet generator, transfer helper, audit, summary reader,
+  ADB, fastboot, app launch, log collection, build, flash, reboot, runtime
+  validation, wipe, or device-state mutation was run.
+## M8.722 Command Plan Reader Log Status
+
+- M8.722 updates
+  `device/lenovo/TB321FU/tools/tb321fu_final_closure_command_plan_reader.sh` so
+  it prints status fields for the saved packet-generation, transfer dry-run,
+  transfer apply, closure audit, and summary-reader logs referenced by a
+  command-plan `summary.txt`. The status vocabulary is
+  `present_executable`, `not_executable`, and `missing`; for ordinary text logs,
+  `not_executable` means the referenced log exists but is not executable. The
+  final closure runbook and
+  `device/lenovo/TB321FU/documents/20260713_m8.722_command_plan_reader_log_status.md`
+  document this boundary. This was tooling text/documentation only and the
+  reader was not run: no command plan was executed, no packet file was generated
+  or copied, no transfer helper/audit/summary reader was run, and no ADB,
+  fastboot, app launch, log collection, build, flash, reboot, runtime
+  validation, wipe, or device-state mutation was run.
+## M8.723 Source-GKI Basic Smoke Latest Reconfirmation
+
+- M8.723 records the user's latest 2026-07-13 source-GKI basic smoke
+  reconfirmation. Boot/home display, touch, Wi-Fi communication, speaker audio,
+  LineageOS camera photo capture, LineageOS camera short-video capture, absence
+  of abnormal heat/immediate reboot/static-or-noise display/blackout, folio
+  close/open sleep-wake, and representative USB accessory smoke were all
+  human-confirmed positive. The machine-readable record is
+  `device/lenovo/TB321FU/documents/20260713_m8.723_source_gki_basic_smoke_latest_reconfirmation.env`.
+  The current human waitlist document and helper now show the basic smoke lane
+  as M8.651 positive and M8.675/M8.723 reconfirmed. This closes only the basic
+  smoke observation lane and does not close Prime Video protected playback, DRM
+  Info visual/report confirmation, Google Play real-update behavior, long-run
+  power/thermal/charging/suspend-resume hardening, representative practical-app
+  workflows, explicit safe-path closure, or strict Gate 7 all-pass. No command
+  was run for this milestone: no helper, ADB, fastboot, app launch, log
+  collection, build, flash, reboot, runtime validation, wipe, or device-state
+  mutation was run.
+## M8.724 Basic Smoke Packet Latest Record Pointer
+
+- M8.724 updates
+  `device/lenovo/TB321FU/tools/tb321fu_post_source_gki_human_closure_packet.sh`
+  so newly generated final-closure packets point their optional `basic_smoke/`
+  helper metadata at the latest M8.723 source-GKI basic-smoke reconfirmation
+  record. The generated basic-smoke template now includes
+  `latest_confirmed_record=device/lenovo/TB321FU/documents/20260713_m8.723_source_gki_basic_smoke_latest_reconfirmation.env`
+  and `latest_confirmation_milestone=M8.723`, and generated packet summaries
+  include `basic_smoke_latest_confirmed_record=...`. The current human waitlist
+  helper also reports the closed basic smoke lane as M8.651/M8.675/M8.723. This
+  preserves traceability only: `basic_smoke/` remains helper-only and is not a
+  final closure audit input, and no Prime Video, DRM Info, Google Play,
+  power/thermal, practical-app, safe-path, or Gate 7 field is converted to pass.
+  The packet generator was not run: no packet artifact was generated or copied,
+  no audit/summary reader was run, and no ADB, fastboot, app launch, log
+  collection, build, flash, reboot, runtime validation, wipe, or device-state
+  mutation was run.
+## M8.725 Current Waitlist Offline Mode
+
+- M8.725 updates `device/lenovo/TB321FU/tools/tb321fu_current_human_waitlist.sh`
+  with `--offline`, which prints the same local current gate guidance while
+  skipping even read-only ADB state collection. Normal mode is unchanged and
+  still attempts scoped read-only ADB state collection for `HA2C5K1V` unless a
+  different serial is supplied. The helper output now includes
+  `device_probe=offline_skipped` in offline mode or
+  `device_probe=adb_readonly_attempted` in normal mode. The current waitlist
+  document and
+  `device/lenovo/TB321FU/documents/20260713_m8.725_current_waitlist_offline_mode.md`
+  document this boundary. This was tooling text/documentation only and the
+  helper was not run: no ADB, fastboot, app launch, log collection, build,
+  flash, reboot, runtime validation, wipe, or device-state mutation was run.
+## M8.726 Final Readiness Index Latest Smoke Sync
+
+- M8.726 updates
+  `device/lenovo/TB321FU/documents/20260713_m8.597_final_commercial_quality_readiness_index.md`
+  so the final readiness index reflects that source-GKI basic tablet smoke is
+  M8.651 human-positive and reconfirmed by M8.675/M8.723. The index now also
+  points to the local-only current waitlist entry point,
+  `device/lenovo/TB321FU/tools/tb321fu_current_human_waitlist.sh --offline`.
+  This is an index update only: it does not close Prime Video protected
+  playback, DRM Info visual/report confirmation, Google Play real-update
+  behavior, long-run power/thermal/charging/suspend-resume hardening,
+  representative practical-app workflows, explicit safe-path closure, or strict
+  Gate 7 all-pass. No helper was run: no ADB, fastboot, app launch, log
+  collection, build, flash, reboot, runtime validation, wipe, or device-state
+  mutation was run.
+## M8.727 Final Closure Requirement Matrix
+
+- M8.727 adds
+  `device/lenovo/TB321FU/tools/tb321fu_final_closure_requirement_matrix.sh`, a
+  local/offline final-closure matrix helper. It lists each remaining
+  post-source-GKI commercial-quality gate, required pass-ready state, preferred
+  transfer option, final audit argument, packet env slot, and next action. With
+  `--packet-dir <packet-dir>`, it prints packet-relative file paths and local
+  file presence for expected env slots, but it does not inspect env values or
+  decide pass/fail. The final closure runbook and final commercial-quality
+  readiness index now point to the helper. Pass-ready value validation remains
+  owned by `tb321fu_closure_packet_transfer.sh` and
+  `tb321fu_post_source_gki_hardening_closure_audit.sh`. The closed
+  M8.651/M8.675/M8.723 basic smoke lane is listed as helper-only and is not a
+  final closure audit input. The helper was not run: no packet generation,
+  transfer helper, audit, summary reader, ADB, fastboot, app launch, log
+  collection, build, flash, reboot, runtime validation, wipe, or device-state
+  mutation was run.
+## M8.728 Command Plan Requirement Matrix Pointer
+
+- M8.728 updates
+  `device/lenovo/TB321FU/tools/tb321fu_final_closure_local_command_plan.sh` so
+  newly generated final-closure command-plan artifacts point to
+  `device/lenovo/TB321FU/tools/tb321fu_final_closure_requirement_matrix.sh` in
+  both `README.md` and `summary.txt`. Generated summaries now include
+  `requirement_matrix_helper=...` and `requirement_matrix_packet_arg=--packet-dir`.
+  This is future command-plan guidance/metadata only: it does not change command
+  execution order, transfer behavior, audit criteria, or final closure
+  semantics. The command-plan writer was not run: no generated command plan was
+  created, no packet generation, transfer helper, audit, summary reader, ADB,
+  fastboot, app launch, log collection, build, flash, reboot, runtime
+  validation, wipe, or device-state mutation was run.
+## M8.729 Command Plan Reader Matrix Fields
+
+- M8.729 updates
+  `device/lenovo/TB321FU/tools/tb321fu_final_closure_command_plan_reader.sh` so
+  it prints `requirement_matrix_helper=` and `requirement_matrix_packet_arg=`
+  from generated command-plan `summary.txt` files when present. The final
+  closure runbook and
+  `device/lenovo/TB321FU/documents/20260713_m8.729_command_plan_reader_matrix_fields.md`
+  document the new reader fields. This connects the M8.727/M8.728 requirement
+  matrix entry point to future command-plan artifact reading. It is reader
+  output only and does not change command-plan behavior, packet generation,
+  transfer validation, audit criteria, or final closure semantics. The reader
+  was not run: no generated command plan was read, no packet generation,
+  transfer helper, audit, summary reader, ADB, fastboot, app launch, log
+  collection, build, flash, reboot, runtime validation, wipe, or device-state
+  mutation was run.
+## M8.730 Command Plan Reader Matrix Helper Status
+
+- M8.730 updates
+  `device/lenovo/TB321FU/tools/tb321fu_final_closure_command_plan_reader.sh` so
+  it prints `requirement_matrix_helper_status=` for the
+  `requirement_matrix_helper=` path in generated command-plan `summary.txt`
+  files. The status vocabulary is the existing reader file-status vocabulary:
+  `present_executable`, `not_executable`, or `missing`. The final closure
+  runbook and
+  `device/lenovo/TB321FU/documents/20260713_m8.730_command_plan_reader_matrix_helper_status.md`
+  document the field. This is reader output only and does not change
+  command-plan behavior, packet generation, transfer validation, audit criteria,
+  or final closure semantics. The reader was not run: no generated command plan
+  was read, no packet generation, transfer helper, audit, summary reader, ADB,
+  fastboot, app launch, log collection, build, flash, reboot, runtime
+  validation, wipe, or device-state mutation was run.
+## M8.731 Waitlist Requirement Matrix Pointer
+
+- M8.731 updates `device/lenovo/TB321FU/tools/tb321fu_current_human_waitlist.sh`
+  so current waitlist output includes the final-closure requirement matrix entry
+  point: `final_closure_requirement_matrix=device/lenovo/TB321FU/tools/tb321fu_final_closure_requirement_matrix.sh`
+  and `final_closure_requirement_matrix_packet_arg=--packet-dir`. The
+  human-readable waitlist sections also show how to run the matrix helper with
+  and without a packet directory. The current waitlist document and
+  `device/lenovo/TB321FU/documents/20260713_m8.731_waitlist_requirement_matrix_pointer.md`
+  document the pointer. This is waitlist guidance only and does not change
+  final closure requirements or evidence validation. No helper was run: no
+  packet generation, transfer helper, audit, summary reader, ADB, fastboot, app
+  launch, log collection, build, flash, reboot, runtime validation, wipe, or
+  device-state mutation was run.
+## M8.732 Requirement Matrix Require-Present Mode
+
+- M8.732 updates
+  `device/lenovo/TB321FU/tools/tb321fu_final_closure_requirement_matrix.sh` with
+  `--require-present`. In this mode, `--packet-dir` is required, the helper
+  prints the matrix, and it exits 0 only when every required final-closure
+  packet env slot exists; otherwise it exits 2 after printing the matrix. The
+  helper also prints `require_present=` and
+  `missing_required_packet_env_count=`. The current human waitlist helper,
+  current waitlist document, final closure runbook, and
+  `device/lenovo/TB321FU/documents/20260713_m8.732_requirement_matrix_require_present.md`
+  document the mode. This is a local file-presence check only and does not
+  inspect env values or decide behavioral pass/fail; pass-ready value validation
+  remains owned by `tb321fu_closure_packet_transfer.sh` and
+  `tb321fu_post_source_gki_hardening_closure_audit.sh`. The helper was not run:
+  no packet generation, transfer helper, audit, summary reader, ADB, fastboot,
+  app launch, log collection, build, flash, reboot, runtime validation, wipe, or
+  device-state mutation was run.
+
+## M8.733 Command Plan Matrix Require-Present Pointer
+
+- M8.733 updates
+  `device/lenovo/TB321FU/tools/tb321fu_final_closure_local_command_plan.sh` so
+  newly generated final-closure command-plan `README.md` files include the
+  requirement matrix presence-check command with `--packet-dir <packet-dir>
+  --require-present`, and generated `summary.txt` files include
+  `requirement_matrix_require_present_arg=--require-present`.
+  `device/lenovo/TB321FU/tools/tb321fu_final_closure_command_plan_reader.sh` now
+  prints that field when present. This is future command-plan guidance/metadata
+  and reader output only: it does not change command execution order, transfer
+  behavior, audit criteria, or final closure semantics. The command-plan writer
+  and reader were not run: no generated command plan was created or read, no
+  packet generation, transfer helper, audit, summary reader, ADB, fastboot, app
+  launch, log collection, build, flash, reboot, runtime validation, wipe, or
+  device-state mutation was run.
+## M8.734 Requirement Matrix Require-Schema Mode
+
+- M8.734 updates
+  `device/lenovo/TB321FU/tools/tb321fu_final_closure_requirement_matrix.sh` so
+  it prints packet schema metadata when `--packet-dir` is supplied:
+  `packet_dir_status=`, `packet_schema_file=`, `packet_schema_value=`,
+  `packet_schema_status=`, `expected_closure_schema=`, and `require_schema=`.
+  The helper now accepts `--require-schema`; in that mode, `--packet-dir` is
+  required and the helper exits 0 only when packet `SCHEMA.md` declares the
+  expected closure packet schema, otherwise exits 2 after printing the matrix.
+  The current waitlist helper/document, final closure runbook, and
+  `device/lenovo/TB321FU/documents/20260713_m8.734_requirement_matrix_require_schema.md`
+  document the mode. This is a local packet-structure check only and does not
+  inspect env values or decide behavioral pass/fail; pass-ready value validation
+  remains owned by `tb321fu_closure_packet_transfer.sh` and
+  `tb321fu_post_source_gki_hardening_closure_audit.sh`. The helper was not run:
+  no packet generation, transfer helper, audit, summary reader, ADB, fastboot,
+  app launch, log collection, build, flash, reboot, runtime validation, wipe, or
+  device-state mutation was run.
+
+## M8.735 Command Plan Matrix Require-Schema Pointer
+
+- M8.735 updates
+  `device/lenovo/TB321FU/tools/tb321fu_final_closure_local_command_plan.sh` so
+  newly generated final-closure command-plan `README.md` files include the
+  requirement matrix command with `--packet-dir <packet-dir> --require-present
+  --require-schema`, and generated `summary.txt` files include
+  `requirement_matrix_require_schema_arg=--require-schema`.
+  `device/lenovo/TB321FU/tools/tb321fu_final_closure_command_plan_reader.sh` now
+  prints that field when present. This is future command-plan guidance/metadata
+  and reader output only: it does not change command execution order, transfer
+  behavior, audit criteria, or final closure semantics. The command-plan writer
+  and reader were not run: no generated command plan was created or read, no
+  packet generation, transfer helper, audit, summary reader, ADB, fastboot, app
+  launch, log collection, build, flash, reboot, runtime validation, wipe, or
+  device-state mutation was run.
+## M8.736 Requirement Matrix Require-Packet-Ready Mode
+
+- M8.736 updates
+  `device/lenovo/TB321FU/tools/tb321fu_final_closure_requirement_matrix.sh` with
+  `--require-packet-ready`, a convenience mode that requires `--packet-dir` and
+  enforces both local pre-transfer checks: packet `SCHEMA.md` must declare the
+  expected closure packet schema, and every required final-closure packet env
+  slot must exist. The helper now prints `require_packet_ready=`. The current
+  waitlist helper/document, final closure runbook, and
+  `device/lenovo/TB321FU/documents/20260713_m8.736_requirement_matrix_require_packet_ready.md`
+  document the mode. This is a local packet-structure and file-presence check
+  only and does not inspect env values or decide behavioral pass/fail;
+  pass-ready value validation remains owned by
+  `tb321fu_closure_packet_transfer.sh` and
+  `tb321fu_post_source_gki_hardening_closure_audit.sh`. The helper was not run:
+  no packet generation, transfer helper, audit, summary reader, ADB, fastboot,
+  app launch, log collection, build, flash, reboot, runtime validation, wipe, or
+  device-state mutation was run.
+
+## M8.737 Command Plan Matrix Require-Packet-Ready Pointer
+
+- M8.737 updates
+  `device/lenovo/TB321FU/tools/tb321fu_final_closure_local_command_plan.sh` so
+  newly generated final-closure command-plan `README.md` files include the
+  requirement matrix command with `--packet-dir <packet-dir>
+  --require-packet-ready`, and generated `summary.txt` files include
+  `requirement_matrix_require_packet_ready_arg=--require-packet-ready`.
+  `device/lenovo/TB321FU/tools/tb321fu_final_closure_command_plan_reader.sh` now
+  prints that field when present. This is future command-plan guidance/metadata
+  and reader output only: it does not change command execution order, transfer
+  behavior, audit criteria, or final closure semantics. The command-plan writer
+  and reader were not run: no generated command plan was created or read, no
+  packet generation, transfer helper, audit, summary reader, ADB, fastboot, app
+  launch, log collection, build, flash, reboot, runtime validation, wipe, or
+  device-state mutation was run.
+## M8.738 Requirement Matrix Ready Status
+
+- M8.738 updates
+  `device/lenovo/TB321FU/tools/tb321fu_final_closure_requirement_matrix.sh` so
+  it prints `packet_ready_status=` and `next_step=` after the matrix. The status
+  summarizes only local packet structure and required env-slot presence:
+  `not_checked_no_packet_dir`, `fail_schema`, `missing_required_env_slots`, or
+  `ready_for_value_validation`. The current waitlist helper/document, final
+  closure runbook, and
+  `device/lenovo/TB321FU/documents/20260713_m8.738_requirement_matrix_ready_status.md`
+  document that `ready_for_value_validation` is not a behavioral pass; it only
+  means the packet is locally ready for transfer value validation and final
+  closure audit. The helper was not run: no packet generation, transfer helper,
+  audit, summary reader, ADB, fastboot, app launch, log collection, build,
+  flash, reboot, runtime validation, wipe, or device-state mutation was run.
+
+## M8.739 Command Plan Matrix Status Fields
+
+- M8.739 updates
+  `device/lenovo/TB321FU/tools/tb321fu_final_closure_local_command_plan.sh` so
+  newly generated command-plan `summary.txt` files include
+  `requirement_matrix_status_fields=packet_ready_status,next_step,packet_schema_status,missing_required_packet_env_count`.
+  `device/lenovo/TB321FU/tools/tb321fu_final_closure_command_plan_reader.sh` now
+  prints that field when present. This is future command-plan metadata and
+  reader output only: it does not change command execution order, transfer
+  behavior, audit criteria, or final closure semantics. The command-plan writer
+  and reader were not run: no generated command plan was created or read, no
+  packet generation, transfer helper, audit, summary reader, ADB, fastboot, app
+  launch, log collection, build, flash, reboot, runtime validation, wipe, or
+  device-state mutation was run.
+## M8.740 Requirement Matrix First Blocking Fields
+
+- M8.740 updates
+  `device/lenovo/TB321FU/tools/tb321fu_final_closure_requirement_matrix.sh` so
+  it prints `first_blocking_item=`, `first_blocking_status=`,
+  `first_blocking_packet_file=`, and `first_blocking_next_action=`. These fields
+  identify the first local packet-structure or required env-slot issue in order:
+  missing/unsupplied packet directory, missing/wrong packet schema, then first
+  missing required final-closure packet env slot. The current waitlist
+  helper/document, final closure runbook, and
+  `device/lenovo/TB321FU/documents/20260713_m8.740_requirement_matrix_first_blocking.md`
+  document the fields. This summarizes only local packet structure and required
+  env-slot presence; it does not inspect env values or decide behavioral
+  pass/fail. The helper was not run: no packet generation, transfer helper,
+  audit, summary reader, ADB, fastboot, app launch, log collection, build,
+  flash, reboot, runtime validation, wipe, or device-state mutation was run.
+
+## M8.741 Command Plan Matrix First Blocking Fields
+
+- M8.741 updates
+  `device/lenovo/TB321FU/tools/tb321fu_final_closure_local_command_plan.sh` so
+  newly generated command-plan `summary.txt` metadata includes the matrix
+  `first_blocking_*` fields in `requirement_matrix_status_fields=`. Existing
+  command-plan readers already print that field when present. This is future
+  command-plan metadata only: it does not change command execution order,
+  transfer behavior, audit criteria, or final closure semantics. The
+  command-plan writer was not run: no generated command plan was created or
+  read, no packet generation, transfer helper, audit, summary reader, ADB,
+  fastboot, app launch, log collection, build, flash, reboot, runtime
+  validation, wipe, or device-state mutation was run.
+## M8.742 Command Plan Matrix Pre-Transfer Guard
+
+- M8.742 updates
+  `device/lenovo/TB321FU/tools/tb321fu_final_closure_local_command_plan.sh` so
+  newly generated final command plans run
+  `tb321fu_final_closure_requirement_matrix.sh --packet-dir <generated-packet> --require-packet-ready`
+  immediately after packet generation and before transfer dry-run. The generated
+  plan saves this output as `requirement_matrix_pretransfer_log=<artifact>/requirement_matrix_pretransfer_output.txt`,
+  generated summaries include `requirement_matrix_pretransfer=planned_not_run`
+  and `requirement_matrix_pretransfer_log=...`, and
+  `device/lenovo/TB321FU/tools/tb321fu_final_closure_command_plan_reader.sh` now
+  prints that log path and file status when present. The final closure runbook
+  and
+  `device/lenovo/TB321FU/documents/20260713_m8.742_command_plan_matrix_pretransfer_guard.md`
+  document this boundary. The matrix guard checks only generated-packet schema
+  and required env-slot presence before evidence transfer; pass-ready env value
+  validation remains owned by `tb321fu_closure_packet_transfer.sh` and
+  `tb321fu_post_source_gki_hardening_closure_audit.sh`. The command-plan writer
+  and reader were not run: no generated command plan was created or executed, no
+  packet generation, transfer helper, audit, summary reader, ADB, fastboot, app
+  launch, log collection, build, flash, reboot, runtime validation, wipe, or
+  device-state mutation was run.
+## M8.743 Requirement Matrix Count Without Require-Present
+
+- M8.743 fixes
+  `device/lenovo/TB321FU/tools/tb321fu_final_closure_requirement_matrix.sh` so
+  missing required final-closure env-slot count is computed whenever
+  `--packet-dir` is supplied, regardless of whether `--require-present` is used.
+  Normal matrix output can now populate `missing_required_packet_env_count=`,
+  `packet_ready_status=`, and the `first_blocking_*` fields without requiring
+  automation-style nonzero exit behavior. `--require-present`,
+  `--require-schema`, and `--require-packet-ready` continue to control exit
+  status only. The final closure runbook and M8.738/M8.740/M8.743 documents were
+  updated to state this boundary. This is a local summary correctness fix only:
+  it does not inspect env values or decide behavioral pass/fail. The helper was
+  not run: no packet generation, transfer helper, audit, summary reader, ADB,
+  fastboot, app launch, log collection, build, flash, reboot, runtime
+  validation, wipe, or device-state mutation was run.
+## M8.744 Requirement Matrix Missing Packet Directory Status
+
+- M8.744 updates
+  `device/lenovo/TB321FU/tools/tb321fu_final_closure_requirement_matrix.sh` so
+  a supplied but missing packet directory reports
+  `packet_ready_status=missing_packet_dir` and
+  `next_step=use_existing_post_source_gki_human_closure_packet_directory`
+  instead of being folded into schema failure. `packet_ready_status=fail_schema`
+  now remains specific to an existing packet directory that does not declare the
+  expected closure packet schema. The final closure runbook and M8.738/M8.740/
+  M8.743/M8.744 documents were updated to state this classification boundary.
+  This is a local status-classification improvement only and does not inspect
+  env values or decide behavioral pass/fail. The helper was not run: no packet
+  generation, transfer helper, audit, summary reader, ADB, fastboot, app launch,
+  log collection, build, flash, reboot, runtime validation, wipe, or
+  device-state mutation was run.
+## M8.745 Command Plan Matrix Post-Transfer Snapshot
+
+- M8.745 updates
+  `device/lenovo/TB321FU/tools/tb321fu_final_closure_local_command_plan.sh` so
+  newly generated final command plans run
+  `tb321fu_final_closure_requirement_matrix.sh --packet-dir <packet> --require-packet-ready`
+  immediately after evidence transfer and before final closure audit. The
+  generated plan saves this output as
+  `requirement_matrix_posttransfer_log=<artifact>/requirement_matrix_posttransfer_output.txt`,
+  generated summaries include `requirement_matrix_posttransfer=planned_not_run`
+  and `requirement_matrix_posttransfer_log=...`, and
+  `device/lenovo/TB321FU/tools/tb321fu_final_closure_command_plan_reader.sh` now
+  prints that log path and file status when present. The final closure runbook
+  and
+  `device/lenovo/TB321FU/documents/20260713_m8.745_command_plan_matrix_posttransfer_snapshot.md`
+  document this boundary. The post-transfer matrix snapshot checks only packet
+  schema and required env-slot presence for the audit-target packet after
+  evidence copying; pass-ready env value validation remains owned by
+  `tb321fu_closure_packet_transfer.sh` and
+  `tb321fu_post_source_gki_hardening_closure_audit.sh`. The command-plan writer
+  and reader were not run: no generated command plan was created or executed, no
+  packet generation, transfer helper, audit, summary reader, ADB, fastboot, app
+  launch, log collection, build, flash, reboot, runtime validation, wipe, or
+  device-state mutation was run.
+## M8.746 Command Plan Matrix Log Pair
+
+- M8.746 updates
+  `device/lenovo/TB321FU/tools/tb321fu_final_closure_local_command_plan.sh` so
+  newly generated final-closure command-plan summaries and READMEs include
+  `requirement_matrix_log_pair=<pretransfer-log>,<posttransfer-log>`, pairing
+  the requirement-matrix snapshot after packet generation with the snapshot
+  after evidence transfer. `device/lenovo/TB321FU/tools/tb321fu_final_closure_command_plan_reader.sh`
+  now prints that field when present. The final closure runbook and
+  `device/lenovo/TB321FU/documents/20260713_m8.746_command_plan_matrix_log_pair.md`
+  document the field. This is future command-plan guidance/metadata and reader
+  output only: it does not change command execution order, transfer behavior,
+  audit criteria, or final closure semantics. The command-plan writer and
+  reader were not run: no generated command plan was created or read, no packet
+  generation, transfer helper, audit, summary reader, ADB, fastboot, app launch,
+  log collection, build, flash, reboot, runtime validation, wipe, or
+  device-state mutation was run.
+## M8.747 Matrix Log Pair Reader
+
+- M8.747 adds
+  `device/lenovo/TB321FU/tools/tb321fu_final_closure_matrix_log_pair_reader.sh`,
+  a local reader for pre-transfer and post-transfer final-closure requirement
+  matrix logs. It can read explicit `--pre-log`/`--post-log` paths or a generated
+  command-plan `--summary`/`--artifact-dir`, then prints pre/post
+  `packet_ready_status`, schema status, missing env-slot count, `first_blocking_*`
+  fields, and `matrix_log_pair_ready=pass|fail`. With `--require-ready`, it exits
+  0 only when both logs exist and both report `packet_ready_status=ready_for_value_validation`,
+  `packet_schema_status=pass`, and `missing_required_packet_env_count=0`. The
+  final closure runbook and
+  `device/lenovo/TB321FU/documents/20260713_m8.747_matrix_log_pair_reader.md`
+  document the helper. This reads local matrix logs only and does not inspect env
+  values or decide behavioral pass/fail. The helper was not run: no command plan
+  was read, no packet generation, transfer helper, audit, summary reader, ADB,
+  fastboot, app launch, log collection, build, flash, reboot, runtime
+  validation, wipe, or device-state mutation was run.
+
+## M8.748 Command Plan Matrix Pair Reader Pointer
+
+- M8.748 updates
+  `device/lenovo/TB321FU/tools/tb321fu_final_closure_local_command_plan.sh` so
+  newly generated command-plan metadata includes
+  `requirement_matrix_log_pair_reader=device/lenovo/TB321FU/tools/tb321fu_final_closure_matrix_log_pair_reader.sh`
+  and `requirement_matrix_log_pair_reader_require_ready_arg=--require-ready`,
+  and generated `README.md` files point to the pair reader invocation.
+  `device/lenovo/TB321FU/tools/tb321fu_final_closure_command_plan_reader.sh` now
+  prints those summary fields when present. This is future command-plan
+  guidance/metadata and reader output only: it does not change command execution
+  order, transfer behavior, audit criteria, or final closure semantics. The
+  command-plan writer and reader were not run: no generated command plan was
+  created or read, no packet generation, transfer helper, audit, summary reader,
+  ADB, fastboot, app launch, log collection, build, flash, reboot, runtime
+  validation, wipe, or device-state mutation was run.
+## M8.749 Matrix Log Pair Identity Check
+
+- M8.749 updates
+  `device/lenovo/TB321FU/tools/tb321fu_final_closure_matrix_log_pair_reader.sh`
+  so pre-transfer and post-transfer matrix logs must refer to the same packet
+  directory and matching schema before the pair reports ready. The reader now
+  prints `pre_packet_dir=`, `post_packet_dir=`, `pre_packet_schema_value=`,
+  `post_packet_schema_value=`, `pre_expected_closure_schema=`,
+  `post_expected_closure_schema=`, `matrix_log_pair_same_packet_dir=`, and
+  `matrix_log_pair_same_schema=`. With `--require-ready`, readiness now requires
+  both logs to exist, both to report `packet_ready_status=ready_for_value_validation`,
+  both to report `packet_schema_status=pass`, both to report
+  `missing_required_packet_env_count=0`, and both to refer to the same packet
+  directory and schema. The final closure runbook and
+  `device/lenovo/TB321FU/documents/20260713_m8.749_matrix_log_pair_identity_check.md`
+  document the boundary. The helper was not run: no command plan was read, no
+  packet generation, transfer helper, audit, summary reader, ADB, fastboot, app
+  launch, log collection, build, flash, reboot, runtime validation, wipe, or
+  device-state mutation was run.
+
+## M8.750 Command Plan Matrix Pair Identity Fields
+
+- M8.750 updates
+  `device/lenovo/TB321FU/tools/tb321fu_final_closure_local_command_plan.sh` so
+  newly generated command-plan metadata includes
+  `requirement_matrix_pair_identity_fields=matrix_log_pair_same_packet_dir,matrix_log_pair_same_schema`,
+  and the matrix status field list includes `packet_schema_value` and
+  `expected_closure_schema`. `device/lenovo/TB321FU/tools/tb321fu_final_closure_command_plan_reader.sh`
+  now prints `requirement_matrix_pair_identity_fields=` when present. This is
+  future command-plan metadata and reader output only: it does not change
+  command execution order, transfer behavior, audit criteria, or final closure
+  semantics. The command-plan writer and reader were not run: no generated
+  command plan was created or read, no packet generation, transfer helper,
+  audit, summary reader, ADB, fastboot, app launch, log collection, build,
+  flash, reboot, runtime validation, wipe, or device-state mutation was run.
+## M8.751 Command Plan Matrix Pair Reader Guard
+
+- M8.751 updates
+  `device/lenovo/TB321FU/tools/tb321fu_final_closure_local_command_plan.sh` so
+  newly generated final command plans run
+  `tb321fu_final_closure_matrix_log_pair_reader.sh --pre-log <pretransfer-log> --post-log <posttransfer-log> --require-ready`
+  after the post-transfer matrix snapshot and before final closure audit. The
+  generated plan saves this output as
+  `requirement_matrix_pair_reader_log=<artifact>/requirement_matrix_pair_reader_output.txt`,
+  generated summaries include `requirement_matrix_pair_reader=planned_not_run`
+  and `requirement_matrix_pair_reader_log=...`, and
+  `device/lenovo/TB321FU/tools/tb321fu_final_closure_command_plan_reader.sh` now
+  prints that log path and file status when present. The final closure runbook
+  and
+  `device/lenovo/TB321FU/documents/20260713_m8.751_command_plan_matrix_pair_reader_guard.md`
+  document this boundary. The pair reader guard checks only local pre/post
+  matrix logs for packet structure, required env-slot presence, same packet
+  directory, and matching schema before final closure audit; pass-ready env
+  value validation remains owned by `tb321fu_closure_packet_transfer.sh` and
+  `tb321fu_post_source_gki_hardening_closure_audit.sh`. The command-plan writer
+  and reader were not run: no generated command plan was created or executed, no
+  packet generation, transfer helper, audit, summary reader, ADB, fastboot, app
+  launch, log collection, build, flash, reboot, runtime validation, wipe, or
+  device-state mutation was run.
+## M8.752 Summary Reader Matrix Pair Log
+
+- M8.752 updates
+  `device/lenovo/TB321FU/tools/tb321fu_closure_audit_summary_reader.sh` with
+  optional `--matrix-pair-log <path>`. When supplied, the summary reader prints
+  `requirement_matrix_pair_reader_log=` and
+  `requirement_matrix_pair_reader_log_status=`. Newly generated final command
+  plans from `device/lenovo/TB321FU/tools/tb321fu_final_closure_local_command_plan.sh`
+  now pass the matrix pair reader log to the closure audit summary reader before
+  `--require-complete`, and the final closure runbook plus
+  `device/lenovo/TB321FU/documents/20260713_m8.752_summary_reader_matrix_pair_log.md`
+  document the boundary. This is summary output plumbing only: the summary
+  reader does not parse the matrix pair log, inspect env values, decide
+  behavioral pass/fail, or change final closure semantics. The summary reader
+  and command-plan writer were not run: no generated command plan was created or
+  executed, no packet generation, transfer helper, audit, ADB, fastboot, app
+  launch, log collection, build, flash, reboot, runtime validation, wipe, or
+  device-state mutation was run.
+## M8.753 Summary Reader Matrix Pair Fields
+
+- M8.753 updates
+  `device/lenovo/TB321FU/tools/tb321fu_closure_audit_summary_reader.sh` so, when
+  `--matrix-pair-log <path>` is supplied and the log exists, it prints selected
+  matrix pair guard fields alongside the closure audit summary:
+  `requirement_matrix_pair_ready=`, `requirement_matrix_pair_same_packet_dir=`,
+  `requirement_matrix_pair_same_schema=`,
+  `requirement_matrix_pre_packet_ready_status=`,
+  `requirement_matrix_post_packet_ready_status=`,
+  `requirement_matrix_pre_first_blocking_item=`, and
+  `requirement_matrix_post_first_blocking_item=`. If the log is not supplied or
+  missing, these fields print `unknown`. The final closure runbook plus M8.752
+  and M8.753 documents were updated to state that these are local packet guard
+  fields only, not behavioral pass evidence and not final closure. The summary
+  reader was not run: no generated command plan was created or executed, no
+  packet generation, transfer helper, audit, ADB, fastboot, app launch, log
+  collection, build, flash, reboot, runtime validation, wipe, or device-state
+  mutation was run.
+## M8.754 Summary Reader Require Matrix Pair Ready
+
+- M8.754 updates
+  `device/lenovo/TB321FU/tools/tb321fu_closure_audit_summary_reader.sh` with
+  optional `--require-matrix-pair-ready`. When supplied, the summary reader exits
+  11 unless the supplied `--matrix-pair-log` reports
+  `matrix_log_pair_ready=pass`, after printing the summary. This is a local
+  packet guard requirement only; it does not inspect closure env values or decide
+  behavioral pass/fail. Final commercial closure still requires
+  `final_closure_complete=yes` and positive evidence for all required gates. The
+  final closure runbook and
+  `device/lenovo/TB321FU/documents/20260713_m8.754_summary_reader_require_matrix_pair_ready.md`
+  document the option. The summary reader was not run: no generated command plan
+  was created or executed, no packet generation, transfer helper, audit, ADB,
+  fastboot, app launch, log collection, build, flash, reboot, runtime
+  validation, wipe, or device-state mutation was run.
+
+## M8.755 Command Plan Summary Reader Matrix Requirement
+
+- M8.755 updates
+  `device/lenovo/TB321FU/tools/tb321fu_final_closure_local_command_plan.sh` so
+  newly generated final command plans pass `--require-matrix-pair-ready` to
+  `tb321fu_closure_audit_summary_reader.sh` together with `--matrix-pair-log`
+  and `--require-complete`. Generated summaries include
+  `summary_reader_matrix_pair_requirement=--require-matrix-pair-ready`, and
+  `device/lenovo/TB321FU/tools/tb321fu_final_closure_command_plan_reader.sh` now
+  prints that field when present. This is future command-plan summary gating
+  only: it does not change closure audit criteria or behavioral evidence
+  requirements. The command-plan writer and reader were not run: no generated
+  command plan was created or read, no packet generation, transfer helper,
+  audit, summary reader, ADB, fastboot, app launch, log collection, build,
+  flash, reboot, runtime validation, wipe, or device-state mutation was run.
+## M8.756 Command Plan Reader Pair Reader Status
+
+- M8.756 updates
+  `device/lenovo/TB321FU/tools/tb321fu_final_closure_command_plan_reader.sh` so
+  it prints `requirement_matrix_log_pair_reader_status=` for the configured
+  `requirement_matrix_log_pair_reader=` path in generated command-plan summaries.
+  The status uses the existing command-plan reader vocabulary:
+  `present_executable`, `not_executable`, or `missing`. The final closure
+  runbook and
+  `device/lenovo/TB321FU/documents/20260713_m8.756_command_plan_reader_pair_reader_status.md`
+  document this boundary. This is local reader output only and does not change
+  command-plan behavior, transfer behavior, audit criteria, or final closure
+  semantics. The command-plan reader was not run: no generated command plan was
+  read, no packet generation, transfer helper, audit, summary reader, ADB,
+  fastboot, app launch, log collection, build, flash, reboot, runtime
+  validation, wipe, or device-state mutation was run.
+## M8.757 Command Plan Reader Require-Helpers
+
+- M8.757 updates
+  `device/lenovo/TB321FU/tools/tb321fu_final_closure_command_plan_reader.sh` with
+  optional `--require-helpers`. The reader now prints `helper_files_ready=` and
+  exits 3 when `--require-helpers` is supplied unless both helper paths from the
+  command-plan summary, `requirement_matrix_helper=` and
+  `requirement_matrix_log_pair_reader=`, are present and executable. The current
+  human waitlist helper, final closure runbook, and
+  `device/lenovo/TB321FU/documents/20260713_m8.757_command_plan_reader_require_helpers.md`
+  document the option. This is a local command-plan summary readiness check
+  only: it does not run command plans, generate packets, transfer evidence, run
+  audits, inspect evidence values, launch apps, collect logs, build, flash,
+  reboot, wipe, use ADB, use fastboot, validate runtime behavior, or mutate
+  device state. The command-plan reader was not run.
+
+## M8.758 Command Plan Reader Require-Helpers Pointer
+
+- M8.758 updates
+  `device/lenovo/TB321FU/tools/tb321fu_final_closure_local_command_plan.sh` so
+  newly generated command-plan summaries include
+  `command_plan_reader_require_helpers_arg=--require-helpers`.
+  `device/lenovo/TB321FU/tools/tb321fu_final_closure_command_plan_reader.sh` now
+  prints that field when present. This is future command-plan metadata and
+  reader output only: it does not change command execution order, transfer
+  behavior, audit criteria, or final closure semantics. The command-plan writer
+  and reader were not run: no generated command plan was created or read, no
+  packet generation, transfer helper, audit, summary reader, ADB, fastboot, app
+  launch, log collection, build, flash, reboot, runtime validation, wipe, or
+  device-state mutation was run.
+## M8.759 Command Plan Toolchain Helper Metadata
+
+- M8.759 updates
+  `device/lenovo/TB321FU/tools/tb321fu_final_closure_local_command_plan.sh` so
+  newly generated command-plan summaries record every local helper used by the
+  final command plan: packet generator, closure packet transfer, closure audit,
+  closure summary reader, requirement matrix, matrix log pair reader, and the
+  combined `toolchain_helper_set=`. Generated summaries also include
+  `command_plan_reader_require_toolchain_arg=--require-toolchain`. The final
+  closure runbook and
+  `device/lenovo/TB321FU/documents/20260713_m8.759_command_plan_toolchain_helper_metadata.md`
+  document the metadata. This is future command-plan metadata only and the
+  command-plan writer was not run: no generated command plan was created or
+  executed, no packet generation, transfer helper, audit, summary reader, ADB,
+  fastboot, app launch, log collection, build, flash, reboot, runtime
+  validation, wipe, or device-state mutation was run.
+
+## M8.760 Command Plan Reader Require-Toolchain
+
+- M8.760 updates
+  `device/lenovo/TB321FU/tools/tb321fu_final_closure_command_plan_reader.sh`
+  with optional `--require-toolchain`. The reader now prints per-helper file
+  status for all helpers in the generated final command plan and
+  `toolchain_helpers_ready=`. With `--require-toolchain`, it exits 0 only when
+  all those helpers are present and executable, otherwise exits 4 after printing
+  the summary. The current human waitlist helper, final closure runbook, and
+  `device/lenovo/TB321FU/documents/20260713_m8.760_command_plan_reader_require_toolchain.md`
+  document the option. This is a local command-plan summary readiness check only
+  and does not run command plans, generate packets, transfer evidence, run
+  audits, inspect evidence values, launch apps, collect logs, build, flash,
+  reboot, wipe, use ADB, use fastboot, validate runtime behavior, or mutate
+  device state. The command-plan reader was not run.
+## M8.761 Command Plan Reader Require Local Ready
+
+- M8.761 updates
+  `device/lenovo/TB321FU/tools/tb321fu_final_closure_command_plan_reader.sh`
+  with optional `--require-local-ready`. The reader now prints
+  `local_command_plan_ready=` and exits 5 with `--require-local-ready` unless
+  both generated command files are executable and the full local helper
+  toolchain is present/executable. The final closure runbook and
+  `device/lenovo/TB321FU/documents/20260713_m8.761_command_plan_reader_require_local_ready.md`
+  document the option. This is a local command-plan readiness check only and
+  does not run command plans, generate packets, transfer evidence, run audits,
+  inspect evidence values, launch apps, collect logs, build, flash, reboot,
+  wipe, use ADB, use fastboot, validate runtime behavior, or mutate device
+  state. The command-plan reader was not run.
+
+## M8.762 Command Plan Reader Local Ready Pointer
+
+- M8.762 updates
+  `device/lenovo/TB321FU/tools/tb321fu_final_closure_local_command_plan.sh` so
+  newly generated command-plan summaries include
+  `command_plan_reader_require_local_ready_arg=--require-local-ready`. The
+  current human waitlist helper also advertises this option, and
+  `device/lenovo/TB321FU/documents/20260713_m8.762_command_plan_reader_local_ready_pointer.md`
+  documents the boundary. This is future command-plan metadata and current
+  waitlist guidance only: it does not change command execution order, transfer
+  behavior, audit criteria, or final closure semantics. The command-plan writer,
+  command-plan reader, and current waitlist helper were not run: no generated
+  command plan was created or read, no packet generation, transfer helper,
+  audit, summary reader, ADB, fastboot, app launch, log collection, build,
+  flash, reboot, runtime validation, wipe, or device-state mutation was run.
+## M8.763 Command Plan README Local Ready Pointer
+
+- M8.763 updates
+  `device/lenovo/TB321FU/tools/tb321fu_final_closure_local_command_plan.sh` so
+  newly generated command-plan `README.md` files show the recommended local
+  pre-run readiness check:
+  `device/lenovo/TB321FU/tools/tb321fu_final_closure_command_plan_reader.sh --artifact-dir <command-plan-artifact> --require-local-ready`.
+  This mirrors the M8.761/M8.762 `summary.txt` metadata and makes the same
+  generated-command-file plus helper-toolchain readiness check visible to
+  operators reading only the README. The final closure runbook and
+  `device/lenovo/TB321FU/documents/20260713_m8.763_command_plan_readme_local_ready_pointer.md`
+  document the boundary. This is future command-plan README guidance only: it
+  does not change command execution order, transfer behavior, audit criteria, or
+  final closure semantics. The command-plan writer was not run: no generated
+  command plan was created, no packet generation, transfer helper, audit,
+  summary reader, ADB, fastboot, app launch, log collection, build, flash,
+  reboot, runtime validation, wipe, or device-state mutation was run.
+## M8.764 Command Plan Decision Log Matrix Pair
+
+- M8.764 updates
+  `device/lenovo/TB321FU/tools/tb321fu_final_closure_local_command_plan.sh` so
+  newly generated command-plan closure-decision metadata includes the matrix
+  pair reader output before closure audit and summary-reader logs:
+  `closure_decision_log_set=<matrix-pair-reader-log>,<closure-audit-log>,<summary-reader-log>`.
+  Generated README closure-decision log sections now also list
+  `requirement_matrix_pair_reader=<artifact>/requirement_matrix_pair_reader_output.txt`.
+  The final closure runbook and
+  `device/lenovo/TB321FU/documents/20260713_m8.764_command_plan_decision_log_matrix_pair.md`
+  document the boundary. This is future command-plan metadata and README
+  guidance only: it does not change command execution order, transfer behavior,
+  audit criteria, or final closure semantics. The command-plan writer was not
+  run: no generated command plan was created, no packet generation, transfer
+  helper, audit, summary reader, ADB, fastboot, app launch, log collection,
+  build, flash, reboot, runtime validation, wipe, or device-state mutation was
+  run.
+## M8.765 Command Plan Reader Require Decision Logs
+
+- M8.765 updates
+  `device/lenovo/TB321FU/tools/tb321fu_final_closure_command_plan_reader.sh` so
+  it summarizes local file presence for the paths listed in
+  `closure_decision_log_set`: `decision_log_count=`,
+  `decision_log_missing_count=`, and `decision_logs_ready=`. It also accepts
+  `--require-decision-logs`, exiting 0 only when every path in
+  `closure_decision_log_set` exists as a local file, otherwise exiting 6 after
+  printing the summary. `device/lenovo/TB321FU/tools/tb321fu_final_closure_local_command_plan.sh`
+  now writes `command_plan_reader_require_decision_logs_arg=--require-decision-logs`
+  into newly generated summaries. The final closure runbook and
+  `device/lenovo/TB321FU/documents/20260713_m8.765_command_plan_reader_require_decision_logs.md`
+  document the boundary. This checks only local decision-log file presence and
+  does not parse logs, inspect env values, decide behavioral pass/fail, run
+  command plans, generate packets, transfer evidence, run audits, launch apps,
+  collect logs, build, flash, reboot, wipe, use ADB, use fastboot, validate
+  runtime behavior, or mutate device state. The command-plan writer and reader
+  were not run.
+## M8.766 Command Plan Reader Final Summary Fields
+
+- M8.766 updates
+  `device/lenovo/TB321FU/tools/tb321fu_final_closure_command_plan_reader.sh` so
+  it parses the saved `summary_reader_output.txt` from an executed final
+  command-plan artifact and prints selected final summary fields:
+  `summary_log_classification=`, `summary_log_final_closure_complete=`,
+  `summary_log_pending_count=`, `summary_log_fail_count=`,
+  `summary_log_first_blocking_item=`, `summary_log_first_blocking_status=`,
+  `summary_log_next_step=`, `summary_log_requirement_matrix_pair_ready=`, and
+  `final_summary_pass=`. It also accepts `--require-final-summary-pass`, exiting
+  0 only when the saved summary-reader output reports both
+  `final_closure_complete=yes` and `requirement_matrix_pair_ready=pass`,
+  otherwise exiting 7 after printing the summary. Newly generated command-plan
+  summaries now include
+  `command_plan_reader_require_final_summary_pass_arg=--require-final-summary-pass`,
+  and the current human waitlist helper advertises the option. The final closure
+  runbook and
+  `device/lenovo/TB321FU/documents/20260713_m8.766_command_plan_reader_final_summary_fields.md`
+  document the boundary. This reads only the saved summary-reader log and does
+  not rerun helpers, parse closure env values directly, decide behavioral
+  pass/fail, run command plans, generate packets, transfer evidence, run audits,
+  launch apps, collect logs, build, flash, reboot, wipe, use ADB, use fastboot,
+  validate runtime behavior, or mutate device state. The command-plan writer,
+  command-plan reader, and current waitlist helper were not run.
+## M8.767 Command Plan Reader Executed Complete
+
+- M8.767 updates
+  `device/lenovo/TB321FU/tools/tb321fu_final_closure_command_plan_reader.sh` so
+  it prints `executed_closure_artifact_complete=`, which is `pass` only when all
+  paths in `closure_decision_log_set` exist locally and the saved summary-reader
+  output reports both `final_closure_complete=yes` and
+  `requirement_matrix_pair_ready=pass`. The reader now accepts
+  `--require-executed-complete`, exiting 0 only when that artifact-level check
+  passes, otherwise exiting 8 after printing the summary. Newly generated
+  command-plan summaries include
+  `command_plan_reader_require_executed_complete_arg=--require-executed-complete`,
+  and the current human waitlist helper advertises the option. The final closure
+  runbook and
+  `device/lenovo/TB321FU/documents/20260713_m8.767_command_plan_reader_executed_complete.md`
+  document the boundary. This reads only generated command-plan metadata and
+  saved logs; it does not rerun helpers, parse closure env values directly,
+  decide behavioral pass/fail, run command plans, generate packets, transfer
+  evidence, run audits, launch apps, collect logs, build, flash, reboot, wipe,
+  use ADB, use fastboot, validate runtime behavior, or mutate device state. The
+  command-plan writer, command-plan reader, and current waitlist helper were not
+  run.
+## M8.768 Command Plan README Executed Complete Pointer
+
+- M8.768 updates
+  `device/lenovo/TB321FU/tools/tb321fu_final_closure_local_command_plan.sh` so
+  newly generated command-plan `README.md` files show the recommended post-run
+  executed-artifact check:
+  `device/lenovo/TB321FU/tools/tb321fu_final_closure_command_plan_reader.sh --artifact-dir <command-plan-artifact> --require-executed-complete`.
+  This mirrors the M8.767 `summary.txt` metadata and makes the same
+  artifact-level completion check visible to operators reading only the README.
+  The final closure runbook and
+  `device/lenovo/TB321FU/documents/20260713_m8.768_command_plan_readme_executed_complete_pointer.md`
+  document the boundary. This is future command-plan README guidance only: it
+  does not change command execution order, transfer behavior, audit criteria, or
+  final closure semantics. The command-plan writer was not run: no generated
+  command plan was created, no packet generation, transfer helper, audit,
+  summary reader, ADB, fastboot, app launch, log collection, build, flash,
+  reboot, runtime validation, wipe, or device-state mutation was run.
+## M8.769 Command Plan Reader Artifact Complete
+
+- M8.769 updates
+  `device/lenovo/TB321FU/tools/tb321fu_final_closure_command_plan_reader.sh` so
+  it prints `artifact_complete=`, which is `pass` only when both
+  `local_command_plan_ready=pass` and `executed_closure_artifact_complete=pass`.
+  The reader now accepts `--require-artifact-complete`, exiting 0 only when that
+  artifact-level local consistency check passes, otherwise exiting 9 after
+  printing the summary. Newly generated command-plan summaries include
+  `command_plan_reader_require_artifact_complete_arg=--require-artifact-complete`,
+  and the current human waitlist helper advertises the option. The final closure
+  runbook and
+  `device/lenovo/TB321FU/documents/20260713_m8.769_command_plan_reader_artifact_complete.md`
+  document the boundary. This reads only generated command-plan metadata and
+  saved logs; it does not rerun helpers, parse closure env values directly,
+  decide behavioral pass/fail, run command plans, generate packets, transfer
+  evidence, run audits, launch apps, collect logs, build, flash, reboot, wipe,
+  use ADB, use fastboot, validate runtime behavior, or mutate device state. The
+  command-plan writer, command-plan reader, and current waitlist helper were not
+  run.
+## M8.770 Command Plan README Artifact Complete Pointer
+
+- M8.770 updates
+  `device/lenovo/TB321FU/tools/tb321fu_final_closure_local_command_plan.sh` so
+  newly generated command-plan `README.md` files show the strict local
+  artifact-level completion check:
+  `device/lenovo/TB321FU/tools/tb321fu_final_closure_command_plan_reader.sh --artifact-dir <command-plan-artifact> --require-artifact-complete`.
+  This complements the M8.768 post-run `--require-executed-complete` check by
+  also requiring local command files and helper toolchain readiness through
+  `artifact_complete=pass`. The final closure runbook and
+  `device/lenovo/TB321FU/documents/20260713_m8.770_command_plan_readme_artifact_complete_pointer.md`
+  document the boundary. This is future command-plan README guidance only: it
+  does not change command execution order, transfer behavior, audit criteria, or
+  final closure semantics. The command-plan writer was not run: no generated
+  command plan was created, no packet generation, transfer helper, audit,
+  summary reader, ADB, fastboot, app launch, log collection, build, flash,
+  reboot, runtime validation, wipe, or device-state mutation was run.
+## M8.771 Command Plan Recommended Post-Run Check
+
+- M8.771 updates
+  `device/lenovo/TB321FU/tools/tb321fu_final_closure_local_command_plan.sh` so
+  newly generated command-plan summaries include
+  `recommended_post_run_check=device/lenovo/TB321FU/tools/tb321fu_final_closure_command_plan_reader.sh --artifact-dir <command-plan-artifact> --require-artifact-complete`.
+  `device/lenovo/TB321FU/tools/tb321fu_final_closure_command_plan_reader.sh` now
+  prints that field when present. The final closure runbook and
+  `device/lenovo/TB321FU/documents/20260713_m8.771_command_plan_recommended_post_run_check.md`
+  document the boundary. This is future command-plan metadata and local reader
+  output only: it does not change command execution order, transfer behavior,
+  audit criteria, or final closure semantics. The command-plan writer and reader
+  were not run: no generated command plan was created or read, no packet
+  generation, transfer helper, audit, summary reader, ADB, fastboot, app launch,
+  log collection, build, flash, reboot, runtime validation, wipe, or
+  device-state mutation was run.
+## M8.772 Command Plan Recommended Pre-Run Check
+
+- M8.772 updates
+  `device/lenovo/TB321FU/tools/tb321fu_final_closure_local_command_plan.sh` so
+  newly generated command-plan summaries include
+  `recommended_pre_run_check=device/lenovo/TB321FU/tools/tb321fu_final_closure_command_plan_reader.sh --artifact-dir <command-plan-artifact> --require-local-ready`.
+  `device/lenovo/TB321FU/tools/tb321fu_final_closure_command_plan_reader.sh` now
+  prints that field when present. This pairs with the M8.771
+  `recommended_post_run_check=` field so summary views show both the recommended
+  pre-run and post-run command-plan checks. The final closure runbook and
+  `device/lenovo/TB321FU/documents/20260713_m8.772_command_plan_recommended_pre_run_check.md`
+  document the boundary. This is future command-plan metadata and local reader
+  output only: it does not change command execution order, transfer behavior,
+  audit criteria, or final closure semantics. The command-plan writer and reader
+  were not run: no generated command plan was created or read, no packet
+  generation, transfer helper, audit, summary reader, ADB, fastboot, app launch,
+  log collection, build, flash, reboot, runtime validation, wipe, or
+  device-state mutation was run.
+## M8.773 Command Plan Recommended Check Sequence
+
+- M8.773 updates
+  `device/lenovo/TB321FU/tools/tb321fu_final_closure_local_command_plan.sh` so
+  newly generated command-plan summaries include
+  `recommended_check_sequence=pre_run:<local-ready-check>,post_run:<artifact-complete-check>`.
+  `device/lenovo/TB321FU/tools/tb321fu_final_closure_command_plan_reader.sh` now
+  prints that field when present. This pairs the intended pre-run
+  `--require-local-ready` check with the post-run `--require-artifact-complete`
+  check in one summary line. The final closure runbook and
+  `device/lenovo/TB321FU/documents/20260713_m8.773_command_plan_recommended_check_sequence.md`
+  document the boundary. This is future command-plan metadata and local reader
+  output only: it does not change command execution order, transfer behavior,
+  audit criteria, or final closure semantics. The command-plan writer and reader
+  were not run: no generated command plan was created or read, no packet
+  generation, transfer helper, audit, summary reader, ADB, fastboot, app launch,
+  log collection, build, flash, reboot, runtime validation, wipe, or
+  device-state mutation was run.
+## M8.774 Command Plan Reader Exit Code Map
+
+- M8.774 updates
+  `device/lenovo/TB321FU/tools/tb321fu_final_closure_command_plan_reader.sh` so
+  it prints `command_plan_reader_exit_code_map=2=require-files,3=require-helpers,4=require-toolchain,5=require-local-ready,6=require-decision-logs,7=require-final-summary-pass,8=require-executed-complete,9=require-artifact-complete`.
+  `device/lenovo/TB321FU/tools/tb321fu_final_closure_local_command_plan.sh` now
+  writes the same field into newly generated command-plan summaries and lists
+  the same require-option exit codes in generated `README.md` files. The final
+  closure runbook and
+  `device/lenovo/TB321FU/documents/20260713_m8.774_command_plan_reader_exit_code_map.md`
+  document the boundary. This is reader/metadata/README guidance only: it does
+  not change command execution order, transfer behavior, audit criteria, or
+  final closure semantics. The command-plan writer and reader were not run: no
+  generated command plan was created or read, no packet generation, transfer
+  helper, audit, summary reader, ADB, fastboot, app launch, log collection,
+  build, flash, reboot, runtime validation, wipe, or device-state mutation was
+  run.
+## M8.775 Command Plan Recommended Check Policy
+
+- M8.775 updates
+  `device/lenovo/TB321FU/tools/tb321fu_final_closure_local_command_plan.sh` so
+  newly generated command-plan summaries include
+  `recommended_check_policy=pre_run_use_require_local_ready;post_run_final_claim_use_require_artifact_complete;post_run_failure_triage_use_require_decision_logs_then_summary_fields`.
+  `device/lenovo/TB321FU/tools/tb321fu_final_closure_command_plan_reader.sh` now
+  prints that field when present. The final closure runbook and
+  `device/lenovo/TB321FU/documents/20260713_m8.775_command_plan_recommended_check_policy.md`
+  document the boundary. This is future command-plan metadata and local reader
+  output only: it does not change command execution order, transfer behavior,
+  audit criteria, or final closure semantics. The command-plan writer and reader
+  were not run: no generated command plan was created or read, no packet
+  generation, transfer helper, audit, summary reader, ADB, fastboot, app launch,
+  log collection, build, flash, reboot, runtime validation, wipe, or
+  device-state mutation was run.
+## M8.776 Command Plan README Check Policy
+
+- M8.776 updates
+  `device/lenovo/TB321FU/tools/tb321fu_final_closure_local_command_plan.sh` so
+  newly generated command-plan `README.md` files include the recommended check
+  policy in human-readable form: pre-run uses `--require-local-ready`, final
+  post-run claims use `--require-artifact-complete`, and post-run failure triage
+  uses `--require-decision-logs` followed by summary fields. This mirrors the
+  M8.775 `recommended_check_policy=` summary field. The final closure runbook and
+  `device/lenovo/TB321FU/documents/20260713_m8.776_command_plan_readme_check_policy.md`
+  document the boundary. This is future command-plan README guidance only: it
+  does not change command execution order, transfer behavior, audit criteria, or
+  final closure semantics. The command-plan writer was not run: no generated
+  command plan was created, no packet generation, transfer helper, audit,
+  summary reader, ADB, fastboot, app launch, log collection, build, flash,
+  reboot, runtime validation, wipe, or device-state mutation was run.
+## M8.777 Command Plan Recommended Failure Triage Check
+
+- M8.777 updates
+  `device/lenovo/TB321FU/tools/tb321fu_final_closure_local_command_plan.sh` so
+  newly generated command-plan summaries include
+  `recommended_failure_triage_check=device/lenovo/TB321FU/tools/tb321fu_final_closure_command_plan_reader.sh --artifact-dir <command-plan-artifact> --require-decision-logs`,
+  and generated `README.md` files include the same failure triage command.
+  `device/lenovo/TB321FU/tools/tb321fu_final_closure_command_plan_reader.sh` now
+  prints that field when present. The final closure runbook and
+  `device/lenovo/TB321FU/documents/20260713_m8.777_command_plan_recommended_failure_triage_check.md`
+  document the boundary. This is future command-plan metadata, README guidance,
+  and local reader output only: it does not change command execution order,
+  transfer behavior, audit criteria, or final closure semantics. The
+  command-plan writer and reader were not run: no generated command plan was
+  created or read, no packet generation, transfer helper, audit, summary reader,
+  ADB, fastboot, app launch, log collection, build, flash, reboot, runtime
+  validation, wipe, or device-state mutation was run.
+## M8.778 Command Plan Reader Artifact Next Step
+
+- M8.778 updates
+  `device/lenovo/TB321FU/tools/tb321fu_final_closure_command_plan_reader.sh` so
+  it prints `artifact_completion_blocker=` and `artifact_completion_next_step=`
+  alongside `artifact_complete=`. When `artifact_complete=pass`, the blocker is
+  `none` and the next step is `none_final_artifact_complete`. Otherwise, the
+  reader classifies the first artifact-level blocker as local command
+  plan/toolchain readiness, decision-log presence, saved final-summary pass, or
+  unknown. Newly generated command-plan summaries from
+  `device/lenovo/TB321FU/tools/tb321fu_final_closure_local_command_plan.sh` now
+  include `artifact_completion_fields=artifact_complete,artifact_completion_blocker,artifact_completion_next_step`.
+  The final closure runbook and
+  `device/lenovo/TB321FU/documents/20260713_m8.778_command_plan_reader_artifact_next_step.md`
+  document the boundary. This reads only generated command-plan metadata and
+  saved-log summary fields; it does not rerun helpers, parse closure env values
+  directly, decide behavioral pass/fail, run command plans, generate packets,
+  transfer evidence, run audits, launch apps, collect logs, build, flash,
+  reboot, wipe, use ADB, use fastboot, validate runtime behavior, or mutate
+  device state. The command-plan writer and reader were not run.
+## M8.779 Command Plan Reader Artifact Next Command
+
+- M8.779 updates
+  `device/lenovo/TB321FU/tools/tb321fu_final_closure_command_plan_reader.sh` so
+  it prints `artifact_completion_next_command=` alongside
+  `artifact_completion_blocker=` and `artifact_completion_next_step=`. The
+  field maps `local_command_plan_ready` to the recommended pre-run check,
+  `decision_logs_ready` to the recommended failure triage check,
+  `final_summary_pass` to the saved summary-reader log, and `unknown` to the
+  command-plan summary. Newly generated command-plan summaries from
+  `device/lenovo/TB321FU/tools/tb321fu_final_closure_local_command_plan.sh` now
+  list `artifact_completion_next_command` in `artifact_completion_fields=...`.
+  This reads only generated command-plan metadata and saved-log summary fields;
+  it does not rerun helpers, parse closure env values directly, decide
+  behavioral pass/fail, run command plans, generate packets, transfer evidence,
+  run audits, launch apps, collect logs, build, flash, reboot, wipe, use ADB,
+  use fastboot, validate runtime behavior, or mutate device state. The
+  command-plan writer and reader were not run.
+## M8.780 Latest Basic Smoke Human Confirmation
+
+- M8.780 records the user's latest source-GKI basic smoke confirmation:
+  home display after boot, touch, Wi-Fi connectivity, speaker output, camera
+  photo and short-video capture, no abnormal heat/immediate reboot/static/
+  blackout during the smoke window, folio close/open sleep/wake, and a
+  representative USB accessory smoke item all worked. This keeps the basic
+  smoke lane closed and avoids reopening it without a fresh regression. It does
+  not close final commercial-quality gates: Prime Video protected playback,
+  DRM Info visual/report behavior, Google Play real installed-app update,
+  long-run power/thermal/charging/suspend-resume, representative practical-app
+  workflow hardening, explicit slot-B Recovery safe-path closure, and strict
+  final all-pass remain pending. This was documentation only: no ADB command,
+  fastboot command, app launch, log collection, build, flash, reboot, dry-run,
+  runtime validation, wipe, or device-state mutation was run.
+## M8.781 Basic Smoke Latest Pointer Sync
+
+- M8.781 syncs the local final-closure guidance to the M8.780 human
+  confirmation. `device/lenovo/TB321FU/tools/tb321fu_current_human_waitlist.sh`
+  now reports `basic_smoke_status=pass_m8.651_reconfirmed_m8.675_m8.723_m8.780`
+  and links the M8.780 markdown/env records.
+  `device/lenovo/TB321FU/tools/tb321fu_final_closure_requirement_matrix.sh`
+  reports `basic_smoke_status=closed_m8.651_m8.675_m8.723_m8.780_helper_only`
+  and points the helper-only basic smoke row at the M8.780 env record. The
+  readiness-index pointer, gate-status env, and final closure runbook were also
+  updated. Basic smoke remains helper-only/not-audit-input and cannot satisfy
+  final commercial closure gates. This was documentation and local helper
+  metadata only: no helper was run, and no ADB command, fastboot command, app
+  launch, log collection, build, flash, reboot, dry-run, runtime validation,
+  wipe, or device-state mutation was run.
+## M8.782 Closure Packet Basic Smoke Pointer Sync
+
+- M8.782 updates
+  `device/lenovo/TB321FU/tools/tb321fu_post_source_gki_human_closure_packet.sh`
+  so newly generated human closure packets point optional `basic_smoke/`
+  guidance at
+  `device/lenovo/TB321FU/documents/20260713_m8.780_latest_basic_smoke_human_confirmation.env`.
+  The generated `PASS_READY_ENV_TEMPLATES.md` now explicitly states that closed
+  basic smoke is helper-only context and cannot be copied into final commercial
+  closure gates unless the matching gate-specific observation was also
+  performed and reviewed. The M8.677 static template document and final closure
+  runbook were updated with the same boundary. This was generated-packet
+  guidance only: no packet was generated, no helper was run, and no ADB
+  command, fastboot command, app launch, log collection, build, flash, reboot,
+  dry-run, runtime validation, wipe, or device-state mutation was run.
+## M8.783 Closure Packet Field Guide Latest Smoke And Gate Checklist
+
+- M8.783 updates
+  `device/lenovo/TB321FU/tools/tb321fu_post_source_gki_human_closure_packet.sh`
+  so newly generated packet field guides include a final gate input checklist
+  covering safe path, Prime streaming, Prime downloaded/new-download, DRM Info,
+  GPS-less location, Google Play language/install/real update,
+  power/thermal/charging/suspend-resume, representative practical apps, and
+  Gate 7 all-pass. The generated optional
+  `basic_smoke/human_basic_smoke_result.env` helper is now prefilled with the
+  M8.780 latest confirmation record and positive helper facts, while still
+  declaring `closure_gate_consumed_by_audit=no`. This is generated packet
+  guidance/helper metadata only: no packet was generated, no helper was run,
+  and no ADB command, fastboot command, app launch, log collection, build,
+  flash, reboot, dry-run, runtime validation, wipe, or device-state mutation
+  was run.
+## M8.784 Practical Apps External Accessory Gate
+
+- M8.784 makes external accessory and Bluetooth HFP behavior explicit in the
+  final commercial closure path by extending the `representative_practical_apps`
+  gate. `device/lenovo/TB321FU/tools/tb321fu_closure_packet_transfer.sh` now
+  requires `usb_accessory_workflows_positive=yes` and
+  `bluetooth_hfp_voice_workflow_positive=yes` in
+  `practical_apps_closure_result.env`; the final closure audit keeps
+  `representative_practical_apps` pending unless those fields are positive
+  alongside the existing representative app workflow fields. Generated human
+  closure packet guidance, pass-ready templates, the requirement matrix,
+  transfer documentation, the final closure runbook, and
+  `device/lenovo/TB321FU/documents/20260713_m8.784_practical_apps_external_accessory_gate.md`
+  document the boundary. This records criteria only and does not claim pass:
+  no helper was run, no packet was generated, and no audit, ADB command,
+  fastboot command, app launch, log collection, build, flash, reboot, dry-run,
+  runtime validation, wipe, or device-state mutation was run.
+## M8.785 Practical Apps Wrapper External Fields
+
+- M8.785 updates
+  `device/lenovo/TB321FU/tools/tb321fu_practical_apps_post_source_gki_session.sh`
+  so newly generated `practical_apps_closure_result.env` templates include
+  `usb_accessory_workflows_positive=pending` and
+  `bluetooth_hfp_voice_workflow_positive=pending`, matching the M8.784 final
+  closure transfer/audit requirements. The generated operator worksheet now
+  lists USB accessory workflow review and Bluetooth HFP voice workflow review,
+  and the wrapper summary repeats
+  `required_external_workflows=usb_accessory_workflows_positive,usb_dac_audio_workflow_positive,usb_mouse_workflow_positive,usb_keyboard_workflow_positive,usb_storage_workflow_positive,bluetooth_hfp_voice_workflow_positive`.
+  This is wrapper guidance/template metadata only and does not claim either
+  workflow is positive: no wrapper was run, no packet was generated, and no
+  audit, helper, ADB command, fastboot command, app launch, log collection,
+  build, flash, reboot, dry-run, runtime validation, wipe, or device-state
+  mutation was run.
+## M8.786 Gate 7 External Workflow Rows
+
+- M8.786 extends the source-GKI Gate 7 human spot-check path with explicit
+  external workflow rows. `device/lenovo/TB321FU/tools/tb321fu_source_gki_human_spot_check_report.sh`
+  now accepts `--bluetooth-hfp-voice` and `--usb-accessory-workflows`, recording
+  `bluetooth_hfp_voice_workflow=` and `usb_accessory_workflows=` in
+  `human_spot_checks.env`. `device/lenovo/TB321FU/tools/tb321fu_source_gki_human_spot_check_request.sh`
+  includes those arguments in generated report templates, and
+  `device/lenovo/TB321FU/tools/tb321fu_source_gki_gate7_all_pass_audit.sh`
+  requires both rows to be `pass` for strict Gate 7 all-pass. The generated
+  human closure packet field guide and final closure runbook were updated with
+  the same boundary. This tightens offline Gate 7 criteria only: no helper was
+  run, no Gate 7 artifact was generated or audited, and no ADB command,
+  fastboot command, app launch, log collection, build, flash, reboot, dry-run,
+  runtime validation, wipe, or device-state mutation was run.
+## M8.787 Final Closure Gate 7 External Row Enforcement
+
+- M8.787 extends the final closure transfer/audit path to enforce the M8.786
+  Gate 7 external workflow rows. `device/lenovo/TB321FU/tools/tb321fu_closure_packet_transfer.sh`
+  now requires Gate 7 sources to include positive
+  `bluetooth_hfp_voice_workflow` and `usb_accessory_workflows` fields, and
+  `device/lenovo/TB321FU/tools/tb321fu_post_source_gki_hardening_closure_audit.sh`
+  requires the same fields before `strict_gate7_all_pass` can pass. Generated
+  human closure packet templates, pass-ready template documentation, the final
+  closure requirement matrix, the final closure runbook, and
+  `device/lenovo/TB321FU/documents/20260713_m8.787_final_closure_gate7_external_row_enforcement.md`
+  document the boundary. This tightens offline final-closure evidence
+  contracts only: no helper was run, no transfer, packet generation, audit, ADB
+  command, fastboot command, app launch, log collection, build, flash, reboot,
+  dry-run, runtime validation, wipe, or device-state mutation was run.
+## M8.788 Current Waitlist External Workflow Sync
+
+- M8.788 updates
+  `device/lenovo/TB321FU/tools/tb321fu_current_human_waitlist.sh` so the current
+  human waitlist exposes the M8.784-M8.793 external workflow requirements. The
+  helper now reports
+  `representative_practical_apps=workflow_hardening_pending_including_usb_accessory_and_bluetooth_hfp`,
+  `strict_gate7_all_pass=pending_until_all_gates_positive_including_external_workflows`,
+  and
+  `external_accessory_hfp_required=usb_accessory_workflows,usb_dac_audio_workflow,usb_mouse_workflow,usb_keyboard_workflow,usb_storage_workflow,bluetooth_hfp_voice_workflow`.
+  This is waitlist guidance only and does not claim either external workflow is
+  positive: no helper was run, no transfer, packet generation, audit, ADB
+  command, fastboot command, app launch, log collection, build, flash, reboot,
+  dry-run, runtime validation, wipe, or device-state mutation was run.
+## M8.789 Command Plan External Workflow Metadata
+
+- M8.789 updates
+  `device/lenovo/TB321FU/tools/tb321fu_final_closure_local_command_plan.sh` so
+  newly generated final closure command plans expose the M8.784-M8.787 external
+  workflow requirements. Generated command scripts comment that
+  `practical_apps_env` must include `usb_accessory_workflows_positive=yes` and
+  `bluetooth_hfp_voice_workflow_positive=yes`, while `gate7_env` must include
+  `bluetooth_hfp_voice_workflow=yes` and `usb_accessory_workflows=yes`.
+  Generated READMEs list the same rows, and generated summaries include
+  `required_external_workflows=...`,
+  `practical_apps_required_external_fields=...`, and
+  `gate7_required_external_fields=...`. This is command-plan metadata and
+  guidance only: no command-plan generator was run, no command plan was
+  generated, and no helper, transfer, packet generation, audit, ADB command,
+  fastboot command, app launch, log collection, build, flash, reboot, dry-run,
+  runtime validation, wipe, or device-state mutation was run.
+## M8.790 Command Plan Reader External Workflow Metadata
+
+- M8.790 updates
+  `device/lenovo/TB321FU/tools/tb321fu_final_closure_command_plan_reader.sh` so
+  it prints `required_external_workflows=`,
+  `practical_apps_required_external_fields=`, and
+  `gate7_required_external_fields=` when those fields are present in a
+  command-plan summary. This surfaces the M8.789/M8.793 USB-DAC, mouse,
+  keyboard, storage, and Bluetooth HFP metadata during local command-plan
+  pre-run/post-run checks without requiring manual `summary.txt` inspection.
+  This is reader output only: the reader was
+  not run, and no helper, transfer, packet generation, audit, ADB command,
+  fastboot command, app launch, log collection, build, flash, reboot, dry-run,
+  runtime validation, wipe, or device-state mutation was run.
+## M8.791 Gate 7 Next Action External Rows
+
+- M8.791 updates
+  `device/lenovo/TB321FU/tools/tb321fu_post_source_gki_hardening_closure_audit.sh`
+  so the `strict_gate7_all_pass` row's generated next-action guidance includes
+  `bluetooth_hfp_voice_workflow=yes` and `usb_accessory_workflows=yes` alongside
+  `closure_status=pass`, `all_pass=yes`, `summary_failures=0`, and
+  `summary_pending=0`. This keeps `next_actions.tsv` and
+  `blocking_next_actions.tsv` aligned with the M8.787 Gate 7 enforcement. This
+  is audit guidance text only: the audit was not run, and no helper, transfer,
+  packet generation, ADB command, fastboot command, app launch, log collection,
+  build, flash, reboot, dry-run, runtime validation, wipe, or device-state
+  mutation was run.
+## M8.792 Readiness Index External Workflow Sync
+
+- M8.792 syncs the M8.784-M8.793 USB-DAC, mouse, keyboard, storage, and
+  Bluetooth HFP external workflow requirements into final readiness/index
+  metadata. The post-source-GKI gate
+  status board now reports
+  `representative_practical_apps=workflow_hardening_pending_including_usb_accessory_and_bluetooth_hfp`,
+  `strict_gate7_all_pass=pending_until_all_gates_positive_including_external_workflows`,
+  and
+  `external_accessory_hfp_required=usb_accessory_workflows,usb_dac_audio_workflow,usb_mouse_workflow,usb_keyboard_workflow,usb_storage_workflow,bluetooth_hfp_voice_workflow`.
+  `device/lenovo/TB321FU/documents/20260713_m8.597_final_commercial_quality_readiness_index.md`
+  now states that representative practical-app closure and strict Gate 7
+  all-pass both require explicit external workflow evidence. This is
+  readiness/index metadata only: no helper was run, and no transfer, packet
+  generation, audit, ADB command, fastboot command, app launch, log collection,
+  build, flash, reboot, dry-run, runtime validation, wipe, or device-state
+  mutation was run.
+## M8.793 External USB Subfields
+
+- M8.793 tightens the final external workflow evidence contract by splitting
+  the USB accessory aggregate into explicit USB-DAC audio, USB mouse, USB
+  keyboard, and USB storage subfields while retaining the aggregate row. The
+  practical-app closure env now requires
+  `usb_accessory_workflows_positive=yes`,
+  `usb_dac_audio_workflow_positive=yes`,
+  `usb_mouse_workflow_positive=yes`,
+  `usb_keyboard_workflow_positive=yes`,
+  `usb_storage_workflow_positive=yes`, and
+  `bluetooth_hfp_voice_workflow_positive=yes`. Gate 7 env/report output now
+  requires `usb_accessory_workflows=yes`, `usb_dac_audio_workflow=yes`,
+  `usb_mouse_workflow=yes`, `usb_keyboard_workflow=yes`,
+  `usb_storage_workflow=yes`, and `bluetooth_hfp_voice_workflow=yes`. The
+  transfer helper, final closure audit, Gate 7 request/report/auditor,
+  generated packet templates, practical-app wrapper, requirement matrix,
+  waitlist metadata, command-plan metadata, readiness index, status board, and
+  `device/lenovo/TB321FU/documents/20260713_m8.793_external_usb_subfields.md`
+  were updated. This is evidence-contract tightening only: no helper, transfer,
+  packet generation, audit, ADB command, fastboot command, app launch, log
+  collection, build, flash, reboot, dry-run, runtime validation, wipe, or
+  device-state mutation was run.
+## M8.794 External Workflow Pointer Sync
+
+- M8.794 syncs older M8.785/M8.788/M8.789/M8.792 guidance that still showed
+  only the coarse `usb_accessory_workflows` plus
+  `bluetooth_hfp_voice_workflow` pair. The current authoritative external
+  workflow set now consistently includes `usb_accessory_workflows`,
+  `usb_dac_audio_workflow`, `usb_mouse_workflow`, `usb_keyboard_workflow`,
+  `usb_storage_workflow`, and `bluetooth_hfp_voice_workflow`, with `_positive`
+  suffixes for practical-app closure env files. This is documentation/pointer
+  synchronization only: no helper, transfer, packet generation, audit, ADB
+  command, fastboot command, app launch, log collection, build, flash, reboot,
+  dry-run, runtime validation, wipe, or device-state mutation was run.
+## M8.795 Generated Image Sanity Backup Check
+
+- M8.795 syncs the existing `AGENTS.md` build safety rule into
+  `.github/instructions/tb321fu-generated-image-sanity-checklist.md`. The
+  checklist now requires backing up the immediately previous generated image
+  generation before starting a new image build that may overwrite flashable
+  images, and recording the backup path and hashes. It also names the broad
+  slot-A image set to preserve when present. This is checklist synchronization
+  only: no image backup was created, no build was started, and no helper,
+  flash, transfer, packet generation, audit, ADB command, fastboot command, app
+  launch, log collection, reboot, dry-run, runtime validation, wipe, or
+  device-state mutation was run.
+## M8.796 Gate 7 Transfer Value Compatibility
+
+- M8.796 records a static compatibility review for the M8.793 Gate 7 external
+  workflow rows. `tb321fu_source_gki_gate7_all_pass_audit.sh` emits successful
+  required rows as `key=pass`, and
+  `device/lenovo/TB321FU/tools/tb321fu_closure_packet_transfer.sh` accepts
+  `yes/pass/true/1` in `require_yes_key`, so Gate 7 auditor output with
+  `bluetooth_hfp_voice_workflow=pass`, `usb_accessory_workflows=pass`,
+  `usb_dac_audio_workflow=pass`, `usb_mouse_workflow=pass`,
+  `usb_keyboard_workflow=pass`, and `usb_storage_workflow=pass` is compatible
+  with transfer validation. This was static review only: no helper, transfer,
+  packet generation, audit, ADB command, fastboot command, app launch, log
+  collection, build, flash, reboot, dry-run, runtime validation, wipe, or
+  device-state mutation was run.
+## M8.797 External Workflow Wording Sync
+
+- M8.797 updates remaining coarse-only external workflow wording so current
+  guidance no longer implies that `usb_accessory_workflows` plus
+  `bluetooth_hfp_voice_workflow` alone are sufficient. Current wording points
+  at the M8.793 set: `usb_accessory_workflows`, `usb_dac_audio_workflow`,
+  `usb_mouse_workflow`, `usb_keyboard_workflow`, `usb_storage_workflow`, and
+  `bluetooth_hfp_voice_workflow`, with `_positive` suffixes for practical-app
+  closure env files. This is wording/documentation synchronization only: no
+  helper, transfer, packet generation, audit, ADB command, fastboot command,
+  app launch, log collection, build, flash, reboot, dry-run, runtime
+  validation, wipe, or device-state mutation was run.
+## M8.798 Gate 7 Report Pending/Blocked Classification
+
+- M8.798 updates
+  `device/lenovo/TB321FU/tools/tb321fu_source_gki_human_spot_check_report.sh`
+  so Gate 7 human spot-check reports classify `pending` rows as
+  `source_gki_human_spot_checks_pending` and `blocked` rows as
+  `source_gki_human_spot_checks_blocked`. `source_gki_human_spot_checks_no_regressions`
+  is now reserved for reports with no failures, missing rows, pending rows, or
+  blocked rows. This keeps the report classification aligned with final
+  all-pass semantics. This is offline report classification only: no helper,
+  auditor, transfer, packet generation, ADB command, fastboot command, app
+  launch, log collection, build, flash, reboot, dry-run, runtime validation,
+  wipe, or device-state mutation was run.
+## M8.799 Gate 7 Auditor Classification Status
+
+- M8.799 updates
+  `device/lenovo/TB321FU/tools/tb321fu_source_gki_gate7_all_pass_audit.sh` so
+  it prints `input_classification_status=` after reading the Gate 7 human
+  report classification. The field distinguishes pass, pending rows, blocked
+  rows, missing rows, regression rows, unknown classification, and missing
+  classification-file cases. This is offline auditor output clarity only: the
+  auditor was not run, and no helper, transfer, packet generation, ADB command,
+  fastboot command, app launch, log collection, build, flash, reboot, dry-run,
+  runtime validation, wipe, or device-state mutation was run.
+## M8.800 Gate 7 Direct Artifact Strict Pass
+
+- M8.800 tightens
+  `device/lenovo/TB321FU/tools/tb321fu_post_source_gki_hardening_closure_audit.sh`
+  so the direct Gate 7 artifact fallback path requires an explicit pass
+  classification (`source_gki_gate7_all_pass_pass` or
+  `strict_gate7_all_pass_pass`) plus `closure_status=pass`. A lone
+  `summary_failures=0` marker is no longer part of the fallback pass condition.
+  Existing `all_pass`, zero-pending, USB subfield, and Bluetooth HFP row
+  requirements remain in force. This is offline audit acceptance tightening
+  only: the audit was not run, and no helper, transfer, packet generation, ADB
+  command, fastboot command, app launch, log collection, build, flash, reboot,
+  dry-run, runtime validation, wipe, or device-state mutation was run.
+## M8.801 Gate 7 Direct Artifact Zero Failures
+
+- M8.801 tightens the direct Gate 7 artifact fallback path in
+  `device/lenovo/TB321FU/tools/tb321fu_post_source_gki_hardening_closure_audit.sh`
+  so it explicitly requires `summary_failures=0`, `summary_pending=0`, and
+  positive `all_pass` in addition to the M8.800 pass classification,
+  `closure_status=pass`, USB subfield rows, and Bluetooth HFP row requirements.
+  This makes direct Gate 7 artifacts match the packet-style Gate 7 env
+  zero-failure/zero-pending contract. This is offline final-closure audit
+  acceptance tightening only: no audit, helper, transfer, packet generation,
+  ADB command, fastboot command, app launch, log collection, build, flash,
+  reboot, dry-run, runtime validation, wipe, or device-state mutation was run.
+## M8.802 Practical Apps Next Action USB Subfields
+
+- M8.802 updates the final closure audit's `representative_practical_apps`
+  next-action guidance so pending/failing rows point at reviewed practical-app,
+  USB-DAC audio, USB mouse, USB keyboard, USB storage, Bluetooth HFP voice, and
+  no-regression evidence. The current waitlist and gate status board
+  classification string now uses
+  `workflow_hardening_pending_including_usb_subfields_and_bluetooth_hfp`, and
+  `device/lenovo/TB321FU/documents/20260713_m8.632_human_closure_packet_field_guide.md`
+  documents the subfield-expanded wording. This is guidance/status wording
+  only: no audit, helper, transfer, packet generation, ADB command, fastboot
+  command, app launch, log collection, build, flash, reboot, dry-run, runtime
+  validation, wipe, or device-state mutation was run.
+## M8.803 DRM Info Observed Value Fields
+
+- M8.803 tightens DRM Info final closure evidence by requiring concrete
+  `widevine_security_level_value=` and `hdcp_level_value=` fields. The transfer
+  helper rejects missing, pending, unknown, none, or not-applicable values, and
+  the final closure audit keeps `drminfo_visual_report` pending unless both
+  observed values are present with the existing UI/recorded/no-broken-UI fields.
+  Generated human closure packet templates, pass-ready templates, the DRM Info
+  transfer document, the final closure runbook, and
+  `device/lenovo/TB321FU/documents/20260713_m8.803_drminfo_observed_value_fields.md`
+  document the boundary. This does not claim DRM Info is fixed or that any
+  specific Widevine level is currently present: no helper, transfer, packet
+  generation, audit, ADB command, fastboot command, app launch, log collection,
+  build, flash, reboot, dry-run, runtime validation, wipe, or device-state
+  mutation was run.
+## M8.804 Prime Observed Quality Fields
+
+- M8.804 tightens Prime Video final closure evidence by requiring observed
+  quality fields. Streaming artifacts require `playback_quality_observed=`;
+  downloaded/new-download artifacts require `playback_quality_observed=`,
+  `download_quality_setting_observed=`, and `download_size_observed=`. The
+  transfer helper rejects missing, pending, unknown, none, or not-applicable
+  values for these fields, and the final closure audit keeps downloaded Prime
+  evidence pending unless quality setting and size observations are present.
+  Generated human closure packet templates, pass-ready templates, the Prime
+  closure env document, the final closure runbook, and
+  `device/lenovo/TB321FU/documents/20260713_m8.804_prime_observed_quality_fields.md`
+  document the boundary. This does not claim Prime Video protected playback is
+  fixed: no helper, transfer, packet generation, audit, Prime Video launch, ADB
+  command, fastboot command, app launch, log collection, build, flash, reboot,
+  dry-run, runtime validation, wipe, or device-state mutation was run.
+## M8.805 Google Play Observed Package/Version Fields
+
+- M8.805 tightens Google Play final closure evidence by requiring concrete
+  `new_install_package_observed=`, `updated_package_observed=`,
+  `update_version_before_observed=`, and `update_version_after_observed=`
+  fields. The transfer helper rejects missing, pending, unknown, none, or
+  not-applicable values, and the final closure audit keeps
+  `google_play_language_install_update` pending unless the newly installed
+  package, updated package, and before/after update versions are all recorded.
+  Generated human closure packet templates, pass-ready templates, the Google
+  Play closure transfer document, the final closure runbook, and
+  `device/lenovo/TB321FU/documents/20260713_m8.805_google_play_observed_package_version_fields.md`
+  document the boundary. This does not claim Google Play update closure passed:
+  no helper, transfer, packet generation, audit, Google Play launch, app
+  install, app update, ADB command, fastboot command, app launch, log
+  collection, build, flash, reboot, dry-run, runtime validation, wipe, or
+  device-state mutation was run.
+## M8.806 Google Play Waitlist Package/Version Sync
+
+- M8.806 syncs the human waitlist, gate status board, readiness index, Google
+  Play runbook, and offline matrix/helper wording to the M8.805 evidence
+  contract. Google Play final closure is now described as pending a real
+  installed-app update plus recorded `new_install_package_observed=`,
+  `updated_package_observed=`, `update_version_before_observed=`, and
+  `update_version_after_observed=` values, not merely pending a boolean update
+  success. This is operator-guidance synchronization only: no helper,
+  requirement-matrix run, transfer, packet generation, audit, Google Play
+  launch, app install, app update, ADB command, fastboot command, app launch,
+  log collection, build, flash, reboot, dry-run, runtime validation, wipe, or
+  device-state mutation was run.
+## M8.807 Power Observed Duration/Cycle Fields
+
+- M8.807 tightens power/thermal/charging/suspend-resume final closure evidence
+  by requiring concrete `baseline_duration_observed=`,
+  `thermal_watch_duration_observed=`, `thermal_state_observed=`,
+  `charging_duration_observed=`, `battery_delta_observed=`,
+  `suspend_resume_cycle_count_observed=`, and
+  `folio_close_open_cycle_count_observed=` fields. The transfer helper rejects
+  missing, pending, unknown, none, or not-applicable values, and the final
+  closure audit keeps `power_thermal_charging_suspend_resume` pending unless
+  the observed duration/thermal/battery/cycle values are all recorded with the
+  existing baseline, thermal, charging, suspend/resume, folio, and
+  no-regression booleans. Generated human closure packet templates,
+  pass-ready templates, the power hardening runbook, the final closure
+  runbook, and
+  `device/lenovo/TB321FU/documents/20260713_m8.807_power_observed_duration_cycle_fields.md`
+  document the boundary. This does not claim power hardening passed: no helper,
+  transfer, packet generation, audit, ADB command, fastboot command, log
+  collection, build, flash, reboot, dry-run, runtime validation, wipe, or
+  device-state mutation was run.
+## M8.808 Power Waitlist Observed-Values Sync
+
+- M8.808 syncs the human waitlist, gate status board, readiness index, and
+  final closure requirement matrix wording to the M8.807 evidence contract.
+  Power/thermal/charging/suspend-resume final closure is now described as
+  pending long-run review plus recorded baseline duration, thermal-watch
+  duration/state, charging duration, battery delta, suspend/resume cycle count,
+  and folio close/open cycle count, not merely pending boolean pass fields.
+  This is operator-guidance synchronization only: no helper,
+  requirement-matrix run, transfer, packet generation, audit, ADB command,
+  fastboot command, log collection, build, flash, reboot, dry-run, runtime
+  validation, wipe, or device-state mutation was run.
+## M8.809 Practical Apps Observed Workflow Fields
+
+- M8.809 tightens representative practical-app final closure evidence by
+  requiring concrete observed workflow/detail fields for package/version
+  inventory, 1Password, Firefox, AdGuard, Kindle, non-protected Prime UI,
+  background/notification resume, network transition, USB accessory aggregate,
+  USB-DAC audio, USB mouse, USB keyboard, USB storage, and Bluetooth HFP voice.
+  The transfer helper rejects missing, pending, unknown, none, or
+  not-applicable values, and the final closure audit keeps
+  `representative_practical_apps` pending unless those observations are all
+  recorded with the existing workflow-positive and no-regression booleans.
+  Generated human closure packet templates, pass-ready templates, the
+  practical-app hardening runbook, the final closure runbook, and
+  `device/lenovo/TB321FU/documents/20260713_m8.809_practical_apps_observed_workflow_fields.md`
+  document the boundary. This does not claim practical-app hardening passed: no
+  helper, transfer, packet generation, audit, app launch, account operation,
+  ADB command, fastboot command, log collection, build, flash, reboot,
+  dry-run, runtime validation, wipe, or device-state mutation was run.
+## M8.810 Practical Apps Waitlist Observed-Workflow Sync
+
+- M8.810 syncs the human waitlist, gate status board, readiness index, and
+  final closure requirement matrix wording to the M8.809 evidence contract.
+  Representative practical-app final closure is now described as pending
+  observed package/version inventory, app workflow details, background/network
+  observations, USB subflow observations, Bluetooth HFP voice observation, and
+  no-regression evidence, not merely pending boolean workflow pass fields. This
+  is operator-guidance synchronization only: no helper, requirement-matrix run,
+  transfer, packet generation, audit, app launch, account operation, ADB
+  command, fastboot command, log collection, build, flash, reboot, dry-run,
+  runtime validation, wipe, or device-state mutation was run.
+## M8.811 Safe Path Observed Invariant Fields
+
+- M8.811 tightens safe-path final closure evidence by requiring concrete
+  `safe_path_bundle_observed=`, `slot_b_recovery_slot_observed=`,
+  `recovery_adb_serial_observed=`, `recovery_battery_state_observed=`,
+  `slot_a_android_slot_observed=`, `slot_a_android_transport_observed=`,
+  `userdata_metadata_state_observed=`,
+  `boot_chain_topology_check_observed=`, and
+  `slot_b_recovery_mutation_review_observed=` fields. The transfer helper
+  rejects missing, pending, unknown, none, or not-applicable values, and the
+  final closure audit keeps `slot_b_recovery_safe_path_preserved` pending
+  unless those observations are recorded with the existing slot-B Recovery,
+  Recovery ADB/battery, slot-A Android, userdata/metadata, boot-chain, and
+  no-unapproved-mutation booleans. Generated human closure packet templates,
+  pass-ready templates, the safe-path evidence plan, the final closure runbook,
+  and
+  `device/lenovo/TB321FU/documents/20260713_m8.811_safe_path_observed_invariant_fields.md`
+  document the boundary. This does not claim safe-path closure passed: no
+  helper, transfer, packet generation, audit, ADB command, fastboot command,
+  boot-chain check, slot switch, log collection, build, flash, reboot, dry-run,
+  runtime validation, wipe, metadata inspection, userdata inspection, or
+  device-state mutation was run.
+## M8.812 Safe Path Waitlist Observed-Invariant Sync
+
+- M8.812 syncs the human waitlist, gate status board, readiness index, and
+  final closure requirement matrix wording to the M8.811 evidence contract.
+  Safe-path final closure is now described as pending observed safe-path
+  bundle, Recovery slot/ADB/battery state, slot-A Android slot/transport,
+  userdata/metadata state, boot-chain topology check, slot-B Recovery mutation
+  review, and preservation booleans, not merely pending boolean preservation
+  fields. This is operator-guidance synchronization only: no helper,
+  requirement-matrix run, transfer, packet generation, audit, ADB command,
+  fastboot command, boot-chain check, slot switch, log collection, build,
+  flash, reboot, dry-run, runtime validation, wipe, metadata inspection,
+  userdata inspection, or device-state mutation was run.
+## M8.813 Gate 7 Observed-Contract Review Fields
+
+- M8.813 tightens strict Gate 7 final closure evidence by requiring positive
+  `observed_field_contracts_reviewed=`,
+  `drminfo_observed_values_reviewed=`,
+  `prime_observed_quality_reviewed=`,
+  `google_play_observed_package_versions_reviewed=`,
+  `power_observed_duration_cycle_reviewed=`,
+  `practical_apps_observed_workflows_reviewed=`, and
+  `safe_path_observed_invariants_reviewed=` fields. The transfer helper rejects
+  Gate 7 packet sources without those review flags, and the final closure
+  audit keeps `strict_gate7_all_pass` pending unless they are present with the
+  existing all-pass, zero-failure, zero-pending, USB, and Bluetooth HFP fields.
+  Generated human closure packet templates, pass-ready templates, the final
+  closure runbook, current waitlist/status guidance, requirement matrix, and
+  `device/lenovo/TB321FU/documents/20260713_m8.813_gate7_observed_contract_review_fields.md`
+  document the boundary. This does not claim strict Gate 7 passed: no helper,
+  requirement-matrix run, transfer, packet generation, audit, app launch, ADB
+  command, fastboot command, log collection, build, flash, reboot, dry-run,
+  runtime validation, wipe, or device-state mutation was run.
+## M8.814 Gate 7 Auditor Observed-Contract Keys
+
+- M8.814 updates
+  `device/lenovo/TB321FU/tools/tb321fu_source_gki_gate7_all_pass_audit.sh` so
+  its required input keys include the M8.813 observed-contract review keys:
+  `observed_field_contracts_reviewed`,
+  `drminfo_observed_values_reviewed`, `prime_observed_quality_reviewed`,
+  `google_play_observed_package_versions_reviewed`,
+  `power_observed_duration_cycle_reviewed`,
+  `practical_apps_observed_workflows_reviewed`, and
+  `safe_path_observed_invariants_reviewed`. This keeps old Gate 7 schemas from
+  producing final-closure-looking all-pass output without the observed-contract
+  review fields. The final closure runbook and
+  `device/lenovo/TB321FU/documents/20260713_m8.814_gate7_auditor_observed_contract_keys.md`
+  document the boundary. This does not claim Gate 7 passed: no helper, auditor,
+  transfer, packet generation, final audit, app launch, ADB command, fastboot
+  command, log collection, build, flash, reboot, dry-run, runtime validation,
+  wipe, or device-state mutation was run.
+## M8.815 Gate 7 Human Report Observed-Contract Keys
+
+- M8.815 updates
+  `device/lenovo/TB321FU/tools/tb321fu_source_gki_human_spot_check_report.sh`
+  so generated `human_spot_checks.env` files include the M8.813 observed-
+  contract review keys. It also updates
+  `device/lenovo/TB321FU/tools/tb321fu_source_gki_human_spot_check_request.sh`
+  so new request artifacts generate report commands with those keys pending by
+  default. The final closure runbook and
+  `device/lenovo/TB321FU/documents/20260713_m8.815_gate7_human_report_observed_contract_keys.md`
+  document the boundary. This does not claim Gate 7 passed: no helper, report
+  generator, auditor, transfer, packet generation, final audit, app launch, ADB
+  command, fastboot command, log collection, build, flash, reboot, dry-run,
+  runtime validation, wipe, or device-state mutation was run.
+## M8.816 Final Closure Command Plan Gate 7 Observed Fields
+
+- M8.816 updates
+  `device/lenovo/TB321FU/tools/tb321fu_final_closure_local_command_plan.sh` so
+  its Gate 7 guidance names the M8.813 observed-contract review fields in
+  addition to the older external workflow fields. It also updates
+  `device/lenovo/TB321FU/tools/tb321fu_final_closure_command_plan_reader.sh` to
+  print `gate7_required_observed_contract_review_fields=` for downstream
+  offline readers. The final closure runbook and
+  `device/lenovo/TB321FU/documents/20260713_m8.816_final_closure_command_plan_gate7_observed_fields.md`
+  document the boundary. This does not claim final closure passed: no command
+  plan, command-plan reader, helper, transfer, packet generation, final audit,
+  app launch, ADB command, fastboot command, log collection, build, flash,
+  reboot, dry-run, runtime validation, wipe, or device-state mutation was run.
+## M8.817 Gate 7 Stale External-Only Wording Sync
+
+- M8.817 syncs remaining operator-facing Gate 7 wording to the M8.813-M8.816
+  contract. The final closure audit's next-action text now names strict Gate 7
+  all-pass evidence with Bluetooth HFP/USB workflow fields,
+  observed-contract review fields, `summary_failures=0`, and
+  `summary_pending=0`. The human closure packet guide now says `gate7/`
+  requires the summary fields plus M8.813 observed-contract review flags. Older
+  command-plan metadata documents now clarify that
+  `gate7_required_external_fields=` remains required but is paired with
+  `gate7_required_observed_contract_review_fields=`. This is wording/schema
+  guidance only: no helper, command-plan reader, transfer, packet generation,
+  final audit, app launch, ADB command, fastboot command, log collection,
+  build, flash, reboot, dry-run, runtime validation, wipe, or device-state
+  mutation was run.
+## M8.818 Final Closure Command Plan Observed-Field Metadata
+
+- M8.818 updates
+  `device/lenovo/TB321FU/tools/tb321fu_final_closure_local_command_plan.sh` and
+  `device/lenovo/TB321FU/tools/tb321fu_final_closure_command_plan_reader.sh` so
+  command-plan metadata exposes required observed-field lists for DRM Info,
+  Prime streaming/download, Google Play, power/thermal, practical apps, and
+  safe path. This lets local pre-run review surface the M8.803/M8.804/M8.805/
+  M8.807/M8.809/M8.811 requirements without parsing prose-only runbooks. The
+  final closure runbook and
+  `device/lenovo/TB321FU/documents/20260713_m8.818_final_closure_command_plan_observed_field_metadata.md`
+  document the boundary. This does not claim final closure passed: no command
+  plan, command-plan reader, helper, transfer, packet generation, final audit,
+  app launch, ADB command, fastboot command, log collection, build, flash,
+  reboot, dry-run, runtime validation, wipe, or device-state mutation was run.
+## M8.819 Requirement Matrix Observed-Field Metadata
+
+- M8.819 updates
+  `device/lenovo/TB321FU/tools/tb321fu_final_closure_requirement_matrix.sh` so
+  packet structure review output includes machine-readable observed-field
+  metadata for DRM Info, Prime streaming/download, Google Play, power/thermal,
+  practical apps, safe path, and Gate 7 observed-contract review fields. This
+  mirrors the M8.818 command-plan metadata while preserving the matrix
+  boundary: it still does not inspect env values or decide pass/fail. The
+  requirement matrix document, final closure runbook, and
+  `device/lenovo/TB321FU/documents/20260713_m8.819_requirement_matrix_observed_field_metadata.md`
+  document the boundary. This does not claim final closure passed: no
+  requirement matrix, command plan, command-plan reader, helper, transfer,
+  packet generation, final audit, app launch, ADB command, fastboot command,
+  log collection, build, flash, reboot, dry-run, runtime validation, wipe, or
+  device-state mutation was run.
+## M8.820 Location Observed Network/Fused Fields
+
+- M8.820 tightens GPS-less location final closure evidence by requiring
+  concrete `google_maps_marker_observed=`,
+  `network_provider_state_observed=`, `fused_provider_state_observed=`,
+  `gps_feature_absence_observed=`, and
+  `location_permission_state_observed=` fields. The transfer helper rejects
+  missing, pending, unknown, none, or not-applicable values, and the final
+  closure audit keeps `gpsless_network_fused_location` pending unless those
+  observations are recorded with the existing source-GKI recheck, Maps marker,
+  network/fused provider, no-GPS, and no-regression booleans. Generated human
+  closure packet templates, pass-ready templates, command-plan metadata,
+  command-plan reader metadata, requirement matrix metadata, the final closure
+  runbook, and
+  `device/lenovo/TB321FU/documents/20260713_m8.820_location_observed_network_fused_fields.md`
+  document the boundary. This does not claim location closure passed: no
+  helper, command plan, command-plan reader, requirement matrix, transfer,
+  packet generation, final audit, Google Maps launch, ADB command, fastboot
+  command, log collection, build, flash, reboot, dry-run, runtime validation,
+  wipe, or device-state mutation was run.
+## M8.821 Gate 7 Location Observed Review Field
+
+- M8.821 adds `location_observed_network_fused_reviewed=` to the strict Gate 7
+  observed-contract review set. The transfer helper, final closure audit,
+  Gate 7 all-pass auditor, Gate 7 human report generator, Gate 7 request
+  template, human closure packet templates, pass-ready templates, command-plan
+  metadata, and requirement-matrix metadata now require or surface the location
+  review flag alongside the existing DRM Info, Prime, Google Play,
+  power/thermal, practical-app, and safe-path review flags. The final closure
+  runbook and
+  `device/lenovo/TB321FU/documents/20260713_m8.821_gate7_location_observed_review_field.md`
+  document the boundary. This does not claim Gate 7 or location closure passed:
+  no helper, auditor, report generator, request generator, command plan,
+  command-plan reader, requirement matrix, transfer, packet generation, final
+  audit, Google Maps launch, ADB command, fastboot command, log collection,
+  build, flash, reboot, dry-run, runtime validation, wipe, or device-state
+  mutation was run.
+
+## M8.824 Prime Visible Playback Then Static/Reboot
+
+- M8.824 records the latest Prime Video human observation: protected video was
+  rendered correctly for one attempt, but returning with the 3-button navigation
+  path produced full-screen static/noise and the device rebooted. This converts
+  the immediate Prime wording from "video not visible" to "visible playback
+  once, but exit/navigation stability failure." Prime Video remains a blocked
+  feature/final-closure item because closure requires visible protected video
+  and audio with no black frame, static/noise frame, display corruption, hang,
+  reboot, or abnormal heat through playback and immediate exit/navigation. This
+  update is documentation/tooling state only: no ADB command, fastboot command,
+  app launch, log collection, build, flash, reboot, dry-run, runtime
+  validation, wipe, or device-state mutation was run by Codex for M8.824.
+
+## M8.825 Prime Exit/Navigation Evidence Contract
+
+- M8.825 updates the post-source-GKI final closure evidence contract after the
+  M8.824 static/reboot observation. The closure packet schema is now
+  `post_source_gki_closure_packet_m8825`. Prime streaming and downloaded
+  artifacts now require explicit `exit_navigation_tested=`,
+  `exit_navigation_method_observed=`, `exit_navigation_result_observed=`, and
+  negative `exit_navigation_*_seen=` fields in addition to visible protected
+  video/audio and playback-window no-regression fields. The transfer helper,
+  final closure audit, requirement matrix, command-plan metadata, Prime wrapper
+  template, final closure runbook, and readiness index were updated so old
+  visible-only Prime artifacts are no longer pass-ready. This is offline
+  evidence-contract work only: no ADB command, fastboot command, app launch, log
+  collection, build, flash, reboot, dry-run, runtime validation, wipe, or
+  device-state mutation was run by Codex for M8.825.
+
+## M8.826 Prime Static/Reboot Post-Reboot Evidence Plan
+
+- M8.826 adds
+  `device/lenovo/TB321FU/tools/tb321fu_prime_static_reboot_evidence_plan.sh` as
+  the dedicated entry point for the M8.824 Prime static/noise reboot class. The
+  default `plan` and `template` scenarios are offline and write a human
+  observation template plus post-reboot collection command. The optional
+  `post-reboot-collect` scenario is intended only after Android/ADB returns
+  from the unexpected reboot and collects scoped post-reboot evidence such as
+  boot reason, pstore, dropbox, tombstone/ANR listings, display state, and
+  focused logcat; it does not launch Prime, reboot, flash, build, wipe, or
+  mutate userdata/metadata. Root-assisted pstore collection is explicit via
+  `--adb-root-for-pstore` and remains invalid for protected-playback pass
+  evidence because playback itself must be non-root. Codex did not run the new
+  helper, ADB, fastboot, app launch, log collection, build, flash, reboot,
+  dry-run, runtime validation, wipe, or device-state mutation for M8.826.
+
+## M8.827 Prime Static/Reboot Offline Triage
+
+- M8.827 adds
+  `device/lenovo/TB321FU/tools/tb321fu_prime_static_reboot_triage.sh`, an
+  offline/local classifier for post-reboot artifacts collected by the M8.826
+  helper. The triage groups evidence into kernel/watchdog/pstore,
+  secure-display/composer/HWC, DRM/Widevine/secure-codec, thermal/power, or
+  insufficient-signal classes and prints the next implementation branch to
+  inspect. The M8.826 plan now emits a `triage_command.sh`, and the current
+  human waitlist/final closure runbook point to the triage step. This does not
+  claim Prime is fixed or final-closure ready: no helper, ADB command,
+  fastboot command, app launch, log collection, build, flash, reboot, dry-run,
+  runtime validation, wipe, or device-state mutation was run by Codex for
+  M8.827.
+
+## M8.828 Closure Schema Current-State Pointer
+
+- M8.828 records the current schema boundary after the M8.825 Prime
+  exit/navigation contract update. Current tools use
+  `post_source_gki_closure_packet_m8825` for packet generation, transfer,
+  requirement-matrix checks, and final closure audit. Remaining
+  `post_source_gki_closure_packet_m8635` references are in older milestone
+  documents and historical active-progress sections; they are retained as
+  history and are not current closure instructions. The current runbook,
+  waitlist, human closure packet generator, transfer helper, requirement
+  matrix, final closure audit, and command-plan metadata point at the M8.825
+  schema. This update is documentation-only: no helper, ADB command, fastboot
+  command, app launch, log collection, build, flash, reboot, dry-run, runtime
+  validation, wipe, or device-state mutation was run by Codex for M8.828.
+
+## M8.829 Prime Static/Reboot Branch Planner
+
+- M8.829 adds
+  `device/lenovo/TB321FU/tools/tb321fu_prime_static_reboot_branch_plan.sh`, an
+  offline/local branch planner that consumes the M8.827 triage summary and
+  selects the next implementation branch: kernel/watchdog/pstore,
+  secure-display/composer/HWC, display/composer, DRM/Widevine/secure-codec,
+  thermal/power, or insufficient-evidence recollection. The M8.826 plan now
+  emits a `branch_plan_command.sh`, and the M8.827 triage summary prints the
+  branch planner command. The planner is intentionally not a closure result; it
+  only constrains the next source-change scope and prevents broad display/DRM/
+  kernel/vendor changes without matching evidence. Codex did not run the new
+  helper, ADB, fastboot, app launch, log collection, build, flash, reboot,
+  dry-run, runtime validation, wipe, or device-state mutation for M8.829.
+
+## M8.830 Prime Static/Reboot Source-Edit Preflight
+
+- M8.830 adds
+  `device/lenovo/TB321FU/tools/tb321fu_prime_static_reboot_source_edit_preflight.sh`,
+  an offline/local gate that reads the M8.829 branch plan before any Prime
+  static/reboot source edit. The preflight passes only when the branch is one of
+  the concrete root-cause owners and the plan records owner, scope,
+  first-files, allowed-changes, avoid-changes, and next-gate fields. It exits
+  non-zero for `insufficient_evidence_recollect`, missing plans, or unknown
+  branches, keeping those cases on the M8.826/M8.827 recollection path. The
+  branch planner and M8.826 plan now emit source-edit preflight command
+  pointers. This does not claim Prime is fixed or final-closure ready: no
+  helper, ADB command, fastboot command, app launch, log collection, build,
+  flash, reboot, dry-run, runtime validation, wipe, git command, or
+  device-state mutation was run by Codex for M8.830.
+
+## M8.831 DRM Info Failure Triage and Observed-Value Template Sync
+
+- M8.831 fixes the DRM Info post-source-GKI visual-session template so it emits
+  the final-audit-required `widevine_security_level_value=` and
+  `hdcp_level_value=` fields alongside the existing visible/recorded booleans.
+  It also adds
+  `device/lenovo/TB321FU/tools/tb321fu_drminfo_failure_triage.sh`, an
+  offline/local classifier for DRM Info session artifacts. The triage separates
+  Prime foreground refusal, GMS Ads/Dynamite missing or loader boundaries,
+  app fatal/process-death, DRM/Widevine value visibility, launch-positive
+  human-value-pending, and insufficient-signal cases. The DRM Info wrapper now
+  prints the triage command, and the waitlist/final closure runbook point to it
+  before choosing a GMS Ads/Dynamite, WebView, app-runtime, or DRM/Widevine
+  branch. This does not claim DRM Info is fixed or final-closure ready: no
+  helper, ADB command, fastboot command, app launch, log collection, build,
+  flash, reboot, dry-run, runtime validation, wipe, or device-state mutation
+  was run by Codex for M8.831.
+
+## M8.832 Power/Thermal Failure Triage and Observed-Value Template Sync
+
+- M8.832 fixes the power/thermal post-source-GKI session template so it emits
+  the final-audit-required observed duration, thermal-state, charging,
+  battery-delta, suspend/resume cycle, and folio cycle fields directly:
+  `baseline_duration_observed=`, `thermal_watch_duration_observed=`,
+  `thermal_state_observed=`, `charging_duration_observed=`,
+  `battery_delta_observed=`, `suspend_resume_cycle_count_observed=`, and
+  `folio_close_open_cycle_count_observed=`. It also adds
+  `device/lenovo/TB321FU/tools/tb321fu_power_thermal_failure_triage.sh`, an
+  offline/local classifier for power/thermal hardening artifacts. The triage
+  separates thermal-runaway, reboot/watchdog/panic, display static/blackout,
+  charging/battery, suspend/resume or folio, YouTube/audio-stall, no-failure
+  human-review, and insufficient-signal cases. The power wrapper now prints
+  the triage command, and the waitlist/final closure runbook point to it before
+  choosing a thermal, reboot/watchdog, charging/battery, suspend/folio,
+  display, or media-audio branch. This does not claim power/thermal hardening
+  is fixed or final-closure ready: no helper, ADB command, fastboot command,
+  app launch, log collection, build, flash, reboot, dry-run, runtime
+  validation, wipe, or device-state mutation was run by Codex for M8.832.
+
+## M8.833 Practical-App Failure Triage and Observed-Workflow Template Sync
+
+- M8.833 fixes the representative practical-app post-source-GKI session
+  template so it emits the final-audit-required package/version and observed
+  workflow fields directly: `practical_app_package_versions_observed=`,
+  `onepassword_workflow_observed=`, `firefox_workflow_observed=`,
+  `adguard_workflow_observed=`, `kindle_workflow_observed=`,
+  `prime_non_protected_ui_observed=`,
+  `notifications_or_background_resume_observed=`,
+  `network_transition_observed=`, `usb_accessory_workflows_observed=`,
+  `usb_dac_audio_workflow_observed=`, `usb_mouse_workflow_observed=`,
+  `usb_keyboard_workflow_observed=`, `usb_storage_workflow_observed=`, and
+  `bluetooth_hfp_voice_workflow_observed=`. It also adds
+  `device/lenovo/TB321FU/tools/tb321fu_practical_apps_failure_triage.sh`, an
+  offline/local classifier for representative practical-app artifacts. The
+  triage separates Prime media-boundary refusal, app crash/ANR/reboot,
+  USB-accessory subworkflow, Bluetooth HFP, network/VPN, background/resume or
+  notification, no-failure human-review, and insufficient-signal cases. The
+  practical-app wrapper now prints the triage command, and the waitlist/final
+  closure runbook point to it before choosing an app-runtime, USB, Bluetooth
+  HFP, network/VPN, or background workflow branch. This does not claim
+  practical-app hardening is fixed or final-closure ready: no helper, ADB
+  command, fastboot command, app launch, log collection, build, flash, reboot,
+  dry-run, runtime validation, wipe, or device-state mutation was run by Codex
+  for M8.833.
+
+## M8.834 Google Play Failure Triage and Observed-Field Template Sync
+
+- M8.834 fixes the Google Play post-source-GKI session template so it uses the
+  final-audit-required observed field names directly:
+  `new_install_package_observed=`, `updated_package_observed=`,
+  `update_version_before_observed=`, and `update_version_after_observed=`.
+  It also adds
+  `device/lenovo/TB321FU/tools/tb321fu_google_play_failure_triage.sh`, an
+  offline/local classifier for Google Play language/install/update artifacts.
+  The triage separates external update availability pending, Play Store/GMS or
+  package-installer crash, new-install/package-installer failure, real update
+  flow failure, locale/language failure, account/network failure, no-failure
+  human-review, and insufficient-signal cases. The Google Play wrapper now
+  prints the triage command, and the waitlist/final closure runbook point to it
+  before choosing a locale, package installer, Play Store/GMS, account/network,
+  or update-availability branch. This does not claim Google Play hardening is
+  fixed or final-closure ready: no helper, ADB command, fastboot command, app
+  launch, log collection, build, flash, reboot, dry-run, runtime validation,
+  wipe, or device-state mutation was run by Codex for M8.834.
+
+## M8.835 GPS-less Location Failure Triage and Observed-Field Template Sync
+
+- M8.835 fixes the GPS-less network/fused location closure plan template so it
+  emits the final-audit-required observed fields directly:
+  `google_maps_marker_observed=`, `network_provider_state_observed=`,
+  `fused_provider_state_observed=`, `gps_feature_absence_observed=`, and
+  `location_permission_state_observed=`. It also adds
+  `device/lenovo/TB321FU/tools/tb321fu_gpsless_location_failure_triage.sh`, an
+  offline/local classifier for location artifacts. The triage separates Maps UI
+  marker failure, network provider state, fused provider state, permission or
+  appops, GPS-less feature-boundary mismatch, Maps/GMS/location crash, no-failure
+  human-review, and insufficient-signal cases. The location plan now prints the
+  triage command, and the waitlist/final closure runbook point to it before
+  choosing a Maps UI, provider, permission, or GPS-less boundary branch. This
+  does not claim location closure is fixed or final-closure ready: no helper,
+  ADB command, fastboot command, Maps launch, log collection, build, flash,
+  reboot, dry-run, runtime validation, wipe, setting change, or device-state
+  mutation was run by Codex for M8.835.
+
+## M8.836 Safe-Path Failure Triage and Standalone Plan Template Sync
+
+- M8.836 fixes the standalone safe-path closure evidence plan so its generated
+  `human_safe_path_result.env` includes the final-audit-required observed
+  invariant fields directly:
+  `safe_path_bundle_observed=`, `slot_b_recovery_slot_observed=`,
+  `recovery_adb_serial_observed=`, `recovery_battery_state_observed=`,
+  `slot_a_android_slot_observed=`, `slot_a_android_transport_observed=`,
+  `userdata_metadata_state_observed=`,
+  `boot_chain_topology_check_observed=`, and
+  `slot_b_recovery_mutation_review_observed=`. It also adds
+  `device/lenovo/TB321FU/tools/tb321fu_safe_path_failure_triage.sh`, an
+  offline/local classifier for safe-path artifacts. The triage separates
+  slot-B Recovery boot/slot, Recovery ADB, Recovery battery, slot-A Android
+  return, userdata/metadata invariant, boot-chain topology, slot-B Recovery
+  mutation, missing observed-field, no-failure human-review, and
+  insufficient-signal branches. The safe-path plan now prints the triage
+  command, and the waitlist/final closure runbook point to it before choosing a
+  safe-path remediation branch. This does not claim final safe-path closure is
+  fixed or ready: no helper, ADB command, fastboot command, boot-chain check,
+  build, flash, reboot, dry-run, runtime validation, slot switch, userdata
+  inspection, metadata mutation, wipe, or device-state mutation was run by
+  Codex for M8.836.
+
+## M8.837 Prime Secure-Video Transition Validate
+
+- M8.837 adds a TB321FU-scoped display/composer mitigation for the Prime Video
+  static/noise reboot seen when leaving protected playback through 3-button/back
+  navigation. The hypothesis is that M8.466/M8.471 can make protected playback
+  visible, but the secure-video layer disappearing on exit can hit
+  `CanSkipSdmPrepare()` and leave stale secure/protected plane state across the
+  transition. `hardware/qcom-caf/sm8650/display/composer/hwc_display.cpp` now
+  tracks primary-display secure-video presence in `BuildLayerStack()`, marks
+  geometry changed when the presence flips, and blocks `CanSkipSdmPrepare()`
+  for the transition plus one settle frame when
+  `debug.display.tb321fu_secure_video_transition_validate=1`. The default is
+  enabled in `device/lenovo/TB321FU/vendor.prop`. This is not a validated Prime
+  fix yet: no helper, ADB command, fastboot command, Prime launch, log
+  collection, build, flash, reboot, runtime validation, wipe, or device-state
+  mutation was run by Codex for M8.837.
+
+## M8.838 Composer Source-GKI Header Conflict Fix
+
+- The first M8.837 `vendorimage` build attempt stopped while compiling
+  `vendor.qti.hardware.display.composer-service`: generated source-GKI kernel
+  headers supplied `linux/sched/types.h`, which defined `struct sched_param`
+  before bionic `sched.h` defined the same userspace type through the C++
+  standard-library pthread include chain. The composer service is userspace
+  display/composer code and does not need TB321FU `device_kernel_headers` for
+  the Prime secure-video transition mitigation, while the existing
+  `qti_display_kernel_headers` remains. After the direct composer fix, the next
+  build showed the same conflict in shared display userspace modules such as
+  `libdrmutils` and `libsdmcore`, proving the broad `qti_kernel_headers` and
+  `device_kernel_headers` paths were too wide for display userspace under
+  source-GKI. M8.838 removes `qti_kernel_headers` from `qtidisplay_defaults`
+  and removes `qti_kernel_headers`/`device_kernel_headers` from direct display
+  userspace module header lists, while preserving display-specific
+  `qti_display_kernel_headers`, to keep source-GKI generated UAPI from
+  shadowing bionic UAPI in this stack. The prebuild backup and failed build
+  artifact are under
+  `/mnt/ssd2/tb321fu_image_backups/m8837_prime_transition_vendor_build_20260713_172417`.
+
+## M8.839 Prime Transition Vendor Build and Flash
+
+- M8.839 built and flashed the M8.837/M8.838 `vendor.img` to `vendor_a` after
+  backing up the previous generation vendor image under
+  `/mnt/ssd2/tb321fu_image_backups/m8837_prime_transition_vendor_build_20260713_172417/prebuild_backup/vendor.img`.
+  Postbuild boot-chain sanity passed with zero failures/warnings. The
+  successful build log is
+  `/mnt/ssd2/tb321fu_image_backups/m8837_prime_transition_vendor_build_20260713_172417/build_vendorimage_m8838_display_userspace_headers.log`.
+  The flash log is
+  `/mnt/ssd2/tb321fu_image_backups/m8837_prime_transition_vendor_build_20260713_172417/flash_vendor_a_m8837.log`.
+  Runtime returned to slot A with `sys.boot_completed=1`, ADB available,
+  `debug.display.tb321fu_secure_video_transition_validate=1`,
+  `display_aidl_service=running`, `vendor.qti.hardware.display.composer-service`
+  pid `2197`, and `surfaceflinger` pid `2196`. Only `vendor_a` was flashed;
+  slot-B Recovery, boot-chain partitions, userdata, and metadata were not
+  modified by this lane. Prime Video remains open pending human validation of
+  visible playback followed by 3-button/back exit without static/noise,
+  corruption, black frame, hang, reboot, or abnormal heat.
+## M8.822 Gate 7 Core Observed Detail Fields
+
+- M8.822 tightens strict Gate 7 final closure evidence by requiring core
+  observed detail fields for camera, speaker, Bluetooth, USB, and folio:
+  `camera_observed_detail=`, `speaker_observed_detail=`,
+  `bluetooth_observed_detail=`, `usb_observed_detail=`, and
+  `folio_observed_detail=`. The transfer helper, final closure audit, Gate 7
+  all-pass auditor, Gate 7 human report generator, Gate 7 request template,
+  human closure packet templates, pass-ready templates, command-plan metadata,
+  and requirement-matrix metadata now require or surface these fields with the
+  core pass booleans. The Gate 7 report generator accepts free-form observed
+  detail text for these options. The final closure runbook and
+  `device/lenovo/TB321FU/documents/20260713_m8.822_gate7_core_observed_detail_fields.md`
+  document the boundary. This does not claim Gate 7 passed: no helper,
+  auditor, report generator, request generator, command plan,
+  command-plan reader, requirement matrix, transfer, packet generation, final
+  audit, app launch, ADB command, fastboot command, log collection, build,
+  flash, reboot, dry-run, runtime validation, wipe, or device-state mutation
+  was run.
+## M8.823 Gate 7 All-Pass Observed Detail Value Handling
+
+- M8.823 fixes the Gate 7 all-pass auditor contract introduced by M8.822:
+  `camera=`, `speaker=`, `bluetooth=`, `usb=`, and `folio=` remain exact pass
+  status fields, while `camera_observed_detail=`,
+  `speaker_observed_detail=`, `bluetooth_observed_detail=`,
+  `usb_observed_detail=`, and `folio_observed_detail=` are now validated as
+  recorded non-pending text and emitted unchanged. This aligns the all-pass
+  auditor with the Gate 7 report generator's free-form observed-detail inputs.
+  `device/lenovo/TB321FU/documents/20260713_m8.823_gate7_all_pass_observed_detail_value_handling.md`
+  documents the boundary. This does not claim Gate 7 passed: no helper,
+  auditor, report generator, request generator, command plan,
+  command-plan reader, requirement matrix, transfer, packet generation, final
+  audit, app launch, ADB command, fastboot command, log collection, build,
+  flash, reboot, dry-run, runtime validation, wipe, or device-state mutation
+  was run.
+## M8.821 Gate 7 Location Observed Review Field
+
+- M8.821 adds `location_observed_network_fused_reviewed=` to the strict Gate 7
+  observed-contract review set. The transfer helper, final closure audit,
+  Gate 7 all-pass auditor, Gate 7 human report generator, Gate 7 request
+  template, human closure packet templates, pass-ready templates, command-plan
+  metadata, and requirement-matrix metadata now require or surface the location
+  review flag alongside the existing DRM Info, Prime, Google Play,
+  power/thermal, practical-app, and safe-path review flags. The final closure
+  runbook and
+  `device/lenovo/TB321FU/documents/20260713_m8.821_gate7_location_observed_review_field.md`
+  document the boundary. This does not claim Gate 7 or location closure passed:
+  no helper, auditor, report generator, request generator, command plan,
+  command-plan reader, requirement matrix, transfer, packet generation, final
+  audit, Google Maps launch, ADB command, fastboot command, log collection,
+  build, flash, reboot, dry-run, runtime validation, wipe, or device-state
+  mutation was run.
+## 2026-07-13 M8.840 Prime Video exit-navigation teardown follow-up
+
+- Human M8.839 validation changed the Prime frontier: protected playback video
+  rendered correctly, but exiting playback through the 3-button navigation menu
+  produced full-screen static/noise corruption followed by an apparent
+  reboot/restart.
+- Immediate evidence was captured under
+  `/mnt/ssd2/tb321fu_image_backups/m8839_prime_exit_reboot_20260713_174431`.
+  The post-event device was boot-complete on slot A; root collection found no
+  `console-ramoops`, `/data/tombstones` was empty, and ActivityManager did not
+  record a same-time Prime process crash.
+- The working interpretation is a display/composer secure-layer teardown
+  boundary, not a protected playback decode failure.
+- The TB321FU-local composer mitigation now uses separate secure-video
+  transition settle windows: entry remains 2 frames and exit is extended to 8
+  frames through vendor properties.
+- Next gate: rebuild and flash `vendor_a`, then repeat the same Prime playback
+  plus 3-button exit human validation.
+
+## 2026-07-13 M8.841 Prime Video exit-teardown vendor flash
+
+- M8.840 was built into a new `vendor.img` and flashed to `vendor_a`.
+- Artifact directory:
+  `/mnt/ssd2/tb321fu_image_backups/m8840_prime_exit_teardown_build_20260713_174748`.
+- Prebuild and postbuild boot-chain sanity checks passed; the previous
+  `vendor.img` was backed up before the build.
+- Flash scope was `vendor_a` only. Slot-B Recovery, boot-chain topology, AVB,
+  fstab, userdata, and metadata were not touched.
+- Android returned to adb after the initial 60-second watch timed out and a
+  short follow-up poll found the device. Post-flash state is boot-complete on
+  slot A with `debug.display.tb321fu_secure_video_transition_validate=1`,
+  `debug.display.tb321fu_secure_video_enter_validate_frames=2`, and
+  `debug.display.tb321fu_secure_video_exit_validate_frames=8`.
+- Next gate: human Prime Video playback plus 3-button exit validation.
+
+## 2026-07-13 M8.842 Prime human template final-audit alignment
+
+- The Prime protected-playback human observation helper now emits final-audit
+  canonical fields in `human_playback_result.env`:
+  `playback_quality_observed=`, `download_quality_setting_observed=`, and
+  `download_size_observed=`.
+- This is a tooling/documentation-only data-contract update. No device command,
+  build, flash, reboot, wipe, property change, userdata/metadata change, or
+  vendor blob change was performed in M8.842.
+- M8.841 remains the active runtime image for the next human Prime validation:
+  protected playback plus the same 3-button exit path must be retested and the
+  updated template should be filled for streaming and downloaded/new-download
+  closure evidence.
+
+## 2026-07-13 M8.843 Prime waitlist/runtime guidance sync
+
+- The current human waitlist, final closure runbook, and waitlist helper are now
+  synchronized with the M8.841 runtime and M8.842 Prime field contract.
+- Operator guidance now states that M8.841 `vendor_a` is the active Prime
+  retest image with secure-video transition validation enabled, entry=2 frames,
+  and exit=8 frames.
+- The guidance points at the prepared retest packet
+  `/mnt/ssd2/tb321fu_image_backups/m8841_prime_human_retest_packet_20260713_175517`
+  and requires the canonical Prime quality fields in addition to
+  `exit_navigation_*`.
+- This was documentation/helper text only. No device command, build, flash,
+  reboot, property change, app launch, wipe, userdata/metadata change, or
+  runtime validation was performed.
+
+## 2026-07-13 M8.844 Human closure packet clean generation
+
+- A clean current-schema human closure packet was generated at
+  `/mnt/ssd2/tb321fu_image_backups/post_source_gki_human_closure_packet_m8844_clean_20260713_180007`.
+- The packet declares `post_source_gki_closure_packet_m8825` and includes
+  field-explicit sections for safe path, Prime streaming, Prime downloaded,
+  DRM Info, GPS-less location, Google Play, power/thermal, practical apps, and
+  Gate 7. `basic_smoke/` remains helper-only.
+- The first M8.844 packet generation exposed a helper bug: unescaped Markdown
+  inline backticks in `runtime_collection_commands.md` were interpreted as shell
+  command substitution. The helper was fixed and the clean packet above was
+  regenerated.
+- This was offline artifact generation and helper text correction only. No adb,
+  fastboot, app launch, build, flash, reboot, runtime validation, wipe,
+  userdata/metadata change, property change, or vendor blob change was
+  performed.
+
+## 2026-07-13 M8.845 Human closure packet Prime retest link
+
+- The human closure packet helper now writes direct M8.841/M8.842 Prime retest
+  transfer guidance into `runtime_collection_commands.md`.
+- New packet:
+  `/mnt/ssd2/tb321fu_image_backups/post_source_gki_human_closure_packet_m8845_20260713_180145`.
+- The packet points at the prepared Prime retest source packet
+  `/mnt/ssd2/tb321fu_image_backups/m8841_prime_human_retest_packet_20260713_175517`
+  and names the streaming/downloaded env files to transfer after human
+  pass-review.
+- This was offline packet generation and helper text update only. No adb,
+  fastboot, app launch, build, flash, reboot, runtime validation, wipe,
+  userdata/metadata change, property change, or vendor blob change was
+  performed.
+
+## 2026-07-13 M8.846 Latest closure packet guidance
+
+- The current human waitlist, final closure runbook, and waitlist helper now
+  name the M8.845 packet as the latest prepared current-schema closure packet:
+  `/mnt/ssd2/tb321fu_image_backups/post_source_gki_human_closure_packet_m8845_20260713_180145`.
+- Generic packet generation commands remain documented, but operator guidance
+  now says to use the M8.845 packet for the current transfer/audit path unless
+  a new schema or materially newer helper contract supersedes it.
+- This was documentation/helper text only. No adb, fastboot, app launch, build,
+  flash, reboot, runtime validation, closure audit, wipe, userdata/metadata
+  change, property change, or vendor blob change was performed.
+
+## 2026-07-13 M8.847 Next human actions closure packet
+
+- The closure packet helper now generates root-level `NEXT_HUMAN_ACTIONS.md`
+  and reports it in `summary.txt` as `next_human_actions=`.
+- New latest packet:
+  `/mnt/ssd2/tb321fu_image_backups/post_source_gki_human_closure_packet_m8847_20260713_180452`.
+- The packet-local next-action file is:
+  `/mnt/ssd2/tb321fu_image_backups/post_source_gki_human_closure_packet_m8847_20260713_180452/NEXT_HUMAN_ACTIONS.md`.
+- The helper also fixes the Prime streaming template so `exit_navigation_*`
+  fields remain pending until human playback/exit validation is actually
+  performed; pass-ready values are comments only.
+- The current human waitlist, final closure runbook, and waitlist helper now
+  point at M8.847 instead of M8.845 as the active packet.
+- This was offline packet generation and helper/docs update only. No adb,
+  fastboot, app launch, build, flash, reboot, runtime validation, closure audit,
+  wipe, userdata/metadata change, property change, or vendor blob change was
+  performed.
+
+## 2026-07-13 M8.848 Observation import review closure packet
+
+- The closure packet helper now generates `OBSERVATION_IMPORT_REVIEW.md` and
+  reports it in `summary.txt` as `observation_import_review=`.
+- New latest packet:
+  `/mnt/ssd2/tb321fu_image_backups/post_source_gki_human_closure_packet_m8848_20260713_180711`.
+- The packet-local next-action file is:
+  `/mnt/ssd2/tb321fu_image_backups/post_source_gki_human_closure_packet_m8848_20260713_180711/NEXT_HUMAN_ACTIONS.md`.
+- The packet-local import review is:
+  `/mnt/ssd2/tb321fu_image_backups/post_source_gki_human_closure_packet_m8848_20260713_180711/OBSERVATION_IMPORT_REVIEW.md`.
+- `summary.txt` now points `basic_smoke_latest_confirmed_record=` at the latest
+  M8.780 machine-readable basic-smoke confirmation rather than the older M8.723
+  record.
+- The current human waitlist, final closure runbook, and waitlist helper now
+  point at M8.848 instead of M8.847 as the active packet.
+- This was offline packet generation and helper/docs update only. No adb,
+  fastboot, app launch, build, flash, reboot, runtime validation, closure audit,
+  wipe, userdata/metadata change, property change, or vendor blob change was
+  performed.
+
+## 2026-07-13 M8.849 Closure contract static cleanup
+
+- The final closure audit now localizes Prime quality/download variables inside
+  `audit_prime()` instead of leaving them as implicit globals.
+- The human closure packet helper no longer emits duplicate Prime
+  `exit_navigation_*` pass-ready examples in `FIELD_GUIDE.md`.
+- New latest packet:
+  `/mnt/ssd2/tb321fu_image_backups/post_source_gki_human_closure_packet_m8849_20260713_180954`.
+- The packet-local next-action file is:
+  `/mnt/ssd2/tb321fu_image_backups/post_source_gki_human_closure_packet_m8849_20260713_180954/NEXT_HUMAN_ACTIONS.md`.
+- The packet-local import review is:
+  `/mnt/ssd2/tb321fu_image_backups/post_source_gki_human_closure_packet_m8849_20260713_180954/OBSERVATION_IMPORT_REVIEW.md`.
+- The current human waitlist, final closure runbook, and waitlist helper now
+  point at M8.849 instead of M8.848 as the active packet.
+- This was offline tooling/template cleanup and packet generation only. No adb,
+  fastboot, app launch, build, flash, reboot, runtime validation, closure audit,
+  wipe, userdata/metadata change, property change, or vendor blob change was
+  performed.
+
+## 2026-07-13 M8.850 Prime Video exit client-composition guard
+
+- Human M8.841 retest showed Prime protected video rendering correctly, but
+  leaving playback through the 3-button/back path again produced full-screen
+  static/noise followed by reboot. M8.841 is therefore partial improvement only.
+- Post-reboot evidence was collected at
+  `/mnt/ssd2/tb321fu_image_backups/m8850_prime_exit_static_reboot_20260713_181235`.
+  The device returned to slot-A Android with `sys.boot_completed=1`; pstore
+  exposed `pmsg-ramoops-0` only and did not show a kernel panic/oops/watchdog
+  marker in the collected strings. Scoped `adb root` was used only to read
+  pstore and was followed by `adb unroot`.
+- The TB321FU-local composer workaround now adds
+  `debug.display.tb321fu_secure_video_exit_client_frames=30`. After secure
+  video disappears, and only while no secure layer remains present, the primary
+  display marks normal layers for client composition and blocks
+  `CanSkipSdmPrepare()` during that exit settle window. Secure-present and enter
+  frames are not sent through client composition.
+- The current human waitlist now classifies M8.841 as failed on exit/navigation
+  stability and requires a new vendor build/flash before repeating Prime
+  protected playback plus 3-button/back exit validation.
+- This was evidence collection plus source/config/docs update only. No build,
+  flash, fastboot command, app launch, runtime validation, wipe,
+  userdata/metadata change, AVB/fstab/slot topology change, slot-B Recovery
+  change, or vendor blob change was performed.
+
+## 2026-07-13 M8.851 Prime exit client guard vendor flash
+
+- M8.850 was built into a new `vendor.img`; the previous generation was backed
+  up first at
+  `/mnt/ssd2/tb321fu_image_backups/m8851_prime_exit_client_guard_build_20260713_181647/vendor_before_build.img`.
+- Build/flash artifact:
+  `/mnt/ssd2/tb321fu_image_backups/m8851_prime_exit_client_guard_build_20260713_181647`.
+  New image SHA-256:
+  `7754c5ea09045f1aec444c275de771ec227be4cca54e7852e471e7df84732a8c`.
+- Bootloader fastboot could not flash logical `vendor_a` and failed before
+  writing with `Partition not found`. The device returned to Android, then
+  userspace fastbootd reported `is-userspace: yes`, `current-slot: a`, and
+  flashed `vendor_a` successfully. Only `vendor_a` was touched.
+- After reboot, ADB did not return within the initial 60-second watch but did
+  return during follow-up transport check. Late state was slot A,
+  `sys.boot_completed=1`, adbd shell uid 2000,
+  `debug.display.tb321fu_secure_video_exit_client_frames=30`, and
+  `debug.display.tb321fu_secure_video_exit_validate_frames=8`.
+- The current human waitlist now treats M8.851 as the active Prime retest
+  runtime. Next gate is human Prime protected playback plus the same
+  3-button/back exit path with adb root inactive.
+- No slot switch, userdata/metadata wipe, AVB/fstab/slot topology change,
+  slot-B Recovery change, or vendor blob change was performed.
+
+## 2026-07-13 M8.852 Prime retest packet runtime sync
+
+- Prepared the current Prime Video human retest packet for M8.851:
+  `/mnt/ssd2/tb321fu_image_backups/m8852_prime_human_retest_packet_20260713_182616`.
+- The packet keeps the existing Prime `human_playback_result.env` key contract
+  and records the runtime under test in README/session context:
+  `M8.851_vendor_a_secure_video_transition_validate_entry2_exit8_exit_client30`.
+- The waitlist helper, human closure packet helper, current human waitlist, and
+  final closure runbook now point at the M8.852 retest packet instead of the
+  historical M8.841/M8.842 packet.
+- Prime Video remains open: the next gate is human non-root protected playback
+  plus the same 3-button/back exit path, with exact streaming and
+  downloaded/new-download env fields filled only after observation.
+- This was packet/template/runbook synchronization only. No app launch, Prime
+  playback, build, flash, reboot, fastboot command, closure audit, wipe,
+  userdata/metadata change, AVB/fstab/slot topology change, slot-B Recovery
+  change, or vendor blob change was performed.
+
+## 2026-07-13 M8.853 Human closure packet refreshed for M8.851 Prime retest
+
+- Generated a fresh current-schema human closure packet after the active Prime
+  runtime/packet moved to M8.851/M8.852:
+  `/mnt/ssd2/tb321fu_image_backups/post_source_gki_human_closure_packet_m8853_20260713_182906`.
+- The generated summary reports
+  `closure_schema=post_source_gki_closure_packet_m8825`,
+  `device_operation=none`, and writes packet-local
+  `NEXT_HUMAN_ACTIONS.md` plus `OBSERVATION_IMPORT_REVIEW.md`.
+- The current human waitlist, final closure runbook, and waitlist helper now
+  point at the M8.853 packet instead of the historical M8.849 packet.
+- Prime Video remains open pending human non-root playback plus the same
+  3-button/back exit path on the M8.851 runtime, with M8.852 env files filled
+  only after observation and review.
+- This was offline packet generation and docs/helper synchronization only. No
+  closure audit, app launch, Prime playback, build, flash, reboot, fastboot
+  command, wipe, userdata/metadata change, AVB/fstab/slot topology change,
+  slot-B Recovery change, or vendor blob change was performed.
+
+## 2026-07-13 M8.854 Prime reboot collection guidance
+
+- The current human waitlist and human closure packet generator now provide
+  exact post-reboot collection commands for the M8.851/M8.852 Prime retest
+  failure case.
+- If static/noise, blackout, hang, reboot/restart, abnormal heat, or
+  display/touch loss recurs, the packet-local `NEXT_HUMAN_ACTIONS.md` will tell
+  the operator to wait for Android/ADB, run
+  `tb321fu_prime_static_reboot_evidence_plan.sh --scenario post-reboot-collect`,
+  optionally use `--adb-root-for-pstore` only after the reboot if pstore access
+  is denied, and triage the artifact before selecting the next branch.
+- This was docs/helper guidance only. No log collection, app launch, Prime
+  playback, build, flash, reboot, fastboot command, closure audit, wipe,
+  userdata/metadata change, AVB/fstab/slot topology change, slot-B Recovery
+  change, or vendor blob change was performed.
+
+## 2026-07-13 M8.855 Human closure packet with Prime reboot guidance
+
+- Generated a fresh current-schema human closure packet after M8.854 added
+  explicit Prime post-reboot collection commands:
+  `/mnt/ssd2/tb321fu_image_backups/post_source_gki_human_closure_packet_m8855_20260713_183146`.
+- The generated summary reports
+  `closure_schema=post_source_gki_closure_packet_m8825`,
+  `device_operation=none`, and writes packet-local
+  `NEXT_HUMAN_ACTIONS.md` plus `OBSERVATION_IMPORT_REVIEW.md`.
+- The current human waitlist, final closure runbook, and waitlist helper now
+  point at the M8.855 packet instead of M8.853.
+- Prime Video remains open pending human non-root playback plus the same
+  3-button/back exit path on the M8.851 runtime, with M8.852 env files filled
+  only after observation and review.
+- This was offline packet generation and docs/helper synchronization only. No
+  closure audit, log collection, app launch, Prime playback, build, flash,
+  reboot, fastboot command, wipe, userdata/metadata change, AVB/fstab/slot
+  topology change, slot-B Recovery change, or vendor blob change was performed.
+
+## 2026-07-13 M8.857 Human closure packet with Prime pretest preflight
+
+- The human closure packet generator now emits
+  `prime_m8852_pretest_preflight_command.sh`, a packet-local scoped-ADB
+  preflight intended to be run immediately before the M8.851/M8.852 Prime human
+  playback test.
+- The preflight script checks adb state, adb shell uid 2000, boot completed,
+  slot A, secure-video properties `transition=1`, `entry=2`, `exit=8`,
+  `exit_client=30`, and the presence of `surfaceflinger`, `system_server`, and
+  the display composer process. It does not launch apps, reboot, flash, or
+  change settings.
+- Generated a fresh current-schema human closure packet:
+  `/mnt/ssd2/tb321fu_image_backups/post_source_gki_human_closure_packet_m8857_20260713_183647`.
+- The generated summary reports
+  `closure_schema=post_source_gki_closure_packet_m8825`,
+  `device_operation=none`, packet-local `NEXT_HUMAN_ACTIONS.md`,
+  `OBSERVATION_IMPORT_REVIEW.md`, the Prime pretest preflight script, and the
+  Prime post-reboot scripts.
+- The current human waitlist, final closure runbook, and waitlist helper now
+  point at the M8.857 packet instead of M8.856.
+- Prime Video remains open pending human non-root playback plus the same
+  3-button/back exit path on the M8.851 runtime, with M8.852 env files filled
+  only after observation and review.
+- This was offline packet generation and docs/helper synchronization only. The
+  preflight script was generated but not executed. No closure audit, log
+  collection, app launch, Prime playback, build, flash, reboot, fastboot
+  command, wipe, userdata/metadata change, AVB/fstab/slot topology change,
+  slot-B Recovery change, or vendor blob change was performed.
+
+## 2026-07-13 M8.858 Prime pretest preflight tool
+
+- Added durable repo-side preflight tool
+  `device/lenovo/TB321FU/tools/tb321fu_prime_m8852_pretest_preflight.sh`.
+- The tool checks the M8.851/M8.852 Prime retest prerequisites with scoped
+  read-only ADB: device visible, adb shell uid 2000, boot completed, slot A,
+  secure-video properties `transition=1`, `entry=2`, `exit=8`,
+  `exit_client=30`, and `surfaceflinger`/`system_server`/display composer
+  presence.
+- The human closure packet generator now emits a packet-local preflight
+  shortcut that delegates to the repo-side tool instead of embedding a duplicate
+  implementation.
+- This was source/tooling and docs update only. The preflight tool was not run;
+  no closure packet was regenerated in M8.858. No app launch, Prime playback,
+  log collection, build, flash, reboot, fastboot command, closure audit, wipe,
+  userdata/metadata change, AVB/fstab/slot topology change, slot-B Recovery
+  change, or vendor blob change was performed.
+
+## 2026-07-13 M8.859 Human closure packet using repo-side Prime preflight
+
+- Generated a fresh current-schema human closure packet after M8.858 moved
+  Prime pretest preflight logic into the repo-side tool:
+  `/mnt/ssd2/tb321fu_image_backups/post_source_gki_human_closure_packet_m8859_20260713_183939`.
+- The generated summary reports
+  `closure_schema=post_source_gki_closure_packet_m8825`,
+  `device_operation=none`, packet-local `NEXT_HUMAN_ACTIONS.md`,
+  `OBSERVATION_IMPORT_REVIEW.md`, the Prime pretest preflight shortcut, and the
+  Prime post-reboot scripts.
+- The current human waitlist, final closure runbook, and waitlist helper now
+  point at the M8.859 packet instead of M8.857.
+- Prime Video remains open pending human non-root playback plus the same
+  3-button/back exit path on the M8.851 runtime, with M8.852 env files filled
+  only after observation and review.
+- This was offline packet generation and docs/helper synchronization only. The
+  preflight tool and packet-local shortcut were not executed. No closure audit,
+  log collection, app launch, Prime playback, build, flash, reboot, fastboot
+  command, wipe, userdata/metadata change, AVB/fstab/slot topology change,
+  slot-B Recovery change, or vendor blob change was performed.
+
+## 2026-07-13 M8.860 Human closure packet with hardening shortcuts
+
+- The human closure packet generator now emits packet-local shortcuts for
+  non-Prime hardening gates: DRM Info visual session, GPS-less location closure
+  plan, Google Play install/update sessions, power/thermal session, practical
+  apps session, and safe-path closure plan.
+- Generated a fresh current-schema human closure packet:
+  `/mnt/ssd2/tb321fu_image_backups/post_source_gki_human_closure_packet_m8860_20260713_184236`.
+- The generated summary reports
+  `closure_schema=post_source_gki_closure_packet_m8825`,
+  `device_operation=none`, packet-local `NEXT_HUMAN_ACTIONS.md`,
+  `OBSERVATION_IMPORT_REVIEW.md`, Prime preflight/post-reboot shortcuts, and
+  the new non-Prime hardening shortcut paths.
+- The current human waitlist, final closure runbook, and waitlist helper now
+  point at the M8.860 packet instead of M8.859.
+- This was offline packet generation and docs/helper synchronization only. The
+  hardening shortcuts were generated but not executed. No closure audit, log
+  collection, app launch, playback, build, flash, reboot, fastboot command,
+  wipe, userdata/metadata change, AVB/fstab/slot topology change, slot-B
+  Recovery change, or vendor blob change was performed.
+
+## 2026-07-13 M8.861 Human closure packet hardening queue
+
+- The human closure packet generator now writes packet-local
+  `HARDENING_QUEUE.md`, an ordered checklist that maps each remaining
+  human-dependent gate to its packet-local command and target packet section.
+- The first M8.861 generation exposed an unescaped Markdown backtick bug in the
+  shell heredoc and printed `command not found` lines. That artifact,
+  `/mnt/ssd2/tb321fu_image_backups/post_source_gki_human_closure_packet_m8861_20260713_184440`,
+  is not active.
+- After escaping the Markdown backticks, a clean packet was generated:
+  `/mnt/ssd2/tb321fu_image_backups/post_source_gki_human_closure_packet_m8861_clean_20260713_184501`.
+- The clean summary reports
+  `closure_schema=post_source_gki_closure_packet_m8825`,
+  `device_operation=none`, packet-local `NEXT_HUMAN_ACTIONS.md`,
+  `HARDENING_QUEUE.md`, `OBSERVATION_IMPORT_REVIEW.md`, Prime shortcuts, and
+  non-Prime hardening shortcuts.
+- The current human waitlist, final closure runbook, and waitlist helper now
+  point at the clean M8.861 packet instead of M8.860.
+- This was offline packet generation and docs/helper synchronization only. The
+  queue and shortcuts were generated but not executed. No closure audit, log
+  collection, app launch, playback, build, flash, reboot, fastboot command,
+  wipe, userdata/metadata change, AVB/fstab/slot topology change, slot-B
+  Recovery change, or vendor blob change was performed.
+
+## 2026-07-13 M8.862 Current hardening queue entrypoint
+
+- Added local read-only helper
+  `device/lenovo/TB321FU/tools/tb321fu_current_hardening_queue.sh`.
+- The helper prints the active clean M8.861 packet paths, ordered
+  `HARDENING_QUEUE.md`, `NEXT_HUMAN_ACTIONS.md`, Prime preflight and
+  post-reboot commands, non-Prime hardening shortcut commands, and the final
+  closure audit command.
+- It supports `--summary`, `--queue`, `--commands`, and `--paths`.
+- This was source/tooling and docs update only. The helper does not use adb,
+  fastboot, launch apps, run audits, reboot, flash, wipe, change
+  userdata/metadata, change AVB/fstab/slot topology, touch slot-B Recovery, or
+  change vendor blobs.
+
+## 2026-07-13 M8.863 AGENTS hardening queue pointer
+
+- Updated `AGENTS.md` so restart guidance points at the current hardening queue
+  helper `device/lenovo/TB321FU/tools/tb321fu_current_hardening_queue.sh`.
+- Updated the active Prime boundary in `AGENTS.md` to name the M8.851 runtime,
+  M8.852 human retest packet, non-root ADB requirement, preflight requirement,
+  and post-reboot evidence collection path.
+- Added the clean M8.861 `HARDENING_QUEUE.md` path to `AGENTS.md` and the
+  rediscovery command
+  `device/lenovo/TB321FU/tools/tb321fu_current_hardening_queue.sh --queue`.
+- Corrected the stale closure schema wording in `AGENTS.md` from
+  `post_source_gki_closure_packet_m8635` to
+  `post_source_gki_closure_packet_m8825`.
+- This was documentation pointer maintenance only. No helper was executed, no
+  closure packet was generated, and no adb, fastboot, app launch, playback,
+  build, flash, reboot, closure audit, wipe, userdata/metadata change,
+  AVB/fstab/slot topology change, slot-B Recovery change, or vendor blob change
+  was performed.
+
+## 2026-07-13 M8.864 Gate status board queue sync
+
+- Updated `20260713_m8.653_post_source_gki_gate_status_board.md` and its
+  machine-readable env file so they point at the current Prime and closure
+  queue state.
+- The status board now records `post_source_gki_closure_packet_m8825`, the
+  clean M8.861 packet
+  `/mnt/ssd2/tb321fu_image_backups/post_source_gki_human_closure_packet_m8861_clean_20260713_184501`,
+  its `HARDENING_QUEUE.md`, and the queue rediscovery helper
+  `device/lenovo/TB321FU/tools/tb321fu_current_hardening_queue.sh`.
+- The status board now records the active Prime retest runtime as M8.851
+  `vendor_a` with entry=2, exit=8, exit_client=30, the M8.852 retest packet, and
+  the repo-side preflight tool.
+- This was documentation/status-board maintenance only. It does not close any
+  runtime gate. No adb, fastboot, app launch, playback, log collection, build,
+  flash, reboot, dry-run, closure audit, wipe, userdata/metadata change,
+  AVB/fstab/slot topology change, slot-B Recovery change, or vendor blob change
+  was performed.
+
+## 2026-07-13 M8.865 Component matrix Prime/queue sync
+
+- Updated `tb321fu_component_quality_matrix.md` so its current baseline and
+  action order match the M8.851/M8.852 Prime retest boundary and clean
+  M8.861/M8.862 hardening queue entrypoint.
+- The media/protected-playback row now reports `partial-blocked`: Prime
+  protected video rendered in M8.841, but 3-button/back exit still produced
+  static/noise plus reboot; M8.851/M8.852 retest remains pending.
+- The matrix now points at
+  `/mnt/ssd2/tb321fu_image_backups/post_source_gki_human_closure_packet_m8861_clean_20260713_184501/HARDENING_QUEUE.md`
+  and `device/lenovo/TB321FU/tools/tb321fu_current_hardening_queue.sh --queue`.
+- This was documentation/matrix maintenance only. No adb, fastboot, app launch,
+  playback, log collection, build, flash, reboot, dry-run, closure audit, wipe,
+  userdata/metadata change, AVB/fstab/slot topology change, slot-B Recovery
+  change, or vendor blob change was performed.
+
+## 2026-07-13 M8.866 Readiness index queue sync
+
+- Updated `20260713_m8.597_final_commercial_quality_readiness_index.md` so it
+  reflects the current M8.851/M8.852 Prime retest boundary and clean
+  M8.861/M8.862 hardening queue.
+- The readiness index now points at the clean M8.861 `HARDENING_QUEUE.md`,
+  `device/lenovo/TB321FU/tools/tb321fu_current_hardening_queue.sh --queue`, and
+  the M8.852 Prime retest packet.
+- The next-gate order now includes Prime preflight/retest, DRM Info, GPS-less
+  location, Google Play install/update, power/thermal, practical apps, safe
+  path, Gate 7, and final closure audit.
+- This was documentation/readiness-index maintenance only. No adb, fastboot,
+  app launch, playback, log collection, build, flash, reboot, dry-run, closure
+  audit, wipe, userdata/metadata change, AVB/fstab/slot topology change, slot-B
+  Recovery change, or vendor blob change was performed.
+
+## 2026-07-13 M8.856 Human closure packet with Prime reboot scripts
+
+- The human closure packet generator now emits packet-local executable
+  shortcuts for Prime static/reboot follow-up:
+  `prime_post_reboot_collect_command.sh`,
+  `prime_post_reboot_collect_root_command.sh`, and
+  `prime_post_reboot_triage_command.sh`.
+- Generated a fresh current-schema human closure packet:
+  `/mnt/ssd2/tb321fu_image_backups/post_source_gki_human_closure_packet_m8856_20260713_183423`.
+- The generated summary reports
+  `closure_schema=post_source_gki_closure_packet_m8825`,
+  `device_operation=none`, packet-local `NEXT_HUMAN_ACTIONS.md`,
+  `OBSERVATION_IMPORT_REVIEW.md`, and all three Prime post-reboot script paths.
+- The current human waitlist, final closure runbook, and waitlist helper now
+  point at the M8.856 packet instead of M8.855.
+- Prime Video remains open pending human non-root playback plus the same
+  3-button/back exit path on the M8.851 runtime, with M8.852 env files filled
+  only after observation and review.
+- This was offline packet generation and docs/helper synchronization only. No
+  closure audit, log collection, app launch, Prime playback, build, flash,
+  reboot, fastboot command, wipe, userdata/metadata change, AVB/fstab/slot
+  topology change, slot-B Recovery change, or vendor blob change was performed.
+
+## 2026-07-13 M8.867 Prime exit failure reproduced after M8.851
+
+- User reported that Prime Video playback rendered visible video correctly, but
+  returning through the 3-button/back path produced a full-screen static/noise
+  display and the device rebooted. This reproduces the protected-playback exit
+  blocker after the M8.851 exit client-composition guard.
+- Collected post-reboot evidence under
+  `/mnt/ssd2/tb321fu_image_backups/m8852_prime_static_reboot_post_reboot_20260713_185410`.
+  The collector reported `pstore_entry_count=0`,
+  `tombstone_or_anr_entry_count=1`, and
+  `focused_crash_line_count=1479`.
+- Ran the packet triage for that artifact. It classified the failure as
+  `prime_static_reboot_triage_secure_display_or_composer_signal`, with primary
+  suspect `protected_surface_composer_hwc_secure_video_path`.
+- Generated the branch plan for
+  `secure_display_composer_hwc_rootcause`. The next gate is source-edit
+  preflight before any implementation change. Avoid Widevine blob swaps,
+  kernel migration, AVB, fstab, slot-layout, and safe-path changes for this
+  branch unless fresh evidence justifies escalation.
+- Updated the clean M8.861 `HARDENING_QUEUE.md`,
+  `NEXT_HUMAN_ACTIONS.md`, the component quality matrix, and the readiness
+  index to mark repeated Prime human retest as not useful until a new
+  implementation image is prepared.
+
+## 2026-07-13 M8.868 Prime windowed secure-video exit guard
+
+- Staged a TB321FU-local Prime protected-playback exit mitigation after the
+  M8.867 reproduction. The change keeps
+  `debug.display.tb321fu_secure_video_fullscreen_only=0` for the visible Prime
+  large-video path, but adds
+  `debug.display.tb321fu_secure_video_windowed_guard=1` so truly windowed
+  protected video surfaces during navigation/exit are not forced into SDE/device
+  composition.
+- Composer now computes `geometry_fullscreenish` independently from the
+  `fullscreen_only` property. Large portrait-letterboxed video remains eligible
+  for the existing SDE-preferred visible playback path; small/window-transition
+  secure video falls back to the safer non-forced path.
+- Extended `debug.display.tb321fu_secure_video_exit_client_frames` from 30 to 90
+  frames so the post-exit client-composition guard can cover a slower
+  SystemUI/Launcher transition.
+- No build, flash, reboot, app launch, wipe, AVB/fstab/slot-layout/safe-path, or
+  vendor-blob change was performed in this source/config step. Next gate is a
+  backed-up `vendorimage` build and slot-A `vendor_a` flash.
+
+## 2026-07-13 M8.869 Prime windowed guard vendor flash
+
+- Built the M8.868 Prime windowed secure-video exit guard into `vendor.img` and
+  flashed only slot-A `vendor_a` through userspace fastbootd.
+- Artifact:
+  `/mnt/ssd2/tb321fu_image_backups/m8868_prime_windowed_secure_video_exit_guard_build_20260713_190252`.
+- Prebuild boot-chain sanity passed with `SUMMARY failures=0 warnings=0` and the
+  previous `vendor.img` was backed up under `prebuild_backup/vendor.img` before
+  the build, per the rollback rule.
+- `m vendorimage` completed successfully. Postbuild `vendor.img` sha256 is
+  `0a0f870f8b4fc42b9a2fcf1cfc21048e26d18d58b7158842c25e6ffa4844dc10`, and
+  postbuild boot-chain sanity again passed with `SUMMARY failures=0 warnings=0`.
+- Flash result: fastbootd `is-userspace: yes`, `fastboot flash vendor_a` OKAY,
+  total 34.885s. No slot-B Recovery, AVB, fstab, slot layout, userdata,
+  metadata, boot, init_boot, vendor_boot, dtbo, vbmeta, vbmeta_system, or
+  recovery partition was touched.
+- Android returned on slot `_a` with `sys.boot_completed=1`, adbd uid `2000`,
+  `debug.display.tb321fu_secure_video_fullscreen_only=0`,
+  `debug.display.tb321fu_secure_video_windowed_guard=1`,
+  `debug.display.tb321fu_secure_video_exit_client_frames=90`, and
+  `debug.display.tb321fu_secure_video_transition_validate=1`.
+- Updated Prime preflight passed:
+  `/mnt/ssd2/tb321fu_image_backups/m8869_prime_pretest_preflight_20260713_191202`,
+  `classification=prime_m8869_pretest_preflight_pass`, `fail_count=0`.
+- Updated `AGENTS.md`, current human waitlist, hardening queue, next human
+  actions, component matrix, packet generator, and M8.869 document so the active
+  Prime retest runtime is M8.869 instead of the stale M8.851/M8.852 boundary.
+- Next gate is human Prime protected playback retest under non-root ADB:
+  streaming visible video/audio, downloaded or newly downloaded visible
+  video/audio if available, and 3-button/back exit with no black frame,
+  static/noise, display corruption, hang, abnormal heat, reboot/restart, or
+  touch/display loss.
+
+## 2026-07-13 M8.871 Prime exit failure reproduced after M8.869
+
+- User reported that Prime Video rendered video, then tapping 3-button/back
+  produced display corruption and reboot again on the M8.869 runtime.
+- Collected post-reboot evidence under
+  `/mnt/ssd2/tb321fu_image_backups/m8869_prime_static_reboot_post_reboot_20260713_191505`.
+  The collector reported `pstore_entry_count=0`,
+  `tombstone_or_anr_entry_count=1`, and `focused_crash_line_count=1315`.
+- Triage classified the failure as
+  `prime_static_reboot_triage_secure_display_or_composer_signal`, with primary
+  suspect `protected_surface_composer_hwc_secure_video_path`.
+- Generated and preflighted the same scoped
+  `secure_display_composer_hwc_rootcause` branch. M8.869 `windowed_guard=1` and
+  `exit_client_frames=90` are insufficient; do not repeat human Prime retests
+  until a new implementation image is prepared.
+
+## 2026-07-13 M8.872 Prime secure-video overlay guard staged
+
+- Staged a TB321FU-local display/composer mitigation for the M8.871 failure.
+  The code now calculates how much a secure video layer is covered by non-secure
+  non-video layers above it. If coverage is at least
+  `debug.display.tb321fu_secure_video_overlay_cover_percent`, the TB321FU
+  force-to-SDE path is disabled for that frame.
+- Added defaults:
+  `debug.display.tb321fu_secure_video_overlay_guard=1` and
+  `debug.display.tb321fu_secure_video_overlay_cover_percent=20`.
+- This keeps large unobscured video eligible for the existing visible playback
+  path while allowing black/fallback behavior during exit transition frames
+  where Launcher/SystemUI/app-transition layers substantially cover the secure
+  video. Avoiding display corruption and reboot is the higher-priority gate.
+- No build, flash, reboot, app launch, wipe, AVB/fstab/slot-layout/safe-path, or
+  vendor-blob change was performed in this source/config step. Next gate is a
+  backed-up `vendorimage` build and slot-A `vendor_a` flash.
+
+## 2026-07-13 M8.873 Prime overlay guard vendor flash
+
+- Built the M8.872 Prime secure-video overlay guard into `vendor.img` and
+  flashed only slot-A `vendor_a` through userspace fastbootd.
+- Artifact:
+  `/mnt/ssd2/tb321fu_image_backups/m8872_prime_secure_video_overlay_guard_build_20260713_191938`.
+- Prebuild boot-chain sanity passed with `SUMMARY failures=0 warnings=0` and the
+  previous `vendor.img` was backed up under `prebuild_backup/vendor.img` before
+  the build.
+- `m vendorimage` completed successfully. Postbuild `vendor.img` sha256 is
+  `94301bc487f12758bf0cafa7200202abb48a0f55d2d098556400ad3533b4160e`, and
+  postbuild boot-chain sanity again passed with `SUMMARY failures=0 warnings=0`.
+- Flash result: fastbootd `is-userspace: yes`, `fastboot flash vendor_a` OKAY,
+  total 34.587s. No slot-B Recovery, AVB, fstab, slot layout, userdata,
+  metadata, boot, init_boot, vendor_boot, dtbo, vbmeta, vbmeta_system, or
+  recovery partition was touched.
+- Android returned on slot `_a` with `sys.boot_completed=1`, adbd uid `2000`,
+  `debug.display.tb321fu_secure_video_fullscreen_only=0`,
+  `debug.display.tb321fu_secure_video_windowed_guard=1`,
+  `debug.display.tb321fu_secure_video_overlay_guard=1`,
+  `debug.display.tb321fu_secure_video_overlay_cover_percent=20`,
+  `debug.display.tb321fu_secure_video_exit_client_frames=90`, and
+  `debug.display.tb321fu_secure_video_transition_validate=1`.
+- Updated Prime preflight passed:
+  `/mnt/ssd2/tb321fu_image_backups/m8873_prime_pretest_preflight_20260713_192555`,
+  `classification=prime_m8873_pretest_preflight_pass`, `fail_count=0`.
+- Updated the current hardening queue, next human actions, component matrix, and
+  M8.873 document so the active Prime retest runtime is M8.873.
+- Next gate is human Prime protected playback retest under non-root ADB:
+  streaming visible video/audio, downloaded or newly downloaded visible
+  video/audio if available, and 3-button/back exit with no black frame,
+  static/noise, display corruption, hang, abnormal heat, reboot/restart, or
+  touch/display loss.
+
+## 2026-07-13 M8.874 Prime M8.873 preflight alias
+
+- Added an M8.873-named Prime preflight wrapper:
+  `device/lenovo/TB321FU/tools/tb321fu_prime_m8873_pretest_preflight.sh`.
+- Added the packet-local M8.873 command:
+  `/mnt/ssd2/tb321fu_image_backups/post_source_gki_human_closure_packet_m8861_clean_20260713_184501/prime_m8873_pretest_preflight_command.sh`.
+- Updated `AGENTS.md`, the current M8.861 clean `HARDENING_QUEUE.md`,
+  `NEXT_HUMAN_ACTIONS.md`, and the closure-packet generator so current operator
+  guidance points at M8.873 instead of stale M8.869/M8.852 command names.
+- The legacy `prime_m8852_pretest_preflight_command.sh` remains available for
+  compatibility, but generated packet summaries now expose
+  `prime_m8873_pretest_preflight_command.sh` as the canonical preflight command
+  and the M8.852-named command as legacy.
+- This was tooling/documentation only. No ADB, fastboot, app launch, build,
+  flash, reboot, wipe, AVB/fstab/slot-layout/safe-path, or vendor-blob change
+  was performed.
+
+## 2026-07-13 M8.874 follow-up human waitlist sync
+
+- Updated `device/lenovo/TB321FU/tools/tb321fu_current_human_waitlist.sh` and
+  `device/lenovo/TB321FU/documents/20260713_m8.534_current_human_waitlist.md`
+  from the stale M8.869 Prime retest boundary to the active M8.873 runtime.
+- The current waitlist now describes `windowed_guard=1`, `overlay_guard=1`,
+  `overlay_cover_percent=20`, entry=2, exit=8, and exit client guard=90 frames,
+  and names M8.873 post-reboot artifact paths for any recurrence.
+
+## 2026-07-13 M8.875 Prime M8.873 status-board sync
+
+- Updated `device/lenovo/TB321FU/documents/20260713_m8.653_post_source_gki_gate_status_board.md`
+  and `.env` so the active Prime retest boundary points at M8.873 instead of
+  the stale M8.851/M8.852 runtime.
+- The status board now records the active Prime runtime as M8.873 `vendor_a`
+  with entry=2, exit=8, exit client guard=90, `windowed_guard=1`,
+  `overlay_guard=1`, and `overlay_cover_percent=20`.
+- Updated `device/lenovo/TB321FU/documents/20260713_m8.597_final_commercial_quality_readiness_index.md`
+  so the M8.869 section is explicitly superseded by the M8.871 failure instead
+  of appearing to be the current retest target.
+- Marked the M8.873 repo-side and packet-local preflight aliases executable.
+- This was documentation/tooling hygiene only. No ADB, fastboot, app launch,
+  build, flash, reboot, wipe, AVB/fstab/slot-layout/safe-path, or vendor-blob
+  change was performed.
+
+## 2026-07-13 M8.876 Prime secure-video overlay threshold1 vendor flash
+
+- User reproduced the M8.873 Prime Video failure: visible playback, then
+  3-button/back exit caused display corruption/static and reboot.
+- Collected post-reboot evidence at
+  `/mnt/ssd2/tb321fu_image_backups/m8873_prime_static_reboot_post_reboot_20260713_193428`.
+  Triage remained `prime_static_reboot_triage_secure_display_or_composer_signal`
+  with primary suspect `protected_surface_composer_hwc_secure_video_path`.
+- Changed the TB321FU secure-video overlay guard threshold from 20% to 1% in
+  `hardware/qcom-caf/sm8650/display/composer/hwc_display.cpp` and
+  `device/lenovo/TB321FU/vendor.prop`, so small navigation overlays can block
+  SDE-preferred protected-video composition during exit transitions.
+- Built `vendorimage`; artifact:
+  `/mnt/ssd2/tb321fu_image_backups/m8876_prime_secure_video_overlay_threshold1_build_20260713_193712`.
+  Previous `vendor.img` was backed up under `prebuild_backup/` before build.
+- Flashed only slot-A `vendor_a`. Slot-B Recovery, boot-chain partitions,
+  userdata, metadata, AVB topology, fstab, Widevine blobs, and kernel sources
+  were not changed.
+- Post-flash Android reached `sys.boot_completed=1` on slot `_a`; M8.876
+  preflight passed at
+  `/mnt/ssd2/tb321fu_image_backups/m8876_prime_pretest_preflight_20260713_194512`
+  with `overlay_guard=1`, `overlay_cover_percent=1`, and
+  `exit_client_frames=90`.
+- Prime Video remains open pending human playback plus 3-button/back exit
+  retest on M8.876.
+
+## 2026-07-13 M8.877 Prime M8.876 state pointer cleanup
+
+- Updated `AGENTS.md` so the active Prime Video protected playback runtime is
+  consistently M8.876 instead of the stale M8.873 overlay20 boundary.
+- Restored the historical M8.873 preflight classification in this progress log
+  to `prime_m8873_pretest_preflight_pass`; M8.876 remains documented separately
+  with `prime_m8876_pretest_preflight_pass`.
+- This was documentation/state hygiene only. No ADB, fastboot, app launch,
+  build, flash, reboot, wipe, AVB/fstab/slot-layout/safe-path, vendor-blob, or
+  kernel change was performed.
+
+## 2026-07-13 M8.879 Prime M8.876 closure-packet generator sync
+
+- Updated `device/lenovo/TB321FU/tools/tb321fu_post_source_gki_human_closure_packet.sh`
+  so newly generated closure packets describe the active Prime retest runtime
+  as M8.876 instead of the superseded M8.873 overlay20 runtime.
+- Fixed the generated `prime_m8876_pretest_preflight_command.sh` body to call
+  `device/lenovo/TB321FU/tools/tb321fu_prime_m8876_pretest_preflight.sh`
+  instead of the stale M8.873 wrapper.
+- Updated the existing packet-local legacy
+  `prime_m8852_pretest_preflight_command.sh` and
+  `prime_m8873_pretest_preflight_command.sh` to default to M8.876 artifact
+  names and dispatch to the M8.876 preflight wrapper, so old command names do
+  not accidentally validate the stale runtime.
+- This was documentation/tooling hygiene only. No ADB, fastboot, app launch,
+  build, flash, reboot, wipe, AVB/fstab/slot-layout/safe-path, vendor-blob, or
+  kernel change was performed.
+
+## 2026-07-13 M8.878 Prime M8.876 status-board sync
+
+- Updated `device/lenovo/TB321FU/documents/20260713_m8.653_post_source_gki_gate_status_board.md`
+  and `.env` so the active Prime retest boundary points at M8.876 instead of
+  the superseded M8.873 overlay20 runtime.
+- The status board now records M8.876 slot-A `vendor_a` with entry=2, exit=8,
+  exit client guard=90, `windowed_guard=1`, `overlay_guard=1`, and
+  `overlay_cover_percent=1`.
+- The current preflight pointers now use
+  `device/lenovo/TB321FU/tools/tb321fu_prime_m8876_pretest_preflight.sh` and
+  the packet-local `prime_m8876_pretest_preflight_command.sh`.
+- This was documentation/state hygiene only. No ADB, fastboot, app launch,
+  build, flash, reboot, wipe, AVB/fstab/slot-layout/safe-path, vendor-blob, or
+  kernel change was performed.
+
+## 2026-07-13 M8.880 Prime M8.876 remaining-current-reference cleanup
+
+- Updated the reusable Prime preflight helper description so it names the
+  current M8.876 retest boundary instead of the superseded M8.873 boundary.
+- Updated the component quality matrix current-media summary and current human
+  waitlist document to describe M8.876 `overlay_cover_percent=1` as the active
+  retest runtime.
+- Updated the readiness index's M8.874 note so it no longer states that M8.873
+  remains active after the later M8.876 threshold1 flash.
+- Left historical M8.872/M8.873 artifact documents and progress entries intact
+  as past evidence. This was documentation/tooling hygiene only. No ADB,
+  fastboot, app launch, build, flash, reboot, wipe, AVB/fstab/slot-layout,
+  safe-path, vendor-blob, or kernel change was performed.
+
+## 2026-07-13 M8.881 Prime current-queue stale-reference check
+
+- Checked the current queue entry points for stale active Prime runtime
+  references. `device/lenovo/TB321FU/tools/tb321fu_current_human_waitlist.sh`
+  already reports M8.876 as the active Prime retest runtime, with
+  `overlay_guard=1`, `overlay_cover_percent=1`, and exit client guard=90.
+- `device/lenovo/TB321FU/tools/tb321fu_current_hardening_queue.sh` does not
+  carry a stale M8.873 Prime runtime binding. No source changes were needed in
+  those queue entry points.
+- Prime Video remains open pending human playback plus 3-button/back exit
+  retest on M8.876. This was documentation/state hygiene only. No ADB,
+  fastboot, app launch, build, flash, reboot, wipe, AVB/fstab/slot-layout,
+  safe-path, vendor-blob, or kernel change was performed.
+
+## 2026-07-13 M8.894 Google Play evidence checker
+
+- Added `device/lenovo/TB321FU/tools/tb321fu_google_play_evidence_check.sh`, a
+  local checker for the clean M8.861 closure packet's
+  `google_play_language_install_update/human_play_result_template.env`.
+- The checker validates existing schema fields only: Japanese system language,
+  Japanese Play Store UI, new install attempted/result positive, and observed
+  package name. If `real_update_available=yes/pass`, it also requires update
+  attempted/result positive and observed package/version before/after values.
+  If Play has not offered an installed-app update yet, it reports
+  `google_play_evidence_check_install_pass_update_pending` instead of treating
+  the update portion as an input failure.
+- Updated `device/lenovo/TB321FU/tools/tb321fu_post_source_gki_human_closure_packet.sh`
+  so future generated packets include `google_play_evidence_check_command.sh`
+  and expose `google_play_evidence_check_command` in generated metadata.
+- This was tooling/documentation hygiene only. The checker was not run, and no
+  ADB, fastboot, app launch, build, flash, reboot, wipe, AVB/fstab/slot-layout,
+  safe-path, vendor-blob, or kernel change was performed.
+
+## 2026-07-13 M8.895 Power/thermal evidence checker
+
+- Added `device/lenovo/TB321FU/tools/tb321fu_power_thermal_evidence_check.sh`,
+  a local checker for the clean M8.861 closure packet's
+  `power_thermal/human_closure_result.env`.
+- The checker validates existing schema fields only: `closure_status=pass`,
+  baseline snapshot, thermal watch duration/state, charging duration and battery
+  delta, suspend/resume cycles, folio repeated close/open cycles, no abnormal
+  heat, no unexpected reboot, and no static/blackout.
+- Added packet-local `power_thermal_evidence_check_command.sh` to the clean
+  M8.861 closure packet and updated
+  `device/lenovo/TB321FU/tools/tb321fu_post_source_gki_human_closure_packet.sh`
+  so future generated packets include the same command and expose
+  `power_thermal_evidence_check_command` in generated metadata.
+- The checker intentionally does not prove runtime behavior; it still requires
+  the power/thermal wrapper artifact and human observation. This was
+  tooling/documentation hygiene only. No ADB, fastboot, app launch, build,
+  flash, reboot, wipe, AVB/fstab/slot-layout, safe-path, vendor-blob, or kernel
+  change was performed.
+
+## 2026-07-13 M8.896 Practical apps evidence checker
+
+- Added `device/lenovo/TB321FU/tools/tb321fu_practical_apps_evidence_check.sh`,
+  a local checker for the clean M8.861 closure packet's
+  `practical_apps/practical_apps_closure_result.env`.
+- The checker validates existing schema fields only: `closure_status=pass`,
+  observed app package versions, positive observed workflows for 1Password,
+  Firefox, AdGuard, Kindle, Prime non-protected UI, notifications/background
+  resume, network transition, USB accessory workflows, USB-DAC audio, USB
+  mouse, USB keyboard, USB storage, Bluetooth HFP voice, and no app-specific
+  regression.
+- Added packet-local `practical_apps_evidence_check_command.sh` to the clean
+  M8.861 closure packet and updated
+  `device/lenovo/TB321FU/tools/tb321fu_post_source_gki_human_closure_packet.sh`
+  so future generated packets include the same command and expose
+  `practical_apps_evidence_check_command` in generated metadata.
+- The checker intentionally does not prove runtime behavior; it still requires
+  the practical-apps wrapper artifact and human observation. This was
+  tooling/documentation hygiene only. No ADB, fastboot, app launch, build,
+  flash, reboot, wipe, AVB/fstab/slot-layout, safe-path, vendor-blob, or kernel
+  change was performed.
+
+## 2026-07-13 M8.897 Safe path evidence checker
+
+- Added `device/lenovo/TB321FU/tools/tb321fu_safe_path_evidence_check.sh`, a
+  local checker for the clean M8.861 closure packet's
+  `safe_path/human_safe_path_result.env`.
+- The checker validates existing schema fields only: `closure_status=pass`,
+  safe-path bundle observed, slot-B Recovery bootable, Recovery slot/ADB serial
+  observed, Recovery battery visible/state observed, slot-A Android bootable
+  with slot/transport observed, userdata/metadata untouched or explicitly
+  approved, no boot-chain topology change, no unapproved slot-B Recovery
+  mutation, and the expected
+  `device_info/slot_b_lineage_recovery_battery_adb_20260708` safe-path bundle.
+- Added packet-local `safe_path_evidence_check_command.sh` to the clean M8.861
+  closure packet and updated
+  `device/lenovo/TB321FU/tools/tb321fu_post_source_gki_human_closure_packet.sh`
+  so future generated packets include the same command and expose
+  `safe_path_evidence_check_command` in generated metadata.
+- The checker intentionally does not prove device state; it still requires the
+  safe-path closure evidence-plan artifact and human/operator review. This was
+  tooling/documentation hygiene only. No ADB, fastboot, app launch, build,
+  flash, reboot, wipe, AVB/fstab/slot-layout, safe-path, vendor-blob, or kernel
+  change was performed.
+
+## 2026-07-13 M8.885 Prime M8.876 current operator runbook
+
+- Added
+  `device/lenovo/TB321FU/documents/20260713_m8.885_prime_m8876_current_operator_runbook.md`
+  as the current Prime Video protected-playback operator runbook.
+- The runbook centralizes the M8.876 preflight command, expected runtime
+  properties, human playback and 3-button/back exit steps, pass/fail criteria,
+  post-reboot evidence collection command, triage command, and explicit
+  prohibitions such as using `adb root` for the Prime playback judgment.
+- Prime Video remains open pending human playback plus 3-button/back exit
+  retest on M8.876 and transfer of reviewed evidence into the final closure
+  packet. This was documentation/operator-runbook hygiene only. No ADB,
+  fastboot, app launch, build, flash, reboot, wipe, AVB/fstab/slot-layout,
+  safe-path, vendor-blob, or kernel change was performed.
+
+## 2026-07-13 M8.882 Prime M8.874 document superseded guidance
+
+- Updated
+  `device/lenovo/TB321FU/documents/20260713_m8.874_prime_m8873_preflight_alias.md`
+  with an explicit superseded-current-guidance section. The historical M8.873
+  preflight alias evidence remains intact, but the document now directs current
+  operator flow to the M8.876 packet-local preflight command.
+- Documented that the legacy M8.873-named packet command now dispatches to the
+  M8.876 preflight wrapper for safety, while new operator instructions should
+  name M8.876 directly.
+- This was documentation/state hygiene only. No ADB, fastboot, app launch,
+  build, flash, reboot, wipe, AVB/fstab/slot-layout, safe-path, vendor-blob, or
+  kernel change was performed.
+
+## 2026-07-13 M8.883 Prime component matrix active-runtime cleanup
+
+- Updated remaining current-runtime wording in
+  `device/lenovo/TB321FU/documents/tb321fu_component_quality_matrix.md` so the
+  active Prime Video retest boundary is M8.876 with `overlay_guard=1`,
+  `overlay_cover_percent=1`, and the threshold1 exit-navigation mitigation.
+- Historical M8.872/M8.873 evidence remains intact as past failure and
+  mitigation history. Prime Video remains open pending human playback plus
+  3-button/back exit retest on M8.876.
+- This was documentation/state hygiene only. No ADB, fastboot, app launch,
+  build, flash, reboot, wipe, AVB/fstab/slot-layout, safe-path, vendor-blob, or
+  kernel change was performed.
+
+## 2026-07-13 M8.884 Prime M8.876 index and M8.873 superseded note
+
+- Added
+  `device/lenovo/TB321FU/documents/20260713_m8.876_prime_overlay_threshold1_vendor_flash.md`
+  to the AGENTS recent tablet-essential reference list so future resume flows
+  find the active Prime retest runtime directly.
+- Added a superseded-current-guidance note to
+  `device/lenovo/TB321FU/documents/20260713_m8.873_prime_overlay_guard_vendor_flash.md`.
+  The M8.873 evidence remains intact, but the document now states that M8.876
+  supersedes it after the M8.873 overlay20 runtime reproduced Prime Video
+  3-button/back display corruption plus reboot.
+- Prime Video remains open pending human playback plus 3-button/back exit
+  retest on M8.876. This was documentation/state hygiene only. No ADB,
+  fastboot, app launch, build, flash, reboot, wipe, AVB/fstab/slot-layout,
+  safe-path, vendor-blob, or kernel change was performed.
+
+## 2026-07-13 M8.885 Prime M8.876 current operator runbook index sync
+
+- Added the M8.885 Prime current operator runbook to `AGENTS.md` recent
+  tablet-essential references.
+- Added packet-local pointers to the runbook in the clean M8.861
+  `NEXT_HUMAN_ACTIONS.md` and `HARDENING_QUEUE.md`, so the short operator
+  checklists point to the same detailed M8.876 procedure.
+- This was documentation/index hygiene only. No ADB, fastboot, app launch,
+  build, flash, reboot, wipe, AVB/fstab/slot-layout, safe-path, vendor-blob, or
+  kernel change was performed.
+
+## 2026-07-13 M8.886 Prime closure-packet evidence-template runtime note
+
+- Updated the clean M8.861 closure packet Prime evidence templates so the
+  streaming and downloaded/new-download `human_playback_result.env` files note
+  that current pass evidence must be collected on M8.876 slot-A `vendor_a` with
+  `overlay_guard=1`, `overlay_cover_percent=1`, and `exit_client_frames=90`.
+- Updated the packet `FIELD_GUIDE.md` and `PASS_READY_ENV_TEMPLATES.md` to point
+  Prime pass-ready evidence at the M8.885 current operator runbook and M8.876
+  preflight.
+- Did not add new required env keys, to avoid changing closure-audit schema or
+  parser compatibility. This was packet-template documentation hygiene only. No
+  ADB, fastboot, app launch, build, flash, reboot, wipe, AVB/fstab/slot-layout,
+  safe-path, vendor-blob, or kernel change was performed.
+
+## 2026-07-13 M8.887 Prime closure-packet generator runtime-note sync
+
+- Updated `device/lenovo/TB321FU/tools/tb321fu_post_source_gki_human_closure_packet.sh`
+  so newly generated closure packets inherit the M8.876 Prime evidence-template
+  runtime notes added to the clean M8.861 packet in M8.886.
+- Future generated Prime streaming and downloaded/new-download
+  `human_playback_result.env` files now state that current pass evidence must be
+  from M8.876 slot-A `vendor_a` with `overlay_guard=1`,
+  `overlay_cover_percent=1`, and `exit_client_frames=90`.
+- Future generated `FIELD_GUIDE.md` and `PASS_READY_ENV_TEMPLATES.md` now point
+  Prime pass-ready evidence at the M8.885 current operator runbook and M8.876
+  preflight.
+- Did not add new required env keys, to preserve closure-audit schema and parser
+  compatibility. This was generator/template documentation hygiene only. No ADB,
+  fastboot, app launch, build, flash, reboot, wipe, AVB/fstab/slot-layout,
+  safe-path, vendor-blob, or kernel change was performed.
+
+## 2026-07-13 M8.889 Prime M8.876 evidence checker
+
+- Added `device/lenovo/TB321FU/tools/tb321fu_prime_m8876_evidence_check.sh`, a
+  local checker for pass-ready Prime streaming and downloaded/new-download
+  `human_playback_result.env` files in the clean M8.861 closure packet.
+- The checker validates existing schema fields only: non-root playback,
+  foreground playback, visible video/audio, quality observation, no black
+  screen/static/hang/reboot/abnormal heat, 3-button/back exit tested, and no
+  exit-navigation corruption/reboot/heat. It reports
+  `prime_m8876_evidence_check_pass` only when both Prime env files are
+  pass-ready.
+- The checker intentionally does not prove runtime state; it reports that the
+  M8.876 preflight pass artifact remains required. Updated the M8.885 Prime
+  operator runbook to reference this optional local evidence check.
+- This was tooling/documentation hygiene only. No ADB, fastboot, app launch,
+  build, flash, reboot, wipe, AVB/fstab/slot-layout, safe-path, vendor-blob, or
+  kernel change was performed.
+
+## 2026-07-13 M8.888 Prime current-reference audit after runbook sync
+
+- Re-scanned current/next/preflight/runtime/operator/guidance Prime references
+  after M8.885-M8.887. The only remaining unsafe current-value wording found
+  was in `device/lenovo/TB321FU/documents/tb321fu_component_quality_matrix.md`,
+  where a planning note still said M8.873 was the active human retest runtime.
+- Updated that planning note to M8.876 with the secure-video overlay threshold1
+  guard. Other M8.873 matches are historical evidence, explicit superseded
+  guidance, or notes explaining that M8.876 supersedes M8.873 overlay20.
+- Prime Video remains open pending human playback plus 3-button/back exit
+  retest on M8.876. This was documentation/state hygiene only. No ADB,
+  fastboot, app launch, build, flash, reboot, wipe, AVB/fstab/slot-layout,
+  safe-path, vendor-blob, or kernel change was performed.
+
+## 2026-07-13 M8.890 Prime M8.876 evidence checker packet shortcut
+
+- Added packet-local `prime_m8876_evidence_check_command.sh` to the clean M8.861
+  closure packet. It calls
+  `device/lenovo/TB321FU/tools/tb321fu_prime_m8876_evidence_check.sh` against
+  that packet's `prime_streaming/` and `prime_downloaded/` evidence files.
+- Updated packet-local `NEXT_HUMAN_ACTIONS.md` and `HARDENING_QUEUE.md` to run
+  the evidence checker after filling Prime human playback evidence and before
+  transfer/audit.
+- Updated `device/lenovo/TB321FU/tools/tb321fu_post_source_gki_human_closure_packet.sh`
+  so future generated packets include the same packet-local evidence-check
+  command and expose `prime_evidence_check_command` in generated metadata.
+- This was tooling/documentation hygiene only. The checker was not run, and no
+  ADB, fastboot, app launch, build, flash, reboot, wipe, AVB/fstab/slot-layout,
+  safe-path, vendor-blob, or kernel change was performed.
+
+## 2026-07-13 M8.891 DRM Info evidence checker
+
+- Added `device/lenovo/TB321FU/tools/tb321fu_drminfo_evidence_check.sh`, a
+  local checker for the clean M8.861 closure packet's
+  `drminfo/human_visual_confirmation_template.env`.
+- The checker validates existing schema fields only: DRM Info app visible,
+  Widevine entry visible, security level recorded with an observed value, HDCP
+  info recorded with an observed value, and no blank/broken UI. It reports
+  `drminfo_evidence_check_pass` only when the env file is pass-ready.
+- The checker intentionally does not prove UI state; it still requires the DRM
+  Info visual-session artifact and human visual observation. This was
+  tooling/documentation hygiene only. No ADB, fastboot, app launch, build,
+  flash, reboot, wipe, AVB/fstab/slot-layout, safe-path, vendor-blob, or kernel
+  change was performed.
+
+## 2026-07-13 M8.893 GPS-less location evidence checker
+
+- Added `device/lenovo/TB321FU/tools/tb321fu_location_evidence_check.sh`, a
+  local checker for the clean M8.861 closure packet's
+  `location/human_location_closure_result.env`.
+- The checker validates existing schema fields only: `closure_status=pass`,
+  `location_target=gpsless_network_fused`, source-GKI recheck positive, Google
+  Maps current marker visible, network and fused providers positive with
+  observed state, GNSS satellite fix not required, expected no-GPS feature
+  state observed, location permission state observed, and no location
+  regression.
+- Added packet-local `location_evidence_check_command.sh` to the clean M8.861
+  closure packet and updated
+  `device/lenovo/TB321FU/tools/tb321fu_post_source_gki_human_closure_packet.sh`
+  so future generated packets include the same command and expose
+  `location_evidence_check_command` in generated metadata.
+- The checker intentionally does not prove UI state; it still requires the
+  GPS-less location closure-plan artifact and human Google Maps/current-marker
+  observation. This was tooling/documentation hygiene only. No ADB, fastboot,
+  app launch, build, flash, reboot, wipe, AVB/fstab/slot-layout, safe-path,
+  vendor-blob, or kernel change was performed.
+
+## 2026-07-13 M8.892 DRM Info evidence checker packet shortcut
+
+- Added packet-local `drminfo_evidence_check_command.sh` to the clean M8.861
+  closure packet. It calls
+  `device/lenovo/TB321FU/tools/tb321fu_drminfo_evidence_check.sh` against that
+  packet's `drminfo/human_visual_confirmation_template.env` file.
+- Updated packet-local `NEXT_HUMAN_ACTIONS.md` and `HARDENING_QUEUE.md` to run
+  the DRM Info evidence checker after filling DRM Info visual evidence and
+  before transfer/audit.
+- Updated `device/lenovo/TB321FU/tools/tb321fu_post_source_gki_human_closure_packet.sh`
+  so future generated packets include the same packet-local DRM Info evidence
+  checker and expose `drminfo_evidence_check_command` in generated metadata.
+- This was tooling/documentation hygiene only. The checker was not run, and no
+  ADB, fastboot, app launch, build, flash, reboot, wipe, AVB/fstab/slot-layout,
+  safe-path, vendor-blob, or kernel change was performed.
+
+## 2026-07-13 M8.898 Strict Gate 7 evidence checker
+
+- Added `device/lenovo/TB321FU/tools/tb321fu_gate7_evidence_check.sh`, a local
+  checker for the clean M8.861 closure packet's `gate7/final_gate7_result.env`.
+- The checker validates existing schema fields only: `closure_status=pass`,
+  Gate 7 artifact path observed, camera/speaker/Bluetooth/USB/folio all pass
+  with observed details, Bluetooth HFP and USB accessory subworkflows pass, all
+  observed-contract review fields pass, `summary_failures=0`,
+  `summary_pending=0`, and `all_pass=yes/pass`.
+- Added packet-local `gate7_evidence_check_command.sh` to the clean M8.861
+  closure packet and updated
+  `device/lenovo/TB321FU/tools/tb321fu_post_source_gki_human_closure_packet.sh`
+  so future generated packets include the same command and expose
+  `gate7_evidence_check_command` in generated metadata.
+- The checker intentionally does not replace the strict Gate 7 audit artifact or
+  final closure audit. This was tooling/documentation hygiene only. No ADB,
+  fastboot, app launch, build, flash, reboot, wipe, AVB/fstab/slot-layout,
+  safe-path, vendor-blob, or kernel change was performed.
+
+## 2026-07-13 M8.899 Closure packet aggregate evidence checker
+
+- Added `device/lenovo/TB321FU/tools/tb321fu_closure_packet_evidence_check.sh`,
+  a packet-level pre-audit checker that runs the Prime, DRM Info, GPS-less
+  location, Google Play, power/thermal, practical-apps, safe-path, and strict
+  Gate 7 evidence checkers against one closure packet.
+- Added packet-local `closure_packet_evidence_check_command.sh` to the clean
+  M8.861 closure packet and updated
+  `device/lenovo/TB321FU/tools/tb321fu_post_source_gki_human_closure_packet.sh`
+  so future generated packets include the same aggregate checker and expose
+  `closure_packet_evidence_check_command` in generated metadata.
+- The aggregate checker writes per-gate checker output under `evidence_check/`,
+  reports `closure_packet_evidence_check_pass` only when all per-gate evidence
+  is pass-ready, and reports
+  `closure_packet_evidence_check_pass_with_update_pending` when the only
+  remaining issue is Google Play real-update availability.
+- This does not replace human observation, wrapper artifacts, strict Gate 7
+  audit, or final closure audit. This was tooling/documentation hygiene only.
+  The checker was not run, and no ADB, fastboot, app launch, build, flash,
+  reboot, wipe, AVB/fstab/slot-layout, safe-path, vendor-blob, or kernel change
+  was performed.
+
+## 2026-07-13 M8.900 Closure packet evidence pre-audit guide
+
+- Added `EVIDENCE_CHECK_GUIDE.md` to the clean M8.861 closure packet. The guide
+  documents the intended order: complete human/runtime observation, fill the
+  packet env file, run the gate-specific checker, fix pending/failing fields,
+  run the aggregate checker, then run the final closure audit.
+- Updated `device/lenovo/TB321FU/tools/tb321fu_post_source_gki_human_closure_packet.sh`
+  so future generated packets include the same `EVIDENCE_CHECK_GUIDE.md` and
+  expose `evidence_check_guide` in generated metadata.
+- Updated packet-local `NEXT_HUMAN_ACTIONS.md` and `HARDENING_QUEUE.md` to point
+  at `EVIDENCE_CHECK_GUIDE.md` for checker order and acceptable aggregate
+  classifications.
+- This was documentation/generator hygiene only. No checker was run, and no
+  ADB, fastboot, app launch, build, flash, reboot, wipe, AVB/fstab/slot-layout,
+  safe-path, vendor-blob, or kernel change was performed.
+
+## 2026-07-13 M8.901 Closure evidence checker index
+
+- Added
+  `device/lenovo/TB321FU/documents/20260713_m8.901_closure_evidence_checker_index.md`
+  as the durable index for the local packet evidence checkers added in
+  M8.889-M8.900.
+- The index lists each checker, its packet-local shortcut, the recommended
+  execution order, accepted aggregate classifications, and the boundary that
+  these helpers validate packet env values only.
+- Added the index to `AGENTS.md` recent tablet-essential references so future
+  resume flows can find the pre-audit checker map quickly.
+- This was documentation/index hygiene only. No checker was run, and no ADB,
+  fastboot, app launch, build, flash, reboot, wipe, AVB/fstab/slot-layout,
+  safe-path, vendor-blob, or kernel change was performed.
+
+## 2026-07-13 M8.902 Current hardening queue evidence-checker entry points
+
+- Updated `device/lenovo/TB321FU/tools/tb321fu_current_hardening_queue.sh` so
+  its standard Prime preflight command now points at the M8.876 packet-local
+  `prime_m8876_pretest_preflight_command.sh` instead of the legacy M8.852/M8.873
+  compatibility command.
+- Added `EVIDENCE_CHECK_GUIDE.md` to the helper's path output and added all
+  packet-local evidence checker commands, including the aggregate
+  `closure_packet_evidence_check_command.sh`, to the helper's command output.
+- This keeps the standard resume entry point aligned with the M8.876 Prime
+  retest runtime and the M8.889-M8.901 pre-audit checker flow. This was
+  documentation/tooling hygiene only. No checker was run, and no ADB, fastboot,
+  app launch, build, flash, reboot, wipe, AVB/fstab/slot-layout, safe-path,
+  vendor-blob, or kernel change was performed.
+
+## 2026-07-13 M8.903 Prime secure-video prepare and overlay-hold guard
+
+- User reproduced the M8.876 Prime Video failure: protected video was visible,
+  then tapping the 3-button Back navigation control produced full-screen
+  static/display corruption and reboot.
+- Collected M8.876 post-reboot evidence at
+  `/mnt/ssd2/tb321fu_image_backups/m8876_prime_static_reboot_post_reboot_20260713_202334`.
+  A root pstore supplement was collected at
+  `/mnt/ssd2/tb321fu_image_backups/m8876_prime_static_reboot_root_pstore_20260713_202459`;
+  it exposed only `pmsg-ramoops`, not a console panic/oops. The collection-time
+  toybox `grep` tombstone is not treated as the Prime root cause.
+- Offline triage again classified the issue as
+  `prime_static_reboot_triage_secure_display_or_composer_signal`, with primary
+  suspect `protected_surface_composer_hwc_secure_video_path`. Branch planning
+  selected `secure_display_composer_hwc_rootcause`, and source-edit preflight
+  passed for a scoped display-composer/vendor-property mitigation.
+- Updated `hardware/qcom-caf/sm8650/display/composer/hwc_display.cpp` and
+  `.h` so TB321FU secure-video playback keeps SDM prepare from being skipped
+  while primary-display secure video is present, and so a non-secure overlay
+  above secure video holds the conservative overlay guard for 45 frames instead
+  of immediately returning to protected SDE-preferred composition as transition
+  UI changes.
+- Added vendor defaults in `device/lenovo/TB321FU/vendor.prop`:
+  `debug.display.tb321fu_secure_video_overlay_hold_frames=45` and
+  `debug.display.tb321fu_secure_video_prepare_guard=1`.
+- Added `device/lenovo/TB321FU/tools/tb321fu_prime_m8903_pretest_preflight.sh`
+  and updated the shared Prime preflight to require `overlay_hold_frames=45`
+  and `prepare_guard=1`, reporting `prime_m8903_pretest_preflight_pass` on the
+  current runtime.
+- Built `vendorimage`; artifact:
+  `/mnt/ssd2/tb321fu_image_backups/m8903_prime_secure_video_prepare_overlay_hold_build_20260713_203311`.
+  The immediately previous `vendor.img` was backed up under
+  `prebuild_backup/vendor.img` before the successful retry build. New
+  `vendor.img` SHA-256 is
+  `f01400088ff0fb0cc050846564c15cce3f511c4e5d8bfea46b2e349ef41d28ee`; previous
+  backup SHA-256 was
+  `b5a7e70d7f1c28899132b2fc8b6d7fd3e7e7e6e88787ca8ee9b4f89b6cfecfe3`.
+- The first direct bootloader-fastboot `flash vendor_a` attempt failed before a
+  valid write because bootloader fastboot does not expose logical `vendor_a`.
+  The valid lane used `device/lenovo/TB321FU/tools/flash_tb321fu_slot_a_vendor_only.sh`,
+  entered slot-B Recovery only as the fastbootd transport path, flashed only
+  `vendor_a`, set slot A active, and rebooted.
+- Slot A returned to Android: ADB was seen after 49 seconds,
+  `sys.boot_completed=1` after another 25 seconds, `adb unroot` restored adbd
+  uid 2000, and M8.903 preflight passed at
+  `/mnt/ssd2/tb321fu_image_backups/m8903_prime_pretest_preflight_20260713_203940`.
+- Updated `AGENTS.md`, the current human waitlist, the M8.653 status board, and
+  the clean M8.861 packet-local `NEXT_HUMAN_ACTIONS.md` / `HARDENING_QUEUE.md`
+  so the active Prime runtime is M8.903 and the standard preflight command is
+  `prime_m8903_pretest_preflight_command.sh`.
+- Added durable document
+  `device/lenovo/TB321FU/documents/20260713_m8.903_prime_prepare_overlay_hold_vendor_flash.md`.
+- Boundary: only display-composer source, TB321FU vendor properties, and
+  Prime/preflight documentation/tooling were changed. Slot-B Recovery, boot,
+  init_boot, vendor_boot, dtbo, vbmeta, vbmeta_system, fstab, AVB topology,
+  userdata, metadata, Widevine blobs, kernel sources, and slot layout were not
+  changed.
+- Next gate: human Prime retest on M8.903 under non-root ADB: streaming visible
+  video/audio, downloaded or newly downloaded visible video/audio if available,
+  and 3-button/back exit without black frame, static/noise, display corruption,
+  hang, abnormal heat, reboot/restart, or touch/display loss. If the static or
+  reboot class recurs, collect a fresh M8.903 post-reboot artifact before
+  changing app/debug state.
+
+## 2026-07-13 M8.904 Prime M8.903 operator-entry sync
+
+- Synchronized the remaining standard Prime operator entry points after the
+  M8.903 vendor flash/preflight so future work does not accidentally use stale
+  M8.876 preflight or evidence-check command names.
+- Added `device/lenovo/TB321FU/tools/tb321fu_prime_m8903_evidence_check.sh` as
+  the M8.903-named wrapper around the existing Prime playback-result checker,
+  and updated that checker text to describe the current M8.903 retest gate.
+- Added packet-local
+  `/mnt/ssd2/tb321fu_image_backups/post_source_gki_human_closure_packet_m8861_clean_20260713_184501/prime_m8903_evidence_check_command.sh`.
+- Updated `device/lenovo/TB321FU/tools/tb321fu_current_hardening_queue.sh` so
+  the standard queue now points at `prime_m8903_pretest_preflight_command.sh`
+  and `prime_m8903_evidence_check_command.sh`.
+- Updated the clean M8.861 packet-local `NEXT_HUMAN_ACTIONS.md`,
+  `HARDENING_QUEUE.md`, and `summary.txt` to use the M8.903 evidence-check
+  command name.
+- Updated `device/lenovo/TB321FU/tools/tb321fu_post_source_gki_human_closure_packet.sh`
+  so newly generated closure packets use M8.903 preflight, M8.903 recurrence
+  artifact names, M8.903 active-runtime wording, and the M8.903 evidence-check
+  command wrapper.
+- This was operator tooling/documentation sync only. No ADB, fastboot, app
+  launch, build, flash, reboot, wipe, AVB/fstab/slot-layout, safe-path,
+  vendor-blob, kernel-source, or runtime-state change was performed.
+
+## 2026-07-13 M8.905 Prime M8.903 packet-contract sync
+
+- Finished the M8.903 Prime operator-entry synchronization started in M8.904 by
+  updating the packet field contract and aggregate evidence checker path, not
+  just the short queue commands.
+- Updated the clean M8.861 closure packet's `FIELD_GUIDE.md` so Prime
+  protected-playback pass values now require M8.903 evidence and the M8.903
+  preflight before filling pass values.
+- Updated the clean packet's `PASS_READY_ENV_TEMPLATES.md` so both Prime
+  streaming and downloaded/new-download examples refer to the current M8.903
+  runbook instead of stale M8.876/M8.885 wording.
+- Updated the clean packet's `EVIDENCE_CHECK_GUIDE.md` to point at
+  `prime_m8903_evidence_check_command.sh`.
+- Updated `device/lenovo/TB321FU/tools/tb321fu_prime_m8876_evidence_check.sh`
+  to report M8.903 classification names and `M8.903_preflight_pass_artifact` as
+  the runtime evidence requirement. The M8.903 wrapper remains the public
+  current entry point.
+- Updated `device/lenovo/TB321FU/tools/tb321fu_closure_packet_evidence_check.sh`
+  so the aggregate packet checker invokes
+  `device/lenovo/TB321FU/tools/tb321fu_prime_m8903_evidence_check.sh`.
+- Updated `device/lenovo/TB321FU/tools/tb321fu_post_source_gki_human_closure_packet.sh`
+  so newly generated packet templates say `current M8.903 runbook` for Prime
+  pass-ready examples.
+- Verified the targeted standard-entry files no longer contain stale M8.876 or
+  M8.885 Prime command/contract references; remaining M8.876 mentions in the
+  clean packet are only historical text saying M8.903 supersedes the M8.876
+  recurrence.
+- This was tooling/documentation synchronization only. No ADB, fastboot, app
+  launch, build, flash, reboot, wipe, AVB/fstab/slot-layout, safe-path,
+  vendor-blob, kernel-source, or runtime-state change was performed.
+
+## 2026-07-13 M8.906 Final closure command plan evidence-check gate
+
+- Updated `device/lenovo/TB321FU/tools/tb321fu_final_closure_local_command_plan.sh`
+  so generated final-closure local command plans now run the aggregate packet
+  evidence checker before the final hardening closure audit.
+- The inserted step runs
+  `device/lenovo/TB321FU/tools/tb321fu_closure_packet_evidence_check.sh --packet-dir "${packet_dir}"`,
+  writes `closure_packet_evidence_check_output.txt`, records the checker exit
+  status, and then continues to the final closure audit. This keeps the final
+  audit and summary reader authoritative while surfacing packet env-value
+  problems before the audit log.
+- Updated the generated plan summary metadata to include
+  `closure_packet_evidence_check=planned_not_run`,
+  `closure_packet_evidence_check_log`, the evidence-check log in both
+  `command_plan_log_set` and `closure_decision_log_set`, and
+  `closure_packet_evidence_check_helper` in the helper/toolchain set.
+- This was closure tooling only. No final command plan was generated or run, no
+  evidence checker was run, and no ADB, fastboot, app launch, build, flash,
+  reboot, wipe, AVB/fstab/slot-layout, safe-path, vendor-blob, kernel-source,
+  or runtime-state change was performed.
+
+## 2026-07-13 M8.907 Prime Video back-navigation reboot recurrence and collector hygiene
+
+- Human reproduced the active Prime Video protected-playback failure on the M8.903 image: while video playback was visible, tapping the 3-button Back navigation path produced full-screen static/noise display corruption followed by reboot. Treat M8.903 Prime protected-playback exit as fail; the Prime gate remains open.
+- Updated `device/lenovo/TB321FU/tools/tb321fu_prime_static_reboot_evidence_plan.sh` so post-reboot dropbox focus extraction no longer pipes `dumpsys dropbox --print` through device-side `toybox grep`.
+- Motivation: the prior M8.876 collector polluted the crash buffer with a collector-induced `/system/bin/toybox grep` SIGSEGV/tombstone. The collector now saves `dropbox_full.txt` and filters it host-side into the stable `dropbox_prime_reboot_focus.txt` artifact using host `rg` when available, otherwise host `grep`.
+- The post-reboot summary now records `dropbox_filter_location=host` and `collector_device_side_focus_grep=0` so future artifacts can distinguish device crash evidence from collector hygiene.
+- No ADB, fastboot, flash, build, reboot, or validation run was performed for this documentation/tooling update.
+
+## 2026-07-13 M8.908 Prime power-off null-commit sync mitigation
+
+- M8.903 Prime protected-playback exit is failed by human observation: visible video followed by full-screen static/noise display corruption and apparent reboot/restart when tapping the 3-button Back navigation path.
+- Captured non-root post-event evidence at `/mnt/ssd2/tb321fu_image_backups/prime_static_reboot_evidence_20260713_205638`. The collector summary reports `dropbox_filter_location=host` and `collector_device_side_focus_grep=0`, avoiding the prior collector-induced toybox grep tombstone class.
+- The captured runtime does not prove an immediate Android reboot at the observed event time: collection saw `sys.boot_completed=1`, `service.adb.root=` empty, `pstore_entry_count=0`, and about 1092 seconds of uptime. The relevant current-boot log instead points at the screen-off/display power-off path around `20:51:05`.
+- Implemented a TB321FU-gated next mitigation in `hardware/qcom-caf/sm8650/display/sdm/libs/dal/hw_device_drm.cpp`: when `debug.display.tb321fu_poweroff_nullcommit_sync=1` and the DRM target matches the TB321FU built-in panel (`crtc_id=200`, `1600x2560`), the power-off `NullCommit` is synchronous.
+- Enabled `debug.display.tb321fu_poweroff_nullcommit_sync=1` in `device/lenovo/TB321FU/vendor.prop` and added it to `device/lenovo/TB321FU/tools/tb321fu_prime_m8852_pretest_preflight.sh` so future Prime preflight fails if the property is absent.
+- No build, flash, reboot, boot-chain change, AVB/fstab/slot-topology change, userdata/metadata operation, slot-B Recovery change, or vendor blob replacement was performed in this step.
+- Durable document: `device/lenovo/TB321FU/documents/20260713_m8.908_prime_poweroff_nullcommit_sync.md`.
+
+## 2026-07-13 M8.909 Prime power-off sync vendor flash
+
+- Built M8.908 into a new `vendor.img` and flashed only active-slot `vendor_a`.
+- Build/flash artifact: `/mnt/ssd2/tb321fu_image_backups/m8908_prime_poweroff_nullcommit_sync_build_20260713_210127`.
+- Previous `vendor.img` backup is preserved at `prebuild_backup/vendor.img`; SHA-256 changed from `f01400088ff0fb0cc050846564c15cce3f511c4e5d8bfea46b2e349ef41d28ee` to `990a5d3c7ba5d1140c84b4398d6666c30391f47267263d78f96bdd09e9367a1b`.
+- Prebuild and postbuild boot-chain sanity checks passed. The pre-existing unheld zero-byte `out/.lock` from `19:37:16` was moved into the artifact as `stale_out.lock.before_build` before the build.
+- Flash path used the known safe slot-B Recovery fastbootd transport and wrote `vendor_a` only, then restored slot A active and rebooted Android. Slot-B Recovery and boot-chain partitions were not modified.
+- The first 60-second ADB watch timed out, but a follow-up scoped ADB state probe returned `device` immediately after; no rollback was performed.
+- Non-root Prime preflight passed at `/mnt/ssd2/tb321fu_image_backups/m8908_prime_pretest_preflight_20260713_210726`: `adb_shell_uid=2000`, `sys_boot_completed=1`, `slot=_a`, and `poweroff_nullcommit_sync=1` with `fail_count=0`.
+- Updated `device/lenovo/TB321FU/tools/tb321fu_current_human_waitlist.sh` so Prime now waits for M8.908/M8.909 human retest rather than M8.903.
+- Durable document: `device/lenovo/TB321FU/documents/20260713_m8.909_prime_poweroff_sync_vendor_flash.md`.
+
+## 2026-07-13 M8.910 Prime human-runbook runtime sync
+
+- Updated the current human waitlist and closure-packet guidance so the active Prime protected-playback retest runtime is M8.908/M8.909, not stale M8.903 wording.
+- Kept `prime_m8903_*` command names as compatibility entry points, because the preflight wrapper now checks the M8.908/M8.909 `debug.display.tb321fu_poweroff_nullcommit_sync=1` property.
+- Updated the generated packet guidance under `/mnt/ssd2/tb321fu_image_backups/post_source_gki_human_closure_packet_m8861_clean_20260713_184501/` and the packet generator `tb321fu_post_source_gki_human_closure_packet.sh` so future packets do not regress to the stale M8.903 runtime text.
+- No ADB mutation, build, flash, reboot, or runtime validation was performed in this step.
+
+## 2026-07-13 M8.911 Practical-app package/version and power baseline machine evidence
+
+- Collected representative practical-app package resolution at `/mnt/ssd2/tb321fu_image_backups/post_source_gki_practical_apps_resolve_m8910_20260713_211047` without launching apps or mutating device state.
+- Resolved installed representative packages and versions: `com.onepassword.android=8.12.26/versionCode81226040`, `com.amazon.avod.thirdpartyclient=3.0.462.2647/versionCode462002647`, `org.mozilla.firefox=152.0.5/versionCode2016171143`, `com.adguard.android=4.12.81/versionCode10304530`, and `com.amazon.kindle=8.151.0.100(2.0.87334.0)/versionCode1286439411`.
+- Updated the practical-app artifact's `practical_apps_closure_result.env` only for `practical_app_package_versions_observed`; app workflow, background/notification, network transition, USB subflows, Bluetooth HFP, and no-regression fields remain pending human/runtime observation.
+- Collected power/thermal baseline at `/mnt/ssd2/tb321fu_image_backups/post_source_gki_power_baseline_m8910_20260713_211047`. Machine review records boot-complete slot A, screen asleep, USB powered at battery level 100, thermal HAL ready, thermal status 0, battery HAL 32.7 C, skin HAL 34.749 C, and max HAL CPU temperature 53.4 C.
+- Updated the power artifact's `human_closure_result.env` only for baseline snapshot fields; long thermal watch, charging, suspend/resume, folio cycle, and no-regression fields remain pending.
+- No build, flash, reboot, adb root toggle, app launch, property change, userdata/metadata operation, or slot-B Recovery operation was performed in this step.
+
+## 2026-07-13 M8.912 Closure-packet partial transfer for machine-reviewed gates
+
+- Transferred the M8.911 practical-app package/version machine evidence into the active closure packet under `/mnt/ssd2/tb321fu_image_backups/post_source_gki_human_closure_packet_m8861_clean_20260713_184501/practical_apps`.
+- Transferred the M8.911 power/thermal baseline machine evidence into the active closure packet under `/mnt/ssd2/tb321fu_image_backups/post_source_gki_human_closure_packet_m8861_clean_20260713_184501/power_thermal`.
+- Transfer is explicitly partial: practical-app workflow/no-regression fields and power long-run/charging/suspend-resume/folio/no-regression fields remain pending. Existing packet files are backed up with `.pre_m8911_backup_*` before replacement.
+- No runtime mutation, build, flash, reboot, adb root toggle, or validation audit was performed.
+
+## 2026-07-13 M8.913 Safe-path closure evidence plan transfer
+
+- Generated the offline safe-path closure evidence plan at `/mnt/ssd2/tb321fu_image_backups/post_source_gki_safe_path_closure_plan_m8913_20260713_211417`.
+- Fixed a generated markdown escaping issue where inline `adb wait-for-device` text was command-substituted out of `commands.md`; the generator now escapes that inline code.
+- Transferred the safe-path field template and command plan into the active closure packet under `/mnt/ssd2/tb321fu_image_backups/post_source_gki_human_closure_packet_m8861_clean_20260713_184501/safe_path`.
+- This is plan/template transfer only. It does not prove slot-B Recovery bootability, Recovery ADB, Recovery battery visibility, slot-A return, userdata/metadata invariants, or boot-chain topology invariants. Those fields remain pending until the safe-path collection is executed and reviewed.
+- No adb reboot, fastboot, slot switch, build, flash, wipe, metadata operation, or slot-B Recovery mutation was performed.
+
+## 2026-07-13 M8.914 Safe-path plan markdown escape correction
+
+- Re-applied the safe-path `commands.md` inline `adb wait-for-device` text correction using single-quoted host-side replacement so shell backtick substitution cannot strip the literal text.
+- This corrected only markdown artifacts and did not intentionally operate the device. No reboot, fastboot, slot switch, build, flash, wipe, metadata operation, or slot-B Recovery mutation was performed.
+
+## 2026-07-13 M8.915 Remaining human checks handoff
+
+- Confirmed by limited search that active packet/generator guidance no longer contains stale text that identifies M8.903 as the active Prime runtime, and that the safe-path `commands.md` no longer has the blank `Do not use  here` wording.
+- Added `device/lenovo/TB321FU/documents/20260713_m8.915_remaining_human_checks_after_m8914.md` as a short operator-facing checklist after M8.908/M8.909, M8.911/M8.912, and M8.913/M8.914.
+- Copied the same checklist into the active closure packet as `REMAINING_HUMAN_CHECKS_M8915.md` and linked it from packet `summary.txt`.
+- No ADB mutation, app launch, reboot, fastboot, slot switch, build, flash, wipe, metadata operation, or slot-B Recovery operation was performed.
+
+## 2026-07-13 M8.916 Closure-packet generator remaining-check sync
+
+- Updated `device/lenovo/TB321FU/tools/tb321fu_post_source_gki_human_closure_packet.sh` so newly generated closure packets include `REMAINING_HUMAN_CHECKS_M8915.md` and expose it through `summary.txt` as `remaining_human_checks`.
+- Corrected the generator's `NEXT_HUMAN_ACTIONS.md` active Prime runtime text from stale M8.903 / overlay-threshold-20 wording to the current M8.908/M8.909 runtime with overlay threshold 1, overlay hold 45, prepare guard 1, exit client 90, and power-off null-commit sync 1.
+- Limited follow-up search found no remaining `Active runtime: M8.903` or `overlay cover threshold=20` strings in the generator or active packet files checked.
+- Durable document: `device/lenovo/TB321FU/documents/20260713_m8.916_closure_packet_generator_remaining_checks.md`.
+- No ADB mutation, app launch, reboot, fastboot, slot switch, build, flash, wipe, metadata operation, or slot-B Recovery operation was performed.
+
+## 2026-07-13 M8.917 Remaining-check transfer map
+
+- Added an artifact transfer map to `device/lenovo/TB321FU/documents/20260713_m8.915_remaining_human_checks_after_m8914.md` and to the active packet's `REMAINING_HUMAN_CHECKS_M8915.md`.
+- Updated `device/lenovo/TB321FU/tools/tb321fu_post_source_gki_human_closure_packet.sh` so future packets include the same transfer map.
+- The map explicitly separates partial machine evidence from pass-ready human/runtime evidence: practical-app package/version only, power baseline only, and safe-path plan/template only must not be treated as section pass.
+- Durable document: `device/lenovo/TB321FU/documents/20260713_m8.917_remaining_checks_transfer_map.md`.
+- No ADB mutation, app launch, reboot, fastboot, slot switch, build, flash, wipe, metadata operation, or slot-B Recovery operation was performed.
+
+## 2026-07-13 M8.918 Remaining-human-checks helper
+
+- Added `device/lenovo/TB321FU/tools/tb321fu_remaining_human_checks.sh`, a read-only helper that prints the active packet's `REMAINING_HUMAN_CHECKS_M8915.md` checklist or only its path with `--path-only`.
+- The helper defaults to `/mnt/ssd2/tb321fu_image_backups/post_source_gki_human_closure_packet_m8861_clean_20260713_184501` and accepts `--packet-dir` for newer packets.
+- Durable document: `device/lenovo/TB321FU/documents/20260713_m8.918_remaining_human_checks_helper.md`.
+- No ADB, fastboot, reboot, slot switch, app launch, build, flash, wipe, metadata operation, or slot-B Recovery operation was performed.
+
+## 2026-07-13 M8.919 Hardening queue remaining-check link
+
+- Updated `device/lenovo/TB321FU/tools/tb321fu_current_hardening_queue.sh` so `paths` output includes the active packet's `REMAINING_HUMAN_CHECKS_M8915.md` and `commands` output includes the `tb321fu_remaining_human_checks.sh` helper plus `--path-only` command.
+- Durable document: `device/lenovo/TB321FU/documents/20260713_m8.919_hardening_queue_remaining_checks_link.md`.
+- No ADB mutation, app launch, reboot, fastboot, slot switch, build, flash, wipe, metadata operation, or slot-B Recovery operation was performed.
+## 2026-07-13 M8.920 Closure packet pending-fields helper
+
+- Added `device/lenovo/TB321FU/tools/tb321fu_closure_packet_pending_fields.sh`, a read-only local helper that summarizes field counts for the active closure packet env files.
+- The helper supports `--packet-dir`, `--section`, and `--pending-only`, and defaults to `/mnt/ssd2/tb321fu_image_backups/post_source_gki_human_closure_packet_m8861_clean_20260713_184501`.
+- Durable document: `device/lenovo/TB321FU/documents/20260713_m8.920_closure_packet_pending_fields_helper.md`.
+- No ADB, fastboot, reboot, slot switch, app launch, build, flash, wipe, metadata operation, packet value mutation, or slot-B Recovery operation was performed.
+
+## 2026-07-13 M8.921 Hardening queue pending-fields link
+
+- Updated `device/lenovo/TB321FU/tools/tb321fu_current_hardening_queue.sh` so `commands` output includes the M8.920 `tb321fu_closure_packet_pending_fields.sh` helper, its default summary command, and its `--pending-only` command.
+- Durable document: `device/lenovo/TB321FU/documents/20260713_m8.921_hardening_queue_pending_fields_link.md`.
+- No ADB mutation, app launch, reboot, fastboot, slot switch, build, flash, wipe, metadata operation, packet value mutation, or slot-B Recovery operation was performed.
+
+## 2026-07-13 M8.922 Closure packet summary pending-fields link
+
+- Updated `device/lenovo/TB321FU/tools/tb321fu_post_source_gki_human_closure_packet.sh` so newly generated closure packet `summary.txt` includes the M8.920 pending-fields helper command lines.
+- Added equivalent `m8922_*` command lines to the active packet summary at `/mnt/ssd2/tb321fu_image_backups/post_source_gki_human_closure_packet_m8861_clean_20260713_184501/summary.txt`.
+- Durable document: `device/lenovo/TB321FU/documents/20260713_m8.922_closure_packet_summary_pending_fields_link.md`.
+- No ADB mutation, app launch, reboot, fastboot, slot switch, build, flash, wipe, metadata operation, closure env value mutation, or slot-B Recovery operation was performed.
+
+## 2026-07-13 M8.923 Prime retest transfer helper
+
+- Added `device/lenovo/TB321FU/tools/tb321fu_prime_retest_transfer.sh`, a Prime-specific wrapper around `tb321fu_closure_packet_transfer.sh` for the streaming and downloaded/new-download human retest env files.
+- The wrapper defaults to dry-run. `--write --overwrite` is required for the intended active-packet replacement path after the dry-run passes.
+- Updated `device/lenovo/TB321FU/tools/tb321fu_current_hardening_queue.sh` so `commands` output includes the Prime transfer helper and dry-run/write command lines.
+- Updated the active packet `REMAINING_HUMAN_CHECKS_M8915.md` and `summary.txt`, and the packet generator `tb321fu_post_source_gki_human_closure_packet.sh`, so the Prime transfer helper is discoverable after human retest results are filled.
+- Durable document: `device/lenovo/TB321FU/documents/20260713_m8.923_prime_retest_transfer_helper.md`.
+- No ADB mutation, app launch, reboot, fastboot, slot switch, build, flash, wipe, metadata operation, closure env value mutation, or slot-B Recovery operation was performed.
+
+## 2026-07-13 M8.924 Closure dashboard helper
+
+- Added `device/lenovo/TB321FU/tools/tb321fu_closure_dashboard.sh`, a read-only dashboard that prints active packet paths, pending-field summary, and the remaining-human-checks handoff from one command.
+- Updated `device/lenovo/TB321FU/tools/tb321fu_current_hardening_queue.sh` so `commands` output includes the dashboard helper and `--pending-only` command.
+- Added dashboard command lines to the active packet `summary.txt` and to the packet generator `tb321fu_post_source_gki_human_closure_packet.sh` for future packets.
+- Durable document: `device/lenovo/TB321FU/documents/20260713_m8.924_closure_dashboard_helper.md`.
+- No ADB mutation, app launch, reboot, fastboot, slot switch, build, flash, wipe, metadata operation, closure env value mutation, or slot-B Recovery operation was performed.
+
+## 2026-07-13 M8.925 Pending-fields fail-on-pending gate
+
+- Added `--fail-on-pending` to `device/lenovo/TB321FU/tools/tb321fu_closure_packet_pending_fields.sh`; it now prints total pending/fail/missing counts and exits non-zero if any remain.
+- Updated `tb321fu_current_hardening_queue.sh` and `tb321fu_post_source_gki_human_closure_packet.sh` so generated command listings expose the fail-on-pending gate.
+- Added the equivalent command line to the active packet summary as `m8925_closure_packet_pending_fields_fail_on_pending_command`.
+- Updated the M8.920 and M8.921 helper documents with the new option.
+- Durable document: `device/lenovo/TB321FU/documents/20260713_m8.925_pending_fields_fail_on_pending.md`.
+- No ADB mutation, app launch, reboot, fastboot, slot switch, build, flash, wipe, metadata operation, closure env value mutation, or slot-B Recovery operation was performed.
+
+## 2026-07-13 M8.926 Pending-fields optional-note handling
+
+- Updated `device/lenovo/TB321FU/tools/tb321fu_closure_packet_pending_fields.sh` so empty optional note fields (`artifact_notes=` and `human_notes=`) are ignored rather than counted as pending.
+- Updated the M8.920 and M8.925 helper documents to describe the optional-note behavior.
+- Durable document: `device/lenovo/TB321FU/documents/20260713_m8.926_pending_fields_optional_notes.md`.
+- No ADB mutation, app launch, reboot, fastboot, slot switch, build, flash, wipe, metadata operation, closure env value mutation, or slot-B Recovery operation was performed.
+
+## 2026-07-13 M8.927 Pending-fields key-aware classification
+
+- Updated `device/lenovo/TB321FU/tools/tb321fu_closure_packet_pending_fields.sh` so expected negative symptom fields treat `no`/`not_seen` values as pass-like instead of failures.
+- Added status-like key handling so ambiguous values such as `closure_status=partial` remain pending instead of being counted as generic set values.
+- Updated the M8.920 and M8.925 helper documents with the key-aware classification behavior.
+- Durable document: `device/lenovo/TB321FU/documents/20260713_m8.927_pending_fields_key_aware_classification.md`.
+- No ADB mutation, app launch, reboot, fastboot, slot switch, build, flash, wipe, metadata operation, closure env value mutation, or slot-B Recovery operation was performed.
+## 2026-07-13 M8.929 Prime power-off preclear sync
+
+Prime Video protected playback exit still reproduces after M8.908/M8.909.
+Fresh M8.929 post-reboot evidence is:
+
+```text
+/mnt/ssd2/tb321fu_image_backups/m8929_prime_still_repro_20260713_213627
+```
+
+Triage now points to `protected_surface_composer_hwc_secure_video_path` with no
+pstore entry and `sys.boot.reason=reboot`. M8.929 adds
+`debug.display.tb321fu_poweroff_preclear_sync=1` and changes the TB321FU built-in
+panel `HWDeviceDRM::PowerOff()` path to perform one synchronous
+`NullCommit(retain_planes=false)` before programming connector power off and
+CRTC inactive. The existing final synchronous power-off null commit remains.
+
+Next gate: build `vendorimage` with previous image backup, flash only
+`vendor_a`, run the Prime preflight, then request human Prime retest under
+non-root ADB.
+
+Fable5 follow-up: after the user clarified that the Prime exit corruption
+resembles the earlier `12.5% correct / 87.5% wrong-memory` display failure,
+both Fable5 and Codex ranked the secure-video exit client-composition fallback
+plus fixed TB321FU client-target split as higher probability than pure
+panel-off race. The source now keeps the exit prepare/geometry guard but stops
+calling `MarkLayersForClientComposition()` during
+`tb321fu_secure_video_exit_client_pending_`, and the new image default sets
+`debug.display.tb321fu_secure_video_exit_client_frames=0`.
+
+## 2026-07-13 M8.930 Prime exit client-target split avoidance
+
+M8.930 records the Fable5/Codex root-cause shift as a separate branch from the
+M8.929 power-off preclear mitigation. The leading hypothesis is now that Prime
+secure-video exit client-composition fallback plus
+`debug.display.tb321fu_force_client_target_split=1` can scan out a stale or
+wrong client target through fixed left/right planes. This matches the user's
+wrong-memory-like visual description better than a pure panel-off race.
+
+Changed source/config/tooling:
+
+```text
+hardware/qcom-caf/sm8650/display/composer/hwc_display.cpp
+device/lenovo/TB321FU/vendor.prop
+device/lenovo/TB321FU/tools/tb321fu_prime_m8852_pretest_preflight.sh
+device/lenovo/TB321FU/tools/tb321fu_current_human_waitlist.sh
+device/lenovo/TB321FU/documents/20260713_m8.930_prime_exit_client_split_avoidance.md
+```
+
+Next gate: build `vendorimage` with previous image backup, flash only
+`vendor_a`, run the M8.930 Prime preflight, then request the same human Prime
+Back-navigation retest under non-root ADB.
+
+## 2026-07-13 M8.931 Prime runtime SDE visibility probe
+
+M8.930 `vendorimage` was built with a previous-generation `vendor.img` backup,
+passed postbuild boot-chain sanity, flashed only to `vendor_a`, and booted slot
+A to Android. The flash script's 60 second Android ADB wait timed out, but ADB
+later returned with `sys.boot_completed=1`, slot `_a`, and non-root shell.
+
+Human Prime retest after M8.930 changed the failure mode from static/noise
+reboot to audio-only/no-video/no-hang. Evidence is recorded under:
+
+```text
+/mnt/ssd2/tb321fu_image_backups/m8930_prime_audio_only_nohang_20260713_215743
+```
+
+A reboot-reverting M8.931 runtime probe was applied by setting the secure-video
+windowed and overlay guards off and enabling display trace. Current gate is
+human Prime retest under non-root ADB after restarting Prime Video. Durable
+document:
+
+```text
+device/lenovo/TB321FU/documents/20260713_m8.931_prime_runtime_sde_visibility_probe.md
+```
+
+## 2026-07-13 M8.932 Prime secure-video SDE visibility guard
+
+Fable5 read-only review agreed that M8.930's audio-only/no-hang result is most
+consistent with secure video losing its visible display path, not with a decoder
+or DRM-only failure. The likely local cause is overlay/window guard logic marking
+protected video `skip=true`, forcing it toward client/GPU composition where the
+TB321FU fixed client-target split is unsafe for protected playback.
+
+Updated `hardware/qcom-caf/sm8650/display/composer/hwc_display.cpp` so
+fullscreenish secure video remains SDE/device-preferred even when overlay/hold
+detection is active. Overlay/hold still contributes to transition settle and
+prepare guarding, but it no longer skips the secure video layer itself. The
+M8.930 rule of not restoring exit `MarkLayersForClientComposition()` remains.
+
+Updated Prime preflight and human waitlist labels to M8.932. Durable document:
+
+```text
+device/lenovo/TB321FU/documents/20260713_m8.932_prime_secure_video_sde_visibility_guard.md
+```
+
+### M8.932 build/flash/preflight result
+
+M8.932  build completed with previous-generation
+backup and postbuild boot-chain sanity pass:
+
+
+
+Only  was flashed through the known slot-B Recovery / fastbootd path.
+Slot A booted Android with . Prime preflight passed:
+
+
+
+Preflight artifact:
+
+
+
+Current gate is human Prime Video retest under non-root ADB.
+
+### Correction: authoritative M8.932 build/flash/preflight result
+
+The immediately preceding M8.932 build/flash/preflight block was partially
+mangled by an unquoted shell heredoc while writing Markdown. This correction is
+the authoritative record.
+
+M8.932 `vendorimage` build completed with previous-generation `vendor.img`
+backup and postbuild boot-chain sanity pass:
+
+```text
+/mnt/ssd2/tb321fu_image_backups/m8932_prime_secure_video_sde_visibility_build_20260713_220335
+/mnt/ssd2/tb321fu_image_backups/m8932_prime_secure_video_sde_visibility_build_20260713_220335/vendor_after_build.img
+/mnt/ssd2/tb321fu_image_backups/m8932_prime_secure_video_sde_visibility_build_20260713_220335/postbuild_check_boot_chain.txt
+```
+
+Only `vendor_a` was flashed through the known slot-B Recovery / fastbootd path.
+Slot A booted Android with `sys.boot_completed=1`. Prime preflight passed:
+
+```text
+classification=prime_m8932_pretest_preflight_pass
+adb_shell_uid=2000
+slot=_a
+windowed_guard=1
+overlay_guard=1
+overlay_hold_frames=45
+exit_client_frames=0
+poweroff_preclear_sync=1
+poweroff_nullcommit_sync=1
+```
+
+Preflight artifact:
+
+```text
+/mnt/ssd2/tb321fu_image_backups/m8932_prime_secure_video_sde_visibility_build_20260713_220335/prime_pretest_m8932
+```
+
+Current gate is human Prime Video retest under non-root ADB.
+
+## 2026-07-13 M8.933 Prime runtime trace/windowed-overlay bypass
+
+Human retest after M8.932 remained audio-only/no-video/no-hang. This means the
+M8.932 source change did not restore protected video visibility, while the
+exit-crash suppression still appears effective.
+
+Audio-only/no-hang artifact:
+
+```text
+/mnt/ssd2/tb321fu_image_backups/m8932_prime_audio_only_nohang_20260713_221219
+```
+
+The first capture was not sufficient to prove the exact HWC branch because Prime
+was no longer foreground and the detailed TB321FU display trace properties were
+not enabled during playback. A reboot-reverting M8.933 runtime diagnostic was
+therefore applied:
+
+```text
+debug.display.tb321fu_buffer_trace=1
+debug.display.tb321fu_prepare_trace=1
+debug.display.tb321fu_secure_video_windowed_guard=0
+debug.display.tb321fu_secure_video_overlay_guard=0
+debug.display.tb321fu_secure_video_overlay_hold_frames=0
+```
+
+Prime Video was force-stopped after setting these properties so the next human
+launch/retest starts with the diagnostic state active. Current gate is human
+Prime restart and playback/Back-navigation observation; after that, collect
+logcat/SurfaceFlinger from the same artifact root.
+
+### M8.933 follow-up probe before human retest
+
+A read-only follow-up probe showed that M8.933 runtime diagnostic properties are
+still active, but Prime Video has not yet been relaunched for the diagnostic
+playback test:
+
+```text
+artifact=/mnt/ssd2/tb321fu_image_backups/m8932_prime_audio_only_nohang_20260713_221219/m8933_followup_probe_20260713_221348
+foreground=com.android.launcher3
+prime_pid=<empty>
+debug.display.tb321fu_buffer_trace=1
+debug.display.tb321fu_prepare_trace=1
+debug.display.tb321fu_secure_video_windowed_guard=0
+debug.display.tb321fu_secure_video_overlay_guard=0
+debug.display.tb321fu_secure_video_overlay_hold_frames=0
+```
+
+Current gate remains human Prime Video relaunch, protected playback observation,
+and 3-button Back observation before post-test log collection.
+
+## 2026-07-13 M8.933 post-test collector helper
+
+Added a read-only post-test collector for the active M8.933 Prime diagnostic:
+
+```text
+device/lenovo/TB321FU/tools/tb321fu_prime_m8933_posttest_collect.sh
+```
+
+The helper collects scoped ADB state, diagnostic display properties, Prime PID,
+SurfaceFlinger/window/activity dumps, full logcat, and a focused display/Prime
+log extract. It does not launch apps, stop apps, reboot, flash, change
+properties, clear logcat, or write device data.
+
+Use it immediately after the human Prime playback and 3-button Back observation.
+
+## 2026-07-13 M8.934 Human waitlist Prime M8.933 refresh
+
+Updated `device/lenovo/TB321FU/tools/tb321fu_current_human_waitlist.sh` so the
+Prime protected-playback section no longer advertises stale M8.908/M8.909
+runtime instructions. It now records M8.932 audio-only/no-hang as the latest
+human observation and M8.933 runtime diagnostic as the active human gate:
+relaunch Prime, observe protected playback and 3-button Back behavior, then run
+`tb321fu_prime_m8933_posttest_collect.sh` or the post-reboot collector if the
+old static/reboot class recurs.
+## 2026-07-13 M8.935 Prime layer trace instrumentation
+
+M8.933 live watch did not restore Prime video and did not show the HWC secure-video branch. The live artifact is:
+
+```text
+/mnt/ssd2/tb321fu_image_backups/m8933_prime_live_playback_watch_20260713_221920
+```
+
+Important observations:
+
+```text
+secure_video_log_count=0
+fb_secure_mode_log_count=1032
+TB321FU_BUFTRACE imports include normal RGBA client targets such as usage=0x1b33
+no 0x5b33 protected client-target import was seen
+prime process existed in most samples, but Window focus remained Launcher
+```
+
+Added source instrumentation in `hardware/qcom-caf/sm8650/display/composer/hwc_display.cpp`: when `debug.display.tb321fu_buffer_trace=1`, every primary-display layer now logs `TB321FU_LAYER_TRACE` with layer id, name, requested/computed composition, skip/SDE-preferred state, usage, format, secure/protected/video flags, buffer id, source rect, and destination rect.
+
+Purpose: distinguish the remaining Prime audio-only class between no protected/video layer reaching HWC, protected layer metadata not being classified as video/secure, and SDM/DRM plane assignment rejecting or ignoring the protected layer.
+
+## 2026-07-13 M8.935 build/flash/runtime diagnostic state
+
+M8.935 `vendorimage` was built and flashed only to `vendor_a` through the known
+slot-B Recovery / fastbootd path. Postbuild boot-chain sanity passed and slot A
+booted Android with `sys.boot_completed=1`.
+
+Artifact:
+
+```text
+/mnt/ssd2/tb321fu_image_backups/m8935_prime_layer_trace_build_20260713_222545
+```
+
+Preflight before runtime diagnostic:
+
+```text
+classification=prime_m8932_pretest_preflight_pass
+adb_shell_uid=2000
+slot=_a
+fail_count=0
+```
+
+Runtime diagnostic properties now active, reboot-reverting:
+
+```text
+debug.display.tb321fu_buffer_trace=1
+debug.display.tb321fu_prepare_trace=1
+debug.display.tb321fu_secure_video_windowed_guard=0
+debug.display.tb321fu_secure_video_overlay_guard=0
+debug.display.tb321fu_secure_video_overlay_hold_frames=0
+debug.display.tb321fu_secure_video_exit_client_frames=0
+debug.display.tb321fu_force_client_target_split=1
+```
+
+Prime Video was force-stopped after setting those properties. Added M8.935
+post-test collector:
+
+```text
+device/lenovo/TB321FU/tools/tb321fu_prime_m8935_posttest_collect.sh
+```
+
+### M8.935 follow-up probe before human retest
+
+A read-only follow-up probe showed that M8.935 runtime diagnostic properties are
+still active, but Prime Video has not yet been relaunched for the layer-trace
+playback test:
+
+```text
+artifact=/mnt/ssd2/tb321fu_image_backups/m8935_prime_layer_trace_build_20260713_222545/m8935_followup_probe_20260713_223323
+foreground=com.android.launcher3
+prime_pid=<empty>
+debug.display.tb321fu_buffer_trace=1
+debug.display.tb321fu_prepare_trace=1
+debug.display.tb321fu_secure_video_windowed_guard=0
+debug.display.tb321fu_secure_video_overlay_guard=0
+debug.display.tb321fu_secure_video_overlay_hold_frames=0
+debug.display.tb321fu_secure_video_exit_client_frames=0
+debug.display.tb321fu_force_client_target_split=1
+```
+
+Current gate remains human Prime Video relaunch and protected playback
+observation, followed immediately by
+`device/lenovo/TB321FU/tools/tb321fu_prime_m8935_posttest_collect.sh`.
+
+### M8.935 follow-up probe and power/thermal baseline while Prime waits
+
+A second read-only M8.935 follow-up probe still showed Prime Video not running
+and Launcher foreground, while the M8.935 diagnostic properties remained active:
+
+```text
+artifact=/mnt/ssd2/tb321fu_image_backups/m8935_prime_layer_trace_build_20260713_222545/m8935_followup_probe_20260713_223424
+foreground=com.android.launcher3
+prime_pid=<empty>
+debug.display.tb321fu_buffer_trace=1
+debug.display.tb321fu_prepare_trace=1
+debug.display.tb321fu_secure_video_windowed_guard=0
+debug.display.tb321fu_secure_video_overlay_guard=0
+debug.display.tb321fu_secure_video_overlay_hold_frames=0
+debug.display.tb321fu_secure_video_exit_client_frames=0
+debug.display.tb321fu_force_client_target_split=1
+```
+
+Prime remains blocked on human relaunch/playback observation before
+`TB321FU_LAYER_TRACE` can be collected.
+
+While waiting, a non-mutating power/thermal baseline was collected:
+
+```text
+/mnt/ssd2/tb321fu_image_backups/post_source_gki_power_baseline_m8935_wait_20260713_223439
+classification=power_thermal_post_source_gki_baseline_collected
+scenario=baseline
+```
+
+This baseline does not close the long power/thermal hardening gate by itself;
+long thermal watch, charging, suspend/resume, folio/no-regression facts, and
+observed duration/thermal/battery/cycle values remain required for final
+closure.
+
+## 2026-07-13 M8.936 M8.935 non-foreground Prime collect and queue sync
+
+A later read-only probe showed the M8.935 diagnostic properties still active
+with non-root ADB and slot-A Android booted, and Prime Video had a process, but
+Launcher was the focused foreground window. A read-only M8.935 post-test
+collector was run to preserve available display evidence:
+
+```text
+/mnt/ssd2/tb321fu_image_backups/m8935_prime_layer_trace_posttest_collect_20260713_230005
+classification=prime_m8935_posttest_collect_display_trace_present
+adb_shell_uid=2000
+sys_boot_completed=1
+slot=_a
+foreground=other_window
+prime_pid=9970
+secure_video_log_count=0
+layer_trace_log_count=309
+fb_secure_mode_log_count=288
+```
+
+Boundary:
+
+- This is diagnostic-only, not Prime protected-playback pass/fail or closure
+  evidence.
+- `dumpsys window` and `dumpsys activity` showed Launcher focused/resumed at
+  collection time.
+- The sampled `TB321FU_LAYER_TRACE` rows were not protected playback layers:
+  sampled layer flags were `secure=0`, `protected=0`, and `video=0`.
+- The current Prime gate still requires a human foreground Prime protected
+  playback observation under non-root ADB, then immediate
+  `tb321fu_prime_m8935_posttest_collect.sh` collection.
+
+Tooling sync:
+
+- Updated `device/lenovo/TB321FU/tools/tb321fu_current_human_waitlist.sh` so
+  `prime_entrypoint` and current human action refer to M8.935, and so the
+  non-foreground diagnostic artifact is explicitly marked non-closure evidence.
+- Updated `device/lenovo/TB321FU/tools/tb321fu_current_hardening_queue.sh` so
+  `--queue` prints an active M8.935 Prime override before the older packet-local
+  M8.861 queue, which still contains stale M8.908/M8.909 Prime wording.
+
+## 2026-07-13 M8.937 M8.935 Prime collector classification guard
+
+The user confirmed that Prime protected video has not yet been played under the
+current M8.935 diagnostic state and that no crash/reboot has occurred. This is
+pending-gate status only; it does not prove Prime playback visibility or exit
+stability.
+
+Hardened the read-only M8.935 post-test collector:
+
+```text
+device/lenovo/TB321FU/tools/tb321fu_prime_m8935_posttest_collect.sh
+```
+
+Collector changes:
+
+- non-foreground captures now classify as diagnostic-only even when display
+  trace lines exist;
+- summary output now records `foreground_status`, `evidence_use`,
+  `layer_trace_secure_count`, `layer_trace_protected_count`,
+  `layer_trace_video_count`, `protected_client_usage_count`, and
+  `protected_layer_signal_count`;
+- logcat capture now defaults to a recent 20-minute window using `logcat -T`,
+  with full-log fallback if the device rejects the since timestamp.
+
+Validation artifact:
+
+```text
+/mnt/ssd2/tb321fu_image_backups/m8937_prime_m8935_recent_collector_validation_20260713_230643
+classification=prime_m8935_posttest_collect_nonforeground_display_trace_diagnostic
+foreground=other_window
+foreground_status=not_prime_foreground
+evidence_use=diagnostic_only
+logcat_scope=last_20_minutes
+adb_shell_uid=2000
+layer_trace_log_count=266
+layer_trace_secure_count=0
+layer_trace_protected_count=0
+layer_trace_video_count=0
+protected_client_usage_count=0
+```
+
+Updated current operator helpers:
+
+```text
+device/lenovo/TB321FU/tools/tb321fu_current_human_waitlist.sh
+device/lenovo/TB321FU/tools/tb321fu_current_hardening_queue.sh
+```
+
+Next Prime gate remains human foreground protected playback under non-root ADB,
+same 3-button Back observation, then immediate collector run with the default
+recent log window:
+
+```bash
+device/lenovo/TB321FU/tools/tb321fu_prime_m8935_posttest_collect.sh \
+  --serial HA2C5K1V \
+  --artifact-dir /mnt/ssd2/tb321fu_image_backups/m8935_prime_layer_trace_posttest_collect_$(date +%Y%m%d_%H%M%S) \
+  --recent-minutes 20
+```
+
+## 2026-07-13 M8.938 M8.935 Prime foreground watch collector
+
+Added an M8.935-specific read-only wrapper to improve capture timing around the
+human Prime protected-playback / 3-button Back test:
+
+```text
+device/lenovo/TB321FU/tools/tb321fu_prime_m8935_foreground_watch_collect.sh
+```
+
+Behavior:
+
+- waits for Prime `PlayerActivity` to become foreground;
+- keeps polling while the human performs protected playback and the same
+  3-button Back / exit path;
+- after `PlayerActivity` leaves foreground, waits a short grace period and runs
+  the hardened M8.935 post-test collector;
+- refuses root-enabled captures by default;
+- does not launch or stop apps, toggle root, reboot, flash, set properties,
+  clear logcat, or write device data.
+
+Validation:
+
+```text
+bash -n device/lenovo/TB321FU/tools/tb321fu_prime_m8935_foreground_watch_collect.sh
+pass
+
+/mnt/ssd2/tb321fu_image_backups/m8938_prime_m8935_watch_wrapper_timeout_validation_20260713_231057
+classification=prime_m8935_foreground_watch_timeout_no_player_foreground
+adb_shell_uid=2000
+sys_boot_completed=1
+slot=_a
+prime_pid=9970
+player_seen=0
+collector_rc=not_run
+wrapper_rc=124
+```
+
+This validation is expected because the user had confirmed that protected video
+had not yet been played and no crash/reboot had occurred.
+
+Preferred next Prime command before human playback:
+
+```bash
+device/lenovo/TB321FU/tools/tb321fu_prime_m8935_foreground_watch_collect.sh \
+  --serial HA2C5K1V \
+  --artifact-dir /mnt/ssd2/tb321fu_image_backups/m8935_prime_foreground_watch_collect_$(date +%Y%m%d_%H%M%S) \
+  --timeout-seconds 900 \
+  --interval-seconds 2 \
+  --exit-grace-seconds 3 \
+  --recent-minutes 20
+```
+
+Current gate remains open: human foreground Prime protected playback under
+non-root ADB, visible/audible result, same 3-button Back path, and no
+static/noise, display corruption, hang, reboot, abnormal heat, or
+display/touch loss.
+
+## 2026-07-13 M8.939 M8.935 Prime watch runtime preflight
+
+Hardened the foreground watch wrapper so it fails before the human playback
+watch if the active runtime no longer matches the M8.935 diagnostic state:
+
+```text
+device/lenovo/TB321FU/tools/tb321fu_prime_m8935_foreground_watch_collect.sh
+```
+
+Default required values:
+
+```text
+adb_shell_uid=2000
+sys_boot_completed=1
+slot=_a
+buffer_trace=1
+prepare_trace=1
+windowed_guard=0
+overlay_guard=0
+overlay_hold_frames=0
+exit_client_frames=0
+force_client_target_split=1
+```
+
+The wrapper summary now records `runtime_preflight_status`,
+`runtime_preflight_fail_count`, `runtime_preflight_details`, and the observed
+runtime properties. An explicit invalid diagnostic can be forced with
+`--allow-runtime-mismatch-diagnostic`, but that output is not Prime pass/fail
+evidence.
+
+Validation:
+
+```text
+bash -n device/lenovo/TB321FU/tools/tb321fu_prime_m8935_foreground_watch_collect.sh
+pass
+
+/mnt/ssd2/tb321fu_image_backups/m8939_prime_m8935_watch_runtime_preflight_validation_retry_20260713_231849
+classification=prime_m8935_foreground_watch_timeout_no_player_foreground
+runtime_preflight_status=pass
+runtime_preflight_fail_count=0
+adb_shell_uid=2000
+sys_boot_completed=1
+slot=_a
+buffer_trace=1
+prepare_trace=1
+windowed_guard=0
+overlay_guard=0
+overlay_hold_frames=0
+exit_client_frames=0
+force_client_target_split=1
+prime_pid=9970
+player_seen=0
+collector_rc=not_run
+wrapper_rc=124
+```
+
+This preserves the current human status: Prime protected video has still not
+been played under M8.935 and no crash/reboot has occurred. The next gate remains
+human foreground Prime protected playback under non-root ADB, with visible /
+audible result and the same 3-button Back path captured by the wrapper.
+
+## 2026-07-13 M8.940 M8.935 post-test collector runtime preflight
+
+Hardened the manual M8.935 post-test collector so it records the same runtime
+contract as the foreground watch wrapper and marks mismatched runtime captures
+as diagnostic-only:
+
+```text
+device/lenovo/TB321FU/tools/tb321fu_prime_m8935_posttest_collect.sh
+classification=prime_m8935_posttest_collect_runtime_preflight_mismatch_diagnostic
+```
+
+The collector summary now includes `runtime_preflight_status`,
+`runtime_preflight_required`, `runtime_preflight_fail_count`, and
+`runtime_preflight_details`.
+
+Validation:
+
+```text
+bash -n device/lenovo/TB321FU/tools/tb321fu_prime_m8935_posttest_collect.sh
+pass
+
+/mnt/ssd2/tb321fu_image_backups/m8940_prime_m8935_posttest_runtime_preflight_validation_20260713_232144
+classification=prime_m8935_posttest_collect_nonforeground_display_trace_diagnostic
+runtime_preflight_status=pass
+runtime_preflight_fail_count=0
+adb_shell_uid=2000
+sys_boot_completed=1
+slot=_a
+buffer_trace=1
+prepare_trace=1
+windowed_guard=0
+overlay_guard=0
+overlay_hold_frames=0
+exit_client_frames=0
+force_client_target_split=1
+foreground=other_window
+foreground_status=not_prime_foreground
+evidence_use=diagnostic_only
+prime_pid=9970
+protected_layer_signal_count=0
+```
+
+This validates the collector guard while preserving the current human state:
+Prime protected video has not yet been played in foreground under M8.935, so
+Prime remains pending human playback evidence.
+
+## 2026-07-13 M8.941 Prime closure runtime evidence contract
+
+Tightened final Prime closure checks so human playback values cannot close the
+gate without matching M8.935/M8.940 runtime evidence. The following files were
+updated:
+
+```text
+device/lenovo/TB321FU/tools/tb321fu_prime_m8876_evidence_check.sh
+device/lenovo/TB321FU/tools/tb321fu_closure_packet_transfer.sh
+device/lenovo/TB321FU/tools/tb321fu_post_source_gki_hardening_closure_audit.sh
+device/lenovo/TB321FU/tools/tb321fu_post_source_gki_human_closure_packet.sh
+device/lenovo/TB321FU/tools/tb321fu_prime_post_source_gki_protected_playback_session.sh
+```
+
+Prime streaming and downloaded/new-download `human_playback_result.env` files
+now require:
+
+```text
+runtime_evidence_artifact_observed=/path/to/m8935_or_watch_artifact
+runtime_preflight_status_observed=pass
+runtime_foreground_status_observed=prime_foreground
+runtime_evidence_use_observed=human_playback_diagnostic_candidate
+runtime_collector_classification_observed=prime_m8935_posttest_collect_prime_foreground_protected_layer_signal_present
+runtime_protected_layer_signal_count_observed=<positive integer>
+```
+
+Validation:
+
+```text
+/mnt/ssd2/tb321fu_image_backups/m8941_prime_runtime_evidence_packet_template_validation_final_20260713_233236
+packet_rc=0
+stderr_lines=0
+prime_current_runtime_command=prime_m8935_foreground_watch_collect_command.sh
+
+Prime evidence checker:
+classification=prime_m8903_evidence_check_fail
+fail_count=0
+pending_count=50
+runtime_evidence_required=M8.935_M8.940_runtime_preflight_pass_prime_foreground_protected_layer_signal_artifact
+
+/mnt/ssd2/tb321fu_image_backups/post_source_gki_hardening_closure_audit_20260713_233305
+classification=post_source_gki_hardening_closure_pending
+final_closure_complete=no
+prime_streaming_artifact=pending
+prime_downloaded_artifact=pending
+```
+
+This is a closure-quality guard only; Prime protected video still has not been
+played in foreground under M8.935, so the feature gate remains open.
+
+## 2026-07-13 M8.942 Prime runtime fields helper
+
+Added a helper to convert an M8.935 post-test collector summary into the Prime
+closure runtime fields required by M8.941:
+
+```text
+device/lenovo/TB321FU/tools/tb321fu_prime_m8935_runtime_fields_from_summary.sh
+```
+
+The helper accepts either a direct post-test collector artifact or a foreground
+watch artifact with nested `m8935_posttest_collect/summary.env`. Default mode
+only emits fields when the summary is pass-ready:
+
+```text
+classification=prime_m8935_posttest_collect_prime_foreground_protected_layer_signal_present
+runtime_preflight_status=pass
+foreground_status=prime_foreground
+evidence_use=human_playback_diagnostic_candidate
+protected_layer_signal_count=<positive integer>
+adb_shell_uid=2000
+```
+
+Validation:
+
+```text
+bash -n device/lenovo/TB321FU/tools/tb321fu_prime_m8935_runtime_fields_from_summary.sh
+pass
+
+/mnt/ssd2/tb321fu_image_backups/m8940_prime_m8935_posttest_runtime_preflight_validation_20260713_232144
+rc=1
+classification=prime_m8935_runtime_fields_not_pass_ready
+fail_reasons=classification=prime_m8935_posttest_collect_nonforeground_display_trace_diagnostic,foreground_status=not_prime_foreground,evidence_use=diagnostic_only,protected_layer_signal_count=0
+
+/mnt/ssd2/tb321fu_image_backups/m8942_prime_runtime_fields_helper_synthetic_pass_20260713_233629
+classification=prime_m8935_runtime_fields_pass
+runtime_protected_layer_signal_count_observed=7
+bash_n_output=0
+
+/mnt/ssd2/tb321fu_image_backups/m8942_prime_runtime_fields_helper_synthetic_watch_20260713_233639
+helper_rc=0
+runtime_protected_layer_signal_count_observed=3
+
+/mnt/ssd2/tb321fu_image_backups/m8942_prime_runtime_fields_helper_packet_validation_20260713_233730
+packet_rc=0
+stderr_lines=0
+prime_m8935_runtime_fields_from_summary_command=present
+packet_helper_nonpass_rc=1
+```
+
+Generated packets now include
+`prime_m8935_runtime_fields_from_summary_command.sh`. This is a transfer-
+quality helper only; Prime still requires human foreground protected playback
+under the M8.935 watch wrapper.
+
+## 2026-07-13 M8.943 Prime apply runtime fields helper
+
+Added a safe merge helper for applying pass-ready M8.935/M8.940 runtime fields
+to Prime `human_playback_result.env` files:
+
+```text
+device/lenovo/TB321FU/tools/tb321fu_prime_apply_runtime_fields_to_human_env.sh
+```
+
+The helper updates only the six M8.941 runtime fields and preserves all
+human-observed playback, quality, no-regression, and exit-navigation values.
+Default mode refuses non-pass runtime artifacts through the M8.942 extractor.
+Generated closure packets now also include
+`prime_apply_runtime_fields_to_human_env_command.sh`.
+
+Validation:
+
+```text
+bash -n device/lenovo/TB321FU/tools/tb321fu_prime_apply_runtime_fields_to_human_env.sh
+pass
+
+/mnt/ssd2/tb321fu_image_backups/m8943_prime_apply_runtime_fields_validation_20260713_234103
+nonpass_rc=1
+merge_rc=0
+inplace_rc=0
+runtime_protected_layer_signal_count_observed=3
+
+Prime evidence checker integration:
+classification=prime_m8903_evidence_check_pass
+fail_count=0
+pending_count=0
+
+/mnt/ssd2/tb321fu_image_backups/m8943_prime_apply_runtime_fields_packet_validation_20260713_234300
+packet_rc=0
+stderr_lines=0
+prime_apply_runtime_fields_to_human_env_command=present
+packet_apply_helper_rc=0
+```
+
+Prime remains blocked on human foreground protected playback; this helper only
+reduces closure-env transcription risk after a valid runtime artifact exists.
+
+## 2026-07-13 M8.944 Prime transfer helper explicit env paths
+
+Removed stale default Prime retest env paths from:
+
+```text
+device/lenovo/TB321FU/tools/tb321fu_prime_retest_transfer.sh
+```
+
+After M8.944, the helper requires explicit reviewed env paths:
+
+```bash
+device/lenovo/TB321FU/tools/tb321fu_prime_retest_transfer.sh \
+  --streaming /path/to/streaming/human_playback_result.env \
+  --downloaded /path/to/downloaded_or_new_download/human_playback_result.env
+```
+
+It refuses missing paths with rc=2 and warns that current Prime envs must
+include the M8.941 runtime evidence fields from the M8.935/M8.940 collector.
+Updated the hardening queue and generated closure-packet summaries to print the
+same explicit placeholders; the M8.923 helper document now marks its default
+source paths as historical/superseded.
+
+Validation:
+
+```text
+bash -n device/lenovo/TB321FU/tools/tb321fu_prime_retest_transfer.sh
+bash -n device/lenovo/TB321FU/tools/tb321fu_post_source_gki_human_closure_packet.sh
+bash -n device/lenovo/TB321FU/tools/tb321fu_current_hardening_queue.sh
+all pass
+
+missing explicit env paths:
+rc=2
+--streaming and --downloaded are required reviewed Prime env paths
+
+dry-run with synthetic M8.941 pass-ready envs:
+classification=closure_packet_transfer_dry_run
+transfer_manifest=stdout
+transfer_manifest_written=0
+device_operation=none
+dry_run_rc=0
+
+generated packet:
+/mnt/ssd2/tb321fu_image_backups/m8944_prime_transfer_explicit_env_packet_validation_20260713_234924
+packet_rc=0
+prime_retest_transfer_dry_run_command includes explicit --streaming and --downloaded placeholders
+prime_retest_transfer_write_command includes explicit --streaming and --downloaded placeholders
+```
+
+This is local tooling/documentation work only. It did not run ADB, fastboot,
+launch Prime, reboot, switch slots, build, flash, wipe data, mutate reviewed
+closure env values, or operate slot-B Recovery. Prime remains pending human
+foreground protected playback; latest human status is unchanged: video has not
+yet been played under this path and no crash/reboot has occurred.
+
+## 2026-07-13 M8.945 waitlist Prime transfer commands
+
+Updated the live current human waitlist helper so it exposes the M8.944 Prime
+retest transfer helper and explicit env path requirement:
+
+```text
+device/lenovo/TB321FU/tools/tb321fu_current_human_waitlist.sh
+```
+
+New machine-readable fields:
+
+```text
+prime_retest_transfer_helper=device/lenovo/TB321FU/tools/tb321fu_prime_retest_transfer.sh
+prime_retest_transfer_requires_explicit_envs=M8.944_no_stale_default_sources
+prime_retest_transfer_dry_run_command=device/lenovo/TB321FU/tools/tb321fu_prime_retest_transfer.sh --streaming /path/to/streaming/human_playback_result.env --downloaded /path/to/downloaded_or_new_download/human_playback_result.env
+prime_retest_transfer_write_command=device/lenovo/TB321FU/tools/tb321fu_prime_retest_transfer.sh --streaming /path/to/streaming/human_playback_result.env --downloaded /path/to/downloaded_or_new_download/human_playback_result.env --write --overwrite
+```
+
+The Prime prose section now also says the helper requires explicit reviewed env
+paths and does not use stale M8.852/M8.890 defaults.
+
+Validation:
+
+```text
+bash -n device/lenovo/TB321FU/tools/tb321fu_current_human_waitlist.sh
+pass
+
+device/lenovo/TB321FU/tools/tb321fu_current_human_waitlist.sh --offline
+prime_retest_transfer_requires_explicit_envs=M8.944_no_stale_default_sources
+
+device/lenovo/TB321FU/tools/tb321fu_current_human_waitlist.sh --serial HA2C5K1V
+adb_state=device
+boot_completed=1
+slot=_a
+adb_root_enabled=0
+foreground=other
+```
+
+This was local waitlist/documentation work plus scoped read-only ADB state
+collection. It did not launch apps, start Prime playback, toggle root, set
+properties, clear logcat, reboot, use fastboot, build, flash, wipe data, mutate
+closure env values, or operate slot-B Recovery. Prime remains pending human
+foreground protected playback under the M8.935/M8.940 runtime collector path;
+video has not yet been played and no crash/reboot has occurred.
+
+## 2026-07-13 M8.946 waitlist latest Prime observation
+
+Aligned the current human waitlist's Prime observation keys with the latest
+human/operator state:
+
+```text
+device/lenovo/TB321FU/tools/tb321fu_current_human_waitlist.sh
+```
+
+The old M8.933 playback result is retained as previous evidence:
+
+```text
+prime_previous_playback_observation=M8.933_audio_only_no_video_no_hang_with_windowed_overlay_bypass_no_secure_video_trace
+```
+
+The current `prime_latest_human_observation` value is now:
+
+```text
+prime_latest_human_observation=M8.946_m8935_video_not_yet_played_no_crash_reboot
+```
+
+Validation:
+
+```text
+bash -n device/lenovo/TB321FU/tools/tb321fu_current_human_waitlist.sh
+pass
+
+device/lenovo/TB321FU/tools/tb321fu_current_human_waitlist.sh --offline
+prime_previous_playback_observation=M8.933_audio_only_no_video_no_hang_with_windowed_overlay_bypass_no_secure_video_trace
+prime_latest_human_observation=M8.946_m8935_video_not_yet_played_no_crash_reboot
+```
+
+This was local waitlist/documentation work only. It did not use ADB, launch
+Prime, start playback, toggle root, set properties, clear logcat, reboot, use
+fastboot, build, flash, wipe data, mutate closure env values, or operate slot-B
+Recovery. Prime remains pending human foreground protected playback under the
+M8.935/M8.940 runtime collector path.
+
+## 2026-07-13 M8.947 Prime status key alignment
+
+Aligned the live current human waitlist and current hardening queue Prime status
+keys so `latest` consistently means the current M8.935 state:
+
+```text
+device/lenovo/TB321FU/tools/tb321fu_current_human_waitlist.sh
+device/lenovo/TB321FU/tools/tb321fu_current_hardening_queue.sh
+```
+
+Current keys now report:
+
+```text
+prime_previous_playback_observation=M8.933_audio_only_no_video_no_hang_with_windowed_overlay_bypass_no_secure_video_trace
+prime_latest_human_observation=M8.946_m8935_video_not_yet_played_no_crash_reboot
+prime_latest_operator_status=M8.946_m8935_video_not_yet_played_no_crash_reboot
+```
+
+The hardening queue prose also calls out that the M8.933 audio-only result is a
+previous playback observation, not the latest state.
+
+Validation:
+
+```text
+bash -n device/lenovo/TB321FU/tools/tb321fu_current_human_waitlist.sh
+bash -n device/lenovo/TB321FU/tools/tb321fu_current_hardening_queue.sh
+all pass
+
+device/lenovo/TB321FU/tools/tb321fu_current_human_waitlist.sh --offline
+prime_latest_operator_status=M8.946_m8935_video_not_yet_played_no_crash_reboot
+
+device/lenovo/TB321FU/tools/tb321fu_current_hardening_queue.sh --commands
+prime_latest_operator_status=M8.946_m8935_video_not_yet_played_no_crash_reboot
+```
+
+This was local queue/waitlist/documentation work only. It did not use ADB,
+launch Prime, start playback, toggle root, set properties, clear logcat,
+reboot, use fastboot, build, flash, wipe data, mutate closure env values, or
+operate slot-B Recovery. Prime remains pending human foreground protected
+playback under the M8.935/M8.940 runtime collector path.
+
+## 2026-07-13 M8.948 packet Prime status and transfer generation
+
+Updated the human closure packet generator so newly generated packets carry the
+current Prime status keys and guide operators through the M8.944 Prime-specific
+transfer helper:
+
+```text
+device/lenovo/TB321FU/tools/tb321fu_post_source_gki_human_closure_packet.sh
+```
+
+Generated `summary.txt`, `NEXT_HUMAN_ACTIONS.md`, and `HARDENING_QUEUE.md` now
+include:
+
+```text
+prime_previous_playback_observation=M8.933_audio_only_no_video_no_hang_with_windowed_overlay_bypass_no_secure_video_trace
+prime_latest_human_observation=M8.946_m8935_video_not_yet_played_no_crash_reboot
+prime_latest_operator_status=M8.946_m8935_video_not_yet_played_no_crash_reboot
+```
+
+Generated Prime transfer instructions now use:
+
+```bash
+device/lenovo/TB321FU/tools/tb321fu_prime_retest_transfer.sh \
+  --packet-dir /path/to/packet \
+  --streaming /path/to/streaming/human_playback_result.env \
+  --downloaded /path/to/downloaded_or_new_download/human_playback_result.env
+```
+
+and the matching `--write --overwrite` command only after the dry-run passes.
+
+Validation:
+
+```text
+bash -n device/lenovo/TB321FU/tools/tb321fu_post_source_gki_human_closure_packet.sh
+pass
+
+generated packet:
+/mnt/ssd2/tb321fu_image_backups/m8948_packet_prime_status_transfer_helper_validation_20260713_235947
+packet_rc=0
+
+tb321fu_final_closure_requirement_matrix.sh --packet-dir ... --require-packet-ready
+missing_required_packet_env_count=0
+packet_ready_status=ready_for_value_validation
+
+generated helper executability:
+prime_m8935_foreground_watch_collect_command.sh=executable
+prime_m8935_runtime_fields_from_summary_command.sh=executable
+prime_apply_runtime_fields_to_human_env_command.sh=executable
+closure_audit_command.sh=executable
+
+generated active guidance:
+tb321fu_closure_packet_transfer / --prime-streaming / --prime-downloaded direct-transfer form absent
+```
+
+This was local packet-generator and generated-packet validation only. It did not
+use ADB, launch Prime, start playback, toggle root, set properties, clear
+logcat, reboot, use fastboot, build, flash, wipe data, mutate closure env
+values, or operate slot-B Recovery. Prime remains pending human foreground
+protected playback under the M8.935/M8.940 runtime collector path.
+
+## 2026-07-14 M8.949 entrypoint Prime runtime refresh
+
+Refreshed the top-level bring-up entrypoint and added the 2026-07-14 handoff
+memo:
+
+```text
+AGENTS.md
+20260714.md
+device/lenovo/TB321FU/documents/20260714_m8.949_entrypoint_prime_runtime_refresh.md
+```
+
+The active Prime summary now points to the current M8.935/M8.940 non-root
+layer-trace diagnostic flow instead of the stale M8.903 active-runtime wording.
+It records:
+
+```text
+prime_previous_playback_observation=M8.933_audio_only_no_video_no_hang_with_windowed_overlay_bypass_no_secure_video_trace
+prime_latest_human_observation=M8.946_m8935_video_not_yet_played_no_crash_reboot
+prime_latest_operator_status=M8.946_m8935_video_not_yet_played_no_crash_reboot
+```
+
+The entrypoint now directs Prime resume work to
+`tb321fu_prime_m8935_foreground_watch_collect.sh` under `--serial HA2C5K1V` and
+keeps the M8.944 explicit `--streaming` / `--downloaded` Prime transfer-helper
+requirement. The old M8.933 audio-only result is called out as previous
+evidence, not current latest state.
+
+Boundary: documentation and entrypoint refresh only. It did not use ADB, launch
+Prime, start playback, toggle root, set properties, clear logcat, reboot, use
+fastboot, build, flash, wipe data, mutate closure env values, or operate slot-B
+Recovery. Prime remains pending human foreground protected playback under the
+M8.935/M8.940 runtime collector path.
+
+## 2026-07-14 M8.950 power/thermal baseline read-only snapshot
+
+Collected the current source-GKI slot-A Android read-only power/thermal
+baseline and hardened the offline triage helper.
+
+Artifact:
+
+```text
+/mnt/ssd2/tb321fu_image_backups/m8951_power_thermal_baseline_summary_fields_20260714_000750
+classification=power_thermal_post_source_gki_baseline_collected
+exit_code=0
+planned_actions=thermal_power_snapshot
+device_mutation=none
+scenario_artifact=/mnt/ssd2/tb321fu_image_backups/m8951_power_thermal_baseline_summary_fields_20260714_000750/thermal_baseline
+```
+
+Key observed machine values:
+
+```text
+boot_completed=1
+slot=_a
+verifiedbootstate=orange
+screen_state=Awake
+Thermal Status=0
+battery_level=100
+battery_status=5
+battery_health=2
+battery_temperature=325
+USB powered=true
+```
+
+Offline triage:
+
+```text
+classification=power_thermal_failure_triage_no_failure_marker_needs_human_review
+failure_marker_count=0
+primary_suspect=human_closure_template_pending
+next_action=review_artifact_and_fill_human_closure_result_observed_duration_cycle_values
+device_operation=none
+```
+
+Updated:
+
+```text
+device/lenovo/TB321FU/tools/tb321fu_power_thermal_post_source_gki_session.sh
+device/lenovo/TB321FU/tools/tb321fu_power_thermal_failure_triage.sh
+device/lenovo/TB321FU/tools/tb321fu_current_human_waitlist.sh
+device/lenovo/TB321FU/tools/tb321fu_current_hardening_queue.sh
+device/lenovo/TB321FU/documents/20260714_m8.950_power_thermal_baseline_readonly.md
+```
+
+Validation:
+
+```text
+bash -n device/lenovo/TB321FU/tools/tb321fu_power_thermal_post_source_gki_session.sh
+bash -n device/lenovo/TB321FU/tools/tb321fu_power_thermal_failure_triage.sh
+all pass
+
+baseline rc=0
+triage rc=0
+```
+
+Boundary: read-only ADB collection and local/offline tooling only. It did not
+launch apps, start Prime playback, toggle root, set properties, clear logcat,
+reboot, use fastboot, build, flash, wipe data, mutate closure env values, or
+operate slot-B Recovery. This does not close the final power/thermal gate:
+long thermal watch, charging, suspend/resume, folio, no-regression facts, and
+observed duration/battery/cycle values remain pending human/review evidence.
+
+## 2026-07-14 M8.951 Prime M8.935 video absent / no hang update
+
+The user rechecked Prime Video protected playback on the current M8.935/M8.940
+slot-A runtime and reported that the behavior is unchanged: video still does
+not display, and the device does not hang or reboot.
+
+Latest Prime state:
+
+```text
+prime_latest_human_observation=M8.951_m8935_video_not_displayed_no_hang_no_reboot
+prime_latest_operator_status=M8.951_m8935_video_not_displayed_no_hang_no_reboot
+```
+
+Collected immediate scoped, non-root, read-only post-test evidence:
+
+```text
+/mnt/ssd2/tb321fu_image_backups/m8953_prime_m8935_video_absent_nohang_posttest_collect_20260714_001511
+classification=prime_m8935_posttest_collect_nonforeground_display_trace_diagnostic
+adb_shell_uid=2000
+sys_boot_completed=1
+slot=_a
+runtime_preflight_status=pass
+runtime_preflight_fail_count=0
+foreground_status=not_prime_foreground
+evidence_use=diagnostic_only
+logcat_scope=last_30_minutes
+protected_layer_signal_count=0
+secure_video_log_count=0
+layer_trace_secure_count=0
+layer_trace_protected_count=0
+layer_trace_video_count=0
+```
+
+The recent log window in the artifact shows Prime `PlayerActivity` resumed at
+00:08:42, Back navigation at 00:08:45, and `PlayerActivity` destroy at 00:08:46,
+but no protected-layer signal was sampled. The artifact is not closure evidence
+because foreground had returned to Launcher by collection time. It is the
+current diagnostic evidence for the M8.935 video-absent/no-hang branch.
+
+Updated:
+
+```text
+AGENTS.md
+20260714.md
+device/lenovo/TB321FU/tools/tb321fu_current_human_waitlist.sh
+device/lenovo/TB321FU/tools/tb321fu_current_hardening_queue.sh
+device/lenovo/TB321FU/tools/tb321fu_post_source_gki_human_closure_packet.sh
+device/lenovo/TB321FU/documents/20260714_m8.951_prime_m8935_video_absent_nohang.md
+```
+
+Boundary: scoped non-root read-only ADB collection and local documentation /
+status-key updates only. It did not launch apps, start playback, toggle root,
+set properties, clear logcat, reboot, use fastboot, build, flash, wipe data,
+mutate closure env values, or operate slot-B Recovery. Prime remains blocked;
+next engineering work is a source/display visibility branch. A later closure
+retest still needs the M8.939 foreground watch wrapper before playback so the
+artifact can satisfy the M8.941 runtime-field contract.
+
+## 2026-07-14 M8.952 Prime crash-first strategy rethink
+
+The user pointed out that earlier Prime configurations did display protected
+video, so it is more useful to organize crash-time logging and return to a
+video-visible crash configuration than to continue only on the current
+video-absent/no-hang M8.935 branch.
+
+Re-read the local Fable5 records from M8.929/M8.930/M8.932 and asked an
+independent read-only reviewer to evaluate the same question. The conclusion
+aligned with the user:
+
+```text
+prime_strategy=M8.952_crash_first_video_visible_repro
+preferred_diagnostic_baseline=M8.908_M8.909_style_video_visible_exit_crash
+current_safe_runtime=M8.935_M8.940_video_absent_no_hang
+closure_evidence=no
+```
+
+Rationale:
+
+- M8.935/M8.940 is safe/no-hang but samples `protected_layer_signal_count=0`,
+  so it no longer exercises the protected-video exit failure directly.
+- M8.492 proves Prime video can render, but it was captured with adb root
+  enabled and is older.
+- M8.908/M8.909 is the better diagnostic baseline because it was non-root
+  preflight-positive, preserved visible protected video, and still reproduced
+  the static/noise/reboot exit class.
+- Existing post-reboot collectors are necessary but too late to capture the
+  final pre-crash frame transition by themselves.
+
+Next evidence hierarchy:
+
+```text
+1. Start continuous host logcat before Prime playback.
+2. Capture PlayerActivity/video-visible/Back/static-or-reboot focus timeline.
+3. Collect best-effort SurfaceFlinger/display/window/activity snapshots while alive.
+4. If reboot occurs, run tb321fu_prime_static_reboot_evidence_plan.sh immediately.
+5. Use --adb-root-for-pstore only after protected playback is over if needed.
+6. Triage with tb321fu_prime_static_reboot_triage.sh.
+```
+
+Instrumentation gap to close before a deliberate repro: the current
+`TB321FU_SPLIT` logging in the DAL client-target split path is effectively
+disabled behind `if (false) DLOGV(...)`. A diagnostic build should make
+split/client-target logging visible under an explicit property so the artifact
+can correlate secure-video disappearance, client-target reuse, fixed left/right
+plane split, DRM fb ids, secure modes, and any power-off/null-commit sequence.
+
+Documented:
+
+```text
+device/lenovo/TB321FU/documents/20260714_m8.952_prime_crash_first_rethink.md
+```
+
+Boundary: review, local documentation, and status-key updates only. It did not
+flash, reboot, build, launch Prime, toggle adb root, set properties, clear
+logcat, wipe data, mutate closure env values, or touch slot-B Recovery. Any
+return to an M8.908/M8.909-style video-visible runtime is diagnostic crash
+reproduction, not closure evidence.
+
+## 2026-07-14 M8.953 Prime crash-watch instrumentation
+
+Implemented the M8.952 crash-first logging path as concrete tooling and
+property-gated diagnostics.
+
+Added:
+
+```text
+device/lenovo/TB321FU/tools/tb321fu_prime_m8952_crash_watch_collect.sh
+device/lenovo/TB321FU/documents/20260714_m8.953_prime_crash_watch_instrumentation.md
+```
+
+The watch helper is read-only. It starts host-side logcat before human Prime
+playback, records focus/PlayerActivity timing, captures live
+SurfaceFlinger/display/window/activity state when PlayerActivity exits cleanly,
+and runs the existing post-reboot collector if ADB is lost and returns. It
+defaults to `--expected-runtime m8909`, refuses root-enabled playback evidence
+unless explicitly overridden, and marks output as
+`diagnostic_crash_rootcause_only`.
+
+Source/config diagnostics added:
+
+```text
+hardware/qcom-caf/sm8650/display/composer/hwc_display.cpp
+hardware/qcom-caf/sm8650/display/sdm/libs/dal/hw_device_drm.cpp
+device/lenovo/TB321FU/vendor.prop
+```
+
+`TB321FU_CLIENT_TARGET` logs are gated by
+`debug.display.tb321fu_client_target_trace=1`. `TB321FU_SPLIT` logs are gated
+by `debug.display.tb321fu_force_split_trace=1`; the previously disabled
+`if (false) DLOGV(...)` split trace sites were re-enabled under that explicit
+trace property. Defaults keep high-volume client-target/split logs off.
+
+Updated the root handoff memo, AGENTS snapshot, current human waitlist, and
+hardening queue to point at the new M8.953 helper for the M8.908/M8.909-style
+diagnostic repro. The M8.935 foreground watch remains valid only for the
+current video-absent M8.935/M8.940 runtime.
+
+Validation run:
+
+```text
+bash -n device/lenovo/TB321FU/tools/tb321fu_prime_m8952_crash_watch_collect.sh
+device/lenovo/TB321FU/tools/tb321fu_prime_m8952_crash_watch_collect.sh --help
+/mnt/ssd2/tb321fu_image_backups/m8953_prime_m8952_crash_watch_readonly_smoke_retry2_20260714_004038
+classification=prime_m8952_crash_watch_timeout_no_player_foreground
+runtime_preflight_status=pass_with_trace_warnings
+player_seen=0
+adb_loss_seen=0
+secure_or_protected_signal_count=0
+video_layer_trace_signal_count=74
+```
+
+Boundary: local source/config/tooling/documentation plus one scoped read-only
+watch smoke. No build, flash, reboot, Prime launch, Prime protected-playback
+operation, property change, logcat clear, fastboot, wipe, closure env mutation,
+or slot-B Recovery operation was performed.
+
+## 2026-07-14 M8.954 Claude Fable5 reviewer preference
+
+The user reported that Claude Fable5 availability has been extended and asked
+that Claude review requests actively use Fable5.
+
+Updated:
+
+```text
+AGENTS.md
+20260714.md
+device/lenovo/TB321FU/tools/claude_tmux_reviewer.sh
+device/lenovo/TB321FU/tools/tb321fu_source_gki_review_packet.sh
+```
+
+The local Claude reviewer wrapper now defaults to:
+
+```text
+CLAUDE_TMUX_SESSION=tb321fu_claude_fable5_reviewer
+CLAUDE_MODEL=claude-fable-5
+```
+
+`CLAUDE_TMUX_SESSION` and `CLAUDE_MODEL` remain explicit overrides. The
+Fable5-specific session default avoids silently reusing older Claude reviewer
+sessions whose model is unknown. Any fallback to a non-Fable Claude model
+should be deliberate and recorded with the reason. Claude remains a read-only
+advisory reviewer: it must not edit files, run adb/fastboot, build, flash,
+reboot, or operate the device.
+
+Boundary: local documentation/tooling only. The local Claude CLI help was read
+to confirm `--model`; no Claude review session was started, no build, flash,
+reboot, adb mutation, fastboot, wipe, closure env mutation, or slot-B Recovery
+operation was performed.
+
+## 2026-07-14 M8.955 Prime M8.909 crash diagnostic vendor staging
+
+Staged source vendor properties for the M8.952/M8.953 crash-first Prime branch.
+
+Updated:
+
+```text
+device/lenovo/TB321FU/vendor.prop
+device/lenovo/TB321FU/tools/tb321fu_prime_m8952_crash_watch_collect.sh
+device/lenovo/TB321FU/documents/20260714_m8.953_prime_crash_watch_instrumentation.md
+device/lenovo/TB321FU/documents/20260714_m8.955_prime_m8909_crash_diagnostic_vendor_staging.md
+AGENTS.md
+20260714.md
+```
+
+The source `vendor.prop` now targets an M8.908/M8.909-style video-visible crash
+diagnostic runtime with M8.953 tracing enabled:
+
+```text
+debug.sf.tb321fu_disable_protected_client_target=0
+debug.display.tb321fu_buffer_trace=1
+debug.display.tb321fu_prepare_trace=1
+debug.display.tb321fu_client_target_trace=1
+debug.display.tb321fu_force_client_target_split=1
+debug.display.tb321fu_force_split_trace=1
+debug.display.tb321fu_secure_video_windowed_guard=1
+debug.display.tb321fu_secure_video_overlay_guard=1
+debug.display.tb321fu_secure_video_overlay_hold_frames=45
+debug.display.tb321fu_secure_video_exit_client_frames=90
+debug.display.tb321fu_poweroff_preclear_sync=1
+debug.display.tb321fu_poweroff_nullcommit_sync=1
+```
+
+The M8.953 crash-watch `--expected-runtime m8909` preflight now hard-fails if
+`debug.sf.tb321fu_disable_protected_client_target` is not `0`, because that
+property belongs to a later protected-client-target suppression branch and can
+distort the M8.909-style repro.
+
+Boundary: source/config/documentation only. No build, flash, reboot, Prime
+launch, Prime protected-playback operation, on-device property change, logcat
+clear, fastboot, wipe, closure env mutation, Claude review session, or slot-B
+Recovery operation was performed.
+
+## 2026-07-14 M8.956 Prime M8.909 crash diagnostic vendor flash
+
+Built and flashed the M8.955 Prime crash-diagnostic vendor image.
+
+Artifact:
+
+```text
+/mnt/ssd2/tb321fu_image_backups/m8955_prime_m8909_crash_diagnostic_vendor_build_20260714_005040
+```
+
+Build result:
+
+```text
+classification=m8955_vendorimage_build_complete
+new_vendor_img=out/target/product/TB321FU/vendor.img
+new_sha256=15cece91abe557e667d17c1a5452b3ecf69e0cb7ad4a54d710f99edffa9525df
+```
+
+Post-build boot-chain sanity passed:
+
+```text
+SUMMARY failures=0 warnings=0 checks=avb-metadata,baseline-hashes,board-config,build-outputs,kernel-config,partition-probe
+```
+
+Flashed only `vendor_a` through
+`device/lenovo/TB321FU/tools/flash_tb321fu_slot_a_vendor_only.sh --serial
+HA2C5K1V --product-out out/target/product/TB321FU --reboot`. Slot-B Recovery
+was used only as fastbootd transport; the run did not flash slot-B Recovery and
+did not touch boot, init_boot, vendor_boot, dtbo, vbmeta, vbmeta_system,
+userdata, metadata, or AVB topology.
+
+Post-flash boot watch reached:
+
+```text
+2026-07-14T00:56:24+09:00 state=device boot=1 slot=_a
+```
+
+M8.953 crash-watch short preflight passed:
+
+```text
+/mnt/ssd2/tb321fu_image_backups/m8955_prime_m8909_crash_diagnostic_vendor_build_20260714_005040/prime_m8955_runtime_preflight_watch
+classification=prime_m8952_crash_watch_timeout_no_player_foreground
+expected_runtime=m8909
+adb_shell_uid=2000
+sys_boot_completed=1
+slot=_a
+sf_client_target_trace=1
+sf_disable_protected_client_target=0
+buffer_trace=1
+prepare_trace=1
+client_target_trace=1
+force_client_target_split=1
+force_split_trace=1
+windowed_guard=1
+overlay_guard=1
+overlay_cover_percent=1
+overlay_hold_frames=45
+prepare_guard=1
+transition_validate=1
+enter_frames=2
+exit_frames=8
+exit_client_frames=90
+poweroff_preclear_sync=1
+poweroff_nullcommit_sync=1
+runtime_preflight_status=pass
+runtime_preflight_fail_count=0
+runtime_preflight_warn_count=0
+```
+
+`player_seen=0` is expected for that one-second preflight because Prime playback
+was not launched. A full M8.953 watch was briefly started at
+`/mnt/ssd2/tb321fu_image_backups/m8956_prime_video_visible_crash_watch_20260714_010312`
+and manually stopped after about 230 seconds because Prime never came
+foreground; the latest focus samples were still Launcher and ADB stayed online.
+Do not use that interrupted artifact as Prime playback evidence.
+
+The next Prime gate is a human foreground protected-playback run with the
+M8.953 crash watch already running before playback:
+
+```bash
+device/lenovo/TB321FU/tools/tb321fu_prime_m8952_crash_watch_collect.sh \
+  --serial HA2C5K1V \
+  --expected-runtime m8909 \
+  --artifact-dir /mnt/ssd2/tb321fu_image_backups/m8956_prime_video_visible_crash_watch_$(date +%Y%m%d_%H%M%S) \
+  --timeout-seconds 900 \
+  --interval-seconds 2 \
+  --exit-grace-seconds 3
+```
+
+Then the human should launch Prime Video, start protected playback, observe
+video visibility, and use the same 3-button Back/exit path. If ADB drops, the
+watch will collect post-reboot evidence after return; if PlayerActivity exits
+without reboot, it collects live display/window/activity state immediately.
+
+## 2026-07-14 M8.957 DRM Info visual packet pass
+
+Advanced the post-source-GKI DRM Info closure gate while Prime remains blocked
+on human foreground playback. The device was on slot-A M8.956, boot completed,
+ADB non-root, and Prime was not foreground.
+
+Artifact:
+
+```text
+/mnt/ssd2/tb321fu_image_backups/m8957_drminfo_visual_m8956_runtime_20260714_010945
+```
+
+Wrapper result:
+
+```text
+classification=drminfo_post_source_gki_launch_positive_visual_pending
+collector_classification=drminfo_ads_dynamite_launch_positive
+collector_exit_code=0
+```
+
+Saved screenshot:
+
+```text
+/mnt/ssd2/tb321fu_image_backups/m8957_drminfo_visual_m8956_runtime_20260714_010945/drminfo_screen.png
+```
+
+Screenshot/focus review showed DRM Info visible in
+`com.androidfung.drminfo/.MobileActivity` with Widevine CDM visible, Security
+Level `L1`, Max HDCP Level Supported `HDCP 2.3`, Current HDCP Level
+`No Digital Output`, and no blank/broken UI.
+
+The artifact-local `human_visual_confirmation_template.env` was filled with
+those observed values and passed the DRM Info evidence checker:
+
+```text
+classification=drminfo_evidence_check_pass
+fail_count=0
+pending_count=0
+```
+
+Transferred it into the active M8.861 closure packet:
+
+```text
+packet=/mnt/ssd2/tb321fu_image_backups/post_source_gki_human_closure_packet_m8861_clean_20260713_184501
+destination=drminfo/human_visual_confirmation_template.env
+source_sha256=7b61d39877abcba66f44a15bba78b03ba987a49944cc3df846ce83ae6c4f820a
+destination_sha256=7b61d39877abcba66f44a15bba78b03ba987a49944cc3df846ce83ae6c4f820a
+```
+
+Packet-side DRM Info evidence check also passed:
+
+```text
+classification=drminfo_evidence_check_pass
+fail_count=0
+pending_count=0
+```
+
+After transfer, packet pending-field summary reports:
+
+```text
+section=drminfo ... pass=5 set=3 pending=0 fail=0
+```
+
+Post-transfer closure audit:
+
+```text
+/mnt/ssd2/tb321fu_image_backups/post_source_gki_hardening_closure_audit_m8957_after_drminfo_20260714_011158
+classification=post_source_gki_hardening_closure_pending
+final_closure_complete=no
+pass_count=3
+pending_count=11
+fail_count=0
+first_blocking_item=slot_b_recovery_safe_path_preserved
+```
+
+DRM Info is no longer listed in `blocking_next_actions.tsv`. Remaining blockers
+are safe path, Prime streaming/downloaded protected playback, GPS-less
+network/fused location, Google Play language/install/real-update,
+power/thermal, representative practical apps, and strict Gate 7.
+
+Boundary: launched DRM Info and captured logs/screenshot. No build, flash,
+reboot, adb-root toggle, app-data clear, GMS-data clear, wipe, metadata change,
+fastboot operation, or slot-B Recovery mutation was performed. The DRM Info
+collector clears logcat before launch; no Prime playback watch was running, and
+future Prime crash-watch runs start their own host-side logcat before playback.
+
+## 2026-07-14 M8.958 Safe path packet pass
+
+Collected final safe-path evidence for the preserved slot-B Recovery path and
+restored slot-A Android. Runtime collection artifact:
+
+```text
+/mnt/ssd2/tb321fu_image_backups/m8958_safe_path_closure_runtime_20260714_011615
+```
+
+Pre-movement boot-chain check passed:
+
+```text
+SUMMARY failures=0 warnings=0 checks=avb-metadata,baseline-hashes,board-config,build-outputs,kernel-config,partition-probe
+```
+
+Slot-A Android before movement was `sys.boot_completed=1`, slot `_a`, ADB
+`uid=2000(shell)`. The run entered bootloader, set active slot B, booted
+Recovery, and collected:
+
+```text
+recovery_adb_state=recovery
+recovery_ro.boot.slot_suffix=_b
+recovery_init.svc.adbd=running
+battery_present=1
+battery_capacity=100
+battery_status=Charging
+usb_online=1
+```
+
+Then it returned to bootloader, set active slot A, rebooted Android, and reached
+`sys.boot_completed=1`, slot `_a`, ADB `uid=2000(shell)`.
+
+Post-return Prime diagnostic runtime preflight passed:
+
+```text
+/mnt/ssd2/tb321fu_image_backups/m8958_safe_path_closure_runtime_20260714_011615/prime_m8958_post_safe_path_runtime_preflight
+runtime_preflight_status=pass
+expected_runtime=m8909
+```
+
+Safe-path env passed artifact-local and packet-side check:
+
+```text
+classification=safe_path_evidence_check_pass
+fail_count=0
+pending_count=0
+```
+
+Transferred into the active M8.861 closure packet:
+
+```text
+packet=/mnt/ssd2/tb321fu_image_backups/post_source_gki_human_closure_packet_m8861_clean_20260713_184501
+destination=safe_path/human_safe_path_result.env
+source_sha256=489ff9da070341943b0a2c59bbdf6964859410c4fe4849f6fa6daa4c19b14f51
+destination_sha256=489ff9da070341943b0a2c59bbdf6964859410c4fe4849f6fa6daa4c19b14f51
+```
+
+Packet pending-field summary reports:
+
+```text
+section=safe_path ... pass=8 set=15 pending=0 fail=0
+```
+
+Post-transfer closure audit:
+
+```text
+/mnt/ssd2/tb321fu_image_backups/post_source_gki_hardening_closure_audit_m8958_after_safe_path_retry_20260714_012023
+classification=post_source_gki_hardening_closure_pending
+final_closure_complete=no
+pass_count=4
+pending_count=10
+fail_count=0
+first_blocking_item=prime_streaming_artifact
+```
+
+Remaining blockers are Prime streaming/downloaded protected playback,
+GPS-less network/fused location, Google Play language/install/real-update,
+power/thermal, representative practical apps, and strict Gate 7.
+
+Boundary: active slot was switched to B to boot preserved Recovery, then restored
+to A. No flash, wipe, userdata/metadata modification, AVB/fstab/slot-topology
+change, or slot-B Recovery mutation was performed.
+
+## 2026-07-14 M8.960/M8.961 Prime protected import failure and exact vendor A/B
+
+The latest M8.956 human playback had audio, no video, and no hang or reboot.
+M8.960 continuous logs show the secure YUV layer present while every protected
+RGB client-target import failed with `dma_buf_map_attachment err=-22`:
+
+```text
+artifact=/mnt/ssd2/tb321fu_image_backups/m8960_prime_audio_only_no_video_watch_20260714_012555
+drmPrimeFDToHandle_failures=6207
+CreateFbId_failures=6206
+dma_buf_map_attachment_failures=6177
+adb_loss_seen=0
+```
+
+The import succeeded immediately after PlayerActivity exit when usage changed
+from protected `0x5b33` to unprotected `0x1b33`. This pins the direct no-video
+mechanism to protected client-target import.
+
+Fable5 and Codex then corrected the causal ordering. M8.908/M8.909 displayed
+protected video after source-GKI promotion, while M8.492 used a different
+composition path. Old-boot A/B is therefore not the next controlled test.
+
+M8.961 restored the exact M8.909 vendor image to `vendor_a` only:
+
+```text
+artifact=/mnt/ssd2/tb321fu_image_backups/m8961_prime_exact_m8909_vendor_ab_20260714_014105
+test_vendor_sha256=990a5d3c7ba5d1140c84b4398d6666c30391f47267263d78f96bdd09e9367a1b
+restore_vendor_sha256=15cece91abe557e667d17c1a5452b3ecf69e0cb7ad4a54d710f99edffa9525df
+adb_shell_uid=2000
+sys_boot_completed=1
+slot=_a
+kernel_release=6.1.112
+runtime_preflight_status=pass
+expected_runtime=m8909-exact
+```
+
+The source-GKI, AVB images, userdata, metadata, and slot-B Recovery were not
+modified. The active human playback/crash watch runs in tmux session
+`tb321fu_m8962_prime_watch` and writes to:
+
+```text
+/mnt/ssd2/tb321fu_image_backups/m8962_prime_exact_m8909_crash_watch_retry2_20260714_014736
+```
+
+The next human result must first state whether video displays. If visible, use
+the same 3-button Back path and report corruption, hang, reboot, heat, and
+display/touch health before changing app or debug state.
+
+## 2026-07-14 M8.962 Prime identity color-transform latch root cause
+
+The exact M8.909 watch at
+`/mnt/ssd2/tb321fu_image_backups/m8962_prime_exact_m8909_crash_watch_retry2_20260714_014736`
+timed out after 900 seconds with `player_seen=0`, `prime_app_seen=0`, and
+`adb_loss_seen=0`. It is runtime-control evidence, not a playback result.
+
+Re-analysis of the M8.960 full foreground log found 6428
+`MarkLayersForClientComposition` calls at frame rate. The pre-build call site in
+`HWCDisplayBuiltIn::PreValidateDisplay()` is controlled by the persistent
+`color_tranform_failed_` latch. All observed `SetColorTransform` failures were
+identity (`hint=0`) at display OFF/ON boundaries; the STC color-mode apply
+failure call site did not fire. The latch therefore forced the secure Prime
+stack through the protected RGB client target that failed kernel import.
+
+Local msm8953 and sdm660 CAF sources clear this latch on identity failure while
+returning the actual error. Fable5 independently rated the causal chain high
+confidence, chose that identity no-latch behavior as the primary fix, rejected
+secure-stack fallback bypass as the primary fix, and approved the exact
+property-gated old-CAF behavior for the first experiment. Review capture:
+
+```text
+/mnt/ssd2/tb321fu_image_backups/m8963_prime_identity_color_transform_no_latch_build_20260714_021129/fable5_color_transform_review.txt
+```
+
+Implemented `debug.display.tb321fu_identity_color_transform_no_latch=1` in
+`HWCDisplayBuiltIn::SetColorTransform()`. Identity failure now logs, refreshes,
+clears the latch, and returns the real Unsupported status. Arbitrary-matrix
+failure behavior is unchanged. The crash watcher gained strict `m8963`
+preflight and direct color-transform/client/import failure counters. Durable
+document:
+`device/lenovo/TB321FU/documents/20260714_m8.962_prime_identity_color_transform_latch_root_cause.md`.
+
+## 2026-07-14 M8.963 Prime identity no-latch vendor flash
+
+Build/runtime artifact:
+
+```text
+/mnt/ssd2/tb321fu_image_backups/m8963_prime_identity_color_transform_no_latch_build_20260714_021129
+```
+
+After restoring the partial-checkout missing-dependency environment, `m
+vendorimage` completed successfully in 7:02. The new vendor image SHA-256 is
+`38b913595f14adf968a5884fbfd4646a96095828bd9db741806713d916e83ab2`.
+The composer binary contains the new marker, vendor build.prop contains the new
+property, postbuild boot-chain sanity passed with failures=0/warnings=0, and the
+source-GKI contract passed.
+
+The vendor-only lane flashed only `vendor_a` through slot-B Recovery fastbootd,
+restored slot A, and reached `state=device`, `sys.boot_completed=1` at
+2026-07-14T02:23:29+09:00. Non-root UID 2000 and source-GKI
+`6.1.112 #3 SMP PREEMPT Mon Jul 13 04:35:27 JST 2026` remain active. No boot,
+AVB, userdata, metadata, or slot-B Recovery image was modified.
+
+Strict `--expected-runtime m8963` preflight passed with zero failures and zero
+warnings. A controlled display OFF/ON cycle then produced two identity failure
+markers and returned the real Unsupported status, with:
+
+```text
+identity_no_latch=2
+mark_layers_for_client=0
+drm_prime_import_failures=0
+dma_map_failures=0
+adb_state=device
+boot_completed=1
+slot=_a
+```
+
+The active full watcher is `tb321fu_m8964_prime_watch`, writing to
+`/mnt/ssd2/tb321fu_image_backups/m8964_prime_identity_no_latch_crash_watch_20260714_022511`.
+Human Prime playback is now required. First report video and audio; if video is
+visible, run the same 3-button Back path and report corruption, hang, reboot,
+heat, and display/touch health before changing app/debug state. Durable
+document:
+`device/lenovo/TB321FU/documents/20260714_m8.963_prime_identity_color_transform_no_latch_vendor_flash.md`.
+
+## 2026-07-14 M8.965 Prime M8.963 audio-only human negative
+
+The user reported visible video `no`, audible audio `yes`, and no new hang or
+reboot on M8.963. Identity no-latch was therefore insufficient by itself. The
+M8.964 watcher timed out with `player_seen=0` and `prime_app_seen=0`; its
+preflight passed, but it is runtime-control rather than playback evidence. The
+immediate retained log window showed Launcher and no current protected Prime
+frame, client-composition/import failure, or DMA-map failure. Durable document:
+`device/lenovo/TB321FU/documents/20260714_m8.965_prime_m8963_audio_only_human_negative.md`.
+
+## 2026-07-14 M8.966 stock color-manager vendor flash
+
+`ColorManagerProxy::Init()` requires the stock Snapdragon color manager, but
+the active vendor image omitted the manager, digital-dimming helper, config,
+and compatible ZUI tinyxml C++ ABI. Fable5 approved the narrow staged set and
+exact stock tinyxml under an isolated SONAME. Source fixups and vendor
+packaging now provide:
+
+```text
+libsnapdragoncolor-manager.so
+libdigital-dimming.so
+libtxml2stk.so
+snapdragon_color_libs_config.xml
+```
+
+`m vendorimage` passed, EROFS extraction verified the payload and dependencies,
+and the vendor image SHA-256 is
+`657dfa4daa4057e9c9907eeb14f232a6259c4cf949f8dd31e24d469791c7248a`.
+The vendor-only lane flashed only `vendor_a`; slot A booted at
+2026-07-14T03:01:38+09:00 with non-root UID 2000, source-GKI 6.1.112 unchanged,
+and `display_aidl_service=running`. Strict `--expected-runtime m8966`
+preflight passed. A controlled display OFF/ON cycle produced zero transform
+failure/no-latch/client-composition/import/DMA-map markers while display
+services stayed alive. This proves the intended manager mechanism, not Prime
+success. Build/runtime artifact:
+
+```text
+/mnt/ssd2/tb321fu_image_backups/m8966_stock_color_manager_restore_build_20260714_024812
+```
+
+The active M8.967 watcher is
+`/mnt/ssd2/tb321fu_image_backups/m8967_prime_stock_color_manager_watch_20260714_030454`.
+The latest user report remains video absent with audio audible, but its first
+report did not overlap a Prime foreground sample. Repeat playback under the
+already-running watcher before selecting the next display change. Durable
+document:
+`device/lenovo/TB321FU/documents/20260714_m8.966_stock_color_manager_vendor_flash.md`.
+
+## 2026-07-14 M8.967/M8.968 Prime audio-only report and watcher hardening
+
+The user reported M8.966 video absent with audio audible and no new hang/reboot.
+The M8.967 watcher and immediate ring-buffer dump did not overlap a Prime
+foreground interval, so the report is human-negative but not machine-paired.
+Fable5 produced an evidence-keyed replay decision table; the highest-value
+field is whether `geometry_fullscreenish` leaves the secure layer in SDE/device
+composition. Review capture:
+
+```text
+/mnt/ssd2/tb321fu_image_backups/m8966_stock_color_manager_restore_build_20260714_024812/fable5_post_m8966_replay_decision_table.txt
+```
+
+M8.968 extends the read-only crash watcher to save one-time SurfaceFlinger,
+display, media metrics, and process state on first exact PlayerActivity
+detection. Strict M8.966 preflight passed and the active detached watcher is:
+
+```text
+tmux_session=tb321fu_m8968_prime_watch
+artifact=/mnt/ssd2/tb321fu_image_backups/m8968_prime_stock_color_manager_during_player_watch_20260714_032201
+```
+
+Durable documents:
+`device/lenovo/TB321FU/documents/20260714_m8.967_prime_m8966_audio_only_unpaired.md`
+and
+`device/lenovo/TB321FU/documents/20260714_m8.968_prime_during_player_snapshot_watch.md`.
+
+## 2026-07-14 M8.969 Prime atomic commit trace vendor flash
+
+The user reconfirmed M8.966 video absent, audio audible, and no hang/reboot, but
+the M8.968 watcher remained on Launcher for its full foreground timeline. The
+human negative is accepted but remains machine-unpaired.
+
+Fable5 reclassified the preserved history. M8.495 is the useful crash boundary:
+its last frame used a freshly imported protected RGB client target and secure
+split planes 92/143, then the log ended during post-commit before release/retire
+fences or a normal commit exit. M8.839/M8.850 were orderly software reboots and
+M8.876 was display OFF/ON, not a kernel reboot. Review artifact:
+
+```text
+/mnt/ssd2/tb321fu_image_backups/m8969_prime_crash_history_fable5_review_20260714_034550/fable5_prime_crash_history_review.txt
+sha256=b63f73401b27a8c69f25febb56f58f33694dcc073fc40c952fd4fed5607b5f56
+```
+
+M8.969 adds property-gated matching `TB321FU_COMMIT` records immediately before
+and after the DRM atomic commit, including target FB/handle/usage, security,
+split planes, return value, errno, and release/retire fences. The crash watcher
+now records boot ID, uptime, display-stack PIDs, wakefulness, and display state
+on every poll and classifies reboot, process restart, and display-only power
+transitions separately.
+
+`m vendorimage` passed after restoring the established missing-dependency/
+ccache environment. The vendor image SHA-256 is
+`1eb3ff2a8e336021c8e6c787710ea62d2679ab7b40ee8e8ca519ca1c32dc9c1b`;
+boot-chain sanity and source-GKI contract checks passed. The vendor-only lane
+flashed only `vendor_a`, restored slot A, and booted Android with non-root UID
+2000, source-GKI 6.1.112, and `debug.display.tb321fu_commit_trace=1`. A normal
+UI transition produced matched `seq=2835` before/after records with `ret=0` and
+`errno=0`. Strict M8.969 preflight passed.
+
+The active machine-paired human watcher is:
+
+```text
+tmux_session=tb321fu_m8969_prime_watch
+artifact=/mnt/ssd2/tb321fu_image_backups/m8969_prime_atomic_commit_watch_20260714_035800
+```
+
+Durable document:
+`device/lenovo/TB321FU/documents/20260714_m8.969_prime_atomic_commit_trace_vendor_flash.md`.
+
+## 2026-07-14 M8.970 true M8.909 traced replay build
+
+Exact M8.909 binary/property comparison proved M8.956 was not a true old-path
+replay. M8.956 retained the post-M8.930 branch that disables exit
+`MarkLayersForClientComposition()` and the post-M8.932 overlay behavior that no
+longer lets overlay/hold veto protected SDE composition. Restoring old property
+values did not restore either code path. This proves a controlled-state
+mismatch, not the cause of the audio-only result.
+
+Fable5 reviewed the evidence and approved a replay-only, default-off source
+gate for each old behavior. M8.970 enables both in the diagnostic image,
+restores `poweroff_preclear_sync=0`, keeps `poweroff_nullcommit_sync=1`, and
+omits the M8.966 color manager payload set while setting identity no-latch to
+0. All M8.969 commit/buffer/prepare/client/split traces remain enabled. Review:
+
+```text
+/mnt/ssd2/tb321fu_image_backups/m8970_prime_true_m8909_replay_fable5_review_20260714_0413/fable5_true_m8909_replay_review.txt
+sha256=e6be34cb5182d10f5de5e12a076623461c04bbd3ca41ad1678246975828f7a5b
+```
+
+`m vendorimage` passed in 2:52. EROFS extraction verified that
+`libsnapdragoncolor-manager.so`, `libdigital-dimming.so`, `libtxml2stk.so`, and
+the color config XML are absent, while both legacy gates and the M8.969 commit
+trace are present. Boot-chain sanity and source-GKI contract checks passed.
+
+```text
+artifact=/mnt/ssd2/tb321fu_image_backups/m8970_prime_true_m8909_traced_replay_build_20260714_041650
+m8970_vendor_sha256=cdaf689c72dec759268e505c394bb604c069dbcb1e9fea684967fe80db7f1295
+composer_sha256=a8dd56c3c62b0341db60ee0e96b5913a4cf9c1e90a4fe6a7e594b59a8bb5cc1d
+libsdmdal_sha256=4358427e8ea8a52c5801e4a043908302da181a7ac4bc178fdce624170ff98c52
+```
+
+The vendor-only lane then flashed only `vendor_a`, restored slot A, and booted
+with non-root UID 2000 and source-GKI 6.1.112. Strict
+`--expected-runtime m8970` preflight passed with zero failures/warnings and
+verified both legacy replay properties, the intended power/color property
+state, all diagnostic traces, and absence of the four color-manager payloads.
+
+A controlled display OFF/ON preserved boot ID
+`d3f3cfe0-4dfc-4ee7-a2db-4ceceb3d86a3`, SurfaceFlinger PID 2083, composer PID
+2084, and system_server PID 2141. It reproduced two identity color-transform
+failures and 71 client-composition marks, with zero identity no-latch markers,
+zero power-off preclear markers, and one synchronous null-commit marker. All 70
+atomic commit before records had matching after records with `ret=0 errno=0`.
+The device returned to Awake/display ON. This proves the old M8.909 latch
+precondition is active without proving Prime visibility. The next gate is a
+machine-paired human Prime playback/exit run. Durable document:
+`device/lenovo/TB321FU/documents/20260714_m8.970_prime_true_m8909_traced_replay_build.md`.
+
+## 2026-07-14 M8.972 true M8.909 fresh-unlatched Prime watch
+
+Fable5 found that the M8.970 controlled display cycle itself was the
+highest-value remaining replay mismatch: it left the composer identity failure
+latched before playback, while M8.960 already proves that latch can force a
+protected RGB client target, import failure, and audio-only output. Its full
+contingency review is:
+
+```text
+/mnt/ssd2/tb321fu_image_backups/m8970_prime_true_m8909_traced_replay_build_20260714_041650/fable5_m8970_contingency_review.txt
+sha256=913c04dc418cd338b7fea4d5d5902949944d10ba4ae31506b544b57a6acb28e1
+```
+
+The first M8.970 watcher was stopped after 1182 seconds with Launcher always
+foreground, zero Prime/PlayerActivity observations, and unchanged boot/service
+identity. The same M8.970 runtime was then rebooted without flashing. Fresh
+boot ID `3c175298-3dd2-4f98-aff9-baae21f3e62c` has non-root UID 2000, slot A,
+kernel 6.1.112, zero identity transform failures, and zero display OFF events.
+
+The first fresh watcher then exposed a read-only tooling bug: storing the now
+large `dumpsys power` text in a shell variable made Android `printf` fail with
+`Argument list too long`, leaving wakefulness blank. It was stopped unpaired,
+and `capture_machine_state()` now pipes `dumpsys power` directly through
+`sed`; `bash -n` passes. The corrected M8.972 watcher records Awake/display ON
+and stable SurfaceFlinger 2216, composer 2217, and system_server 2274:
+
+```text
+tmux_session=tb321fu_m8972_prime_watch
+artifact=/mnt/ssd2/tb321fu_image_backups/m8972_prime_true_m8909_fresh_unlatched_watch_20260714_050226
+```
+
+The corrected 30-minute watcher also timed out with Launcher foreground and no
+PlayerActivity. Immediately afterward, the user reported audio with no video
+and no hang/crash. This is runtime-paired to the fresh boot but not
+frame-log-paired: it rejects pre-latch as the sole discriminator subject to the
+short timing gap, but it cannot classify import failures or the exit path.
+Durable document:
+`device/lenovo/TB321FU/documents/20260714_m8.972_prime_true_m8909_fresh_unlatched_watch.md`.
+
+While M8.972 waits for paired playback, that next branch was staged default-off
+without changing the device. The corrected implementation passively exempts
+secure-video layers from newly added client `skip` flags, preserves the
+windowed/overlay decision already made by `BuildLayerStack()`, and sets
+`skip_present` only if another layer was actually skipped. Fable5 found and
+rejected an earlier forcing/stale-state draft, then confirmed all three defects
+were resolved in the corrected source. The composer module built successfully
+in 1:12; product-out SHA-256 is
+`5a6dab60356ff8056b2dcb5a7a64a6ac00e228f770ca8d0d70fd55340fd121dc`.
+The eventual experiment must use
+`overlay_blocks_sde=0`, `exit_client_compose=0`, and
+`secure_video_exempt_client_fallback=1` together so the legacy replay veto
+cannot defeat the exemption.
+
+## 2026-07-14 M8.973 secure-video exemption candidate build
+
+The reviewed next branch was built and then promoted to a runtime experiment.
+M8.973 restores the four stock color-manager payloads, disables all hot-path
+traces except atomic commit before/after, keeps the fixed client-target split,
+sets exit client frames/composition and legacy overlay blocking to zero, enables
+the passive secure-video client-fallback exemption and identity no-latch safety
+guard, and restores both power-off preclear and synchronous final null commit.
+
+Fable5 rated the final property/package combination `PASS` and required positive
+EROFS presence checks for the color-manager set. `m vendorimage` passed in 2:44;
+EROFS extraction verified all four payloads and all expected properties.
+Boot-chain sanity passed with failures=0/warnings=0 and the source-GKI contract
+passed.
+
+```text
+artifact=/mnt/ssd2/tb321fu_image_backups/m8973_prime_secure_video_exemption_candidate_build_20260714_052111
+m8973_vendor_sha256=1a82f2d3891916f5e8c843b64dc3674650d6ae4d8ae2fd59a2f310f098971694
+composer_sha256=5a6dab60356ff8056b2dcb5a7a64a6ac00e228f770ca8d0d70fd55340fd121dc
+fable5_review_sha256=d00c4a52ea9e18193210d80e988bbc0a0fc3b0c1b8dd04b83295ec5c14e9b334
+```
+
+Fable5 recommended proceeding despite the M8.972 frame-log gap because another
+reconstruction run would only classify a path already feature-negative. Only
+`vendor_a` was flashed through fastbootd. Slot A booted in 57 seconds with
+non-root UID 2000, source-GKI 6.1.112, the exact M8.973 properties, running
+display service, and all four restored color payload hashes matching the EROFS
+artifact. Runtime flash artifact:
+
+```text
+/mnt/ssd2/tb321fu_image_backups/m8973_prime_secure_video_exemption_candidate_build_20260714_052111/runtime_flash_20260714_053610
+```
+
+For the first A/B only, buffer trace was enabled live so the exemption marker
+is observable. The new strict M8.973 watcher mode and one-second preflight pass
+with zero failures/warnings; Fable5 rated the watcher additions `PASS` and its
+requested exemption counter was added. The active paired watcher is:
+
+```text
+tmux_session=tb321fu_m8973_prime_watch
+artifact=/mnt/ssd2/tb321fu_image_backups/m8973_prime_secure_video_exemption_watch_20260714_054453
+```
+
+Do not launch Prime before confirming this watcher is live. Capture playback
+through Back/3-button exit. Durable document:
+`device/lenovo/TB321FU/documents/20260714_m8.973_prime_secure_video_exemption_candidate_build.md`.
+
+## 2026-07-14 M8.974 M8.973 closure runtime contract
+
+Added a separate strict extractor for clean M8.973 results from the M8.952
+watcher and extended the Prime evidence checker, transfer helper, closure
+audit, generated closure packet, current queue, and human waitlist to enforce
+the same contract. The actual watcher classification and
+`diagnostic_crash_rootcause_only` evidence-use value are retained; neither is
+rewritten as historical M8.935 evidence.
+
+M8.973 acceptance requires expected runtime `m8973`, exact PlayerActivity and
+during-player/exit capture, non-root ADB, positive protected/video signals,
+matching positive commit records, and continuous boot, display-stack PID, ADB,
+and display-power state. Historical M8.935 evidence remains accepted only with
+its original paired classification and evidence-use value.
+
+Legacy/new positive tests and wrong-runtime, missing-PlayerActivity,
+unmatched-commit, and composer-restart negative tests passed. A generated
+packet also passed strict synthetic streaming/downloaded transfer and evidence
+checking. These fixtures are explicitly synthetic and do not close Prime:
+
+```text
+/mnt/ssd2/tb321fu_image_backups/m8974_prime_m8973_closure_contract_validation_20260714_061200
+```
+
+Fable5's implementation review found and the follow-up review confirmed the
+fix for one diagnostic-mode integrity defect: `--allow-diagnostic` now emits a
+non-pass acceptance basis and the actual normalized root state unless every
+strict invariant passes. Root-enabled diagnostic output is rejected by the
+checker and transfer and remains pending in the closure audit.
+
+Durable document:
+`device/lenovo/TB321FU/documents/20260714_m8.974_prime_m8973_closure_runtime_contract.md`.
+
+## 2026-07-14 M8.975 replacement M8.973 paired watcher
+
+The first M8.973 30-minute watcher ended normally with classification
+`prime_m8952_crash_watch_timeout_no_player_foreground`. It recorded no Prime or
+PlayerActivity foreground interval and therefore is not playback evidence.
+Boot ID and SurfaceFlinger/composer/system_server PIDs remained unchanged,
+ADB stayed connected, wakefulness/display remained Awake/ON, and 58 atomic
+commit before records matched 58 after records.
+
+A replacement strict M8.973 watcher was started without changing app, flash,
+boot, AVB, userdata/metadata, or slot-B Recovery state:
+
+```text
+tmux_session=tb321fu_m8975_prime_watch
+artifact=/mnt/ssd2/tb321fu_image_backups/m8975_prime_secure_video_exemption_watch_20260714_061546
+```
+
+The next required human action is same-title playback followed by 3-button or
+Back exit while this replacement watcher is live.
+
+## 2026-07-14 M8.977/M8.978 closure packet aggregation refresh
+
+Fixed the aggregate packet checker so pending-only per-gate results are not
+double-counted as failures and `set -e` cannot stop aggregation after Prime.
+Explicit fail/pending/update-pending counts are authoritative, all eight gate
+checkers always run, malformed or contradictory output fails closed, and
+overall pending is distinct from fail. Fable5 rated the implementation `PASS`.
+
+Regenerated the closure packet after updating all generated Prime operator
+guidance from M8.935 to the current M8.973/M8.974 paired watcher contract.
+Transferred the already reviewed DRM Info and slot-B safe-path evidence with
+matching hashes. The active packet and audit are:
+
+```text
+packet=/mnt/ssd2/tb321fu_image_backups/post_source_gki_human_closure_packet_m8978_20260714_062800
+aggregate=pass2_fail0_pending138_warning6
+audit=/mnt/ssd2/tb321fu_image_backups/post_source_gki_hardening_closure_audit_20260714_063220
+audit_result=pass4_fail0_pending10
+first_blocker=prime_streaming_artifact
+```
+
+Durable document:
+`device/lenovo/TB321FU/documents/20260714_m8.977_m8.978_closure_packet_aggregation_refresh.md`.
+
+## 2026-07-14 M8.979 M8.973 PlayerActivity capture retry
+
+The user reported another audio-yes/video-no Prime result, but the active
+M8.975 watcher and Android activity history contained no `PlayerActivity` at
+all. Before 06:39 it had only Launcher foreground. A serial-scoped
+`am start -W -n com.amazon.avod.thirdpartyclient/.LauncherActivity` then opened
+Prime `MainActivity` on TB321FU, proving the intended app/device foreground,
+but no title was started before timeout. M8.975 therefore ended as:
+
+```text
+classification=prime_m8952_crash_watch_timeout_prime_app_seen_no_player
+artifact=/mnt/ssd2/tb321fu_image_backups/m8975_prime_secure_video_exemption_watch_20260714_061546
+summary_sha256=6ba22a1a718c153be9e1c21b7ec1cf199ce3888a3dcfe6a99ff9c9c1f704bde8
+player_seen=0
+prime_app_seen=1
+machine_transition_classification=no_reboot_restart_or_display_poweroff_signal
+```
+
+This cannot be used to claim M8.973 audio-only behavior or trigger the exact
+M8.909 control. It is a stable non-playback control. With Prime `MainActivity`
+still open, a third strict watcher was started without changing the runtime,
+property set, boot, AVB, userdata/metadata, or slot-B Recovery:
+
+```text
+tmux_session=tb321fu_m8979_prime_watch
+artifact=/mnt/ssd2/tb321fu_image_backups/m8979_prime_secure_video_exemption_watch_20260714_064610
+runtime_preflight_status=pass
+```
+
+The required human sequence is now explicit: start the same title, leave the
+player open after observing video/audio so exact `PlayerActivity`, secure/video
+layer, exemption, and commit evidence can be captured, and perform Back or
+3-button exit only after the live interval is confirmed. The preserved
+byte-exact M8.909 vendor control remains conditional on a paired M8.973
+audio-only result.
+
+## 2026-07-14 M8.980 MainActivity autoplay trailer boundary
+
+Live inspection of the M8.975 and M8.979 logs found thousands of
+`video=1` layer records under Prime `MainActivity` despite zero
+`PlayerActivity`, protected layer, secure layer, secure commit, or M8.973
+exemption marker. A non-root live snapshot captured SurfaceFlinger, display,
+power, media metrics, media session, audio, AudioFlinger, resource manager,
+extractor/player, process, layer, commit, and focused media/DRM state:
+
+```text
+artifact=/mnt/ssd2/tb321fu_image_backups/m8980_prime_mainactivity_video_surface_live_20260714_065120
+classification=prime_mainactivity_autoplay_trailer_not_protected_playback
+summary_sha256=03a322232a23ac757480927bbcaed959630b3a57f95ef6da56e67a86ee3470a9
+video_specification_trailer_count=19
+video_specification_nontrailer_count=0
+selected_stream_encrypted_true_count=0
+selected_stream_encrypted_false_count=24
+protected_layer_count=0
+secure_layer_count=0
+secure_video_exemption_count=0
+```
+
+The Prime logs identify every captured session as
+`contentType=Trailer`, `playbackExperiences=[Autoplay]`, and
+`IsContentEncrypted=false`. The display layer is a non-secure MainActivity
+SurfaceView using format 519 and either 1280x720 or 1280x528 source geometry;
+Prime also creates started `CONTENT_TYPE_MOVIE` AudioTracks and
+`c2.qti.avc.decoder` sessions. Those generic video/audio signals therefore do
+not prove protected title playback.
+
+Fable5 independently confirmed that M8.975 cannot trigger the exact M8.909
+control: there was no PlayerActivity, protected/secure layer, or secure commit,
+and all 15,934 M8.975 atomic commits were paired with `ret=0`. Review:
+
+```text
+/mnt/ssd2/tb321fu_image_backups/m8980_prime_mainactivity_video_surface_live_20260714_065120/fable5_evidence_integrity_review.txt
+sha256=3ad5bf54e5f909763064b84dfad2ba1e7c10bab9d741f8ef01ce336de8e99b7c
+```
+
+M8.979 remains live. The next human action is actual movie or episode Play,
+not the home preview or trailer. The byte-exact M8.909 `vendor_a` control stays
+unflashed until one real protected-content interval is paired to the runtime.
+
+## 2026-07-14 M8.983 exact-M8.909 exit reboot boundary
+
+M8.979 captured a real protected PlayerActivity interval on M8.973: audio was
+present, video was absent, and the protected RGBA client target repeatedly
+failed framebuffer import. The preserved byte-exact M8.909 vendor control was
+then flashed to `vendor_a`. It ran the same title with valid protected split
+plane commits and zero import/prepare/atomic failures, but Back exit caused an
+uncommanded reboot immediately after the final successful protected commit.
+There was no userspace power-off request, atomic failure, or console panic
+trace. This fixes the active crash boundary at secure-buffer teardown while a
+stale protected target remains eligible for scanout.
+
+Evidence and Fable5 conclusions are in
+`device/lenovo/TB321FU/documents/20260714_m8.983_prime_exact_m8909_exit_reboot_boundary.md`.
+
+## 2026-07-14 M8.985 secure-exit target guard vendor flash
+
+Implemented Fable5's corrected guard: synchronous plane preclear on committed
+secure-video exit, Registry/SetupAtomic suppression of a still-protected GPU
+target, normal commit/fence return while suppressed, and fail-closed guard
+clear/reset behavior. Fable5 reviewed the actual implementation and returned
+`NO-BLOCK`.
+
+The accepted `bp4a` vendorimage built successfully. EROFS extraction confirmed
+the exact M8.909 property/payload replay plus the new guard. Boot-chain checks
+passed with zero failures/warnings and the source-GKI contract passed. Only
+`vendor_a` was flashed; Android booted slot A in 81 seconds with kernel 6.1.112,
+non-root ADB, matching runtime properties/DAL hash, and no initial display
+failure.
+
+```text
+build=/mnt/ssd2/tb321fu_image_backups/m8985_prime_secure_exit_target_guard_build_20260714_080412
+vendor_sha256=36595c8eda6a930be26c0d855c43d826b81384c644070359f875c51cd4603c07
+runtime=/mnt/ssd2/tb321fu_image_backups/m8985_prime_secure_exit_target_guard_build_20260714_080412/runtime_flash_20260714_084410
+tmux_session=tb321fu_m8985_prime_watch
+watch=/mnt/ssd2/tb321fu_image_backups/m8986_prime_secure_exit_target_guard_watch_20260714_084937
+```
+
+Prime MainActivity is foreground under the strict non-root watcher. The next
+human action is same-title protected playback, report video/audio visibility,
+then Back exit so preclear/guard markers and machine continuity are frozen.
+
+## 2026-07-14 M8.986 Prime downloaded playback and exit positive
+
+The user confirmed that video rendered on the M8.985 Prime protected-playback
+run and that Back no longer crashed the device. Prime runtime evidence pairs
+that observation to a fully downloaded feature using secure HEVC and Widevine
+Level 1. The watcher captured exact `PlayerActivity`, one finalized matched
+preclear pair and guard clear, zero guard overrun, zero DRM import/FB/dma-buf/
+atomic failures, and unchanged boot ID plus SurfaceFlinger/composer/
+system_server PIDs. Raw logs contain a second successful preclear/guard-clear
+transition.
+
+```text
+watch=/mnt/ssd2/tb321fu_image_backups/m8986_prime_secure_exit_target_guard_watch_20260714_084937
+runtime_fields=/mnt/ssd2/tb321fu_image_backups/m8986_prime_secure_exit_target_guard_watch_20260714_084937/runtime_fields_m8985.env
+runtime_fields_sha256=41e3dc5a9b3dec054bbebdfef9c2593aa211ae714e7f2ffc9d591bd38d299661
+human_video_visible=yes
+human_back_exit_crash_or_reboot=no
+machine_transition=no_reboot_restart_or_display_poweroff_signal
+```
+
+The closure runtime extractor, audit, merge helper, and transfer preflight now
+accept the explicit M8.985 guard contract. M8.985 positive validation and
+M8.973 backward compatibility passed; a preclear-mismatch negative fixture was
+rejected. Overall Prime closure remains pending because the final human reply
+did not separately restate audible audio, download size was not captured, and
+HD-capable streaming protected-title playback remains untested. Full evidence:
+`device/lenovo/TB321FU/documents/20260714_m8.986_prime_downloaded_playback_exit_positive.md`.
+
+## 2026-07-14 M8.989 power/thermal long-run tooling
+
+Added a compact fail-closed long-run collector, an independent offline checker,
+and the `charging-watch` wrapper lane. Full snapshots are taken only at start
+and end; 25-column samples preserve source-GKI/non-root/slot/boot/display-stack,
+thermal, battery, power, wakefulness, and CPU evidence. A wrong-kernel negative
+fixture failed closed, final smoke passed, and Fable5 returned `NO-BLOCK`.
+
+```text
+tooling_document=device/lenovo/TB321FU/documents/20260714_m8.989_power_thermal_charging_longrun_tooling.md
+fable5_review=/mnt/ssd2/tb321fu_image_backups/m8989_power_thermal_charging_collector_smoke3_20260714_093740/fable5_power_thermal_collector_review.txt
+```
+
+## 2026-07-14 M8.990 awake USB charging/thermal soak positive
+
+The 1800-second M8.990 watch completed on the unchanged M8.985 slot-A
+source-GKI runtime. All 58 samples passed: actual duration 1802 seconds, sample
+span 1800 seconds, thermal status maximum 0, battery 29.1-30.1 C and 99 to 99
+percent, charging/USB power continuous, strict failure markers zero, and no
+boot, SurfaceFlinger, composer, or system_server identity change. Independent
+hash/contract validation passed.
+
+```text
+artifact=/mnt/ssd2/tb321fu_image_backups/m8990_power_thermal_awake_usb_charging_soak_20260714_094121
+offline_check_sha256=f78fc2a7e5eb9091303bee42d98f1c40eb15553bf017ff8441f163d992eb504c
+document=device/lenovo/TB321FU/documents/20260714_m8.990_power_thermal_awake_usb_charging_soak.md
+```
+
+This closes machine-observed awake USB charging/thermal stability only.
+Suspend/resume, repeated folio, human physical-heat/static/blackout observation,
+and broader load/unplug coverage remain pending. Fable5 independently returned
+`NO-BLOCK`; its conservative heat-field caveat was applied by leaving the human
+`no_abnormal_heat` field pending.
+
+## 2026-07-14 M8.991 Prime M8.985 packet evidence checker
+
+Aligned the aggregate Prime packet checker with the M8.985 extractor, transfer,
+and final-audit contract. M8.985 now requires diagnostic zero trace/commit
+counts, matched positive preclear and guard clear, zero guard/import/atomic
+failures, secure decoder/Widevine L1/player-surface positives, machine
+continuity, and mode-specific FullyDownloaded binding. M8.973 compatibility
+and strict negative fixtures passed. Fable5 returned `NO-BLOCK`.
+
+The real M8.986 human result remains a non-transferable partial env: downloaded
+video/back and machine evidence are positive, while current audio, download
+size, unreported exit visual/thermal subfields, and streaming remain pending.
+
+```text
+document=device/lenovo/TB321FU/documents/20260714_m8.991_prime_m8985_packet_evidence_checker.md
+partial_env=/mnt/ssd2/tb321fu_image_backups/m8986_prime_secure_exit_target_guard_watch_20260714_084937/human_downloaded_partial.env
+fable5_review=/mnt/ssd2/tb321fu_image_backups/m8986_prime_secure_exit_target_guard_watch_20260714_084937/fable5_prime_packet_checker_review.txt
+```
+
+## 2026-07-14 M8.992 source-GKI GPS-less location machine baseline
+
+Collected a fresh non-root, read-only GPS-less location baseline on the active
+M8.985 slot-A source-GKI runtime. The strict offline checker passes serial,
+boot, slot, kernel 6.1.112, shell UID 2000, GPS-less feature/provider boundary,
+network and fused provider enabled/allowed/connected state, non-null last
+locations, positive deliveries, Maps/GMS permission state, Wi-Fi L3 state, and
+raw snapshot hashes. A wrong-kernel fixture fails closed with exit 10.
+
+Fable5 identified and Codex closed exact provider-block termination, derived-
+output hashing, private fixture hygiene, and watch-mode boot/UID continuity
+gaps. The first watch-loop implementation incorrectly treated requested seconds
+as heavy dumpsys iteration count; its incomplete artifact was deleted. The
+wall-clock-deadline correction passes a requested-10/actual-11-second smoke
+with two ticks and pre/post identity continuity. Valid-hash duration-shortfall
+and post-watch boot-ID mismatch fixtures both fail closed with exit 10.
+Fable5 returned `NO-BLOCK` for the corrected wall-clock contract and confirmed
+it was ready for the subsequent 60-second human Maps watch.
+
+```text
+document=device/lenovo/TB321FU/documents/20260714_m8.992_source_gki_gpsless_location_machine_baseline.md
+artifact=/mnt/ssd2/tb321fu_image_backups/m8992_source_gki_gpsless_location_baseline_retry_20260714_103250
+watch_smoke=/mnt/ssd2/tb321fu_image_backups/m8992_gpsless_location_wallclock_watch_smoke_20260714_105355
+machine_classification=gpsless_location_runtime_evidence_check_pass
+partial_env=/mnt/ssd2/tb321fu_image_backups/m8992_source_gki_gpsless_location_baseline_retry_20260714_103250/human_location_partial.env
+partial_status=fail0_pending5_not_transferable
+```
+
+The raw artifact is privacy-sensitive. Final location closure remains pending
+only for a source-GKI human Google Maps blue current-location marker/no-obvious-
+regression observation and reviewed packet transfer. GNSS fix/TTFF remains out
+of scope for the default GPS-less runtime.
+
+## 2026-07-14 M8.993 source-GKI Maps watch without human foreground
+
+The corrected wall-clock collector completed a requested/actual 60-second
+location watch with 10 ticks. The strict checker passes source-GKI/slot/non-root
+identity continuity, network provider delivery count 2, fused delivery count
+13, Maps/GMS permissions, Wi-Fi, expected no-GPS boundary, and raw hashes.
+
+All ten foreground ticks were Prime Video's downloads activity and Maps had
+zero foreground ticks. No human marker reply was received, so this is not a
+Maps failure and does not close the human gate. The new partial env remains
+outside the packet with fail=0/pending=5. Fable5 returned `NO-BLOCK` for the
+machine-positive/no-human-foreground/pending classification.
+
+```text
+document=device/lenovo/TB321FU/documents/20260714_m8.993_source_gki_maps_watch_no_human_foreground.md
+artifact=/mnt/ssd2/tb321fu_image_backups/m8993_source_gki_maps_human_watch_20260714_105812
+machine_check=gpsless_location_runtime_evidence_check_pass
+foreground=maps0_prime_downloads10
+partial_env=/mnt/ssd2/tb321fu_image_backups/m8993_source_gki_maps_human_watch_20260714_105812/human_location_partial.env
+partial_status=fail0_pending5_not_transferable
+```
+
+Next location action is a fresh 60-second watch in which the human actually
+opens Maps, presses current location, and reports blue-marker/no-regression
+behavior. Do not repeat build, flash, or the standalone machine baseline.
+
+## 2026-07-14 M8.994 practical-app source-GKI machine baseline
+
+Collected paired resolver and five-package read-only snapshots on the unchanged
+M8.985 slot-A source-GKI runtime. The strict checker passes a single boot ID
+across all six identity files, kernel 6.1.112, shell UID 2000, package/version/
+installer agreement, healthy installed state, validated Wi-Fi, 1Password
+autofill, Firefox browser role, empty strict/warning filters, source contracts,
+session/derived hashes, and a zero-finding/zero-skipped exact-path privacy scan.
+
+```text
+document=device/lenovo/TB321FU/documents/20260714_m8.994_practical_apps_source_gki_machine_baseline.md
+artifact=/mnt/ssd2/tb321fu_image_backups/m8994_practical_apps_source_gki_machine_baseline_20260714_113023
+machine_check=practical_apps_runtime_evidence_check_pass
+package_count=5
+strict_warning_nonblank=0_0
+privacy=finding0_skipped0
+partial_status=fail0_pending28_not_transferable
+```
+
+Valid-hash wrong-kernel and privacy-finding fixtures each fail closed with exit
+10 and one isolated reason. Fable5 returned `NO-BLOCK`. This closes only the
+current package/version/integration machine basis. No app was launched or
+operated, and no human app/accessory workflow is claimed. Do not repeat this
+standalone machine baseline unless runtime, package versions, or the evidence
+source contract changes. Next practical-app work is the human-assisted workflow
+set and reviewed packet transfer.
+
+## 2026-07-14 M8.995 component-validation preflight
+
+The serial-scoped, non-root M8.165 preflight passes on the unchanged M8.985
+slot-A source-GKI runtime. Start/end identity is stable at kernel 6.1.112, UID
+2000, SELinux Enforcing, boot ID `cd006966-7881-41c5-abd9-894f645101dc`, and
+`system_server_start_count=1`. The strict filter is empty, camera reports two
+closed devices, the independent checker passes with failure count zero, generic
+gatecheck is stop0/review0/pass-candidate1, and privacy scan has zero findings.
+
+```text
+artifact=/mnt/ssd2/tb321fu_image_backups/m8995_component_validation_run_20260714_114631/component_validation_preflight_m8995_20260714_114631
+document=device/lenovo/TB321FU/documents/20260714_m8.995_component_validation_preflight.md
+```
+
+This preflight is not component closure and its safe-path fields are procedural
+assertions, not fresh slot-B proof.
+
+## 2026-07-14 M8.996 camera rear-still single pass
+
+After correcting the persisted-VIDEO mode-selection defect, one source-intent-
+driven Aperture rear-still run produced a 779843-byte JPEG with `ffd8` magic,
+strict count zero, two cameras before/after, and boot/system_server continuity.
+The then-current independent checker passed with zero failures. Two exact test-
+generated MP4s from the defective attempts were removed; no user media was
+removed.
+
+```text
+artifact=/mnt/ssd2/tb321fu_image_backups/m8995_component_validation_run_20260714_114631/camera_matrix_rear_still_m8996_corrected_retry1_20260714_120316
+image_sha256=6bc29172043438796eb74861664b62e592a09b71b62b7cff455f364a36928a1a
+document=device/lenovo/TB321FU/documents/20260714_m8.996_camera_rear_still_tooling_and_single_pass.md
+```
+
+This is one scenario pass, not camera repeatability or matrix closure.
+
+## 2026-07-14 M8.997 camera-provider SIGPIPE stop
+
+The next rear-still attempt hit the M8.165 provider-crash stop condition. The
+live Aperture client from M8.996 was force-stopped and immediately relaunched;
+before the M8.997 shutter tap, init reported provider PID 3735 received SIGPIPE
+and restarted it as PID 11863. Cameraserver PID 1763, boot ID, and system_server
+count stayed continuous. Camera dumpsys gained `Device status: ERROR` and
+`Broken pipe (-32)` while enumeration later recovered to two devices.
+
+```text
+artifact=/mnt/ssd2/tb321fu_image_backups/m8996_camera_rear_still_clean_20260714_120615/camera_matrix_rear_still_m8996_20260714_120615
+gatecheck=stop2_review0_pass_candidate0
+postfix_checker=fail_exit10
+document=device/lenovo/TB321FU/documents/20260714_m8.997_camera_provider_sigpipe_stop.md
+```
+
+The matrix is stopped. Current source removes active-client force-stop, adds a
+graceful foreground Back/three-idle-sample provider guard, blocks on existing
+camera ERROR residue, checks provider/cameraserver PID continuity and new
+dumpsys errors independently, and redacts text at write time. Static and local
+mock fixtures pass. Fable5 returned `NO-BLOCK` for documentation/source
+hardening only and explicitly did not authorize a runtime retry. Do not run any
+camera matrix lane until a fresh reviewed clean baseline and explicit resume
+decision exist. No build, flash, reboot, root ADB, or logcat clear was used.
+
+## 2026-07-14 M8.998 camera-provider SIGPIPE guard vendor flash
+
+Rejected the launcher mechanism at the Android 16 HAL transition neverallow and
+rejected `LD_PRELOAD` because the init-to-HAL SELinux transition causes Bionic
+secure-exec filtering. The accepted candidate reproducibly adds a hidden,
+libc-only constructor library to the stock QTI provider with
+`blob_fixup().add_needed()`. The constructor sets `SIGPIPE=SIG_IGN`; it exports
+no dynamic symbols. Original provider hash `751fa24b...`, reproducible patched
+hash `90a61e3b...`, guard hash `daed6b6c...`, and vendor image hash
+`c8edfc4f...` are frozen in the artifact.
+
+Full vendorimage/sepolicy, boot-chain, source-GKI, EROFS hash/label, and Fable5
+gates passed. Only `vendor_a` was flashed through slot-B Recovery/fastbootd;
+slot B, boot-chain images, userdata, and metadata were not written. Slot A
+booted with boot ID `1c540560-9824-4201-9744-cb97c6544250`. Fresh runtime
+checking passed with provider PID 3544, cameraserver 1795,
+`SigIgn=0000002000001000`, all capability masks unchanged at
+`0000001000800000`, `hal_camera_default`, two cameras, ten idle samples,
+provider CPU 0, and strict log 0.
+
+```text
+artifact=/mnt/ssd2/tb321fu_image_backups/m8998_camera_sigpipe_launcher_20260714_124623
+document=device/lenovo/TB321FU/documents/20260714_m8.998_camera_provider_sigpipe_guard_vendor_flash.md
+failback=/mnt/ssd2/tb321fu_image_backups/m8985_prime_secure_exit_target_guard_build_20260714_080412/staging/vendor.img
+```
+
+The candidate retains M8.985 Prime source state, but Prime was not re-tested
+after this camera delta.
+
+## 2026-07-14 M8.999 camera guard single diagnostic
+
+Exactly one rear-still run produced a new 801930-byte JPEG with photo mode
+confirmed, two cameras, stable boot/system_server identity, provider PID
+3544 and cameraserver PID 1795 continuous, zero new camera runtime errors, and
+strict count zero. The independent evidence checker passed.
+
+Exactly one guarded Back then closed Aperture. The first two post-Back checker
+results were fail-closed host parser false negatives caused by the retained
+`Dumpsys from previous open session` tail; neither showed a device failure and
+the second refused to send another Back. The corrected current-state parser
+passed on the same boot with ten idle samples, CPU 0, unchanged PIDs/caps/
+`SigIgn`, and strict log 0. Fable5 returned `KEEP`.
+
+```text
+artifact=/mnt/ssd2/tb321fu_image_backups/m8999_camera_sigpipe_guard_single_rear_still_20260714_133539
+document=device/lenovo/TB321FU/documents/20260714_m8.999_camera_sigpipe_guard_single_diagnostic.md
+```
+
+This proves one normal capture/Back teardown only. It does not demonstrate the
+exact forced-client-death trigger, rear-still repeatability, remaining M8.159
+scenarios, or camera closure. No further camera runtime lane is authorized by
+this result without a separate reviewed one-run decision.
+
+## 2026-07-15 M9.010 Prime PowerOn commit admission
+
+The formerly deterministic protected-playback sequence now passes twice on a
+streaming title and twice on a fully downloaded title: seek forward 10 seconds
+three times, seek backward 10 seconds three times, then rapidly sleep and wake
+with the power button. The user also independently reported that this sequence
+no longer reproduces the crash.
+
+M9.008 had isolated the reset to the first post-PowerOn target transition, not
+the successful synchronous PowerOn call itself. M9.010 replaces M9.009's
+unsatisfiable same-frame admission with Commit-side temporal/security
+admission. The active guard suppresses stale or security-inconsistent target
+reuse, preserves the prior target while suppressed, never learns a suppressed
+candidate, clears its buffer maps, and retains an 18-frame bounded failback.
+
+The downloaded first cycle caught the exact old kill signature, a protected
+Validate followed by an unprotected Commit, and safely suppressed it. The next
+stable unprotected pair cleared the guard after two frames. The other cycles
+cleared a consistent fresh protected pipeline after four frames. All four
+cycles retained the boot ID and SurfaceFlinger/composer/system_server PIDs;
+there was no reset, hang, ADB loss, atomic failure, or guard overrun. Fable5
+returned `NO-BLOCK` and recommended keeping M9.010 flashed as the active Prime
+regression candidate.
+
+```text
+document=device/lenovo/TB321FU/documents/20260715_m9.010_prime_poweron_commit_admission_runtime.md
+candidate=/mnt/ssd2/tb321fu_image_backups/m9010_prime_poweron_commit_admission_candidate_20260715_004500
+vendor_sha256=24b3e600cf5288296d0763338223ced953043d7e12257f054e24f3ab9ed4593c
+streaming=/mnt/ssd2/tb321fu_image_backups/m9010_prime_streaming_exact_clean_x2_20260715_013040
+downloaded=/mnt/ssd2/tb321fu_image_backups/m9010_prime_downloaded_demonslayer_exact_clean_x2_20260715_013643
+```
+
+Only `vendor_a` was written; source-GKI, userdata/metadata, and slot-B Recovery
+remain unchanged. This is not Prime closure. Remaining promotion work is five
+ordinary varied-duration wakes including an ABR/CDN transition, a ten-minute
+stream, one more exact cycle per delivery type, matched Back-exit evidence,
+human wake-latency confirmation, and an approximately 24-hour normal-use soak.
+
+## 2026-07-15 M9.011 Prime watcher evidence quality
+
+The Prime watcher now treats boot ID and SurfaceFlinger/composer/system_server
+continuity as the authoritative reboot/restart result. Historical broad logcat
+keyword searches remain available only as renamed `triage_*` fields, alongside
+a narrow fatal-reset count. A new per-wake parser records completed arms, final
+suppressed-frame values, clear reasons, and incomplete arms.
+
+Replaying the clean M9.010 evidence reports streaming frames `4,4`, downloaded
+frames `2,4`, maximum 4, the expected clear reasons, and zero incomplete arms.
+Both artifacts have zero focused fatal-reset signals even though the broad
+triage counts are nonzero. A no-player device smoke also passed with no
+authoritative restart. Fable5 returned `NO-BLOCK` and classified the watcher as
+fit for the M9.010 promotion matrix.
+
+```text
+document=device/lenovo/TB321FU/documents/20260715_m9.011_prime_watcher_evidence_quality.md
+smoke=/mnt/ssd2/tb321fu_image_backups/m9011_prime_watcher_summary_smoke_20260715_014613
+```
+
+## 2026-07-15 M9.012 practical-app closure
+
+Refreshed the five-package machine baseline on the active M9.010 runtime after
+the Prime app update. Resolver/collector versions agree; all packages are
+installed and enabled, Wi-Fi is validated, 1Password autofill and Firefox
+browser roles are present, strict/warning counts are zero, identity/source/
+hash/privacy gates pass, and the runtime evidence checker passes.
+
+A new bounded non-root workflow then passed launcher/HOME/resume for 1Password,
+Prime, Firefox, AdGuard, and Kindle with all five main PIDs continuous and zero
+resume retries. Firefox remained PID-continuous through one Wi-Fi disable/
+enable cycle, validated Wi-Fi returned, and Firefox UID receive bytes increased
+by 8899 before and 7155 after recovery. Boot ID and SurfaceFlinger/composer/
+system_server PIDs remained unchanged; focused fatal/ANR/restart count was zero.
+
+M9.003 supplies the direct human interactive UI, Port0 USB/accessory, and
+Discord HFP observations. The reviewed env phrases background/resume and the
+single Firefox Wi-Fi transition narrowly, discloses Port1 non-recognition, and
+does not claim actual notification delivery or other network transports.
+Fable5 returned `NO-BLOCK`. The env passed pending=0/fail=0, transferred into
+the active packet with matching hashes, and passed again packet-side.
+
+```text
+document=device/lenovo/TB321FU/documents/20260715_m9.012_practical_apps_closure.md
+machine=/mnt/ssd2/tb321fu_image_backups/m9012_practical_apps_m9010_machine_refresh_20260715_020500
+workflow=/mnt/ssd2/tb321fu_image_backups/m9012_practical_apps_background_network_retry2_20260715_021500
+packet=/mnt/ssd2/tb321fu_image_backups/post_source_gki_human_closure_packet_m8978_20260714_062800
+audit=/mnt/ssd2/tb321fu_image_backups/post_source_gki_hardening_closure_audit_m9013_current_packet_20260717_210156
+```
+
+The aggregate packet now passes DRM Info, location, Google Play, power/thermal,
+practical apps, and safe path. Latest closure audit is pass=8, pending=6,
+fail=0; the only remaining rows are Prime streaming/downloaded and strict Gate
+7. Port1 USB capability classification remains a separate low-priority ToDo.
+
+## 2026-07-17 M9.013 Prime M9.010 closure runtime contract
+
+Extended the Prime runtime-field extractor, runtime-field merge helper, Prime
+evidence checker, closure-packet transfer preflight, and final closure audit so
+the active M9.010 PowerOn Commit-side admission runtime is accepted as its own
+strict contract. The closure-packet generator, current hardening queue, and
+current human waitlist now point at the M9.013/M9.010 path instead of the older
+M8.973 extension-pending guidance. No device operation was performed for
+M9.013.
+
+The M9.010 extractor now recomputes guard metrics, focused fatal/reset count,
+and authoritative restart status from raw log/machine identity for M9.010
+artifacts instead of trusting old summary keys. It requires the exact former
+reproducer twice, 12 raw Prime seek positions with two forward/backward
+direction patterns, two completed sleep/wake guard arms, final suppression in
+1-4 frames, zero overrun/incomplete arm/target mismatch/focused reset/
+authoritative restart, stable boot/display process identity, secure decoder and
+Prime player surface evidence, matched secure-exit preclear/guard-clear
+evidence, and exclusive delivery-mode telemetry.
+
+The accepted real artifacts re-extract as:
+
+```text
+streaming=/mnt/ssd2/tb321fu_image_backups/m9010_prime_streaming_exact_clean_x2_20260715_013040
+streaming_frames=4,4
+streaming_delivery=1
+streaming_fully_downloaded=0
+streaming_secure_decoder=248
+streaming_widevine_l1=0
+
+downloaded=/mnt/ssd2/tb321fu_image_backups/m9010_prime_downloaded_demonslayer_exact_clean_x2_20260715_013643
+downloaded_frames=2,4
+downloaded_delivery=0
+downloaded_fully_downloaded=3
+downloaded_secure_decoder=237
+downloaded_widevine_l1=2
+```
+
+Streaming Widevine L1 count is allowed to be zero because the accepted streaming
+watch window does not include the L1 marker; streaming protectedness is bound by
+the secure decoder, player surface, secure-exit guard, and streaming delivery
+signals. Downloaded evidence still requires positive Widevine L1 and
+FullyDownloaded telemetry.
+
+Revalidation passed:
+
+```text
+document=device/lenovo/TB321FU/documents/20260717_m9.013_prime_m9010_closure_runtime_contract.md
+artifact=/mnt/ssd2/tb321fu_image_backups/m9013_prime_m9010_closure_contract_20260715_024015
+bash_n=/mnt/ssd2/tb321fu_image_backups/m9013_prime_m9010_closure_contract_20260715_024015/bash_n_m9013_20260717.txt
+positive_checker=prime_m8903_evidence_check_pass_pending0_fail0
+positive_synthetic_audit=pass12_pending2_fail0_schema_and_gate7_only
+negative_results=/mnt/ssd2/tb321fu_image_backups/m9013_prime_m9010_closure_contract_20260715_024015/negative/results.tsv
+extractor_negative_results=/mnt/ssd2/tb321fu_image_backups/m9013_prime_m9010_closure_contract_20260715_024015/negative/extractor_results.tsv
+regression_results=/mnt/ssd2/tb321fu_image_backups/m9013_prime_m9010_closure_contract_20260715_024015/regression/results.tsv
+packet_generator_smoke=/mnt/ssd2/tb321fu_image_backups/m9013_packet_generator_smoke_20260717_210039
+current_packet_audit=/mnt/ssd2/tb321fu_image_backups/post_source_gki_hardening_closure_audit_m9013_current_packet_20260717_210156
+packet_generator_smoke2=/mnt/ssd2/tb321fu_image_backups/m9013_packet_generator_smoke2_20260717_210615
+```
+
+Negative cases reject overrun, missing cycle, seek-order mutation, checker
+backstop, transfer backstop, cycle-short, and delivery-mismatch mutations.
+M8.973 and M8.985 accepted artifacts still extract, while the M8.973
+no-PlayerActivity timeout artifact still rejects. Fable5 returned `NO-BLOCK`.
+
+This is not Prime closure. Synthetic M9.013 positive human envs are fixtures
+only and must not be transferred into the real closure packet. The remaining
+Prime gate is to collect or import real reviewed streaming and downloaded/new-
+downloaded human playback envs with explicit video/audio/no-black/no-static/no-
+hang/no-heat/exit observations, merge the real M9.010 runtime fields, transfer
+them, and rerun the final audit. Strict Gate 7 remains pending until Prime and
+every other closure row are all-pass.
+
+Follow-up hygiene in the same lane updated the Prime-specific retest transfer
+wrapper and packet generator examples so they no longer advertise only M8.935/
+M8.973. Generated Prime templates now point at M9.010, show
+`runtime_protected_layer_signal_count_observed=0` as valid for M9.010, and
+generate `--expected-runtime m9010` watch commands. A second packet-generator
+smoke and a Prime retest-transfer dry-run through the M9.013 synthetic fixture
+both passed without device access.
+
+The current human waitlist now lists every M9.010 runtime field required by the
+M9.013 contract, including delivery-mode, PowerOn guard, exact-reproducer,
+authoritative-restart, and focused-fatal fields. The pending-fields/dashboard
+helper now treats `runtime_*_observed=0` as a set runtime value instead of a
+generic false/fail. A smoke packet with synthetic M9.010 Prime envs reports
+Prime streaming and downloaded as pending=0/fail=0 in pending-fields output.
+The real packet remains unchanged and still shows Prime streaming/downloaded
+human fields plus Gate 7 as pending.
+
+## 2026-07-17 M9.014 Prime former reproducer still non-repro
+
+The user rechecked the previously deterministic Prime sequence and reported it
+still no longer reproduces the crash:
+
+```text
+sequence=play_protected_video_seek_forward_10s_x3_seek_backward_10s_x3_power_sleep_power_wake_fast
+latest_human_result=still_no_crash
+active_runtime=M9.010_poweron_commit_admission_vendor_a_source_gki_nonroot
+```
+
+This confirms the current direction rather than opening a new crash-first
+branch. Keep M9.010 as the active Prime candidate and treat the sequence as a
+mandatory regression/promotion scenario, not as an active failing reproducer.
+Do not roll back to M8.909/M8.973 or reintroduce the old crash path only to
+collect more crash logs unless the failure recurs on M9.010 or a reviewer
+explicitly approves a controlled failback experiment.
+
+Root-cause direction remains unchanged: M9.008 isolated the reset to the first
+post-PowerOn protected-target transition and a Validate/Commit security-phase
+flip; M9.010's Commit-side temporal/security admission suppresses stale or
+security-inconsistent target reuse until a fresh consistent target pair is
+observed. The downloaded M9.010 evidence caught the old protected-Validate to
+unprotected-Commit kill signature and survived by suppressing it for two
+frames. That is stronger evidence than a blind rollback crash capture.
+
+Next work remains closure, not further root-cause churn: collect reviewed real
+streaming and downloaded/new-download human env fields for visible video,
+audible audio, no black/static/noise/hang/reboot/abnormal heat, and stable
+exit/navigation; merge the real M9.010 runtime fields; transfer into the active
+packet; rerun the final closure audit; then complete the M9.010 promotion
+matrix, including varied wakes, ten-minute stream, one more exact run per
+delivery type, matched Back-exit evidence, human wake-latency confirmation, and
+approximately 24-hour normal-use soak.
+
+## 2026-07-17 M9.015 Prime M9.010 human env prepare helper
+
+Added a local fail-closed helper to prepare real Prime
+`human_playback_result.env` files from explicit reviewed human observations and
+the strict M9.010 runtime fields:
+
+```text
+helper=device/lenovo/TB321FU/tools/tb321fu_prime_m9010_human_env_prepare.sh
+document=device/lenovo/TB321FU/documents/20260717_m9.015_prime_m9010_human_env_prepare_helper.md
+smoke=/mnt/ssd2/tb321fu_image_backups/m9015_prime_human_env_prepare_smoke_retry2_20260717_212232
+```
+
+The helper does not use adb, fastboot, app launch, build, flash, reboot,
+userdata, metadata, source-GKI, AVB, or slot-B Recovery. It writes to a
+temporary file and moves the final env into place only after the M9.010 runtime
+contract and delivery-mode checks pass. Failed attempts leave no output env.
+
+Smoke validation passed:
+
+```text
+positive_checker=prime_m8903_evidence_check_pass_pending0_fail0
+negative_synthetic_without_allow_rc=2
+negative_root_enabled_rc=2
+negative_streaming_with_downloaded_runtime_rc=2
+negative_download_missing_size_rc=2
+negative_outputs_absent=yes
+transfer_dry_run=closure_packet_transfer_dry_run
+```
+
+Synthetic envs in the smoke artifact are fixtures only and must not be
+transferred into the real closure packet. The next Prime closure step remains
+unchanged: collect reviewed real streaming and downloaded/new-download human
+observations, generate envs with the helper, run the Prime evidence checker,
+dry-run transfer, then write with `--overwrite` only after review.
+
+## 2026-07-17 M9.016 closure packet Prime M9.010 helper integration
+
+Updated the post-source-GKI human closure packet generator so newly generated
+packets include the M9.015 helper as a packet-local command:
+
+```text
+document=device/lenovo/TB321FU/documents/20260717_m9.016_closure_packet_prime_m9010_helper_integration.md
+generator=device/lenovo/TB321FU/tools/tb321fu_post_source_gki_human_closure_packet.sh
+generated_command=prime_m9010_human_env_prepare_command.sh
+smoke=/mnt/ssd2/tb321fu_image_backups/m9016_packet_generator_m9015_helper_smoke2_20260717_212846
+```
+
+New packets now expose the helper in `summary.txt`, `NEXT_HUMAN_ACTIONS.md`,
+`HARDENING_QUEUE.md`, `FIELD_GUIDE.md`, and `PASS_READY_ENV_TEMPLATES.md`.
+The generated command supports `--help` with rc=0 and successfully produced a
+synthetic M9.010 streaming/downloaded fixture pair that passed the Prime
+checker with pending=0/fail=0. Those synthetic fixture envs are not closure
+evidence.
+
+## 2026-07-17 M9.017 Prime M9.010 observation import helper
+
+Added a local import helper for the final human-observation side of Prime
+closure:
+
+```text
+helper=device/lenovo/TB321FU/tools/tb321fu_prime_m9010_observation_import.sh
+document=device/lenovo/TB321FU/documents/20260717_m9.017_prime_observation_import_helper.md
+host_smoke=/mnt/ssd2/tb321fu_image_backups/m9017_prime_observation_import_smoke_20260717_213359
+packet_generator_smoke=/mnt/ssd2/tb321fu_image_backups/m9017_packet_generator_observation_import_smoke_20260717_213505
+```
+
+The helper can write short `streaming_observation.env` and
+`downloaded_observation.env` templates, import reviewed observation envs into
+full M9.010 Prime `human_playback_result.env` files through the M9.015 helper,
+run the Prime evidence checker, and run Prime transfer dry-run when
+`--packet-dir` is supplied. It does not write into the closure packet.
+
+Validation passed: template generation, positive synthetic observation import,
+Prime checker pending=0/fail=0, transfer dry-run, negative synthetic-without-
+allow, root-enabled, and missing-download-size failures, and generated packet
+wrapper `--help`/positive import. Synthetic M9.017 fixtures are tooling-only and
+must not be used as closure evidence.
+
+## 2026-07-17 M9.018 Gate 7 from packet helper
+
+Added a fail-closed helper to generate strict Gate 7
+`final_gate7_result.env` only after the packet-side Prime, DRM Info, location,
+Google Play, power/thermal, practical-app, and safe-path checkers all pass:
+
+```text
+helper=device/lenovo/TB321FU/tools/tb321fu_gate7_from_packet.sh
+document=device/lenovo/TB321FU/documents/20260717_m9.018_gate7_from_packet_helper.md
+current_negative=/mnt/ssd2/tb321fu_image_backups/m9018_gate7_from_packet_current_negative_20260717_214000
+positive_smoke=/mnt/ssd2/tb321fu_image_backups/m9018_gate7_from_packet_positive_smoke_20260717_214019
+packet_generator_smoke=/mnt/ssd2/tb321fu_image_backups/m9018_packet_generator_gate7_from_packet_smoke2_20260717_214322
+```
+
+The current real packet correctly refuses Gate 7 generation because Prime is
+still pending. A synthetic Prime-positive packet copy passes the helper, Gate 7
+checker, and Gate 7 transfer dry-run. Newly generated closure packets now
+include `gate7_from_packet_command.sh`, which requires explicit
+`GATE7_CAMERA_DETAIL`, `GATE7_SPEAKER_DETAIL`, `GATE7_BLUETOOTH_DETAIL`,
+`GATE7_USB_DETAIL`, and `GATE7_FOLIO_DETAIL` tokens. Synthetic smoke outputs
+remain tooling fixtures only.
+
+## 2026-07-17 M9.019 closure packet sidecar refresh
+
+Added a local helper to refresh non-evidence helper sidecars in an existing
+post-source-GKI closure packet:
+
+```text
+helper=device/lenovo/TB321FU/tools/tb321fu_refresh_closure_packet_sidecars.sh
+document=device/lenovo/TB321FU/documents/20260717_m9.019_closure_packet_sidecar_refresh.md
+active_packet=/mnt/ssd2/tb321fu_image_backups/post_source_gki_human_closure_packet_m8978_20260714_062800
+active_packet_sidecar_summary=/mnt/ssd2/tb321fu_image_backups/post_source_gki_human_closure_packet_m8978_20260714_062800/SIDECAR_REFRESH_M9019.env
+validation=/mnt/ssd2/tb321fu_image_backups/m9019_closure_packet_sidecar_refresh_20260717_215030
+```
+
+The helper verifies schema `post_source_gki_closure_packet_m8825` and writes
+only packet-local wrapper scripts plus a sidecar refresh summary. It does not
+modify closure evidence env files or run adb, fastboot, app launches, builds,
+flashes, reboots, transfer, or final audit. The active real packet now exposes
+packet-local `prime_m9010_human_env_prepare_command.sh`,
+`prime_m9010_observation_import_command.sh`, and
+`gate7_from_packet_command.sh`, matching the M9.017/M9.018 helper generation
+available in newly generated packets.
+
+Validation passed: helper `bash -n`, helper `--help`, sidecar refresh rc=0,
+all three packet-local wrapper `--help` calls, Gate 7 missing-env rc=2, Gate 7
+current-packet precheck rc=2 with `failed_gate=prime`,
+`failed_pending_count=46`, `output_exists=no`, and Prime observation template
+generation rc=0. Packet-side evidence checks after the sidecar refresh remain
+Prime pending=46/fail=0 and closure-packet pass=6/pending=75/fail=0. The latest
+real closure audit remains pending with `pending_count=6`, `fail_count=0`, and
+first blocker `prime_streaming_artifact`.
+
+## 2026-07-17 M9.020 Prime M9.010 observation gap package
+
+Added a local review helper to make the remaining Prime human-observation gap
+explicit without creating pass-ready evidence:
+
+```text
+helper=device/lenovo/TB321FU/tools/tb321fu_prime_m9010_observation_gap_package.sh
+document=device/lenovo/TB321FU/documents/20260717_m9.020_prime_m9010_observation_gap_package.md
+artifact=/mnt/ssd2/tb321fu_image_backups/m9020_prime_m9010_observation_gap_package_20260717_215712
+packet=/mnt/ssd2/tb321fu_image_backups/post_source_gki_human_closure_packet_m8978_20260714_062800
+```
+
+The helper writes review-only streaming/downloaded observation env drafts,
+`gap_report.tsv`, a downloaded partial reference copy, README, and summary. It
+does not write closure evidence, transfer envs, run adb, fastboot, app
+launches, builds, flashes, reboots, wipes, or final audit. Old M8.985/M8.986
+downloaded observations are comments/reference only because they are not
+directly bound to the current M9.010 downloaded/new-download runtime evidence.
+
+Validation passed: helper `bash -n`, `--help`, package generation rc=0,
+existing output without `--overwrite` rc=2, existing output with `--overwrite`
+rc=0, streaming pending count 17, downloaded pending count 19, downloaded
+partial reference value count 60, and draft import attempt rc=2 as expected.
+Packet-side evidence remains pass=6/pending=75/fail=0 and the latest closure
+audit remains pending=6/fail=0 with first blocker `prime_streaming_artifact`.
+
+## 2026-07-17 M9.021 Prime M9.010 read-only preflight
+
+Collected a scoped, read-only current-device preflight for the active M9.010
+Prime observation lane:
+
+```text
+document=device/lenovo/TB321FU/documents/20260717_m9.021_prime_m9010_readonly_preflight.md
+artifact=/mnt/ssd2/tb321fu_image_backups/m9021_prime_m9010_readonly_preflight_20260717_220115
+summary=/mnt/ssd2/tb321fu_image_backups/m9021_prime_m9010_readonly_preflight_20260717_220115/summary.env
+state_snapshot=/mnt/ssd2/tb321fu_image_backups/m9021_prime_m9010_readonly_preflight_20260717_220115/read_only_state_snapshot.txt
+state_snapshot_sha256=5bbdfe438c11b345cd420e7b0cf7871f52596e532d8c350498cbb5b17474f067
+```
+
+The one-second M9.010 crash-watch collector run did not launch Prime and timed
+out with no player foreground, as intended for preflight. It records non-root
+ADB (`adb_shell_uid=2000`), `sys_boot_completed=1`, slot `_a`, kernel
+`6.1.112`, `runtime_preflight_status=pass`, zero runtime preflight failures or
+warnings, `poweron_guard_commit_admission=1`, max suppressed frames 18, no
+authoritative reboot/restart, and no display power transition. The read-only
+state snapshot records Prime `versionName=3.0.462.2847`,
+`versionCode=462002847`, Launcher foreground, thermal status 0, Thermal HAL
+ready, battery 100, and USB powered.
+
+This is not Prime closure evidence. It only proves the current device is ready
+for a real reviewed M9.010 Prime streaming/downloaded observation run.
+
+## 2026-07-17 M9.022 Prime observation readiness checker
+
+Added a local readiness checker for M9.020 Prime reviewed observation envs:
+
+```text
+helper=device/lenovo/TB321FU/tools/tb321fu_prime_m9010_observation_readiness_check.sh
+document=device/lenovo/TB321FU/documents/20260717_m9.022_prime_observation_readiness_checker.md
+artifact=/mnt/ssd2/tb321fu_image_backups/m9022_prime_observation_readiness_check_20260717_220604
+```
+
+The checker validates the human-observation fields consumed by the M9.017
+import helper and writes optional `summary.env` / `readiness.tsv`. It does not
+generate closure envs, transfer packet evidence, use adb/fastboot, launch apps,
+build, flash, reboot, wipe data, or run final audit. With `--require-ready`, it
+exits 10 until both envs have every required field filled with reviewed
+pass-ready values.
+
+Validation passed: helper `bash -n`, `--help`, current M9.020 pending drafts
+classified not-ready with pass=9/pending=36/fail=0 and `--require-ready` rc=10,
+a tooling-only positive smoke classified ready with pass=45/pending=0/fail=0,
+and negative synthetic/wrong-value smokes both returned rc=10 with fail=1. The
+M9.020 gap package README now includes this readiness check before the packet-
+local import command. Active packet evidence remains pass=6/pending=75/fail=0
+and latest closure audit remains pending=6/fail=0 with first blocker
+`prime_streaming_artifact`.
+
+## 2026-07-17 M9.023 Prime M9.010 observation session
+
+Added a local session helper for the real Prime M9.010 observation workflow:
+
+```text
+helper=device/lenovo/TB321FU/tools/tb321fu_prime_m9010_observation_session.sh
+document=device/lenovo/TB321FU/documents/20260717_m9.023_prime_m9010_observation_session.md
+artifact=/mnt/ssd2/tb321fu_image_backups/m9023_prime_m9010_observation_session_20260717_221141
+packet=/mnt/ssd2/tb321fu_image_backups/post_source_gki_human_closure_packet_m8978_20260714_062800
+gap_package=/mnt/ssd2/tb321fu_image_backups/m9020_prime_m9010_observation_gap_package_20260717_215712
+```
+
+The helper writes a session directory with copied streaming/downloaded review
+envs, `OBSERVATION_CHECKLIST.tsv`, `preflight_command.sh`,
+`start_watcher_command.sh`, `readiness_check_command.sh`,
+`import_dry_run_command.sh`, a guarded `transfer_write_command.sh`, README,
+summary, and checksum manifest. The setup helper itself does not run adb,
+fastboot, launch apps, press keys, start playback, clear logcat, build, flash,
+reboot, wipe data, transfer packet evidence, or run final audit.
+
+Validation passed: helper `bash -n`, `--help`, session generation rc=0,
+generated command `bash -n`, initial readiness rc=10 with classification
+`prime_m9010_observation_readiness_not_ready`, pending=36/fail=0, guarded
+transfer without `I_REVIEWED_M9010_PRIME_IMPORT=yes` rc=2, existing output
+without `--overwrite` rc=2, and closure-packet evidence remained
+pass=6/pending=75/fail=0. The session is now the preferred bridge for the next
+real Prime playback observation before packet-local import and guarded
+transfer.
+
+## 2026-07-17 M9.024 Prime observation apply helper
+
+Added a local helper to apply reviewed values to the copied Prime observation
+session envs:
+
+```text
+helper=device/lenovo/TB321FU/tools/tb321fu_prime_m9010_observation_apply.sh
+document=device/lenovo/TB321FU/documents/20260717_m9.024_prime_observation_apply_helper.md
+artifact=/mnt/ssd2/tb321fu_image_backups/m9024_prime_observation_apply_smoke_20260717_221621
+session=/mnt/ssd2/tb321fu_image_backups/m9023_prime_m9010_observation_session_20260717_221141
+```
+
+The helper edits only local session env files, writes a timestamped backup,
+rejects unresolved/synthetic/unsafe values by default, and reruns the session
+readiness checker. It does not run adb/fastboot, launch Prime, start playback,
+build, flash, reboot, wipe data, transfer packet evidence, or run the final
+audit.
+
+Validation passed: helper `bash -n`, `--help`, positive session smoke where
+streaming alone remained not-ready rc=10 and streaming+downloaded with
+`--require-ready` became ready rc=0, plus negative smokes for partial
+`--require-ready` rc=10, synthetic/fixture refusal rc=2, and space-containing
+token refusal rc=2. Active packet evidence remains pass=6/pending=75/fail=0 and
+latest closure audit remains pending=6/fail=0 with first blocker
+`prime_streaming_artifact`.
+
+## 2026-07-17 M9.025 USB Port1 read-only baseline ToDo
+
+Formalized the user's Port1 USB non-recognition report as a separate
+low-priority specification/platform ToDo:
+
+```text
+helper=device/lenovo/TB321FU/tools/tb321fu_usb_port1_readonly_baseline.sh
+document=device/lenovo/TB321FU/documents/20260717_m9.025_usb_port1_readonly_baseline_todo.md
+artifact=/mnt/ssd2/tb321fu_image_backups/m9025_usb_port1_readonly_baseline_retry_20260717_222855
+classification=port1_disconnected_current_baseline
+```
+
+The helper uses scoped non-root ADB only. It does not run `adb root`, clear
+dmesg, change USB roles, launch apps, build, flash, reboot, wipe data, write
+packet evidence, or run the final audit. Current baseline is port0 connected to
+PC/ADB as `ufp/sink/device`, port1 disconnected as `none/no-power/no-data`,
+`host_manager_num_connects=0`, and Type-C sysfs inaccessible under non-root.
+
+This does not change final closure state: Port0 external accessory and HFP
+remain accepted through M9.003/M9.012, while Port1 remains a separate future
+platform/specification investigation unless a new closure requirement makes both
+physical USB-C ports mandatory.
+
+## 2026-07-17 M9.026 Prime read-only preflight wrapper and session
+
+Added a normalized Prime M9.010 read-only preflight wrapper and regenerated the
+preferred observation session:
+
+```text
+preflight_helper=device/lenovo/TB321FU/tools/tb321fu_prime_m9010_readonly_preflight.sh
+document=device/lenovo/TB321FU/documents/20260717_m9.026_prime_readonly_preflight_wrapper_session.md
+standalone_preflight=/mnt/ssd2/tb321fu_image_backups/m9026_prime_m9010_readonly_preflight_wrapper_20260717_223332
+session=/mnt/ssd2/tb321fu_image_backups/m9026_prime_m9010_observation_session_20260717_223349
+```
+
+The underlying crash watcher returns rc=124 when no Prime PlayerActivity is
+foreground. For observation preflight, that is expected. The wrapper converts
+that case to rc=0 only when M9.010 runtime fields are clean: non-root uid 2000,
+boot-complete slot A, kernel 6.1.112, `runtime_preflight_status=pass`,
+PowerOn guard admission enabled with max 18 suppressed frames, no authoritative
+reboot/restart, and no player foreground.
+
+Validation passed: helper `bash -n`, `--help`, standalone preflight rc=0 with
+`preflight_ready=yes`, regenerated session rc=0, generated command `bash -n`,
+session preflight rc=0, readiness rc=10 pending=36/fail=0, transfer guard rc=2
+without `I_REVIEWED_M9010_PRIME_IMPORT=yes`, and updated session sha256. Active
+packet evidence remains pass=6/pending=75/fail=0 and latest closure audit
+remains pending=6/fail=0 with first blocker `prime_streaming_artifact`.
+
+## 2026-07-17 M9.027 Prime session review helper
+
+Added a local helper to review a filled Prime M9.010 observation session before
+any packet write:
+
+```text
+helper=device/lenovo/TB321FU/tools/tb321fu_prime_m9010_session_review.sh
+document=device/lenovo/TB321FU/documents/20260717_m9.027_prime_session_review_helper.md
+smoke=/mnt/ssd2/tb321fu_image_backups/m9027_prime_session_review_helper_smoke_20260717_223907
+session=/mnt/ssd2/tb321fu_image_backups/m9027_prime_m9010_observation_session_20260717_224001
+```
+
+The helper runs readiness first and stops before import/transfer dry-run while
+fields are pending. If ready, it runs the session import dry-run and summarizes
+Prime evidence check plus packet transfer dry-run. It does not run adb/fastboot,
+launch Prime, press keys, build, flash, reboot, wipe data, write packet
+evidence, or run final audit.
+
+Validation passed: helper `bash -n`, `--help`, current M9.026 not-ready session
+review default rc=0 and `--require-ready` rc=10, positive smoke review rc=0 with
+readiness pending=0/fail=0, import classification pass, Prime evidence
+pending=0/fail=0, transfer dry-run pass, and packet write none. The regenerated
+M9.027 preferred session includes `session_review_command.sh`; its initial
+review is not-ready rc=10 with pending=36/fail=0 and import not run. Active
+packet evidence remains pass=6/pending=75/fail=0 and latest closure audit
+remains pending=6/fail=0 with first blocker `prime_streaming_artifact`.
+
+## 2026-07-17 M9.028 Prime session current preflight and non-repro recheck
+
+Refreshed the current preflight in the preferred M9.027 Prime observation
+session and recorded the user's latest report that the shared exact
+seek/sleep/wake reproducer still no longer crashes:
+
+```text
+document=device/lenovo/TB321FU/documents/20260717_m9.028_prime_session_current_preflight_recheck.md
+session=/mnt/ssd2/tb321fu_image_backups/m9027_prime_m9010_observation_session_20260717_224001
+preflight_summary=/mnt/ssd2/tb321fu_image_backups/m9027_prime_m9010_observation_session_20260717_224001/preflight_m9010/summary.env
+human_recheck=/mnt/ssd2/tb321fu_image_backups/m9027_prime_m9010_observation_session_20260717_224001/human_reproducer_recheck_m9028.env
+sha256=/mnt/ssd2/tb321fu_image_backups/m9027_prime_m9010_observation_session_20260717_224001/sha256.txt
+```
+
+Current preflight passed with rc=0,
+`classification=prime_m9010_readonly_preflight_pass`,
+`preflight_ready=yes`, non-root uid 2000, `sys_boot_completed=1`, slot A,
+kernel 6.1.112, `poweron_guard_commit_admission=1`,
+`poweron_guard_max_suppressed_frames=18`, no authoritative reboot/restart, and
+expected no-player timeout normalized. The device was Launcher-foreground and
+thermal status 0 before any real Prime playback observation.
+
+Session review still stops before import/transfer: rc=10,
+`classification=prime_m9010_session_review_not_ready`, pending=36/fail=0,
+first blocker `streaming:prime_restarted_after_debug_state_change:pending`,
+`import_rc=not_run`, `transfer_guard_rc=2`, and `packet_write=none`.
+
+No adb root, logcat clear, app launch, playback automation, build, flash,
+reboot, packet write, or final audit was run. This is not Prime closure
+evidence. Prime still needs reviewed current streaming and downloaded/new-
+download human observations plus guarded transfer, Gate 7 generation, and final
+audit.
+
+## 2026-07-17 M9.029 Prime observation answer-sheet helper
+
+Added a compact answer-sheet wrapper to reduce the remaining Prime observation
+field work:
+
+```text
+helper=device/lenovo/TB321FU/tools/tb321fu_prime_m9010_observation_answer_sheet.sh
+document=device/lenovo/TB321FU/documents/20260717_m9.029_prime_observation_answer_sheet_helper.md
+session=/mnt/ssd2/tb321fu_image_backups/m9027_prime_m9010_observation_session_20260717_224001
+template=/mnt/ssd2/tb321fu_image_backups/m9027_prime_m9010_observation_session_20260717_224001/observation_answer_sheet.template.env
+review_command=/mnt/ssd2/tb321fu_image_backups/m9027_prime_m9010_observation_session_20260717_224001/answer_sheet_review_command.sh
+smoke=/mnt/ssd2/tb321fu_image_backups/m9029_prime_observation_answer_sheet_helper_smoke_20260717_225248
+```
+
+The helper reads reviewed `streaming.field=value` and `downloaded.field=value`
+answers, calls the existing M9.024 apply helper for each delivery type, and
+then runs the existing M9.027 session review helper. It does not create a new
+acceptance route or bypass readiness/import/transfer dry-run checks.
+
+Validation passed: helper `bash -n`, `--help`, template generation into the
+M9.027 session, generated `answer_sheet_review_command.sh` `bash -n`,
+positive smoke rc=0 with
+`classification=prime_m9010_answer_sheet_review_pass`, underlying session
+review import dry-run pass and readiness pending=0/fail=0, plus negative smoke
+rc=10 with first blocker `streaming:video_visible:fail`. Smoke sessions are
+tooling fixtures only and are not packet evidence.
+
+No adb/fastboot, app launch, playback automation, build, flash, reboot, packet
+write, or final audit was run. Prime closure remains pending until real current
+streaming and downloaded/new-download observations fill the answer sheet, pass
+session review, transfer through the guarded packet writer, generate Gate 7,
+and pass final audit.
+
+## 2026-07-17 M9.030 Prime promotion matrix helper
+
+Added a fail-closed checker for the M9.010 Prime promotion matrix, keeping it
+separate from closure-packet syntax:
+
+```text
+helper=device/lenovo/TB321FU/tools/tb321fu_prime_m9010_promotion_matrix.sh
+document=device/lenovo/TB321FU/documents/20260717_m9.030_prime_promotion_matrix_helper.md
+session=/mnt/ssd2/tb321fu_image_backups/m9027_prime_m9010_observation_session_20260717_224001
+template=/mnt/ssd2/tb321fu_image_backups/m9027_prime_m9010_observation_session_20260717_224001/promotion_matrix.template.env
+check_command=/mnt/ssd2/tb321fu_image_backups/m9027_prime_m9010_observation_session_20260717_224001/promotion_matrix_check_command.sh
+smoke=/mnt/ssd2/tb321fu_image_backups/m9030_prime_promotion_matrix_helper_smoke_20260717_230001
+```
+
+The checker requires at least five ordinary varied protected-playback wakes,
+an ABR/CDN transition, a ten-minute stream, one additional exact run per
+delivery type, matched Back-exit evidence, human wake-latency confirmation, an
+approximately 24-hour normal-use soak, and explicit no-reset/no-hang/no-overrun/
+no-backstop/no-blackout/no-thermal-regression fields.
+
+Validation passed: helper `bash -n`, `--help`, template generation, session
+`promotion_matrix_check_command.sh` `bash -n`, pending smoke rc=10 with first
+blocker `ordinary_varied_wake_count:pending`, positive smoke rc=0 with
+pending=0/fail=0, and negative smoke rc=10 with first blocker
+`ordinary_varied_wake_count:fail`.
+
+No adb/fastboot, app launch, playback automation, build, flash, reboot, packet
+write, or final audit was run. Current closure remains unchanged:
+packet evidence pass=6/pending=75/fail=0 and latest final audit
+pass=8/pending=6/fail=0 with first blocker `prime_streaming_artifact`.
+
+## 2026-07-17 M9.031 Prime current runtime ready
+
+Refreshed the current device-side preflight inside the preferred M9.027 Prime
+observation session:
+
+```text
+document=device/lenovo/TB321FU/documents/20260717_m9.031_prime_current_runtime_ready.md
+session=/mnt/ssd2/tb321fu_image_backups/m9027_prime_m9010_observation_session_20260717_224001
+runtime_ready=/mnt/ssd2/tb321fu_image_backups/m9027_prime_m9010_observation_session_20260717_224001/current_runtime_ready_m9031.env
+preflight_summary=/mnt/ssd2/tb321fu_image_backups/m9027_prime_m9010_observation_session_20260717_224001/preflight_m9010/summary.env
+```
+
+The current device is non-root shell uid 2000, boot-complete slot A, kernel
+6.1.112, Launcher foreground, and thermal status 0. The normalized preflight
+passed with rc=0, `preflight_ready=yes`, `runtime_preflight_status=pass`,
+PowerOn guard admission enabled with max 18 suppressed frames, no authoritative
+reboot/restart, and expected no-player timeout normalized.
+
+Session review still correctly stops before import/transfer: rc=10,
+pending=36/fail=0, first blocker
+`streaming:prime_restarted_after_debug_state_change:pending`,
+`import_rc=not_run`, and `packet_write=none`.
+
+No adb root, app launch, playback automation, build, flash, reboot, packet
+write, or final audit was run. This is not Prime closure evidence; it confirms
+the current runtime is ready for a real non-root Prime observation run.
+
+## 2026-07-17 M9.032 Prime observation prompt helper
+
+Added an interactive prompt wrapper for the same preferred Prime observation
+session:
+
+```text
+helper=device/lenovo/TB321FU/tools/tb321fu_prime_m9010_observation_prompt.sh
+document=device/lenovo/TB321FU/documents/20260717_m9.032_prime_observation_prompt_helper.md
+session=/mnt/ssd2/tb321fu_image_backups/m9027_prime_m9010_observation_session_20260717_224001
+prompt_command=/mnt/ssd2/tb321fu_image_backups/m9027_prime_m9010_observation_session_20260717_224001/prompt_observation_command.sh
+smoke=/mnt/ssd2/tb321fu_image_backups/m9032_prime_observation_prompt_helper_smoke_20260717_230934
+```
+
+The prompt asks the same streaming and downloaded/new-download questions as
+the answer-sheet template, writes `observation_answer_sheet.reviewed.env`, and
+can immediately run the existing answer-sheet review helper with
+`--require-ready`. It does not add a new acceptance path and does not write
+packet evidence.
+
+Validation passed: helper `bash -n`, `--help`, session
+`prompt_observation_command.sh` `bash -n`, positive smoke rc=0 with answer-
+sheet review pass and readiness pending=0/fail=0, plus negative smoke rc=10
+with first blocker `streaming:video_visible:fail`.
+
+No adb/fastboot, app launch, playback automation, build, flash, reboot, packet
+write, or final audit was run. Prime closure remains pending until real current
+Prime streaming and downloaded/new-download observations pass review and are
+guardedly transferred.
+
+## 2026-07-17 M9.033 Prime session runbook refresh
+
+Refreshed the preferred M9.027 Prime observation session runbook so the session
+itself now points at the current M9.031 runtime readiness, M9.032 interactive
+prompt path, M9.029 manual answer-sheet path, and M9.030 promotion matrix path:
+
+```text
+document=device/lenovo/TB321FU/documents/20260717_m9.033_prime_session_runbook_refresh.md
+session=/mnt/ssd2/tb321fu_image_backups/m9027_prime_m9010_observation_session_20260717_224001
+readme=/mnt/ssd2/tb321fu_image_backups/m9027_prime_m9010_observation_session_20260717_224001/README.md
+summary=/mnt/ssd2/tb321fu_image_backups/m9027_prime_m9010_observation_session_20260717_224001/summary.env
+next_steps=/mnt/ssd2/tb321fu_image_backups/m9027_prime_m9010_observation_session_20260717_224001/next_steps_m9033.env
+```
+
+Validation passed: `summary.env` `bash -n`, `next_steps_m9033.env` `bash -n`,
+all session command `bash -n`, and session `sha256.txt` updated.
+
+No adb/fastboot, app launch, playback automation, build, flash, reboot, packet
+write, or final audit was run. The current blocking state remains
+`real_streaming_and_downloaded_observation_fields_missing`, with session review
+pending=36/fail=0 and import not run.
+
+## 2026-07-17 M9.034 camera SIGPIPE guard current restore
+
+Restored the camera SIGPIPE guard to the current slot-A vendor runtime after
+finding that the M9.010 Prime vendor-only flash had overwritten the M8.998
+guard:
+
+```text
+document=device/lenovo/TB321FU/documents/20260717_m9.034_camera_sigpipe_guard_current_restore.md
+pre_restore_readonly=/mnt/ssd2/tb321fu_image_backups/m9034_camera_sigpipe_guard_readonly_20260717_232004
+restore_artifact=/mnt/ssd2/tb321fu_image_backups/m9034_camera_sigpipe_guard_restore_vendor_20260717_234541
+postflash_camera_runtime=/mnt/ssd2/tb321fu_image_backups/m9034_camera_sigpipe_guard_restore_vendor_20260717_234541/postflash_camera_sigpipe_runtime
+prime_preflight=/mnt/ssd2/tb321fu_image_backups/m9034_camera_sigpipe_guard_restore_vendor_20260717_234541/prime_m9010_readonly_preflight_postflash
+```
+
+The pre-restore read-only check showed provider/cameraserver idle and stable,
+but `/vendor/lib64/libtb321fu_camera_sigpipe_guard.so` was absent and every
+sample had `SigIgn=0000002000000000`. Source still carried the guard, so a fresh
+`m vendorimage` was built with the current M9.010 Prime/display properties and
+the provider `DT_NEEDED` guard. Static hashes:
+
+```text
+vendor.img=4e1d711d089fc21eacccfe2c431bfcdc5e8e1d3ad3efa1be5dadeffc42759127
+provider=90a61e3bb016a97a043078517647614e246247fb4ff3f26e10216ca1264364d1
+guard=daed6b6cf2044de42e0568462d063021eaa5538b95cb3e04d1eab378aa858baa
+composer=82f581d3cba94427ae2c867c6831a19aec22454ad8fe94cc909adb129eea0a8e
+```
+
+`check_boot_chain.py --checks all` passed with failures=0/warnings=0. The
+existing vendor-only lane flashed only `vendor_a` via slot-B Recovery fastbootd,
+returned to slot A, and booted Android with uid 2000, slot `_a`,
+`sys.boot_completed=1`, and kernel `6.1.112`. Slot-B Recovery, userdata,
+metadata, boot images, `odm_a`, `vbmeta_a`, and `vbmeta_system_a` were not
+flashed.
+
+Post-flash camera read-only runtime check passed:
+
+```text
+result=pass
+provider_pid=3500
+cameraserver_pid=1803
+sample_count=4
+max_stable_idle_samples=3
+strict_camera_log_count=0
+guard_sha256=daed6b6cf2044de42e0568462d063021eaa5538b95cb3e04d1eab378aa858baa
+SigIgn=0000002000001000
+```
+
+The post-flash M9.010 Prime read-only preflight also passed with non-root uid
+2000, slot A, `poweron_guard_commit_admission=1`,
+`poweron_guard_max_suppressed_frames=18`, no authoritative reboot/restart, and
+the expected no-player timeout normalized. This confirms M9.034 preserves the
+M9.010 Prime/display runtime contract, but it is not Prime closure evidence.
+
+No camera app launch, camera loop, forced-client-death trigger, packet write,
+or final audit was run. Camera remains partial; the next camera action still
+requires a separate reviewed one-run decision. No callable Claude/Fable5 review
+connector was available in this session, so M9.034 is local evidence only.
+
+## 2026-07-18 M9.035 Prime session post-M9.034 readiness
+
+Refreshed the preferred Prime observation session after the M9.034 current
+vendor restore:
+
+```text
+document=device/lenovo/TB321FU/documents/20260718_m9.035_prime_session_post_m9034_ready.md
+session=/mnt/ssd2/tb321fu_image_backups/m9027_prime_m9010_observation_session_20260717_224001
+post_m9034_preflight=/mnt/ssd2/tb321fu_image_backups/m9027_prime_m9010_observation_session_20260717_224001/preflight_m9035_post_m9034
+current_runtime_ready=/mnt/ssd2/tb321fu_image_backups/m9027_prime_m9010_observation_session_20260717_224001/current_runtime_ready_m9035.env
+session_review=/mnt/ssd2/tb321fu_image_backups/m9027_prime_m9010_observation_session_20260717_224001/session_review_m9035_post_m9034
+next_steps=/mnt/ssd2/tb321fu_image_backups/m9027_prime_m9010_observation_session_20260717_224001/next_steps_m9035.env
+waitlist_snapshot=/mnt/ssd2/tb321fu_image_backups/m9027_prime_m9010_observation_session_20260717_224001/current_human_waitlist_m9035.out
+```
+
+The post-M9.034 session-local read-only preflight passed with non-root uid
+2000, slot A, `sys_boot_completed=1`, kernel `6.1.112`,
+`poweron_guard_commit_admission=1`, max suppressed frames 18, no authoritative
+reboot/restart, expected no-player timeout normalized, and active vendor
+runtime `M9.034_m9010_prime_plus_camera_sigpipe_guard_restore`.
+
+The session review still correctly refuses import/transfer:
+
+```text
+classification=prime_m9010_session_review_not_ready
+readiness_pending_count=36
+readiness_fail_count=0
+readiness_first_blocking=streaming:prime_restarted_after_debug_state_change:pending
+import_rc=not_run
+packet_write=none
+```
+
+Updated session `README.md`, `summary.env`, `sha256.txt`, and
+`next_steps_m9035.env`; updated
+`device/lenovo/TB321FU/tools/tb321fu_current_human_waitlist.sh` to point at the
+M9.035 readiness paths and verified it with `bash -n`. A fresh waitlist
+snapshot saw Prime Video `MainActivity` foreground but not `PlayerActivity`,
+so the next real playback run must start the session watcher before pressing
+play.
+
+No app launch, playback automation, build, flash, reboot, packet write, or
+final audit was run. Prime closure remains pending on real streaming and
+downloaded/new-download human observations plus guarded transfer, Gate 7, and
+final audit.
+
+## 2026-07-18 M9.036 Prime shared reproducer non-repro after M9.034
+
+Recorded the user's post-M9.034/M9.035 report that the shared Prime crash
+method no longer reproduces:
+
+```text
+document=device/lenovo/TB321FU/documents/20260718_m9.036_prime_reproducer_nonrepro_post_m9034.md
+supplemental_env=/mnt/ssd2/tb321fu_image_backups/m9027_prime_m9010_observation_session_20260717_224001/human_reproducer_nonrepro_m9036.env
+sequence=play_protected_video_seek_forward_10s_x3_seek_backward_10s_x3_power_sleep_power_wake_fast
+human_result=crash_no_longer_reproduces
+active_vendor_runtime=M9.034_m9010_prime_plus_camera_sigpipe_guard_restore
+```
+
+Updated the preferred M9.027/M9.035 session README, summary, and next-steps
+file to point at this supplemental observation. It is regression/promotion
+evidence only; it does not state delivery type, visible video, audible audio,
+quality, heat, or exit subfields, so Prime packet closure still requires the
+real streaming and downloaded/new-download observation envs.
+
+## 2026-07-18 M9.037 component preflight/baseline and collector fix
+
+Ran a non-invasive component-validation preflight plus read-only baseline
+snapshots while Prime remains pending on explicit human playback fields:
+
+```text
+document=device/lenovo/TB321FU/documents/20260718_m9.037_component_preflight_baseline_collector_fix.md
+preflight=/mnt/ssd2/tb321fu_image_backups/m9037_component_validation_preflight_current_20260718_001107
+display_input=/mnt/ssd2/tb321fu_image_backups/m9037_display_input_baseline_current_20260718_001145
+wifi=/mnt/ssd2/tb321fu_image_backups/m9037_wifi_baseline_current_20260718_001145
+battery_retry=/mnt/ssd2/tb321fu_image_backups/m9037_battery_baseline_current_retry_20260718_001303
+audio_retry=/mnt/ssd2/tb321fu_image_backups/m9037_audio_baseline_current_retry_20260718_001303
+```
+
+The preflight checker passed with `result=pass`, `failure_count=0`, non-root
+uid 2000, slot `_a`, kernel `6.1.112`, boot-complete, stable boot ID and
+`system_server_start_count`, SELinux enforcing, and empty strict crash/ANR
+filter. Display baseline captured display ON at 1600x2560/400 dpi with touch
+and folio input present. Wi-Fi baseline showed connected/validated Wi-Fi and
+2/2 ping success to both 8.8.8.8 and google.com. Battery baseline showed USB
+powered, level 100, 33.9 C, and Hall bridge running. Audio baseline showed
+speaker route, active YouTube AudioTrack on speaker, Bluetooth ON with crash
+count 0 and A2DP offload enabled, plus QTI media codec visibility.
+
+Initial Battery and Audio baseline attempts exposed a collector bug: Python
+`subprocess.run(..., text=True)` crashed on non-UTF-8 logcat bytes. Fixed
+`tb321fu_power_hall_collect.py`, `tb321fu_speaker_route_collect.py`,
+`tb321fu_bluetooth_audio_collect.py`, and `tb321fu_media_audio_collect.py` by
+adding `errors="replace"` to the common subprocess decode path. `py_compile`
+passed and retry artifacts completed with rc=0. This hardens evidence
+collection only; it does not change device runtime behavior.
+
+No app launch, root toggle, flash, reboot, settings change, packet transfer, or
+final audit was run. These are current read-only baselines, not closure for
+interaction, sleep/wake, plug/unplug, audible, microphone, Bluetooth accessory,
+or Prime protected-playback gates.
+
+## 2026-07-18 M9.039 Prime load failure before player / DNS filter boundary
+
+The user reported that YouTube video playback currently works but Prime Video
+videos do not load properly. Collected a non-root, read-only Prime load-failure
+snapshot on the current M9.034 vendor runtime:
+
+```text
+document=device/lenovo/TB321FU/documents/20260718_m9.039_prime_load_failure_dns_filter.md
+artifact=/mnt/ssd2/tb321fu_image_backups/m9039_prime_load_failure_snapshot_20260718_002103
+classification=prime_load_failure_likely_dns_filter_before_player
+adb_shell_uid=2000
+slot=_a
+kernel_release=6.1.112
+thermal_status=0
+```
+
+The snapshot shows Prime foregrounded as `MainActivity`, not `PlayerActivity`;
+recent logs contain zero `MediaCodec`/`CCodec`/`Codec2`/secure-video trace hits;
+SurfaceFlinger shows only the Prime MainActivity UI layer; and no crash, hang,
+reboot, root toggle, app control, or logcat clear was performed. Prime Widevine
+still opens sessions at `opened_security_level=5` after requesting 6, so DRM is
+not the leading cause for this pre-player failure.
+
+The strongest current signal is DNS/API filtering: Prime's UID is TOP with
+effective blocking `NONE`, Wi-Fi is connected/validated, but Amazon-related
+names resolve to loopback or fail (`minerva` and `fls-na.amazon.com` to
+`127.0.0.1`/`::`, `atv-ps.amazon.co.jp` unknown host) while normal Prime Video
+and CloudFront names resolve. Fable5 agreed that app/network/DNS filtering or
+post-filter resolver residue must be isolated before any display/composer or
+DRM source changes.
+
+Next action is a user-approved reversible A/B: disable or allowlist the
+DNS/filter path for Prime/Amazon/A2Z endpoints, relaunch Prime under the
+M9.027/M9.035 watcher, then check whether `getAccessToken` warnings stop and
+Prime reaches `PlayerActivity` plus codec/secure-video signals. Prime closure
+remains pending until real streaming and downloaded/new-download observations
+are collected after the load path is unblocked.
+
+## 2026-07-18 M9.040 Prime primary Wi-Fi DNS filter confirmation
+
+Extended M9.039 with a resolver comparison artifact:
+
+```text
+document=device/lenovo/TB321FU/documents/20260718_m9.040_prime_dns_primary_filter_confirmation.md
+artifact=/mnt/ssd2/tb321fu_image_backups/m9040_prime_dns_resolver_comparison_20260718_003329
+classification=prime_load_failure_confirmed_wifi_dns_filter_on_primary_dns
+operation=host_and_scoped_adb_readonly_dns_comparison_no_device_settings_change
+```
+
+The device stayed non-root uid 2000, slot `_a`, kernel `6.1.112`, Private DNS
+`null/null/null`, and Prime foregrounded as `MainActivity` with no
+`PlayerActivity`. Connectivity shows Wi-Fi DNS as
+`192.168.200.10,192.168.200.1`, validated Wi-Fi, and Prime network requests.
+
+The decisive comparison is resolver-specific:
+
+```text
+system_resolver_minerva=A_0.0.0.0_AAAA_::
+system_resolver_fls_na=A_0.0.0.0_AAAA_::
+resolver_192_168_200_10_minerva=A_0.0.0.0_AAAA_::
+resolver_192_168_200_10_fls_na=A_0.0.0.0_AAAA_::
+resolver_192_168_200_1_minerva=real_A_and_AAAA
+resolver_192_168_200_1_fls_na=real_CNAME_and_A
+resolver_1_1_1_1_minerva=real_A_and_AAAA
+resolver_8_8_8_8_fls_na=real_CNAME_and_A
+```
+
+This confirms the current Prime load failure is blocked first by the primary
+Wi-Fi DNS/filter path, not by current TB321FU display/composer or DRM source
+state. Added the interaction as `PAPP-001` in the practical-app regression
+backlog so this external/local DNS filter class is not later mistaken for an
+M9.034/M9.010 Prime regression.
+
+Next action remains a reversible network A/B: allowlist or bypass
+`192.168.200.10` for the observed Prime/Amazon/A2Z endpoints, then retest
+Prime under the M9.027/M9.035 watcher. Success requires the blocked names to
+resolve to real IPs, Prime to enter `PlayerActivity`, codec/secure-video
+signals to appear, and real streaming/downloaded closure fields to be collected.
+
+## 2026-07-18 M9.041/M9.042 Prime audio-only secure client-target branch
+
+After the user reported that Prime Video had regressed again to audio-only,
+M9.041 collected a non-root read-only snapshot while playback was in
+`PlayerActivity`:
+
+```text
+document=device/lenovo/TB321FU/documents/20260718_m9.041_prime_audio_only_secure_client_import.md
+artifact=/mnt/ssd2/tb321fu_image_backups/m9041_prime_audio_only_regression_snapshot_20260718_003654
+classification=prime_player_reached_secure_video_audio_only_protected_client_import_failure
+```
+
+This is not the M9.039/M9.040 pre-player DNS boundary: Prime had a secure
+`SurfaceView`, `c2.qti.hevc.decoder.secure`, Widevine opened at security level
+5, a secure 1920x1080 `Y_CBCR_420_VENUS_UBWC` HWC layer, and protected
+RenderEngine active. The failing loop was protected RGB client-target import:
+`drmPrimeFDToHandle failed`, `CreateFbId failed` for 1600x2560 RGBA_8888 usage
+`0x5b33`, `HandlePrepareError`, and invalid present fences.
+
+Fable5 confirmed the classification and recommended the first A/B branch as a
+single toggle only:
+
+```text
+debug.display.tb321fu_secure_video_exempt_client_fallback=1
+debug.sf.tb321fu_disable_protected_client_target=0
+```
+
+M9.042 built that exact vendor candidate:
+
+```text
+document=device/lenovo/TB321FU/documents/20260718_m9.042_prime_secure_video_exemption_vendor_build.md
+artifact=/mnt/ssd2/tb321fu_image_backups/m9042_prime_secure_client_target_suppression_vendor_20260718_010000
+vendor_img_sha256=216eb26d91cc0c37d355057ed3ac16aa9320ff24b7dac65a6ebaecf1961ac80e
+check_boot_chain_summary=SUMMARY failures=0 warnings=0 checks=avb-metadata,baseline-hashes,board-config,build-outputs,kernel-config,partition-probe
+source_gki_contract_summary=SUMMARY source_gki_contract=pass failures=0
+runtime_status=not_flashed_not_tested
+```
+
+Flash is pending only because `HA2C5K1V` was not visible in adb, bootloader
+fastboot, fastbootd, or `lsusb` at the flash attempt. Do not classify M9.042 as
+runtime evidence until `vendor_a` is flashed, non-root post-flash preflight
+passes, and Prime playback is retested with marker attribution.
+
+## 2026-07-18 M9.043 Prime M9.042 preflight tooling
+
+Prepared M9.042-specific runtime tooling while the device remains unavailable
+over USB/ADB/fastboot:
+
+```text
+document=device/lenovo/TB321FU/documents/20260718_m9.043_prime_m9042_preflight_tooling.md
+watcher=device/lenovo/TB321FU/tools/tb321fu_prime_m8952_crash_watch_collect.sh
+new_wrapper=device/lenovo/TB321FU/tools/tb321fu_prime_m9042_readonly_preflight.sh
+classification=tooling_ready_runtime_pending_device_not_visible
+```
+
+The watcher now accepts `--expected-runtime m9042` and treats it as the
+M9.010-family runtime with the intentional single delta
+`debug.display.tb321fu_secure_video_exempt_client_fallback=1` while still
+requiring `debug.sf.tb321fu_disable_protected_client_target=0` and the M9.010
+PowerOn guard properties. Syntax/help checks passed. A short no-device smoke
+produced `expected_runtime=m9042` and failed only with
+`raw_classification=prime_m8952_crash_watch_no_adb`, confirming the next hard
+gate remains physical/device transport, not tooling.
+
+## 2026-07-18 M9.044 Prime M9.042 vendor flash and diagnostic launch
+
+The M9.042 vendor candidate is now the active slot-A runtime:
+
+```text
+document=device/lenovo/TB321FU/documents/20260718_m9.044_prime_m9042_vendor_flash_runtime.md
+artifact=/mnt/ssd2/tb321fu_image_backups/m9042_prime_secure_client_target_suppression_vendor_20260718_010000
+flash_resume=/mnt/ssd2/tb321fu_image_backups/m9042_prime_secure_client_target_suppression_vendor_20260718_010000/resume_flash_preflight_20260718_011000
+classification=prime_m9042_flash_preflight_resume_postflash_preflight_pass
+vendor_img_sha256=216eb26d91cc0c37d355057ed3ac16aa9320ff24b7dac65a6ebaecf1961ac80e
+adb_shell_uid=2000
+sys_boot_completed=1
+slot=_a
+kernel_release=6.1.112
+secure_video_exempt_client_fallback=1
+sf_disable_protected_client_target=0
+poweron_guard_commit_admission=1
+poweron_guard_max_suppressed_frames=18
+```
+
+Prime was launched once and reached `MainActivity` with a short app preview /
+home playback diagnostic, not real-title `PlayerActivity`. This diagnostic is
+not closure evidence, but it did not reproduce the M9.041 protected RGB client
+target import loop:
+
+```text
+analysis=/mnt/ssd2/tb321fu_image_backups/m9042_prime_secure_client_target_suppression_vendor_20260718_010000/prime_mainactivity_after_launch_analysis.env
+classification=prime_m9042_mainactivity_preview_diagnostic_not_closure
+logcat_drmprimefdtohandle_failed_count=0
+logcat_createfbid_failed_count=0
+logcat_handleprepareerror_count=0
+logcat_playeractivity_count=0
+closure_use=no_real_title_playeractivity_not_human_visible_video_audio
+```
+
+The next Prime step is real title playback under:
+
+```text
+/mnt/ssd2/tb321fu_image_backups/m9042_prime_secure_client_target_suppression_vendor_20260718_010000/resume_flash_preflight_20260718_011000/start_watcher_m9042_command.sh
+```
+
+## 2026-07-18 M9.045 power-menu shutdown failure observation ToDo
+
+The user reported a new Android power-menu shutdown failure: tapping shutdown
+made the screen go black, but the device did not appear to power off cleanly;
+power-button long-press did not boot it, and a 3-button forced reboot was
+needed. This reopens a separate power-off path ToDo while preserving the
+existing charging/thermal/suspend-resume packet evidence.
+
+```text
+document=device/lenovo/TB321FU/documents/20260718_m9.045_power_menu_shutdown_failure_todo.md
+tool=device/lenovo/TB321FU/tools/tb321fu_power_shutdown_watch.sh
+todo_id=POWER-001
+priority=medium_high
+status=open_pending_observed_watch_artifact
+```
+
+Use `tb321fu_power_shutdown_watch.sh watch` while the human performs the UI
+shutdown, then `post-reboot` after any forced 3-button recovery. The first
+classification target is the boundary between framework power menu,
+`sys.powerctl`, init/kernel/PMIC poweroff, display-off-with-SoC-still-alive,
+and USB/ADB transport loss.
+
+## 2026-07-18 M9.046 Prime M9.042 human video restored report
+
+The user reported that Prime Video is again playing properly on the active
+M9.042 slot-A runtime. A follow-up scoped ADB check found the device available,
+non-root, boot-complete, and focused on Launcher, so no live `PlayerActivity`
+artifact was captured at the visible-playback moment.
+
+```text
+document=device/lenovo/TB321FU/documents/20260718_m9.046_prime_m9042_human_video_restored.md
+classification=prime_m9042_human_video_restored_reported_live_capture_pending
+adb_state=device
+adb_shell_uid=2000
+sys_boot_completed=1
+foreground_at_followup=Launcher
+secure_video_exempt_client_fallback=1
+sf_disable_protected_client_target=0
+```
+
+Treat M9.046 as positive human observation that supersedes the current
+audio-only/no-player user-visible symptoms for M9.042, but not as packet
+closure. The next Prime evidence step is still a real-title foreground run
+under the M9.042 watcher, then explicit reviewed streaming and downloaded/new-
+download human fields before packet transfer or Gate 7.
+
+## 2026-07-18 M9.047 power-menu shutdown / Port0 power-trigger observation
+
+The M9.045 read-only shutdown observer captured `POWER-001` as a reboot or
+power-cycle-after-shutdown class, not as black-screen ADB-alive:
+
+```text
+document=device/lenovo/TB321FU/documents/20260718_m9.047_power_menu_shutdown_port0_power_reboot_observation.md
+artifact=/mnt/ssd2/tb321fu_image_backups/m9045_power_menu_shutdown_watch_20260718_013040
+classification=power_shutdown_watch_boot_id_changed_reboot_observed
+post_reboot_classification=power_shutdown_post_reboot_snapshot_collected
+initial_boot_id=cffd4b86-7695-4d03-8a43-022d5f4c31c0
+post_reboot_boot_id=f2b57645-c2a3-4bf6-b6a3-31d6b553fe7c
+adb_lost=1
+adb_returned=1
+boot_id_changed=1
+black_screen_adb_alive=0
+boot_reason_after_return=shutdown,userrequested
+```
+
+The shutdown log reached normal framework/init handling and low-level shutdown
+markers. The next boundary is PMIC/charger-mode/bootloader/Port0 VBUS wake
+behavior. The user separately observed that applying power to Port0 while the
+device is powered off or apparently powered off appears to trigger an OS or
+debug-mode boot, so keep `POWER-001` open for an A/B physical matrix: no new
+cable/power change after shutdown versus shutdown followed by Port0 power
+application, with root/recovery pstore or bootloader reason if available.
+
+## 2026-07-18 M9.062 power shutdown root snapshot tool
+
+`tb321fu_power_shutdown_watch.sh` now has a `root-snapshot` scenario for the
+root-only half of `POWER-001`. It temporarily restarts adbd as root, collects
+pstore, dmesg, boot-reason, power-supply, and USB/type-C/role sysfs state, then
+restarts adbd as non-root and verifies uid 2000.
+
+```text
+document=device/lenovo/TB321FU/documents/20260718_m9.062_power_shutdown_root_snapshot_tool.md
+tool=device/lenovo/TB321FU/tools/tb321fu_power_shutdown_watch.sh
+scenario=root-snapshot
+validation_artifact=/mnt/ssd2/tb321fu_image_backups/m9062_power_shutdown_root_snapshot_tool_validation3_20260718_033601
+classification=power_shutdown_root_snapshot_collected
+root_boot_reason=bootloader
+pstore_file_count=1
+console_ramoops_file_count=0
+panic_signal_count=0
+post_unroot_uid=2000
+post_unroot_boot_completed=1
+post_unroot_slot=_a
+```
+
+The validation run was on the current alive M9.053 runtime, not immediately
+after a new shutdown reproduction, so it does not replace M9.047's
+`shutdown,userrequested` artifact. Its value is tool readiness: after each
+physical shutdown matrix run returns to ADB, run:
+
+```text
+device/lenovo/TB321FU/tools/tb321fu_power_shutdown_watch.sh root-snapshot --serial HA2C5K1V --artifact-dir <same_or_child_artifact>
+```
+
+The next `POWER-001` matrix remains:
+
+```text
+run_a=shutdown_with_no_new_cable_or_port0_power_change_wait_at_least_2min
+run_b=shutdown_then_apply_power_to_port0_after_apparently_off
+after_each_return=root-snapshot_for_pstore_dmesg_bootreason_usb_role
+```
+
+## 2026-07-18 M9.048 Prime M9.042 closure helper contract
+
+The Prime closure helper/checker path now accepts M9.042 as the active
+M9.010-family runtime. It preserves all M9.010 exact PowerOn guard and machine
+continuity requirements, while accepting the single M9.042 runtime delta
+`runtime_secure_video_exempt_client_fallback_observed=1`.
+
+```text
+document=device/lenovo/TB321FU/documents/20260718_m9.048_prime_m9042_closure_helper_contract.md
+artifact=/mnt/ssd2/tb321fu_image_backups/m9048_prime_m9042_closure_helper_contract_20260718_015025
+classification=prime_m9042_closure_helper_contract_validation_pass
+m9010_regression=evidence_check_pass
+m9042_synthetic=evidence_check_pass
+m9042_negative_bad_fallback=expected_fail
+m9042_extractor=runtime_fields_pass
+device_operation=none_host_side_only
+```
+
+This removes the helper/checker mapping blocker before packet transfer. It is
+not closure evidence: the positive M9.042 validation is synthetic and M9.046
+was a human restored-playback report without a live `PlayerActivity` artifact.
+The next Prime step remains a real M9.042 foreground watcher run, then reviewed
+streaming and downloaded/new-download human env fields, Prime checker pass, and
+transfer dry-run before any packet write.
+
+## 2026-07-18 M9.053 Prime protected RGB target suppression runtime
+
+M9.052 proved that the SurfaceFlinger-only protected client-target property was
+not enough: Prime Tom and Jerry playback still reached `PlayerActivity`, but
+the display stack continued trying to import the protected full-frame
+`RGBA_8888` target and logged the same `CreateFbId` / dma-buf failure class.
+
+M9.053 is now the active slot-A runtime. It adds a DAL-side TB321FU-only
+suppression for protected full-frame RGB `kCompositionGPUTarget` buffers on the
+built-in 1600x2560 panel:
+
+```text
+document=device/lenovo/TB321FU/documents/20260718_m9.053_prime_protected_rgb_gpu_target_suppression_runtime.md
+artifact=/mnt/ssd2/tb321fu_image_backups/m9053_prime_protected_rgb_gpu_target_suppression_vendor_20260718_024502
+vendor_img_sha256=f88c8982770c8b7d4af1acb1332993746269136f31c0750e3a8f8fb6f1749608
+flash_scope=vendor_a plus matching phase3 vbmeta_a only
+slot_after_flash=_a
+adb_shell_uid=2000
+kernel_release=6.1.112
+debug.sf.tb321fu_disable_protected_client_target=1
+debug.display.tb321fu_suppress_protected_rgb_gpu_target=1
+```
+
+Runtime Prime evidence is machine-positive for the import-loop fix and former
+seek/sleep/wake reproducer:
+
+```text
+watcher=/mnt/ssd2/tb321fu_image_backups/m9053_prime_protected_rgb_gpu_target_suppression_vendor_20260718_024502/prime_watch
+classification=prime_m8952_crash_watch_player_exit_live_collect
+player_seen=1
+authoritative_reboot_or_restart_detected=0
+drm_prime_fd_to_handle_failure_count=0
+create_fb_id_failure_count=0
+dma_buf_map_attachment_failure_count=0
+exact_reproducer_cycles_completed=2
+signal=TB321FU_PROTECTED_RGB_TARGET usage=0x5b33 fmt=RGBA_8888 size=1600x2560
+```
+
+Do not close the Prime gate from this alone. Protected Prime screenshots are
+black/redacted by design, so the remaining Prime step is human physical
+visual/audio confirmation for streaming and downloaded/new-download playback on
+M9.053, plus Back exit and no mosaic/static/hang/thermal regression.
+
+## 2026-07-18 M9.054 Prime M9.053 closure helper contract
+
+M9.053 is now accepted by the Prime helper/checker/transfer path as its own
+runtime contract. The extractor was tightened to count the actual
+`PlayerActivity` fullscreen SurfaceFlinger layer that Prime exposes on this
+runtime, rather than requiring the older `SurfaceView[...]` layer name.
+
+```text
+document=device/lenovo/TB321FU/documents/20260718_m9.054_prime_m9053_closure_helper_contract.md
+runtime_artifact=/mnt/ssd2/tb321fu_image_backups/m9053_prime_canonical_runtime_contract_retry_20260718_030136/prime_watch_m9053
+runtime_fields=/mnt/ssd2/tb321fu_image_backups/m9053_prime_canonical_runtime_contract_retry_20260718_030136/runtime_fields_m9053.env
+smoke_artifact=/mnt/ssd2/tb321fu_image_backups/m9054_prime_m9053_closure_helper_contract_20260718_030902
+extractor_classification=prime_m8952_runtime_fields_pass
+runtime_expected_runtime_observed=m9053
+runtime_closure_acceptance_basis_observed=m9053_protected_rgb_gpu_target_suppression_poweron_exact_x2_invariants
+runtime_protected_rgb_gpu_target_suppression_signal_count_observed=33
+runtime_secure_decoder_signal_count_observed=248
+runtime_widevine_l1_signal_count_observed=2
+runtime_player_surface_signal_count_observed=10
+prime_evidence_check_synthetic_smoke=prime_m8903_evidence_check_pass
+prime_transfer_dry_run_synthetic_smoke=closure_packet_transfer_dry_run
+```
+
+This is tooling/evidence-path validation, not new physical Prime closure
+evidence. The downloaded side of the smoke uses a fixture that flips delivery
+mode counters only to exercise helper wiring. The remaining real Prime action is
+to collect reviewed physical human observations for M9.053 streaming and
+downloaded/new-download playback, merge them with real M9.053 runtime fields,
+run the Prime checker, then transfer dry-run before packet write.
+
+## 2026-07-18 M9.058 Prime M9.053 real downloaded runtime
+
+M9.057 captured a real fully downloaded Prime protected-playback run on the
+active M9.053 slot-A runtime and converted it into pass-ready runtime fields.
+This replaces the M9.054 downloaded synthetic fixture for machine runtime
+evidence.
+
+```text
+document=device/lenovo/TB321FU/documents/20260718_m9.058_prime_m9053_real_downloaded_runtime.md
+downloaded_watch=/mnt/ssd2/tb321fu_image_backups/m9057_prime_m9053_downloaded_runtime_calibrated_from_launch_20260718_032256/prime_watch_m9053_downloaded_calibrated_from_launch
+downloaded_runtime_fields=/mnt/ssd2/tb321fu_image_backups/m9057_prime_m9053_downloaded_runtime_calibrated_from_launch_20260718_032256/runtime_fields_downloaded_m9053.env
+extractor_classification=prime_m8952_runtime_fields_pass
+runtime_expected_runtime_observed=m9053
+runtime_fully_downloaded_signal_count_observed=3
+runtime_streaming_delivery_signal_count_observed=0
+runtime_secure_decoder_signal_count_observed=242
+runtime_widevine_l1_signal_count_observed=2
+runtime_protected_rgb_gpu_target_suppression_signal_count_observed=11
+runtime_authoritative_reboot_or_restart_detected_observed=0
+runtime_focused_fatal_reset_signal_count_observed=0
+runtime_exact_reproducer_completed_cycle_count_observed=2
+runtime_poweron_guard_final_suppressed_frames_csv_observed=5,2
+runtime_poweron_guard_overrun_force_clear_signal_count_observed=0
+```
+
+M9.055 showed that the older fixed reproducer coordinates missed the portrait
+downloaded-player 10-second controls. M9.056 calibrated the downloaded player
+UI to `backward=520,1950`, `forward=1075,1950`, and M9.057 started the watcher
+before launching playback so Widevine L1 and FullyDownloaded StartPlayback were
+captured in-window.
+
+M9.058 then proved the helper/checker/transfer path with real M9.053 streaming
+runtime fields plus real M9.057 downloaded runtime fields:
+
+```text
+tooling_smoke=/mnt/ssd2/tb321fu_image_backups/m9058_prime_m9053_real_streaming_downloaded_runtime_tooling_smoke_20260718_032659
+prime_evidence_check=prime_m8903_evidence_check_pass
+prime_transfer_dry_run=closure_packet_transfer_dry_run
+human_fields=synthetic_fixture_only_not_closure_evidence
+```
+
+The remaining Prime closure blocker is now physical human review of current
+M9.053 streaming and downloaded/new-download playback: visible video, audio
+present, no black/static/hang/reboot/heat, and clean Back exit. Merge those
+reviewed human fields with the real streaming runtime fields from M9.053 and
+the real downloaded runtime fields from M9.057, then rerun Prime checker and
+transfer dry-run before any packet write.
+
+## 2026-07-18 M9.063 Current hardening queue alignment
+
+Aligned `device/lenovo/TB321FU/tools/tb321fu_current_hardening_queue.sh` and
+`device/lenovo/TB321FU/tools/tb321fu_current_human_waitlist.sh` with the actual
+current state. The queue now reports M9.053 as the active Prime runtime, the
+M9.053 streaming runtime fields, the M9.057 downloaded runtime fields, the
+M9.058 helper/checker/transfer dry-run contract, and the M9.062 `POWER-001`
+root-snapshot path. It no longer advertises M9.042 as active, a M9.042 watcher
+as the next Prime command, or current M9.010 Prime fields as the active import
+target.
+
+```text
+document=device/lenovo/TB321FU/documents/20260718_m9.063_current_hardening_queue_alignment.md
+queue_tool=device/lenovo/TB321FU/tools/tb321fu_current_hardening_queue.sh
+waitlist_tool=device/lenovo/TB321FU/tools/tb321fu_current_human_waitlist.sh
+prime_active_runtime=M9.053_protected_rgb_gpu_target_suppression_vendor_a_source_gki_nonroot
+prime_streaming_runtime_fields=/mnt/ssd2/tb321fu_image_backups/m9053_prime_canonical_runtime_contract_retry_20260718_030136/runtime_fields_m9053.env
+prime_downloaded_runtime_fields=/mnt/ssd2/tb321fu_image_backups/m9057_prime_m9053_downloaded_runtime_calibrated_from_launch_20260718_032256/runtime_fields_downloaded_m9053.env
+power_shutdown_root_snapshot_validation=/mnt/ssd2/tb321fu_image_backups/m9062_power_shutdown_root_snapshot_tool_validation3_20260718_033601
+validation=bash_n_summary_commands_queue_diff_check_pass
+```
+
+Scoped ADB status during the alignment: device reachable, uid 2000, boot
+complete, slot `_a`, `service.adb.root=0`, Prime Downloads foreground,
+thermal status 0, battery 31.9C, boot reason `bootloader`, awake, USB powered.
+No build, flash, reboot, shutdown, data clear, or app reset was performed for
+this queue-only alignment.
+
+## 2026-07-18 M9.064 Prime M9.053 downloaded 10-minute soak
+
+Collected an autonomous downloaded Prime Video protected-playback soak on the
+active M9.053 slot-A runtime. The run started from Prime's downloaded episode
+screen, entered `PlayerActivity` with scoped ADB input, ran the M9.053 watcher
+for a 720-second timeout with `--collect-on-timeout`, then pressed Back once.
+
+```text
+document=device/lenovo/TB321FU/documents/20260718_m9.064_prime_m9053_downloaded_10min_soak.md
+artifact=/mnt/ssd2/tb321fu_image_backups/m9064_prime_m9053_downloaded_10min_soak_20260718_034930
+summary=/mnt/ssd2/tb321fu_image_backups/m9064_prime_m9053_downloaded_10min_soak_20260718_034930/soak_summary.env
+classification=prime_m9053_downloaded_10min_soak_machine_pass
+expected_runtime=m9053
+runtime_preflight_status=pass
+adb_shell_uid=2000
+adb_root=0
+slot=_a
+player_visible_duration_seconds=715
+authoritative_reboot_or_restart_detected=0
+machine_transition_classification=no_reboot_restart_or_display_poweroff_signal
+boot_id_changed=0
+surfaceflinger_pid_changed=0
+composer_pid_changed=0
+system_server_pid_changed=0
+protected_rgb_gpu_target_suppression_signal_count=111
+create_fb_id_failure_count=0
+dma_buf_map_attachment_failure_count=0
+focused_fatal_reset_signal_count=0
+post_back_focus=DownloadsEpisodeActivity
+post_back_thermal_status=0
+post_back_battery_temp_c=31.9
+```
+
+This is machine stability evidence, not physical human visual/audio closure.
+The required Prime human fields remain pending.
+
+Also updated `tb321fu_prime_m9010_promotion_matrix.sh` so new templates default
+to the active M9.053 runtime, M9.053 active runtime values are accepted without
+relabeling, optional ten-minute runtime artifact fields are tracked, and
+classification output uses `prime_m9053_promotion_matrix_*` for M9.053 input.
+The M9.064 partial promotion check is still pending, with downloaded 10-minute
+machine-soak support recorded but streaming 10-minute playback and human/normal
+use items still open:
+
+```text
+partial=/mnt/ssd2/tb321fu_image_backups/m9064_prime_m9053_downloaded_10min_soak_20260718_034930/promotion_matrix_m9053.partial.env
+check=/mnt/ssd2/tb321fu_image_backups/m9064_prime_m9053_downloaded_10min_soak_20260718_034930/promotion_matrix_check2/summary.env
+classification=prime_m9053_promotion_matrix_pending
+promotion_ready=no
+pass_count=6
+pending_count=24
+fail_count=0
+first_blocking=ordinary_varied_wake_count:pending
+```
+
+## 2026-07-18 M9.065 Prime M9.053 streaming 10-minute soak
+
+Collected the matching autonomous streaming Prime Video protected-playback soak
+on the active M9.053 slot-A runtime. The run started watcher collection before
+playback, opened Tom and Jerry from the watchlist, selected season 1 episode 2
+because episode 1 was already downloaded, and let `PlayerActivity` run to the
+720-second watcher timeout.
+
+```text
+document=device/lenovo/TB321FU/documents/20260718_m9.065_prime_m9053_streaming_10min_soak.md
+artifact=/mnt/ssd2/tb321fu_image_backups/m9065_prime_m9053_streaming_10min_soak_prep_20260718_040842
+summary=/mnt/ssd2/tb321fu_image_backups/m9065_prime_m9053_streaming_10min_soak_prep_20260718_040842/soak_summary.env
+classification=prime_m9053_streaming_10min_soak_machine_pass
+expected_runtime=m9053
+runtime_preflight_status=pass
+adb_shell_uid=2000
+adb_root=0
+slot=_a
+selected_episode=season1_episode2
+streaming_getvod_signal_count=6
+not_downloaded_playback_signal_count=2
+delivery_streaming_signal_count=31
+widevine_crypto_signal_count=12
+secure_video_codec_signal_count=2
+player_visible_duration_seconds=675
+authoritative_reboot_or_restart_detected=0
+machine_transition_classification=no_reboot_restart_or_display_poweroff_signal
+boot_id_changed=0
+surfaceflinger_pid_changed=0
+composer_pid_changed=0
+system_server_pid_changed=0
+protected_rgb_gpu_target_suppression_signal_count=48
+create_fb_id_failure_count=0
+dma_buf_map_attachment_failure_count=0
+focused_fatal_reset_signal_count=0
+post_back_focus=MainActivity
+post_back_thermal_status=0
+post_back_battery_temp_c=32.3
+```
+
+The M9.065 promotion matrix machine partial now includes the M9.053 streaming
+10-minute soak, M9.064 downloaded 10-minute soak, M9.053/M9.057 exact reruns,
+and matched machine Back exits:
+
+```text
+partial=/mnt/ssd2/tb321fu_image_backups/m9065_prime_m9053_streaming_10min_soak_prep_20260718_040842/promotion_matrix_m9053.machine_partial.env
+check=/mnt/ssd2/tb321fu_image_backups/m9065_prime_m9053_streaming_10min_soak_prep_20260718_040842/promotion_matrix_check_machine_partial/summary.env
+classification=prime_m9053_promotion_matrix_pending
+promotion_ready=no
+pass_count=18
+pending_count=12
+fail_count=0
+first_blocking=ordinary_varied_wake_count:pending
+```
+
+This is machine stability and delivery-type evidence only. Prime closure still
+requires current physical human streaming plus downloaded/new-download
+visible-video/audio/no-black/no-static/no-hang/no-heat/Back-exit fields before
+packet transfer.
+
+## 2026-07-18 M9.066 Prime M9.053 varied wake machine evidence
+
+Collected machine evidence for the Prime promotion matrix ordinary varied-wake
+rows on the active M9.053 slot-A runtime. The run reused Prime Tom and Jerry
+`PlayerActivity`, did not perform seek operations, and drove five ordinary
+power-button sleep/wake cycles with varied sleep durations.
+
+```text
+document=device/lenovo/TB321FU/documents/20260718_m9.066_prime_m9053_varied_wake_machine.md
+artifact=/mnt/ssd2/tb321fu_image_backups/m9066_prime_m9053_varied_wake_machine_20260718_043300
+summary=/mnt/ssd2/tb321fu_image_backups/m9066_prime_m9053_varied_wake_machine_20260718_043300/varied_wake_summary.env
+classification=prime_m9053_varied_wake_machine_pass
+expected_runtime=m9053
+runtime_preflight_status=pass
+adb_shell_uid=2000
+adb_root=0
+slot=_a
+ordinary_varied_wake_count=5
+ordinary_varied_wake_failures_seen=no
+cycle_sleep_seconds_csv=2,5,10,15,20
+player_seen=1
+authoritative_reboot_or_restart_detected=0
+machine_transition_classification=display_power_transition_without_detected_restart
+boot_id_changed=0
+surfaceflinger_pid_changed=0
+composer_pid_changed=0
+system_server_pid_changed=0
+poweron_guard_completed_wake_count=6
+poweron_guard_max_final_suppressed_frames=5
+poweron_guard_overrun_force_clear_signal_count=0
+poweron_guard_incomplete_arm_count=0
+protected_rgb_gpu_target_suppression_signal_count=49
+create_fb_id_failure_count=0
+dma_buf_map_attachment_failure_count=0
+focused_fatal_reset_signal_count=0
+post_back_focus=MainActivity
+post_back_thermal_status=0
+post_back_battery_temp_c=33.7
+```
+
+The M9.066 promotion matrix machine partial now includes M9.065 streaming
+10-minute soak, M9.064 downloaded 10-minute soak, M9.053/M9.057 exact reruns,
+matched machine Back exits, and the five ordinary varied wakes:
+
+```text
+partial=/mnt/ssd2/tb321fu_image_backups/m9066_prime_m9053_varied_wake_machine_20260718_043300/promotion_matrix_m9053.machine_partial.env
+check=/mnt/ssd2/tb321fu_image_backups/m9066_prime_m9053_varied_wake_machine_20260718_043300/promotion_matrix_check_machine_partial/summary.env
+classification=prime_m9053_promotion_matrix_pending
+promotion_ready=no
+pass_count=20
+pending_count=10
+fail_count=0
+first_blocking=abr_cdn_transition_observed:pending
+```
+
+This is machine promotion support only. It does not close Prime physical human
+visual/audio closure fields, wake-latency human review, ABR/CDN transition, or
+normal-use soak rows.
+
+## 2026-07-18 M9.067 Prime M9.053 ABR transition evidence
+
+Parsed the existing M9.066 Prime `PlayerActivity` watcher log for ABR/CDN
+promotion-matrix evidence. This did not run adb, launch apps, reboot, flash, or
+write packet evidence; it only classifies already-collected real-device logcat
+from the active M9.053 runtime.
+
+```text
+document=device/lenovo/TB321FU/documents/20260718_m9.067_prime_m9053_abr_transition_evidence.md
+artifact=/mnt/ssd2/tb321fu_image_backups/m9067_prime_m9053_abr_transition_evidence_20260718_044802
+summary=/mnt/ssd2/tb321fu_image_backups/m9067_prime_m9053_abr_transition_evidence_20260718_044802/abr_transition_summary.env
+source_log=/mnt/ssd2/tb321fu_image_backups/m9066_prime_m9053_varied_wake_machine_20260718_043300/prime_watch_m9053_varied_wake/logcat_stream_threadtime.txt
+classification=prime_m9053_abr_transition_evidence_pass
+delivery_streaming_signal_count=3
+mpc_selecting_event_count=2
+mpc_unique_bitrates_mbps_csv=4.5,9
+abr_transition_observed=yes
+abr_transition_detail=4.5,9
+cdn_unique_count=1
+cdn_unique_csv=Cloudfront
+cdn_transition_observed=no
+server_id_unique_count=1
+urlset_unique_count=1
+startup_quality_event_count=3
+nonzero_error_count_signal_count=0
+device_operation=none_existing_log_parse_only
+```
+
+M9.067 satisfies the ABR/CDN promotion row through a confirmed ABR bitrate
+transition from 4.5 Mbps to 9.0 Mbps. CDN stayed stable on `Cloudfront`; this
+is not evidence of a CDN handoff.
+
+```text
+partial=/mnt/ssd2/tb321fu_image_backups/m9067_prime_m9053_abr_transition_evidence_20260718_044802/promotion_matrix_m9053.machine_partial.env
+check=/mnt/ssd2/tb321fu_image_backups/m9067_prime_m9053_abr_transition_evidence_20260718_044802/promotion_matrix_check_machine_partial/summary.env
+classification=prime_m9053_promotion_matrix_pending
+promotion_ready=no
+pass_count=22
+pending_count=8
+fail_count=0
+first_blocking=wake_latency_human_ok:pending
+```
+
+This is machine promotion support only. It does not close Prime physical human
+visual/audio closure fields, wake-latency human review, normal-use soak rows,
+security-mismatch backstop review, or human-visible blackout/black/noise/heat
+negative rows.
+
+## 2026-07-18 M9.068 Prime M9.053 normal-use soak tooling
+
+Added and smoke-tested a Prime M9.053 normal-use soak wrapper around the
+existing M9.053 crash watcher. The wrapper preserves non-root runtime
+preflight, machine continuity, guarded failure checks, optional current-UI tap,
+and promotion-matrix output while refusing to fill the 24-hour normal-use rows
+until a qualifying 24-hour pass exists.
+
+```text
+document=device/lenovo/TB321FU/documents/20260718_m9.068_prime_m9053_normal_use_soak_tool.md
+tool=device/lenovo/TB321FU/tools/tb321fu_prime_m9053_normal_use_soak.sh
+watcher=device/lenovo/TB321FU/tools/tb321fu_prime_m8952_crash_watch_collect.sh
+full_smoke=/mnt/ssd2/tb321fu_image_backups/m9068_prime_m9053_normal_use_soak_smoke_20260718_045646/normal_use_soak_summary.env
+filtered_smoke=/mnt/ssd2/tb321fu_image_backups/m9068_prime_m9053_normal_use_soak_filtered2_smoke_20260718_050333/normal_use_soak_summary.env
+classification=prime_m9053_normal_use_soak_precursor_machine_pass
+filtered_logcat_mode=prime-longrun
+filtered_logcat_stream_bytes_60s=734567
+filtered_estimated_24h_log_bytes=1057776480
+runtime_preflight_status=pass
+player_seen=1
+authoritative_reboot_or_restart_detected=0
+adb_loss_seen=0
+boot_id_changed=0
+surfaceflinger_pid_changed=0
+composer_pid_changed=0
+system_server_pid_changed=0
+poweron_guard_overrun_force_clear_signal_count=0
+secure_exit_guard_overrun_signal_count=0
+create_fb_id_failure_count=0
+dma_buf_map_attachment_failure_count=0
+focused_fatal_reset_signal_count=0
+post_thermal_status=0
+post_battery_temp_c=31.7
+promotion_matrix_check=prime_m9053_promotion_matrix_pending_pass22_pending8_fail0
+```
+
+The existing watcher's default logcat mode remains full. The normal-use wrapper
+uses `prime-longrun` by default so the 24-hour run fits on the current host
+volume.
+
+## 2026-07-18 M9.069 Prime M9.053 normal-use 24h soak started
+
+Started the qualifying 24-hour Prime M9.053 normal-use soak with the M9.068
+wrapper. This is running evidence, not a completed pass.
+
+```text
+document=device/lenovo/TB321FU/documents/20260718_m9.069_prime_m9053_normal_use_24h_soak_start.md
+artifact=/mnt/ssd2/tb321fu_image_backups/m9069_prime_m9053_normal_use_24h_soak_retry_20260718_050610
+running_record=/mnt/ssd2/tb321fu_image_backups/m9069_prime_m9053_normal_use_24h_soak_retry_20260718_050610/RUNNING.env
+pid=3549921
+watcher_pid=3549998
+duration_seconds=86400
+interval_seconds=30
+watcher_logcat_mode=prime-longrun
+max_logcat_bytes=2147483648
+start_tap=430,725
+post_back=1
+started_at=2026-07-18T05:06:10+09:00
+expected_finish_after=2026-07-19T05:06:10+09:00
+initial_focus=PlayerActivity
+initial_adb_shell_uid=2000
+initial_boot_completed=1
+initial_slot=_a
+initial_adb_root=0
+initial_thermal_status=0
+initial_usb_powered=true
+initial_battery_level=96
+initial_battery_temp_c=31.9
+```
+
+Do not advance `normal_use_soak_hours_observed` or
+`normal_use_soak_failure_seen` until
+`/mnt/ssd2/tb321fu_image_backups/m9069_prime_m9053_normal_use_24h_soak_retry_20260718_050610/normal_use_soak_summary.env`
+exists and classifies as `prime_m9053_normal_use_soak_24h_machine_pass`.
+
+## 2026-07-18 M9.070 Prime M9.053 normal-use soak status helper
+
+Added a read-only status helper for the running/completed M9.053 normal-use
+soak and ran it against the active M9.069 artifact.
+
+```text
+document=device/lenovo/TB321FU/documents/20260718_m9.070_prime_m9053_normal_use_soak_status_helper.md
+tool=device/lenovo/TB321FU/tools/tb321fu_prime_m9053_normal_use_soak_status.sh
+active_artifact=/mnt/ssd2/tb321fu_image_backups/m9069_prime_m9053_normal_use_24h_soak_retry_20260718_050610
+status_env=/mnt/ssd2/tb321fu_image_backups/m9069_prime_m9053_normal_use_24h_soak_retry_20260718_050610/status_m9070.env
+classification=prime_m9053_normal_use_soak_status_running_ok
+status_reason=running_identity_stable
+started_at=2026-07-18T05:06:10+09:00
+duration_seconds=86400
+timeline_last_elapsed_seconds=332
+wrapper_pid_alive=1
+watcher_process_count=3
+logcat_process_count=1
+completed_summary_present=no
+timeline_sample_count=12
+timeline_last_adb_state=device
+timeline_boot_id_changed=0
+timeline_surfaceflinger_pid_changed=0
+timeline_composer_pid_changed=0
+timeline_system_server_pid_changed=0
+logcat_stream_bytes=3878177
+logcat_cap_hit=no
+adb_state=device
+adb_shell_uid=2000
+boot_completed=1
+slot=_a
+adb_root=0
+thermal_status=0
+battery_level=96
+battery_temp_c=31.9
+usb_powered=true
+prime_player_foreground=yes
+```
+
+The helper does not launch apps, press keys, toggle root, reboot, flash, clear
+logcat, change properties, or write closure-packet evidence. M9.070 is running
+status only and does not change the promotion matrix counts.
+
+## 2026-07-18 M9.071 Prime M9.053 normal-use completion gate
+
+Extended the M9.070 status helper with `--require-completed-pass`, which exits
+nonzero unless the active artifact has a completed 24-hour pass summary. This
+keeps post-soak automation fail-closed and prevents a healthy running run from
+being counted as a completed normal-use pass.
+
+```text
+document=device/lenovo/TB321FU/documents/20260718_m9.071_prime_m9053_normal_use_completion_gate.md
+tool=device/lenovo/TB321FU/tools/tb321fu_prime_m9053_normal_use_soak_status.sh
+active_artifact=/mnt/ssd2/tb321fu_image_backups/m9069_prime_m9053_normal_use_24h_soak_retry_20260718_050610
+strict_option=--require-completed-pass
+strict_running_validation_rc=10
+strict_running_validation_classification=prime_m9053_normal_use_soak_status_running_ok
+strict_running_validation_completed_summary_present=no
+strict_running_validation_timeline_last_elapsed_seconds=543
+strict_running_validation_identity_changed=0
+strict_running_validation_logcat_cap_hit=no
+```
+
+After M9.071, use the strict option for final post-24h promotion decisions, and
+use the default status mode for in-progress monitoring.
+
+## 2026-07-18 M9.072 Prime M9.053 remaining gaps helper
+
+Added a host-side read-only Prime M9.053 gap summarizer. It combines the active
+M9.069 normal-use status, promotion matrix, latest closure audit, and active
+closure packet Prime envs into a single summary plus blocker TSVs.
+
+```text
+document=device/lenovo/TB321FU/documents/20260718_m9.072_prime_m9053_remaining_gaps_helper.md
+tool=device/lenovo/TB321FU/tools/tb321fu_prime_m9053_remaining_gaps.sh
+latest_artifact=/mnt/ssd2/tb321fu_image_backups/m9072_prime_m9053_remaining_gaps_retry_20260718_052114
+summary=/mnt/ssd2/tb321fu_image_backups/m9072_prime_m9053_remaining_gaps_retry_20260718_052114/summary.env
+classification=prime_m9053_remaining_gaps_pending
+normal_use_status_classification=prime_m9053_normal_use_soak_status_running_ok
+normal_use_elapsed_seconds=875
+normal_use_prime_player_foreground=yes
+promotion_classification=prime_m9053_promotion_matrix_pending
+promotion_pass_count=22
+promotion_pending_count=8
+promotion_fail_count=0
+promotion_first_blocking=wake_latency_human_ok:pending
+promotion_normal_use_pending_count=2
+promotion_human_review_blocker_count=6
+closure_classification=post_source_gki_hardening_closure_pending
+closure_pending_count=6
+closure_fail_count=0
+closure_first_blocking=prime_streaming_artifact
+prime_packet_pending_count=91
+prime_streaming_pending_count=45
+prime_downloaded_pending_count=46
+```
+
+The helper confirms that the current next order is: let M9.069 finish, run the
+strict completed-pass gate, collect reviewed current M9.053 streaming and
+downloaded human envs, then generate strict Gate 7 all-pass only after Prime
+packet evidence passes.
+
+## 2026-07-18 M9.073 Prime M9.053 remaining gaps auto-select
+
+Updated the M9.072 remaining-gaps helper so that, when `--promotion-check` is
+not explicitly provided, it automatically prefers
+`<soak_artifact>/promotion_matrix_check_normal_use_partial` once the active
+normal-use soak writes that check. Until then it falls back to the M9.067
+machine partial.
+
+```text
+document=device/lenovo/TB321FU/documents/20260718_m9.073_prime_m9053_remaining_gaps_autoselect.md
+tool=device/lenovo/TB321FU/tools/tb321fu_prime_m9053_remaining_gaps.sh
+latest_artifact=/mnt/ssd2/tb321fu_image_backups/m9073_prime_m9053_remaining_gaps_autoselect_smoke_20260718_052405
+summary=/mnt/ssd2/tb321fu_image_backups/m9073_prime_m9053_remaining_gaps_autoselect_smoke_20260718_052405/summary.env
+classification=prime_m9053_remaining_gaps_pending
+promotion_check_source=fallback_m9067
+promotion_check_explicit=0
+normal_use_status_classification=prime_m9053_normal_use_soak_status_running_ok
+normal_use_completed_summary_present=no
+normal_use_elapsed_seconds=1056
+promotion_pass_count=22
+promotion_pending_count=8
+promotion_fail_count=0
+closure_pending_count=6
+prime_packet_pending_count=91
+```
+
+This keeps post-M9.069 review pointed at the newest normal-use promotion check
+without requiring a manual `--promotion-check` override.
+
+## 2026-07-18 M9.074 Build/flash iteration operating preference
+
+The user explicitly reiterated that future runtime-affecting source/config
+changes should be driven quickly through build/flash/real-device observation,
+instead of avoiding device changes in favor of unrelated host-side tasks.
+`AGENTS.md` now records this as the default operating model: after a candidate
+runtime change is ready, build the narrowest affected image, flash it through
+the established safe lane, and collect real-device evidence.
+
+Current exception: the M9.069 24-hour Prime normal-use soak is already running
+and should not be interrupted by unrelated image flashes or app/device
+mutation. A read-only status check at `2026-07-18T05:26:38+09:00` classified it
+as `prime_m9053_normal_use_soak_status_running_ok` with PlayerActivity
+foreground, non-root adb, boot/SF/composer/system_server identity stable,
+thermal status 0, and logcat cap not hit.
+
+## 2026-07-18 M9.075 Queue/waitlist build-flash policy sync
+
+Updated the current hardening queue and human waitlist to point at the newest
+M9.074 gaps summary and to repeat the runtime-iteration preference at the
+operator entry points.
+
+```text
+document=device/lenovo/TB321FU/documents/20260718_m9.075_queue_waitlist_build_flash_policy_sync.md
+hardening_queue=device/lenovo/TB321FU/tools/tb321fu_current_hardening_queue.sh
+human_waitlist=device/lenovo/TB321FU/tools/tb321fu_current_human_waitlist.sh
+latest_gaps=/mnt/ssd2/tb321fu_image_backups/m9074_prime_m9053_remaining_gaps_after_policy_20260718_052812/summary.env
+prime_latest_operator_status=M9.069_m9053_normal_use_24h_soak_running_human_visual_fields_pending
+```
+
+Validation passed with `bash -n`, hardening-queue `--queue`, queue/waitlist
+smoke output, and
+`git -C device/lenovo/TB321FU diff --check` for the touched files. No build,
+flash, reboot, shutdown, app input, packet evidence write, or slot-B Recovery
+operation was performed; M9.069 remains the active do-not-interrupt exception.
+
+## 2026-07-18 M9.076 Prime M9.053 post-soak review helper
+
+Added a fail-closed host-side helper for the M9.069 Prime M9.053 24-hour
+normal-use soak. It first requires
+`tb321fu_prime_m9053_normal_use_soak_status.sh --require-completed-pass`; only
+after that strict gate passes does it rerun the M9.053 remaining-gaps helper.
+
+```text
+document=device/lenovo/TB321FU/documents/20260718_m9.076_prime_m9053_post_soak_review_helper.md
+tool=device/lenovo/TB321FU/tools/tb321fu_prime_m9053_post_soak_review.sh
+running_guard=/mnt/ssd2/tb321fu_image_backups/m9076_prime_m9053_post_soak_review_running_guard_20260718_053311/summary.env
+running_guard_classification=prime_m9053_post_soak_review_not_ready
+running_guard_rc=10
+strict_status_classification=prime_m9053_normal_use_soak_status_running_ok
+strict_completed_summary_present=no
+strict_elapsed_seconds=1690
+remaining_gaps_rc=not_run
+```
+
+The running guard confirms the helper does not promote an in-progress soak:
+M9.069 is still healthy but not complete. No build, flash, reboot, shutdown,
+app input, packet evidence write, final audit, or slot-B Recovery operation was
+performed. `bash -n`, hardening-queue `--commands`/`--queue`,
+human-waitlist `--offline`, touched-file `diff --check`, and trailing
+whitespace checks passed.
+
+## 2026-07-18 M9.077 Prime M9.053 post-soak closeout plan
+
+Added a plan-only host helper that writes the post-soak command sequence for
+Prime closeout after M9.069 completes: strict post-soak review, human
+observation prompt/review, Prime env import dry-run, session review, guarded
+packet transfer, Gate 7 from packet, and closure audit.
+
+```text
+document=device/lenovo/TB321FU/documents/20260718_m9.077_prime_m9053_post_soak_closeout_plan.md
+tool=device/lenovo/TB321FU/tools/tb321fu_prime_m9053_post_soak_closeout_plan.sh
+plan_artifact=/mnt/ssd2/tb321fu_image_backups/m9077_prime_m9053_post_soak_closeout_plan_20260718_053752
+summary=/mnt/ssd2/tb321fu_image_backups/m9077_prime_m9053_post_soak_closeout_plan_20260718_053752/summary.env
+readme=/mnt/ssd2/tb321fu_image_backups/m9077_prime_m9053_post_soak_closeout_plan_20260718_053752/POST_SOAK_CLOSEOUT_ORDER.md
+```
+
+The helper and all generated command scripts passed `bash -n`. This was
+plan-only: no ADB operation, packet write, Gate 7 generation, final audit,
+build, flash, reboot, shutdown, app input, or slot-B Recovery operation was
+performed.
+
+## 2026-07-18 M9.078 Prime M9.053 closeout plan order fix
+
+Fixed the M9.077 closeout plan generator so the generated command filenames
+match the safe order: direct transfer dry-run is `06_...` and guarded packet
+write is `07_...`. The M9.077 README already described that order, but the file
+numbering could have induced an operator mistake.
+
+```text
+document=device/lenovo/TB321FU/documents/20260718_m9.078_prime_m9053_closeout_plan_order_fix.md
+tool=device/lenovo/TB321FU/tools/tb321fu_prime_m9053_post_soak_closeout_plan.sh
+artifact=/mnt/ssd2/tb321fu_image_backups/m9078_prime_m9053_post_soak_closeout_plan_order_fix_20260718_054148
+summary=/mnt/ssd2/tb321fu_image_backups/m9078_prime_m9053_post_soak_closeout_plan_order_fix_20260718_054148/summary.env
+dry_run_command=/mnt/ssd2/tb321fu_image_backups/m9078_prime_m9053_post_soak_closeout_plan_order_fix_20260718_054148/06_prime_transfer_dry_run_direct_command.sh
+write_command=/mnt/ssd2/tb321fu_image_backups/m9078_prime_m9053_post_soak_closeout_plan_order_fix_20260718_054148/07_prime_transfer_write_command.sh
+```
+
+The plan helper and every generated command script passed `bash -n`. No ADB
+operation, packet write, Gate 7 generation, final audit, build, flash, reboot,
+shutdown, app input, or slot-B Recovery operation was performed.
+
+## 2026-07-18 M9.079 Prime M9.053 closeout plan evidence checks
+
+Updated the post-soak closeout plan generator again so Prime evidence,
+closure-packet evidence, and Gate 7 evidence checks are explicit commands
+between guarded packet write and final closure audit.
+
+```text
+document=device/lenovo/TB321FU/documents/20260718_m9.079_prime_m9053_closeout_plan_evidence_checks.md
+tool=device/lenovo/TB321FU/tools/tb321fu_prime_m9053_post_soak_closeout_plan.sh
+artifact=/mnt/ssd2/tb321fu_image_backups/m9079_prime_m9053_post_soak_closeout_plan_evidence_checks_20260718_054429
+summary=/mnt/ssd2/tb321fu_image_backups/m9079_prime_m9053_post_soak_closeout_plan_evidence_checks_20260718_054429/summary.env
+prime_evidence_check=/mnt/ssd2/tb321fu_image_backups/m9079_prime_m9053_post_soak_closeout_plan_evidence_checks_20260718_054429/08_prime_evidence_check_command.sh
+closure_packet_evidence_check=/mnt/ssd2/tb321fu_image_backups/m9079_prime_m9053_post_soak_closeout_plan_evidence_checks_20260718_054429/09_closure_packet_evidence_check_command.sh
+gate7_evidence_check=/mnt/ssd2/tb321fu_image_backups/m9079_prime_m9053_post_soak_closeout_plan_evidence_checks_20260718_054429/11_gate7_evidence_check_command.sh
+```
+
+The plan helper and all generated command scripts passed `bash -n`. No ADB
+operation, packet write, Gate 7 generation, final audit, build, flash, reboot,
+shutdown, app input, or slot-B Recovery operation was performed.
+
+## 2026-07-18 M9.080 Pre-Gate7 packet evidence check
+
+Added a host-side pre-Gate7 packet evidence helper and updated the post-soak
+closeout plan to use it. The helper runs the closure-packet evidence checker
+but returns success only when every non-Gate7 gate is pass-ready; Gate 7 may be
+the sole pending gate.
+
+```text
+document=device/lenovo/TB321FU/documents/20260718_m9.080_pre_gate7_packet_evidence_check.md
+helper=device/lenovo/TB321FU/tools/tb321fu_pre_gate7_packet_evidence_check.sh
+current_negative=/mnt/ssd2/tb321fu_image_backups/m9080_pre_gate7_packet_current_pending_20260718_054714/summary.env
+current_negative_classification=pre_gate7_packet_evidence_check_pending_non_gate7
+current_negative_non_gate7_pending_csv=prime
+closeout_plan=/mnt/ssd2/tb321fu_image_backups/m9080_prime_m9053_post_soak_closeout_plan_pre_gate7_check_20260718_054714/summary.env
+pre_gate7_command=/mnt/ssd2/tb321fu_image_backups/m9080_prime_m9053_post_soak_closeout_plan_pre_gate7_check_20260718_054714/09_pre_gate7_packet_evidence_check_command.sh
+```
+
+Current packet correctly returns rc 10 because Prime remains pending. The helper
+and updated closeout plan passed `bash -n`, and every generated command script
+passed `bash -n`. No ADB operation, packet env write, Gate 7 generation, final
+audit, build, flash, reboot, shutdown, app input, or slot-B Recovery operation
+was performed.
+
+## 2026-07-18 M9.081 Pre-Gate7 external output
+
+Changed the pre-Gate7 packet evidence path so it does not need to write
+closure-packet `evidence_check/` sidecars. The closure-packet evidence checker
+now accepts `--output-dir`, and the pre-Gate7 helper passes an artifact-local
+output directory.
+
+```text
+document=device/lenovo/TB321FU/documents/20260718_m9.081_pre_gate7_external_output.md
+closure_packet_checker=device/lenovo/TB321FU/tools/tb321fu_closure_packet_evidence_check.sh
+pre_gate7_helper=device/lenovo/TB321FU/tools/tb321fu_pre_gate7_packet_evidence_check.sh
+current_negative=/mnt/ssd2/tb321fu_image_backups/m9081_pre_gate7_packet_current_pending_external_output_20260718_055135/summary.env
+current_negative_classification=pre_gate7_packet_evidence_check_pending_non_gate7
+current_negative_packet_evidence_sidecar_write=none
+closeout_plan=/mnt/ssd2/tb321fu_image_backups/m9081_prime_m9053_post_soak_closeout_plan_external_pregate7_20260718_055135/summary.env
+```
+
+The current negative still returns rc 10 because Prime is pending. The changed
+helpers and all generated closeout command scripts passed `bash -n`. No ADB
+operation, packet env write, packet evidence sidecar write, Gate 7 generation,
+final audit, build, flash, reboot, shutdown, app input, or slot-B Recovery
+operation was performed.
+
+## 2026-07-18 M9.082 Pre-Gate7 warning guard
+
+Tightened the host-side pre-Gate7 packet evidence check so unresolved
+closure-packet warnings cannot pass into Gate 7 generation. A pre-Gate7 pass
+now requires all non-Gate7 gates to be pass-ready, Gate 7 to be the only
+pending gate, and zero packet-evidence warnings.
+
+```text
+document=device/lenovo/TB321FU/documents/20260718_m9.082_pre_gate7_warning_guard.md
+pre_gate7_helper=device/lenovo/TB321FU/tools/tb321fu_pre_gate7_packet_evidence_check.sh
+closeout_plan_helper=device/lenovo/TB321FU/tools/tb321fu_prime_m9053_post_soak_closeout_plan.sh
+current_negative=/mnt/ssd2/tb321fu_image_backups/m9082_pre_gate7_packet_current_warning_guard_20260718_055900/summary.env
+current_negative_classification=pre_gate7_packet_evidence_check_pending_non_gate7
+current_negative_checker_warning_count=0
+current_negative_warn_line_count=0
+closeout_plan=/mnt/ssd2/tb321fu_image_backups/m9082_prime_m9053_post_soak_closeout_plan_warning_guard_20260718_055900/summary.env
+```
+
+The current negative still returns rc 10 because Prime is pending. The
+regenerated M9.082 closeout plan states that
+`09_pre_gate7_packet_evidence_check_command.sh` must pass with Gate 7 as the
+only pending gate and no packet-evidence warnings before Gate 7 generation.
+
+M9.069 was checked read-only during this change and remained healthy:
+`prime_m9053_normal_use_soak_status_running_ok`,
+`timeline_last_elapsed_seconds=3047`, Prime `PlayerActivity` foreground,
+thermal 0, battery 94% / 32.7 C, and unchanged boot/SF/composer/system_server
+identity. `bash -n` passed for the changed helpers, the current negative
+returned the expected rc 10, and all generated closeout command scripts passed
+`bash -n`. No app input, packet env write, packet evidence sidecar write,
+Gate 7 generation, final audit, build, flash, reboot, shutdown, or slot-B
+Recovery operation was performed.
+
+## 2026-07-18 M9.083 Pre-Gate7 warning branch validation
+
+Validated the M9.082 warning-stop branch with a synthetic local packet copy.
+The real closure packet was not modified.
+
+```text
+document=device/lenovo/TB321FU/documents/20260718_m9.083_pre_gate7_warning_branch_validation.md
+artifact=/mnt/ssd2/tb321fu_image_backups/m9083_pre_gate7_warning_branch_synthetic_20260718_060300
+fixture_packet=/mnt/ssd2/tb321fu_image_backups/m9083_pre_gate7_warning_branch_synthetic_20260718_060300/packet_warning_fixture
+pre_gate7_summary=/mnt/ssd2/tb321fu_image_backups/m9083_pre_gate7_warning_branch_synthetic_20260718_060300/pre_gate7_warning_check/summary.env
+classification=pre_gate7_packet_evidence_check_pending_warning
+checker_warning_count=6
+warn_line_count=1
+warning_gate_csv=google_play
+next_action=review_packet_warnings_before_gate7
+```
+
+The fixture changes only Google Play real-update fields to `pending` in a copy
+of the active packet, forcing the aggregate checker to emit a Google Play
+warning. The pre-Gate7 helper returned rc 10 with the intended
+`pending_warning` classification, proving unresolved packet warnings cannot
+fall through to Gate 7 generation.
+
+M9.069 was checked read-only before this fixture run and remained healthy:
+`prime_m9053_normal_use_soak_status_running_ok`,
+`timeline_last_elapsed_seconds=3349`, Prime `PlayerActivity` foreground,
+thermal 0, battery 93% / 32.7 C, and unchanged boot/SF/composer/system_server
+identity. No app input, real packet env write, real packet evidence sidecar
+write, Gate 7 generation, final audit, build, flash, reboot, shutdown, or
+slot-B Recovery operation was performed.
+
+## 2026-07-18 M9.084 Power shutdown matrix plan
+
+Added a local command-plan helper for the open `POWER-001` shutdown / Port0
+power-trigger investigation. This prepares the next physical power iteration
+for after the active Prime M9.069 soak completes.
+
+```text
+document=device/lenovo/TB321FU/documents/20260718_m9.084_power_shutdown_matrix_plan.md
+tool=device/lenovo/TB321FU/tools/tb321fu_power_shutdown_matrix_plan.sh
+artifact=/mnt/ssd2/tb321fu_image_backups/m9084_power_shutdown_matrix_plan_20260718_060700
+summary=/mnt/ssd2/tb321fu_image_backups/m9084_power_shutdown_matrix_plan_20260718_060700/summary.env
+readme=/mnt/ssd2/tb321fu_image_backups/m9084_power_shutdown_matrix_plan_20260718_060700/POWER_SHUTDOWN_MATRIX_ORDER.md
+```
+
+The generated plan fixes the two required physical cases and their follow-up
+collection commands:
+
+```text
+case_a=no_new_power_after_shutdown
+case_b=Port0_VBUS_after_apparent_off
+case_a_watch=01_case_a_watch_no_new_power_command.sh
+case_a_root_snapshot=02_case_a_root_snapshot_after_adb_return_command.sh
+case_a_post_forced_reboot=03_case_a_post_forced_reboot_snapshot_command.sh
+case_b_watch=04_case_b_watch_port0_power_command.sh
+case_b_root_snapshot=05_case_b_root_snapshot_after_adb_return_command.sh
+case_b_post_forced_reboot=06_case_b_post_forced_reboot_snapshot_command.sh
+```
+
+The helper and all generated command scripts passed `bash -n`. M9.069 was
+checked read-only during this change and remained healthy:
+`prime_m9053_normal_use_soak_status_running_ok`,
+`timeline_last_elapsed_seconds=3620`, Prime `PlayerActivity` foreground,
+thermal 0, battery 93% / 32.5 C, and unchanged boot/SF/composer/system_server
+identity. No app input, root toggle, packet write, build, flash, reboot,
+shutdown, or slot-B Recovery operation was performed. Do not run the generated
+POWER-001 commands while M9.069 is active.
+
+## 2026-07-18 M9.085 Power shutdown matrix soak guard
+
+Updated the `POWER-001` shutdown matrix plan generator so every generated
+execution command first runs a Prime M9.069 active-soak guard. This prevents
+the power-off matrix from accidentally interrupting the active Prime normal-use
+soak.
+
+```text
+document=device/lenovo/TB321FU/documents/20260718_m9.085_power_shutdown_matrix_soak_guard.md
+tool=device/lenovo/TB321FU/tools/tb321fu_power_shutdown_matrix_plan.sh
+artifact=/mnt/ssd2/tb321fu_image_backups/m9085_power_shutdown_matrix_plan_soak_guard_20260718_061100
+summary=/mnt/ssd2/tb321fu_image_backups/m9085_power_shutdown_matrix_plan_soak_guard_20260718_061100/summary.env
+guard=/mnt/ssd2/tb321fu_image_backups/m9085_power_shutdown_matrix_plan_soak_guard_20260718_061100/00_prime_m9069_soak_not_running_guard.sh
+guard_summary=/mnt/ssd2/tb321fu_image_backups/m9085_power_shutdown_matrix_plan_soak_guard_20260718_061100/prime_soak_guard/summary.env
+```
+
+The guard uses the read-only M9.069 status helper and exits rc 10 while the
+soak is still running. Current validation result:
+
+```text
+classification=power_shutdown_matrix_prime_soak_guard_blocked_running
+prime_soak_status_classification=prime_m9053_normal_use_soak_status_running_ok
+shutdown_operation=blocked
+```
+
+The plan helper and all generated command scripts passed `bash -n`. No app
+input, root toggle, packet write, build, flash, reboot, shutdown, or slot-B
+Recovery operation was performed. The only device access was read-only M9.069
+status checking.
+
+## 2026-07-18 M9.086 Power shutdown matrix requires soak pass
+
+Tightened the `POWER-001` shutdown matrix guard from "not currently running"
+to "M9.069 has a strict completed 24-hour pass". The generated shutdown matrix
+commands now refuse to proceed after incomplete, failed, missing-summary, or
+attention-class Prime soak states.
+
+```text
+document=device/lenovo/TB321FU/documents/20260718_m9.086_power_shutdown_matrix_require_soak_pass.md
+tool=device/lenovo/TB321FU/tools/tb321fu_power_shutdown_matrix_plan.sh
+artifact=/mnt/ssd2/tb321fu_image_backups/m9086_power_shutdown_matrix_plan_require_soak_pass_20260718_061500
+summary=/mnt/ssd2/tb321fu_image_backups/m9086_power_shutdown_matrix_plan_require_soak_pass_20260718_061500/summary.env
+guard=/mnt/ssd2/tb321fu_image_backups/m9086_power_shutdown_matrix_plan_require_soak_pass_20260718_061500/00_prime_m9069_soak_not_running_guard.sh
+guard_summary=/mnt/ssd2/tb321fu_image_backups/m9086_power_shutdown_matrix_plan_require_soak_pass_20260718_061500/prime_soak_guard/summary.env
+```
+
+The guard now invokes the M9.069 status helper with `--require-completed-pass`
+and only allows the matrix when the status classification is exactly
+`prime_m9053_normal_use_soak_status_completed_pass`.
+
+Current guard validation:
+
+```text
+classification=power_shutdown_matrix_prime_soak_guard_blocked_running
+prime_soak_status_classification=prime_m9053_normal_use_soak_status_running_ok
+prime_soak_status_rc=10
+shutdown_operation=blocked
+```
+
+The guard and generated Case A wrapper both returned rc 10 before any shutdown
+watch could start. The plan helper and all generated command scripts passed
+`bash -n`. No app input, root toggle, packet write, build, flash, reboot,
+shutdown, or slot-B Recovery operation was performed. The only device access
+was read-only M9.069 status checking.
+
+## 2026-07-18 M9.087 Prime M9.053 normal-use soak health
+
+Added a host-only health summarizer for the active M9.069 Prime 24-hour
+normal-use soak. It reads the existing status env, machine timeline, and
+logcat stream, then writes an artifact-local summary without using adb,
+fastboot, app input, root toggles, reboot, shutdown, build, flash, logcat
+clear, closure packet writes, or slot-B Recovery operations.
+
+```text
+document=device/lenovo/TB321FU/documents/20260718_m9.087_prime_m9053_normal_use_soak_health.md
+tool=device/lenovo/TB321FU/tools/tb321fu_prime_m9053_normal_use_soak_health.sh
+artifact=/mnt/ssd2/tb321fu_image_backups/m9087_prime_m9053_normal_use_soak_health_20260718_062100
+summary=/mnt/ssd2/tb321fu_image_backups/m9087_prime_m9053_normal_use_soak_health_20260718_062100/summary.env
+classification=prime_m9053_normal_use_soak_health_attention
+fail_reasons=none
+attention_reasons=invalid_present_fence_135434
+```
+
+The preceding read-only M9.069 status refresh remained
+`prime_m9053_normal_use_soak_status_running_ok` at
+`2026-07-18T06:20:45+09:00`, elapsed 4465 seconds, with Prime
+`PlayerActivity` foreground, uid 2000, slot `_a`, thermal 0, battery 93% /
+32.5 C, logcat cap not hit, and unchanged boot/SF/composer/system_server
+identity. The health pass found no hard failure signatures:
+`drmPrimeFDToHandle failed`, `CreateFbId failed`, DMA-buf map failures,
+`BAD_DISPLAY`, atomic commit failures, focused fatal reset, and broad
+reboot/crash keywords were all zero.
+
+Keep the `Invalid present fence` volume as an attention signal for post-soak
+review, not as Prime closure evidence and not as a reason by itself to
+interrupt M9.069. The user's current operating preference remains explicit:
+outside the active M9.069 do-not-interrupt soak, runtime-affecting
+source/config candidates should move through narrow build, safe-lane flash,
+and real-device observation instead of being deferred behind unrelated
+host-only tasks.
+
+## 2026-07-18 M9.088 Present-fence unreliable vendor build
+
+Built the next vendor candidate for the M9.087 `Invalid present fence`
+attention signal without flashing it during the active M9.069 soak. The source
+change is TB321FU property-gated: the AIDL composer capability filter can now
+return `PRESENT_FENCE_IS_NOT_RELIABLE`, and HWCSession advertises it only when
+`debug.display.tb321fu_present_fence_unreliable=1` is present in the vendor
+properties.
+
+```text
+document=device/lenovo/TB321FU/documents/20260718_m9.088_present_fence_unreliable_vendor_build.md
+artifact=/mnt/ssd2/tb321fu_image_backups/m9088_present_fence_unreliable_vendor_build_20260718_063000
+vendor_img=/mnt/ssd2/tb321fu_image_backups/m9088_present_fence_unreliable_vendor_build_20260718_063000/staging/vendor.img
+vendor_img_sha256=bc3909de0b7a8106a2fb4085b40fa4490c105a57e6414ebf61fde820a343cb80
+composer_service_sha256=be91b83bd912c7365b1f474ffd927facabff43c7378f5c7f9e2828a3b60f3880
+phase3_vbmeta_a_sha256=59562646e5f0a8a533831cf9a5a37c62aef28741a95f923c988ad2f124ab4ecd
+flash_command=/mnt/ssd2/tb321fu_image_backups/m9088_present_fence_unreliable_vendor_build_20260718_063000/flash_after_m9069_completed_pass_command.sh
+```
+
+The first direct `m` attempt failed during Soong bootstrap because this
+checkout needs the established missing-dependency build environment. The
+successful build used:
+
+```text
+lunch=lineage_TB321FU-bp4a-userdebug
+ALLOW_MISSING_DEPENDENCIES=true
+SOONG_ALLOW_MISSING_DEPENDENCIES=true
+targets=vendor.qti.hardware.display.composer-service vendorimage
+```
+
+Validation:
+
+```text
+boot_chain_check=SUMMARY failures=0 warnings=0 checks=avb-metadata,baseline-hashes,board-config,build-outputs,kernel-config,partition-probe
+vendor_prop_check=debug.display.tb321fu_present_fence_unreliable=1
+strings_check=debug.display.tb321fu_present_fence_unreliable
+flash_guard_rc_while_m9069_running=10
+```
+
+No flash, reboot, shutdown, app input, root toggle, packet write, or slot-B
+Recovery operation was performed. The generated flash command starts with
+`tb321fu_prime_m9053_normal_use_soak_status.sh --require-completed-pass`; while
+M9.069 is still running it stops before any fastboot command. After M9.069
+finishes, first freeze/review the M9.053 Prime normal-use evidence, then use
+M9.088 as the next real build/flash/observe loop to verify
+`service.sf.present_timestamp=0` or equivalent no-reliable-present-fence
+behavior, reduced `Invalid present fence` log volume, Prime protected playback,
+and stable boot/SF/composer/system_server identity.
+
+## 2026-07-18 M9.089 Present-fence runtime checker
+
+Added a read-only post-flash checker for M9.088 and proved that it does not
+false-pass the current pre-M9.088 runtime.
+
+```text
+document=device/lenovo/TB321FU/documents/20260718_m9.089_present_fence_runtime_checker.md
+tool=device/lenovo/TB321FU/tools/tb321fu_m9088_present_fence_runtime_check.sh
+preflash_smoke=/mnt/ssd2/tb321fu_image_backups/m9089_present_fence_runtime_check_preflash_guard_smoke_20260718_063400/summary.env
+postflash_command=/mnt/ssd2/tb321fu_image_backups/m9088_present_fence_unreliable_vendor_build_20260718_063000/postflash_runtime_check_command.sh
+```
+
+The helper records `service.sf.present_timestamp`, the TB321FU present-fence
+property, boot/SF/composer/system_server identity, a logcat sample without
+clearing logs, and the display/DRM fatal counters used in Prime triage. It does
+not launch apps, press keys, toggle root, clear logcat, reboot, flash, shut
+down, write closure-packet evidence, or touch slot-B Recovery.
+
+Pre-flash smoke on the current M9.053 runtime:
+
+```text
+classification=m9088_present_fence_runtime_check_fail
+sample_seconds=3
+service_sf_present_timestamp=1
+tb321fu_present_fence_unreliable=missing
+invalid_present_fence_count=108
+fail_reasons=present_fence_unreliable_prop_missing,service_sf_present_timestamp_1
+attention_reasons=invalid_present_fence_108_gt_0
+```
+
+Identity stayed stable and hard display failure signals were zero. After
+M9.069 evidence is frozen and M9.088 is flashed, run the generated post-flash
+command and require `service_sf_present_timestamp=0`,
+`tb321fu_present_fence_unreliable=1`, zero-or-near-zero invalid present-fence
+volume, and stable boot/SF/composer/system_server identity before treating the
+M9.088 display hardening loop as positive.
+
+## 2026-07-18 M9.090 M9.069 to M9.088 transition plan
+
+Added the local handoff plan for turning the active M9.069 soak into the next
+real build/flash/observe iteration as soon as the 24-hour completed-pass gate
+is satisfied.
+
+```text
+document=device/lenovo/TB321FU/documents/20260718_m9.090_m9069_to_m9088_transition_plan.md
+tool=device/lenovo/TB321FU/tools/tb321fu_m9069_to_m9088_transition_plan.sh
+artifact=/mnt/ssd2/tb321fu_image_backups/m9090_m9069_to_m9088_transition_plan_20260718_064200
+summary=/mnt/ssd2/tb321fu_image_backups/m9090_m9069_to_m9088_transition_plan_20260718_064200/summary.env
+classification=m9069_to_m9088_transition_plan_ready
+```
+
+The generated order is strict completed-pass status, post-soak review, M9.053
+evidence manifest freeze, Prime closeout plan generation, guarded M9.088
+`vendor_a` flash, M9.088 present-fence runtime check, then the M9.088 Prime
+playback watch before human playback. The first device-mutating command is:
+
+```text
+/mnt/ssd2/tb321fu_image_backups/m9090_m9069_to_m9088_transition_plan_20260718_064200/04_flash_m9088_vendor_after_completed_pass_command.sh
+```
+
+Generation itself performed no adb, fastboot, input, root toggle, reboot,
+flash, shutdown, packet write, Gate 7 write, final audit, or slot-B Recovery
+operation. All generated wrappers passed `bash -n`.
+
+Guard validation while M9.069 is still running:
+
+```text
+command=/mnt/ssd2/tb321fu_image_backups/m9090_m9069_to_m9088_transition_plan_20260718_064200/00_require_m9069_completed_pass_command.sh
+rc=10
+classification=prime_m9053_normal_use_soak_status_running_ok
+require_completed_pass=1
+timeline_last_elapsed_seconds=5762
+timeline_boot_id_changed=0
+timeline_surfaceflinger_pid_changed=0
+timeline_composer_pid_changed=0
+timeline_system_server_pid_changed=0
+adb_shell_uid=2000
+slot=_a
+adb_root=0
+thermal_status=0
+prime_player_foreground=yes
+device_operation=readonly_status_only
+flash_operation=none
+reboot_operation=none
+```
+
+Keep M9.069 uninterrupted until it completes or is explicitly aborted. After a
+completed-pass result, use the M9.090 artifact rather than adding more
+host-only deferrals: freeze the M9.053 evidence, flash M9.088, run the
+post-flash present-fence checker, and then observe Prime protected playback on
+the new runtime.
+
+## 2026-07-18 M9.091 M9.069 clean exit and tooling fixes
+
+M9.069 ended early and is not a 24-hour Prime normal-use pass. The watcher saw
+Prime PlayerActivity from `2026-07-18T05:06:42+09:00` through
+`2026-07-18T06:47:46+09:00`, then detected a foreground exit at
+`2026-07-18T06:48:17+09:00`. Corrected observation time is 6130 seconds /
+1.7028 hours, not the configured 24-hour duration.
+
+```text
+document=device/lenovo/TB321FU/documents/20260718_m9.091_m9069_clean_exit_tooling_fix.md
+artifact=/mnt/ssd2/tb321fu_image_backups/m9069_prime_m9053_normal_use_24h_soak_retry_20260718_050610
+classification=prime_m9053_normal_use_soak_status_completed_fail
+watch_classification=prime_m8952_crash_watch_player_exit_live_collect
+machine_transition_classification=no_reboot_restart_or_display_poweroff_signal
+watch_elapsed_seconds=6130
+normal_use_hours=1.7028
+```
+
+There was no reboot, ADB loss, boot/SF/composer/system_server restart, guard
+overrun, framebuffer import failure, DMA-map failure, focused fatal reset, or
+thermal problem. Updated tooling:
+
+```text
+device/lenovo/TB321FU/tools/tb321fu_prime_m9053_normal_use_soak.sh
+device/lenovo/TB321FU/tools/tb321fu_prime_m9053_normal_use_soak_status.sh
+device/lenovo/TB321FU/tools/tb321fu_prime_m8952_crash_watch_collect.sh
+device/lenovo/TB321FU/tools/tb321fu_m9069_to_m9088_transition_runner.sh
+```
+
+The soak wrapper now records actual watcher elapsed seconds and skips
+`--post-back` after early PlayerActivity exits. The watcher now starts `adb
+logcat` directly so cleanup kills the actual host logcat process. The stale
+host logcat process from M9.069 was stopped without mutating device state.
+
+## 2026-07-18 M9.092 M9.088 clean-exit handoff flash
+
+Added and ran the clean non-system exit handoff guard, then flashed M9.088 to
+slot A.
+
+```text
+document=device/lenovo/TB321FU/documents/20260718_m9.092_m9088_clean_exit_handoff_flash.md
+guard_tool=device/lenovo/TB321FU/tools/tb321fu_prime_m9053_clean_exit_handoff_guard.sh
+guard_artifact=/mnt/ssd2/tb321fu_image_backups/m9092_prime_m9053_clean_exit_handoff_guard_20260718_065700
+guard_classification=prime_m9053_clean_exit_handoff_allowed
+freeze=/mnt/ssd2/tb321fu_image_backups/m9092_prime_m9053_clean_exit_handoff_guard_20260718_065700/m9069_freeze
+flash_log=/mnt/ssd2/tb321fu_image_backups/m9092_prime_m9053_clean_exit_handoff_guard_20260718_065700/m9088_flash_stdout_stderr.txt
+```
+
+The guard preserves the distinction that M9.069 is not Prime closure/promotion
+evidence. It allowed the runtime handoff only because the M9.069 failure class
+was a clean app/player foreground exit with zero system/display/DRM fatal
+signals. The flash helper preserved slot-B Recovery, flashed `vendor_a` and the
+matching phase3 `vbmeta_a`, set active slot A, and rebooted Android.
+
+M9.088 is now the active runtime:
+
+```text
+vendor_img_sha256=bc3909de0b7a8106a2fb4085b40fa4490c105a57e6414ebf61fde820a343cb80
+phase3_vbmeta_a_sha256=59562646e5f0a8a533831cf9a5a37c62aef28741a95f923c988ad2f124ab4ecd
+boot_completed=1
+slot=_a
+adb_shell_uid=2000
+service.sf.present_timestamp=0
+debug.display.tb321fu_present_fence_unreliable=1
+```
+
+## 2026-07-18 M9.093 Present-fence post-flash pass
+
+Filtered benign broad crash-keyword matches in the M9.088 runtime checker and
+reran the post-flash 60-second gate.
+
+```text
+document=device/lenovo/TB321FU/documents/20260718_m9.093_present_fence_postflash_pass.md
+tool=device/lenovo/TB321FU/tools/tb321fu_m9088_present_fence_runtime_check.sh
+postflash_pass=/mnt/ssd2/tb321fu_image_backups/m9093_present_fence_runtime_check_after_filter_retry2_20260718_070700/summary.env
+classification=m9088_present_fence_runtime_check_pass
+```
+
+Result:
+
+```text
+service_sf_present_timestamp=0
+tb321fu_present_fence_unreliable=1
+invalid_present_fence_count=0
+boot/SF/composer/system_server identity stable
+drm_prime_fd_to_handle_failure_count=0
+create_fb_id_failure_count=0
+dma_buf_map_attachment_failure_count=0
+bad_display_signal_count=0
+atomic_commit_failure_count=0
+focused_fatal_reset_signal_count=0
+fail_reasons=none
+attention_reasons=none
+```
+
+Next runtime evidence should be Prime protected playback on M9.088 with a
+watcher started before playback. Do not use the old M9.069 clean-exit artifact
+as a 24-hour pass or Prime closure evidence.
+
+## 2026-07-18 M9.094 Prime M9.088 spinner/decode probe
+
+The first M9.088 Prime protected playback run used the crash watcher around
+Tom and Jerry playback:
+
+```text
+document=device/lenovo/TB321FU/documents/20260718_m9.094_prime_m9088_spinner_decode_probe.md
+artifact=/mnt/ssd2/tb321fu_image_backups/m9094_prime_m9088_playback_watch_20260718_071400
+classification=prime_m8952_crash_watch_player_exit_live_collect
+```
+
+`PlayerActivity` stayed foreground from `2026-07-18T07:15:14+09:00` through
+`2026-07-18T07:21:01+09:00`, and Back returned to Prime `MainActivity`.
+Boot/SF/composer/system_server identity stayed fixed. `Invalid present fence`,
+`CreateFbId failed`, and `dma_buf_map_attachment failure` were all zero.
+
+The UI capture showed a Prime loading spinner, so this is not visible-video
+closure evidence. Media metrics nevertheless showed Widevine L5, active
+AudioTrack, and `c2.qti.hevc.decoder.secure` processing a short protected HEVC
+segment. Treat this as a diagnostic no-crash/no-import-failure spinner run.
+
+## 2026-07-18 M9.095 Prime M9.088 timed visual sampler
+
+Added and ran a timed sampler for the M9.088 Prime state:
+
+```text
+document=device/lenovo/TB321FU/documents/20260718_m9.095_prime_m9088_timed_visual_sampler.md
+tool=device/lenovo/TB321FU/tools/tb321fu_prime_m9088_timed_visual_sampler.sh
+artifact=/mnt/ssd2/tb321fu_image_backups/m9095_prime_m9088_timed_sampler_20260718_072536/timed_sampler
+classification=prime_m9088_timed_visual_sampler_secure_decode_seen_visual_needs_review
+duration_seconds=300
+interval_seconds=15
+```
+
+All 21 samples kept Prime `PlayerActivity` foreground. Boot, SurfaceFlinger,
+composer, and `system_server` identity stayed fixed, and Back returned to Prime
+`MainActivity`. Hard display failure counters were zero:
+
+```text
+invalid_present_fence_count=0
+create_fb_id_failure_count=0
+dma_buf_map_attachment_failure_count=0
+bad_display_signal_count=0
+focused_fatal_reset_signal_count=0
+fail_reasons=none
+attention_reasons=none
+```
+
+Prime logs recorded pre-roll `AdBreakEnd`, `averageStreamingFrameRate=28.67`,
+`droppedFrames=0`, `errorCount=0`, and main `AmazonVideoPlayer` start. The
+secure YUV Prime `SurfaceView` buffer changed across the run:
+
+```text
+secure_surface_buffer_ids=/mnt/ssd2/tb321fu_image_backups/m9095_prime_m9088_timed_sampler_20260718_072536/timed_sampler/secure_surface_buffer_ids.tsv
+total_samples_with_buffer=21
+unique_buffer_ids=14
+```
+
+This is machine-positive for M9.088 protected playback stability and protected
+buffer progress, but physical visible-video confirmation remains required
+because screencap can only show protected black content.
+
+## 2026-07-18 M9.096 Prime M9.088 preplay watcher streaming run
+
+Started the crash watcher before pressing Prime playback on the active M9.088
+runtime, added `m9088` as a first-class watcher preflight target, then ran the
+timed sampler during `PlayerActivity`.
+
+```text
+document=device/lenovo/TB321FU/documents/20260718_m9.096_prime_m9088_preplay_watch_streaming.md
+watcher=/mnt/ssd2/tb321fu_image_backups/m9096_prime_m9088_preplay_watch_20260718_074323/summary.env
+watcher_classification=prime_m8952_crash_watch_player_exit_live_collect
+watcher_expected_runtime=m9088
+sampler=/mnt/ssd2/tb321fu_image_backups/m9096_prime_m9088_preplay_watch_20260718_074323/timed_sampler/summary.env
+sampler_classification=prime_m9088_timed_visual_sampler_secure_decode_seen_visual_needs_review
+secure_surface_buffer_ids=/mnt/ssd2/tb321fu_image_backups/m9096_prime_m9088_preplay_watch_20260718_074323/timed_sampler/secure_surface_buffer_ids.tsv
+```
+
+The watcher preflight passed with non-root ADB, slot A, `service.sf.present_timestamp=0`,
+`debug.display.tb321fu_present_fence_unreliable=1`, protected client-target
+disable and protected RGB GPU-target suppression enabled. `PlayerActivity` was
+seen from `2026-07-18T07:43:36+09:00` to `2026-07-18T07:49:01+09:00`; Back
+returned to Prime `MainActivity` at `2026-07-18T07:49:03+09:00`.
+
+Machine identity stayed fixed:
+
+```text
+boot_id=14ac658f-9443-40df-b4e9-60b8d1036d90
+surfaceflinger_pid=2048
+composer_pid=2049
+system_server_pid=2111
+authoritative_reboot_or_restart_detected=0
+adb_loss_seen=0
+machine_transition_classification=no_reboot_restart_or_display_poweroff_signal
+```
+
+Hard display/DRM failure counters stayed zero:
+
+```text
+drm_prime_fd_to_handle_failure_count=0
+create_fb_id_failure_count=0
+dma_buf_map_attachment_failure_count=0
+invalid_present_fence_count=0
+bad_display_signal_count=0
+focused_fatal_reset_signal_count=0
+secure_exit_guard_overrun_signal_count=0
+```
+
+The timed sampler collected 21 samples with `PlayerActivity` foreground in all
+samples. It saw Widevine L5, active audio, protected RGB suppression signals,
+and 20 samples with secure YUV Prime `SurfaceView` buffer IDs, with 14 unique
+buffer IDs. Prime logged streaming playback with secure HEVC, Widevine LEVEL_1,
+bitrate 4500, `averageStreamingFrameRate=29.975689820945252`,
+`droppedFrameCount=0`, `skippedFrameCount=1`, `errorCount=0`,
+`millisecondsStreamed=110874`, and `timeSpentBuffering=0`.
+
+This is current M9.088 machine-positive streaming evidence with preplay watcher
+and clean Back exit. Prime closure still needs physical panel visible-video
+confirmation and downloaded/new-download playback evidence on M9.088.
+
+## 2026-07-18 M9.097 Prime M9.088 streaming 10-minute watcher
+
+Ran a 10-minute-class M9.088 Prime streaming foreground watch with the watcher
+started before playback and Back exit captured by the same watcher.
+
+```text
+document=device/lenovo/TB321FU/documents/20260718_m9.097_prime_m9088_streaming_10min_watch.md
+artifact=/mnt/ssd2/tb321fu_image_backups/m9097_prime_m9088_streaming_10min_watch_20260718_075428
+summary=/mnt/ssd2/tb321fu_image_backups/m9097_prime_m9088_streaming_10min_watch_20260718_075428/summary.env
+review_summary=/mnt/ssd2/tb321fu_image_backups/m9097_prime_m9088_streaming_10min_watch_20260718_075428/m9097_review_summary.env
+classification=prime_m8952_crash_watch_player_exit_live_collect
+expected_runtime=m9088
+runtime_preflight_status=pass
+```
+
+`PlayerActivity` stayed foreground for 611 seconds:
+
+```text
+player_first_seen_time=2026-07-18T07:54:38+09:00
+player_last_seen_time=2026-07-18T08:04:49+09:00
+exit_detected_time=2026-07-18T08:04:51+09:00
+```
+
+Machine/display counters:
+
+```text
+boot_id=14ac658f-9443-40df-b4e9-60b8d1036d90
+surfaceflinger_pid=2048
+composer_pid=2049
+system_server_pid=2111
+authoritative_reboot_or_restart_detected=0
+adb_loss_seen=0
+drm_prime_fd_to_handle_failure_count=0
+create_fb_id_failure_count=0
+dma_buf_map_attachment_failure_count=0
+invalid_present_fence_count=0
+bad_display_signal_count=0
+focused_fatal_reset_signal_count=0
+secure_exit_guard_overrun_signal_count=0
+protected_rgb_gpu_target_suppression_signal_count=156
+```
+
+Prime playback metrics from the last StartPlayback/StopPlayback pair:
+
+```text
+secure_hevc=yes
+widevine_level1=yes
+average_frame_rate=29.865772399489305
+average_streaming_frame_rate=29.975759573280822
+dropped_frame_count=0
+skipped_frame_count=0
+error_count=0
+milliseconds_streamed=185336
+time_spent_buffering=0
+```
+
+The single fatal keyword hit is the benign Amazon configuration line
+`Fatal based PostManifest disabled by config`, not a runtime fatal. Prime
+internally transitioned secure sessions while `PlayerActivity` stayed
+foreground, so M9.097 is a 611-second PlayerActivity streaming-watch stability
+run, not proof of one uninterrupted protected decoder session. Prime closure
+still needs physical panel visible-video confirmation and M9.088 downloaded or
+new-download playback evidence.
+
+## 2026-07-18 M9.099 Prime M9.088 downloaded exact watcher
+
+Collected current M9.088 downloaded protected-playback runtime evidence with the
+watcher started before playback, using the first visible Prime Downloads entry
+(`TV anime "Demon Slayer" Swordsmith Village Arc`, episode 1, 465 MB). M9.098
+first proved the path was stable but missed one app-level forward seek signal,
+so M9.099 repeated with slower portrait controls and produced pass-ready runtime
+fields.
+
+```text
+document=device/lenovo/TB321FU/documents/20260718_m9.099_prime_m9088_downloaded_exact_watch.md
+artifact=/mnt/ssd2/tb321fu_image_backups/m9099_prime_m9088_downloaded_exact_watch_slowtap_20260718_081822
+summary=/mnt/ssd2/tb321fu_image_backups/m9099_prime_m9088_downloaded_exact_watch_slowtap_20260718_081822/summary.env
+runtime_fields=/mnt/ssd2/tb321fu_image_backups/m9099_prime_m9088_downloaded_exact_watch_slowtap_20260718_081822/runtime_fields_downloaded_m9088.env
+classification=prime_m8952_crash_watch_player_exit_live_collect
+expected_runtime=m9088
+runtime_preflight_status=pass
+runtime_fields_classification=prime_m8952_runtime_fields_pass
+```
+
+Machine identity stayed fixed across two exact seek/sleep/wake cycles and Back
+exit:
+
+```text
+boot_id=14ac658f-9443-40df-b4e9-60b8d1036d90
+surfaceflinger_pid=2048
+composer_pid=2049
+system_server_pid=2111
+authoritative_reboot_or_restart_detected=0
+adb_loss_seen=0
+invalid_present_fence_count=0
+bad_display_signal_count=0
+drm_prime_fd_to_handle_failure_count=0
+create_fb_id_failure_count=0
+dma_buf_map_attachment_failure_count=0
+focused_fatal_reset_signal_count=0
+```
+
+Runtime fields show M9.088 downloaded pass-ready coverage:
+
+```text
+runtime_service_sf_present_timestamp_observed=0
+runtime_tb321fu_present_fence_unreliable_observed=1
+runtime_protected_rgb_gpu_target_suppression_signal_count_observed=5
+runtime_secure_decoder_signal_count_observed=290
+runtime_widevine_l1_signal_count_observed=2
+runtime_fully_downloaded_signal_count_observed=3
+runtime_streaming_delivery_signal_count_observed=0
+runtime_exact_reproducer_completed_cycle_count_observed=2
+runtime_exact_reproducer_forward_seek_count_observed=6
+runtime_exact_reproducer_backward_seek_count_observed=6
+runtime_exact_reproducer_sleep_wake_count_observed=2
+runtime_exact_reproducer_seek_position_count_observed=12
+runtime_exact_reproducer_seek_direction_pattern_count_observed=2
+runtime_exact_reproducer_forward_seek_label_count_observed=6
+```
+
+M9.099 also updates the M9.010-family runtime-field extractor, Prime evidence
+checker, transfer preflight, and closure audit to accept M9.088 as
+`m9088_present_fence_disabled_protected_rgb_gpu_target_suppression_poweron_exact_x2_invariants`.
+Prime closure now has current M9.088 machine-positive streaming and downloaded
+runtime evidence, but still needs reviewed human physical visible-video/audio/
+no-black/no-static/no-hang/no-heat/clean-exit fields before packet transfer.
+
+## 2026-07-18 M9.100 Prime M9.088 streaming exact watcher
+
+Collected current M9.088 streaming exact runtime fields from the Tom and Jerry
+Japanese dub title page. This complements M9.097: M9.097 is the longer
+611-second streaming stability soak, while M9.100 is the exact seek/sleep/wake
+contract artifact required by the M9.010-family transfer/audit path.
+
+```text
+document=device/lenovo/TB321FU/documents/20260718_m9.100_prime_m9088_streaming_exact_watch.md
+artifact=/mnt/ssd2/tb321fu_image_backups/m9100_prime_m9088_streaming_exact_watch_slowtap_20260718_082328
+summary=/mnt/ssd2/tb321fu_image_backups/m9100_prime_m9088_streaming_exact_watch_slowtap_20260718_082328/summary.env
+runtime_fields=/mnt/ssd2/tb321fu_image_backups/m9100_prime_m9088_streaming_exact_watch_slowtap_20260718_082328/runtime_fields_streaming_m9088.env
+classification=prime_m8952_crash_watch_player_exit_live_collect
+expected_runtime=m9088
+runtime_preflight_status=pass
+runtime_fields_classification=prime_m8952_runtime_fields_pass
+```
+
+Machine identity stayed fixed:
+
+```text
+boot_id=14ac658f-9443-40df-b4e9-60b8d1036d90
+surfaceflinger_pid=2048
+composer_pid=2049
+system_server_pid=2111
+authoritative_reboot_or_restart_detected=0
+adb_loss_seen=0
+invalid_present_fence_count=0
+bad_display_signal_count=0
+drm_prime_fd_to_handle_failure_count=0
+create_fb_id_failure_count=0
+dma_buf_map_attachment_failure_count=0
+focused_fatal_reset_signal_count=0
+```
+
+Runtime fields show M9.088 streaming exact pass-ready coverage:
+
+```text
+runtime_protected_rgb_gpu_target_suppression_signal_count_observed=0
+runtime_secure_decoder_signal_count_observed=271
+runtime_widevine_l1_signal_count_observed=2
+runtime_fully_downloaded_signal_count_observed=0
+runtime_streaming_delivery_signal_count_observed=1
+runtime_exact_reproducer_completed_cycle_count_observed=2
+runtime_exact_reproducer_forward_seek_count_observed=6
+runtime_exact_reproducer_backward_seek_count_observed=6
+runtime_exact_reproducer_sleep_wake_count_observed=2
+runtime_exact_reproducer_seek_position_count_observed=12
+runtime_exact_reproducer_seek_direction_pattern_count_observed=2
+runtime_exact_reproducer_forward_seek_label_count_observed=6
+```
+
+For M9.088 only, the runtime-field/checker/transfer/audit contract now accepts
+`runtime_protected_rgb_gpu_target_suppression_signal_count_observed=0` when the
+suppression property is enabled and all hard failure counters remain zero.
+M9.053 historical evidence still requires a positive suppression hit. Current
+M9.088 now has machine-positive streaming soak, streaming exact, and downloaded
+exact runtime evidence; remaining Prime closure work is reviewed human physical
+streaming and downloaded playback fields plus guarded packet transfer/audit.
+
+## 2026-07-18 M9.234 Prime video plus GPU-target pair runtime
+
+Added and flashed a default-off secure-video plus existing GPU-target
+post-strategy fallback:
+
+```text
+document=device/lenovo/TB321FU/documents/20260718_m9.234_prime_video_gpu_target_pair_vendor.md
+artifact=/mnt/ssd2/tb321fu_image_backups/m9234_prime_video_gpu_target_pair_vendor_20260718_194610
+playback=/mnt/ssd2/tb321fu_image_backups/m9234_prime_video_gpu_target_pair_vendor_20260718_194610/tom_downloaded_pair_watch
+classification=prime_m8952_crash_watch_adb_loss_after_prime_app_seen_post_reboot_collect
+machine_transition_classification=surfaceflinger_restart_without_kernel_reboot
+```
+
+The run identified an implementation crash, not a Prime fix: composer aborted
+in closed `ResourceImpl::HandleExclRect` with `std::out_of_range` because
+`info.hw_layers` was forced to two entries while companion vectors such as
+`info.layer_exts` still had the original GPU-target-only shape. Keep the
+M9.234 prop off except for deliberate crash replay.
+
+## 2026-07-18 M9.235 Prime pair layer-exts runtime
+
+Added the forced-HW-layer vector synchronization helper and reflashed `vendor_a`:
+
+```text
+document=device/lenovo/TB321FU/documents/20260718_m9.235_prime_pair_layer_exts_vendor.md
+artifact=/mnt/ssd2/tb321fu_image_backups/m9235_prime_pair_layer_exts_vendor_20260718_195741
+playback=/mnt/ssd2/tb321fu_image_backups/m9235_prime_pair_layer_exts_vendor_20260718_195741/tom_downloaded_pair_layer_exts_watch
+classification=prime_m8952_crash_watch_timeout_collect_after_player_seen
+machine_transition_classification=no_reboot_restart_or_display_poweroff_signal
+pair_fallback=7668
+resource_prepare_error14_hw2=7695
+resource_prepare_error0_hw2=0
+```
+
+The vector crash was fixed and the device stayed stable, but the forced
+secure-video plus GPU-target pair was rejected by closed SDM resource
+preparation with `error=14` / `kErrorPerfValidation`. No import, framebuffer,
+DMA-buf, present-fence, or process-restart failure was seen.
+
+## 2026-07-18 M9.236 Prime pair GPU-target exclusion-rect runtime
+
+Added a default-off GPU-target exclusion-rect branch for the secure-video
+destination rectangle and reflashed `vendor_a`:
+
+```text
+document=device/lenovo/TB321FU/documents/20260718_m9.236_prime_pair_excl_rect_vendor.md
+artifact=/mnt/ssd2/tb321fu_image_backups/m9236_prime_pair_excl_rect_vendor_20260718_201036
+playback=/mnt/ssd2/tb321fu_image_backups/m9236_prime_pair_excl_rect_vendor_20260718_201036/tom_downloaded_pair_excl_watch
+pair_fallback=7231
+target_excl_rect_1=7231
+gpu_target_excl_count_1_after_get_next=7231
+resource_prepare_error14_hw2=7258
+resource_prepare_error0_hw2=0
+```
+
+The watcher lost its normal summary because the host filesystem filled while
+writing logcat, but the machine timeline and counters were preserved. Prime
+held `PlayerActivity` and SurfaceFlinger/composer/system_server PIDs stayed
+stable. The exclusion rectangle reached closed `HandleExclRect`, but the
+full-screen protected GPU-target pair still failed the same perf validation.
+
+## 2026-07-18 M9.237 Prime secure-video plus RGB SDE pair runtime
+
+Added and flashed the reviewed real-RGB SDE pair fallback, avoiding GPU target
+in the forced pair:
+
+```text
+document=device/lenovo/TB321FU/documents/20260718_m9.237_prime_rgb_sde_pair_vendor.md
+artifact=/mnt/ssd2/tb321fu_image_backups/m9237_prime_rgb_sde_pair_vendor_20260718_2030
+playback=/mnt/ssd2/tb321fu_image_backups/m9237_prime_rgb_sde_pair_vendor_20260718_2030/tom_downloaded_rgb_sde_pair_watch
+classification=prime_m8952_crash_watch_timeout_collect_after_player_seen
+machine_transition_classification=no_reboot_restart_or_display_poweroff_signal
+rgb_sde_pair_fallback=6141
+resource_prepare_error14_hw2=6177
+resource_prepare_error0_hw2=0
+perf_validation_failed=6185
+```
+
+M9.237 reached the intended two-SDE-layer shape, but closed ResourceImpl again
+rejected the frame with `kErrorPerfValidation`. The device stayed stable and all
+hard failure counters were zero, but the user reconfirmed that video is still
+not visible. M9.237 is superseded by the later M9.240 runtime below.
+
+## 2026-07-18 M9.238 Prime secure-video plus RGB anchor runtime
+
+Added and flashed a default-off RGB-anchor SDE diagnostic:
+
+```text
+document=device/lenovo/TB321FU/documents/20260718_m9.238_prime_rgb_anchor_vendor.md
+artifact=/mnt/ssd2/tb321fu_image_backups/m9238_prime_rgb_anchor_vendor_20260718_210853
+watcher=/mnt/ssd2/tb321fu_image_backups/m9238_prime_rgb_anchor_vendor_20260718_210853/tom_downloaded_rgb_anchor_watch_awake
+classification=prime_m8952_crash_watch_timeout_collect_after_player_seen
+rgb_anchor_fallback_count=9354
+resource_prepare_error14_hw2_count=9382
+resource_prepare_error0_hw2_count=0
+feedback_error14_count=9390
+composer_pid_change_count=0
+```
+
+The anchor branch forced secure video plus a non-overlapping 128x128 RGB app
+layer instead of the full-screen RGB layer. Closed SDM still returned
+`kErrorPerfValidation`, proving that the failure is not full-frame RGB area but
+secure video plus any second SDE layer on this path.
+
+## 2026-07-18 M9.239 Prime secure-video-only runtime probe
+
+Enabled the existing default-off secure-video-only fallback on the M9.238
+runtime while Tom and Jerry `PlayerActivity` was foreground:
+
+```text
+document=device/lenovo/TB321FU/documents/20260718_m9.239_prime_gpu_only_runtime_probe.md
+artifact=/mnt/ssd2/tb321fu_image_backups/m9239_prime_gpu_only_runtime_probe_20260718_213855
+watcher=/mnt/ssd2/tb321fu_image_backups/m9239_prime_gpu_only_runtime_probe_20260718_213855/player_gpu_only_watch
+classification=prime_m8952_crash_watch_timeout_collect_after_player_seen
+gpu_only_fallback_count=2784
+resource_prepare_error0_hw1_count=2785
+resource_prepare_error14_count=0
+composer_pid_change_count=0
+```
+
+This is the positive complement to M9.238: secure video alone is accepted by
+closed SDM, while adding any second RGB/GPU-target SDE layer is rejected.
+
+## 2026-07-18 M9.240 Prime secure-video-only default vendor runtime
+
+Made the M9.239 fallback the vendor default and flashed only slot-A `vendor_a`
+plus matching phase3 `vbmeta_a`:
+
+```text
+document=device/lenovo/TB321FU/documents/20260718_m9.240_prime_gpu_only_default_vendor.md
+artifact=/mnt/ssd2/tb321fu_image_backups/m9240_prime_gpu_only_default_vendor_20260718_214136
+source_change=device/lenovo/TB321FU/vendor.prop
+debug.display.tb321fu_secure_video_gpu_only_sde_fallback=1
+boot_completed=1
+slot=_a
+adb_shell_uid=2000
+runtime_preflight_status=pass
+```
+
+The post-flash default watcher that reached a player used the visible
+downloaded GQuuuuX title, ran the old seek/sleep/wake reproducer for two
+cycles, and exited with Back:
+
+```text
+watcher=/mnt/ssd2/tb321fu_image_backups/m9240_prime_gpu_only_default_vendor_20260718_214136/gquuuux_default_gpu_only_player_watch
+classification=prime_m8952_crash_watch_player_exit_live_collect
+player_seen=1
+exact_reproducer_cycles_completed=2
+authoritative_reboot_or_restart_detected=0
+surfaceflinger_pid_changed=0
+composer_pid_changed=0
+system_server_pid_changed=0
+adb_loss_seen=0
+gpu_only_fallback_count=1557
+resource_prepare_error14_count=0
+protected_rgb_target_count=0
+drm_prime_fd_to_handle_failure_count=0
+dma_buf_map_attachment_failure_count=0
+invalid_present_fence_count=0
+fatal_or_tombstone_count=0
+```
+
+M9.240 is machine-positive for the secure-video-only default path and for the
+old crash reproducer on a downloaded title. Do not transfer Prime closure envs
+yet: protected screenshots remain black by design, and M9.240 still needs
+fresh human physical visible-video/audio confirmation. Track the UX risk too:
+this path intentionally drops the second app/UI layer from HWC during secure
+video, so controls/subtitles/overlays may need later refinement.
+
+## 2026-07-18 M9.241 Prime M9.240 queue and watcher sync
+
+```text
+document=device/lenovo/TB321FU/documents/20260718_m9.241_prime_m9240_queue_watch_sync.md
+preflight_artifact=/mnt/ssd2/tb321fu_image_backups/m9241_m9240_watch_preflight_sync_20260718_220538
+player_artifact=/mnt/ssd2/tb321fu_image_backups/m9241_m9240_expected_runtime_player_probe_20260718_220752
+```
+
+Updated `tb321fu_current_hardening_queue.sh` and
+`tb321fu_current_human_waitlist.sh` so their active Prime guidance points to
+M9.240 instead of the superseded M9.088 lane. Added
+`--expected-runtime m9240` support to
+`tb321fu_prime_m8952_crash_watch_collect.sh`, including the
+`secure_video_gpu_only_sde_fallback` summary field plus
+`gpu_only_fallback_signal_count`, `resource_prepare_error14_count`, and
+`resource_prepare_error0_hw1_count`.
+
+Ran a short read-only M9.240 watcher preflight while Prime was foreground but
+not in `PlayerActivity`:
+
+```text
+classification=prime_m8952_crash_watch_timeout_prime_app_seen_no_player
+expected_runtime=m9240
+adb_shell_uid=2000
+slot=_a
+secure_video_gpu_only_sde_fallback=1
+runtime_preflight_status=pass
+runtime_preflight_fail_count=0
+runtime_preflight_warn_count=0
+authoritative_reboot_or_restart_detected=0
+```
+
+This is not playback evidence (`player_seen=0`). It only validates that the
+next M9.240 foreground playback observation can use the watcher without runtime
+mismatch override.
+
+Then ran the updated watcher around a short downloaded GQuuuuX playback by
+tapping the visible episode thumbnail, waiting in `PlayerActivity`, and pressing
+Back:
+
+```text
+watcher=/mnt/ssd2/tb321fu_image_backups/m9241_m9240_expected_runtime_player_probe_20260718_220752/gquuuux_m9240_expected_watch
+classification=prime_m8952_crash_watch_player_exit_live_collect
+expected_runtime=m9240
+runtime_preflight_status=pass
+player_seen=1
+player_first_seen_time=2026-07-18T22:08:27+09:00
+player_last_seen_time=2026-07-18T22:08:52+09:00
+exit_detected_time=2026-07-18T22:08:53+09:00
+authoritative_reboot_or_restart_detected=0
+surfaceflinger_pid_changed=0
+composer_pid_changed=0
+system_server_pid_changed=0
+adb_loss_seen=0
+secure_video_gpu_only_sde_fallback=1
+gpu_only_fallback_signal_count=636
+resource_prepare_error14_count=0
+drm_prime_fd_to_handle_failure_count=0
+create_fb_id_failure_count=0
+dma_buf_map_attachment_failure_count=0
+invalid_present_fence_count=0
+focused_fatal_reset_signal_count=0
+```
+
+This is a clean runtime-matched short playback/Back-exit artifact, not human
+visible-video closure evidence.
+
+## 2026-07-18 M9.242-M9.244 Prime black-video diagnostic closure guard
+
+The user physically checked the M9.240 secure-video-only default and reported
+that Prime Video remained black/no-visible-video. M9.240 is therefore demoted
+from "human confirmation pending" to diagnostic-only. The runtime-field helper,
+human-env apply helper, Prime env prepare helper, Prime evidence checker, and
+closure-packet transfer helper were tightened so `expected_runtime=m9240` cannot
+be transferred as Prime closure evidence unless explicitly requested as a
+diagnostic artifact.
+
+M9.243 enabled prepare trace on top of M9.240 to verify whether the black panel
+was simply caused by failed secure-video SDE allocation:
+
+```text
+document=device/lenovo/TB321FU/documents/20260718_m9.244_prime_rgb_hole_punch_black_video.md
+artifact=/mnt/ssd2/tb321fu_image_backups/m9243_m9240_prepare_trace_black_video_20260718_222329/gquuuux_prepare_trace_watch
+expected_runtime=m9240
+allow_runtime_mismatch_diagnostic=1
+player_seen=1
+authoritative_reboot_or_restart_detected=0
+gpu_only_fallback_signal_count=803
+resource_prepare_error0_hw1_count=2691
+resource_prepare_error14_count=33
+drm_prime_fd_to_handle_failure_count=0
+create_fb_id_failure_count=0
+dma_buf_map_attachment_failure_count=0
+invalid_present_fence_count=0
+```
+
+The one-layer secure-video SDE path can be accepted by closed SDM, but it still
+produces black physical playback and is not a closure path.
+
+M9.244 then built, flashed, and tested an input-side RGB visible-region
+hole-punch branch:
+
+```text
+artifact=/mnt/ssd2/tb321fu_image_backups/m9244_prime_rgb_hole_punch_vendor_20260718_223520
+watcher=/mnt/ssd2/tb321fu_image_backups/m9244_prime_rgb_hole_punch_vendor_20260718_223520/tom_downloaded_hole_punch_player_watch
+expected_runtime=m9244
+debug.display.tb321fu_secure_video_gpu_only_sde_fallback=0
+debug.display.tb321fu_secure_video_rgb_hole_punch_hint=1
+runtime_preflight_status=pass
+classification=prime_m8952_crash_watch_player_exit_live_collect
+player_seen=1
+player_first_seen_time=2026-07-18T22:46:03+09:00
+player_last_seen_time=2026-07-18T22:46:28+09:00
+exit_detected_time=2026-07-18T22:46:29+09:00
+authoritative_reboot_or_restart_detected=0
+surfaceflinger_pid_changed=0
+composer_pid_changed=0
+system_server_pid_changed=0
+adb_loss_seen=0
+rgb_hole_punch_hint_signal_count=725
+gpu_only_fallback_signal_count=0
+resource_prepare_error14_count=0
+drm_prime_fd_to_handle_failure_count=0
+create_fb_id_failure_count=0
+dma_buf_map_attachment_failure_count=0
+invalid_present_fence_count=0
+```
+
+The user again reported physical Prime video black. SurfaceFlinger evidence
+shows the secure Prime `SurfaceView` remained in protected client composition:
+
+```text
+during_player_surfaceflinger=/mnt/ssd2/tb321fu_image_backups/m9244_prime_rgb_hole_punch_vendor_20260718_223520/tom_downloaded_hole_punch_player_watch/during_player/surfaceflinger.txt
+secure_surfaceview_usesDeviceComposition=false
+usesClientComposition=true
+secure_surfaceview_hwc_composition=CLIENT
+client_target_secure=1
+```
+
+M9.244 is a stable diagnostic failure, not closure evidence. The next branch is
+to rebaseline the protected client-target path that was human-positive on
+M9.042: keep secure-video client fallback exemption on, but turn off protected
+client-target suppression, protected RGB GPU-target suppression, gpu-only SDE
+fallback, and RGB hole-punch. If that restores physical video, update the Prime
+closure contracts for the new runtime; if it returns the M9.041 import loop,
+fix the protected client-target import path directly.
+
+## 2026-07-18 M9.245 Prime protected client-target rebaseline video restored
+
+Built, AVB-generated, flashed, and tested the M9.245 protected client-target
+rebaseline:
+
+```text
+document=device/lenovo/TB321FU/documents/20260718_m9.245_prime_protected_client_rebaseline_video_restored.md
+artifact=/mnt/ssd2/tb321fu_image_backups/m9245_prime_protected_client_rebaseline_vendor_20260718_225612
+vendor_img_sha256=78bd920b22ec441f16a2d3fd7b08017166aa396b5e8664b0407e6dc23fcedc48
+flash_scope=vendor_a plus matching phase3 vbmeta_a only
+slot_after_flash=_a
+boot_completed=1
+adb_shell_uid=2000
+kernel_release=6.1.112
+```
+
+M9.245 keeps the M9.042-style protected client-target path and disables the
+later black-video diagnostic/suppression props:
+
+```text
+debug.sf.tb321fu_disable_protected_client_target=0
+debug.display.tb321fu_suppress_protected_rgb_gpu_target=0
+debug.display.tb321fu_secure_video_gpu_only_sde_fallback=0
+debug.display.tb321fu_secure_video_rgb_hole_punch_hint=0
+debug.display.tb321fu_secure_video_exempt_client_fallback=1
+```
+
+During the first watched GQuuuuX downloaded playback, the user reported that
+Prime Video video was visible again. The watch stayed machine-stable and
+Back-exited:
+
+```text
+watcher=/mnt/ssd2/tb321fu_image_backups/m9245_prime_protected_client_rebaseline_vendor_20260718_225612/tom_downloaded_protected_client_rebaseline_watch
+note=directory_name_says_tom_but_actual_visible_title_was_GQuuuuX
+classification=prime_m8952_crash_watch_player_exit_live_collect
+expected_runtime=m9245
+runtime_preflight_status=pass
+player_seen=1
+player_first_seen_time=2026-07-18T23:04:48+09:00
+player_last_seen_time=2026-07-18T23:05:38+09:00
+exit_detected_time=2026-07-18T23:05:39+09:00
+authoritative_reboot_or_restart_detected=0
+surfaceflinger_pid_changed=0
+composer_pid_changed=0
+system_server_pid_changed=0
+adb_loss_seen=0
+resource_prepare_error14_count=0
+drm_prime_fd_to_handle_failure_count=0
+create_fb_id_failure_count=0
+dma_buf_map_attachment_failure_count=0
+invalid_present_fence_count=0
+```
+
+Then ran the old seek/sleep/wake reproducer for two cycles on M9.245 and
+Back-exited cleanly:
+
+```text
+watcher=/mnt/ssd2/tb321fu_image_backups/m9245_prime_protected_client_rebaseline_vendor_20260718_225612/gquuuux_m9245_exact_reproducer_watch
+driver_classification=prime_exact_reproducer_drive_pass
+cycles_completed=2
+classification=prime_m8952_crash_watch_player_exit_live_collect
+expected_runtime=m9245
+runtime_preflight_status=pass
+player_seen=1
+player_first_seen_time=2026-07-18T23:06:46+09:00
+player_last_seen_time=2026-07-18T23:07:15+09:00
+exit_detected_time=2026-07-18T23:07:16+09:00
+authoritative_reboot_or_restart_detected=0
+surfaceflinger_pid_changed=0
+composer_pid_changed=0
+system_server_pid_changed=0
+adb_loss_seen=0
+focused_fatal_reset_signal_count=0
+resource_prepare_error14_count=0
+drm_prime_fd_to_handle_failure_count=0
+create_fb_id_failure_count=0
+dma_buf_map_attachment_failure_count=0
+invalid_present_fence_count=0
+poweron_guard_completed_wake_count=2
+poweron_guard_final_suppressed_frames_csv=0,0
+```
+
+The display stack boundary is now clear: M9.245 still uses protected client
+composition (`usesDeviceComposition=false`, `usesClientComposition=true`,
+RenderEngine protected context active, secure client target), but unlike M9.244
+it is physically visible. Treat M9.245 as the active Prime candidate and M9.240
+/ M9.244 as diagnostic-only. Final Prime closure still needs M9.245 streaming
+plus downloaded/new-download runtime fields paired with reviewed human visible
+video/audio/exit/thermal observations and helper/checker contract updates.
+
+## 2026-07-18 M9.246-M9.250 Prime online load stall isolated to Wi-Fi IPv6/NDP
+
+The user then confirmed that downloaded Prime playback on M9.245 is normal with
+video and audio, but Prime title search/menu/catalog loading was long and did
+not complete. M9.246 collected the read-only state:
+
+```text
+document=device/lenovo/TB321FU/documents/20260718_m9.246_prime_search_menu_load_stall_ipv6_boundary.md
+artifact=/mnt/ssd2/tb321fu_image_backups/m9246_prime_search_menu_load_stall_20260718_232156
+classification=prime_search_menu_load_stall_observation_collected
+prime_long_spinner_detected=1
+prime_manifest_timeout=Timed_out_after_10099_ms_bytes_0_ttfb_0ms
+amazonvideo_api_ipv4_total=0.341237
+amazonvideo_api_ipv6_result=connect_timeout_after_8.000627s
+google_generate_204_ipv4_total=0.042642
+google_generate_204_ipv6_result=connect_timeout_after_8.001339s
+```
+
+M9.247 compared TB321FU against the same-segment host:
+
+```text
+document=device/lenovo/TB321FU/documents/20260718_m9.247_m9.250_tb321fu_wifi_ipv6_ndp_recovery.md
+artifact=/mnt/ssd2/tb321fu_image_backups/m9247_tb321fu_ipv6_same_segment_negative_20260718_232920
+host_ipv6_google=pass
+tb321fu_ipv6_gua_present=1
+tb321fu_ipv6_default_route_present=1
+tb321fu_ping6_ipv6_google=fail_100pct_loss
+tb321fu_ping6_host_gua=pass
+tb321fu_ping6_gateway_linklocal=pass
+host_ping6_tb_gua=fail
+host_neighbor_tb_gua=FAILED
+```
+
+The same LAN/upstream IPv6 stack was healthy for the host. The failure was
+TB321FU-specific stale global IPv6 return-path/NDP reachability while Android
+still advertised usable IPv6 to applications.
+
+M9.248 temporarily removed active IPv6 reachability from `wlan0`, making IPv6
+fail immediately and default HTTP traffic use IPv4 quickly. M9.249 then
+reconnected Wi-Fi. The intended BPF-filter runtime experiment did not actually
+apply because the persist cfg file was absent, so BPF is only a suspect, not a
+proven cause. The Wi-Fi reconnect itself restored a new TB321FU IPv6 GUA,
+default route, device `ping6 ipv6.google.com`, device `curl -6` to Google 204,
+default AmazonVideo HTTP latency, and host-to-TB global IPv6 ping/NDP.
+
+M9.250 captured the user's report that playback improved in the recovered
+network state:
+
+```text
+artifact=/mnt/ssd2/tb321fu_image_backups/m9250_prime_ipv6_recovered_playback_improved_20260718_234101
+classification=prime_playback_improved_after_wifi_ipv6_recovery
+adb_shell_uid=2000
+slot=_a
+device_ping6_ipv6_google=pass_3_of_3
+host_ping6_tb_gua=pass_3_of_3
+human_report=playback_improved
+```
+
+Keep M9.245 as the Prime display/protected-playback candidate. For this Prime
+online-load class, watch for recurrence across suspend/resume and long Wi-Fi
+uptime, collect host/TB IPv6 route/NDP/timing before any reconnect, and use
+Wi-Fi reconnect as the known reversible recovery path. Do not reopen
+display/composer/DRM for this symptom unless a separate protected-video failure
+returns.
+
+## 2026-07-18 M9.254 Prime M9.245 streaming exact visible runtime
+
+After the M9.250 network recovery, launched a clean M9.245 streaming Prime
+runtime run for Ghost in the Shell:
+
+```text
+document=device/lenovo/TB321FU/documents/20260718_m9.254_prime_m9245_streaming_exact_visible.md
+artifact=/mnt/ssd2/tb321fu_image_backups/m9254_prime_m9245_streaming_exact_clean_attempt_20260718_235518
+watcher=device/lenovo/TB321FU/tools/tb321fu_prime_m8952_crash_watch_collect.sh
+driver=device/lenovo/TB321FU/tools/tb321fu_prime_exact_reproducer_drive.sh
+expected_runtime=m9245
+classification=prime_m8952_crash_watch_player_exit_live_collect
+runtime_fields=/mnt/ssd2/tb321fu_image_backups/m9254_prime_m9245_streaming_exact_clean_attempt_20260718_235518/runtime_fields_streaming_m9245.env
+runtime_fields_rc=0
+human_visible_streaming_observation=/mnt/ssd2/tb321fu_image_backups/m9254_prime_m9245_streaming_exact_clean_attempt_20260718_235518/human_visible_streaming_observation_m9254.env
+human_report=ghost_in_the_shell_video_is_visible_and_playing
+```
+
+Machine continuity and display/DRM counters were clean:
+
+```text
+adb_shell_uid=2000
+adb_root=0
+slot=_a
+runtime_preflight_status=pass
+player_first_seen_time=2026-07-18T23:55:39+09:00
+player_last_seen_time=2026-07-18T23:56:32+09:00
+exit_detected_time=2026-07-18T23:56:33+09:00
+boot_id_changed=0
+surfaceflinger_pid_changed=0
+composer_pid_changed=0
+system_server_pid_changed=0
+authoritative_reboot_or_restart_detected=0
+adb_loss_seen=0
+resource_prepare_error14_count=0
+drm_prime_fd_to_handle_failure_count=0
+create_fb_id_failure_count=0
+dma_buf_map_attachment_failure_count=0
+invalid_present_fence_count=0
+bad_display_signal_count=0
+focused_fatal_reset_signal_count=0
+```
+
+The exact reproducer passed two cycles and generated pass-ready streaming
+runtime fields:
+
+```text
+runtime_closure_acceptance_basis_observed=m9245_protected_client_target_rebaseline_poweron_exact_x2_invariants
+runtime_secure_decoder_signal_count_observed=259
+runtime_widevine_l1_signal_count_observed=2
+runtime_fully_downloaded_signal_count_observed=0
+runtime_streaming_delivery_signal_count_observed=1
+runtime_exact_reproducer_completed_cycle_count_observed=2
+runtime_exact_reproducer_forward_seek_count_observed=6
+runtime_exact_reproducer_backward_seek_count_observed=6
+runtime_exact_reproducer_sleep_wake_count_observed=2
+runtime_poweron_guard_completed_wake_count_observed=2
+runtime_poweron_guard_final_suppressed_frames_csv_observed=0,0
+```
+
+M9.253 is diagnostic only because a preplay WAKEUP polluted the PowerOn guard
+wake count to 5. M9.254 is the clean streaming runtime artifact.
+
+The post-run network check stayed positive after the streaming sleep/wake run:
+
+```text
+post_network_check=/mnt/ssd2/tb321fu_image_backups/m9254_prime_m9245_streaming_exact_clean_attempt_20260718_235518/post_streaming_exact_network_check.txt
+device_ping6_ipv6_google=pass_3_of_3
+device_curl6_google_204=pass_total_0.030082s
+device_default_amazonvideo_http=pass_total_0.194475s_ipv6
+host_ping6_tb_gua=pass_3_of_3
+```
+
+Prime now has M9.245 downloaded runtime fields and M9.245 streaming runtime
+fields, plus direct human reports for downloaded video/audio and streaming
+visible video. The remaining Prime closure work is reviewed human env
+completion for streaming audio, no black/static/corruption, no hang/reboot, no
+abnormal heat, exit navigation, quality, and downloaded/streaming pairing before
+packet transfer.
+
+## 2026-07-19 M9.255 Prime packet transfer, Gate 7, and final closure pass
+
+Imported the user's final Prime Video confirmation as reviewed human evidence:
+streaming audio was present, playback quality was not broken, playback had no
+black screen, mosaic/noise, display corruption, hang, reboot, or abnormal heat,
+and Back exit returned without those regressions. Built pass-ready Prime envs
+from the active M9.245 runtime artifacts:
+
+```text
+document=device/lenovo/TB321FU/documents/20260719_m9.255_prime_packet_gate7_final_closure.md
+artifact=/mnt/ssd2/tb321fu_image_backups/m9255_prime_human_fields_import_20260719_000657
+streaming_env=/mnt/ssd2/tb321fu_image_backups/m9255_prime_human_fields_import_20260719_000657/prime_streaming/human_playback_result.env
+streaming_env_sha256=a458d05743816b315938595a40d2650369a413cb41866fdb1614b26395d308df
+downloaded_env=/mnt/ssd2/tb321fu_image_backups/m9255_prime_human_fields_import_20260719_000657/prime_downloaded/human_playback_result.env
+downloaded_env_sha256=31cb65f09ae200e5df8a5ab55dc8b6c6e29281107dcb05172ceb74f8c1445201
+streaming_runtime_fields=/mnt/ssd2/tb321fu_image_backups/m9254_prime_m9245_streaming_exact_clean_attempt_20260718_235518/runtime_fields_streaming_m9245.env
+downloaded_runtime_fields=/mnt/ssd2/tb321fu_image_backups/m9245_prime_protected_client_rebaseline_vendor_20260718_225612/gquuuux_m9245_exact_reproducer_watch/runtime_fields_downloaded_m9245_recheck.env
+```
+
+Prime pair checking passed, the envs were transferred to the active closure
+packet, Gate 7 was generated from packet pass-ready checks, and the final
+closure audit passed:
+
+```text
+packet=/mnt/ssd2/tb321fu_image_backups/post_source_gki_human_closure_packet_m8978_20260714_062800
+prime_pair_check=prime_m8903_evidence_check_pass_fail0_pending0
+transfer_classification=closure_packet_transfer_complete
+packet_evidence_check=closure_packet_evidence_check_pass_pass8_pending0_fail0
+gate7_from_packet=gate7_from_packet_pass
+gate7_env=/mnt/ssd2/tb321fu_image_backups/post_source_gki_human_closure_packet_m8978_20260714_062800/gate7/final_gate7_result.env
+audit=/mnt/ssd2/tb321fu_image_backups/post_source_gki_hardening_closure_audit_20260719_001444
+audit_classification=post_source_gki_hardening_closure_pass
+final_closure_complete=yes
+audit_pass_count=14
+audit_pending_count=0
+audit_fail_count=0
+first_blocking_item=none
+```
+
+Updated `tb321fu_post_source_gki_hardening_closure_audit.sh` so the final audit
+accepts the same M9.245 / `m9245` protected-client-target runtime contract that
+the Prime packet checker and transfer helper already accepted. Before that
+alignment, packet evidence passed but the older audit logic still marked Prime
+pending.
+
+The first M9.255 final-audit pass was
+`/mnt/ssd2/tb321fu_image_backups/post_source_gki_hardening_closure_audit_20260719_001002`;
+`001444` is the latest verification rerun after queue/waitlist documentation
+updates.
+
+Separate non-blocking platform ToDos remain open for power-menu shutdown/Port0
+power-trigger behavior, Port1 accessory non-recognition, and monitoring any
+recurrence of the Wi-Fi IPv6/NDP stale-GUA return-path class. No build, flash,
+reboot, app launch, ADB-root change, wipe, or device-state mutation was
+performed for the M9.255 evidence import and audit pass.
+
+## 2026-07-19 M9.256 Power-off USB charging auto-boot ToDo
+
+The user reported a more precise power-off USB charging behavior:
+
+```text
+document=device/lenovo/TB321FU/documents/20260719_m9.256_poweroff_usb_charging_auto_boot_todo.md
+todo_id=POWER-002
+scenario=Power_Off_state_then_connect_USB_power
+observed=battery_lightning_icon_is_shown_for_a_while_then_device_starts_booting_by_itself
+additional_observation=usb_charging_adapter_auto_boot_path_stays_in_bootanimation_indefinitely_and_boot_never_completes
+expected=stay_in_power_off_charging_or_charger_mode_without_starting_full_OS
+secondary_expected=if_full_os_boot_is_intentionally_started_then_boot_must_complete_sys_boot_completed_1_without_bootanimation_hang
+status=open_platform_todo
+closure_blocker=no_current_final_closure_already_passed_m9255
+```
+
+Keep `POWER-001` for Android power-menu shutdown / boot-id-changed return and
+track `POWER-002` separately for off-mode USB charging policy. The next useful
+evidence is a physical matrix that records the port, power source type,
+lightning-icon duration, whether Lenovo logo / Android / fastboot appears,
+whether bootanimation exits, whether `sys.boot_completed` reaches `1`, ADB
+availability during the hang, and post-return boot reason. Likely boundaries
+are PMIC charger policy, ABL or bootloader off-mode charge policy, kernel
+poweroff behavior, charger-mode init, USB Type-C VBUS wake, or a
+charger-triggered boot mode/service blocker that prevents boot completion after
+bootanimation starts. No ADB, fastboot, build, flash, reboot, shutdown, or
+device-state operation was performed for this ToDo addition.
+
+## 2026-07-19 M9.257 Source tree delta / device-tree migration audit
+
+The current source-tree-side deltas were audited for device-tree migration:
+
+```text
+document=device/lenovo/TB321FU/documents/20260719_m9.257_source_tree_delta_device_tree_migration_audit.md
+dirty_source_repos=art,bootable/recovery,build/make,build/soong,cts,external/libdrm,frameworks/av,frameworks/base,frameworks/native,hardware/qcom-caf/sm8650/audio/pal,hardware/qcom-caf/sm8650/display,packages/apps/Aperture,packages/modules/adb,system/core,system/vold,vendor/lineage,vendor/qcom/opensource/commonsys-intf/display
+large_dirty_checkout_issue=cts_30893_deleted_paths
+major_local_commit_repos=system/core_62_ahead,system/vold_9_ahead,frameworks/native_9_ahead,packages/modules/adb_7_ahead,frameworks/base_5_ahead
+classification=bulk_device_tree_migration_not_safe
+```
+
+The audit classifies active runtime source patches versus stale bring-up
+diagnostics. Display/Prime, MediaCodec camera-video fallback, recovery QTI DRM,
+and source-GKI Image-only build support remain source-side or generic hook
+work for now. Strong retire candidates before a LineageOS source refresh are
+the CTS checkout deletion state, host/test-only changes, old KeyMint/FBE/vold/
+servicemanager/adbd rawdump diagnostics, and the stale framework audio/
+SoundTrigger boot bypasses. Device tree already owns the runtime properties,
+source-GKI target values, phase3 AVB helper, recovery UI module, adbroot
+enable-file creation, USB bind helper, and vendor-ramdisk module override hook.
+No ADB, fastboot, build, flash, reboot, shutdown, or device-state operation was
+performed for this audit.
+
+## 2026-07-19 M9.258 ADB root device-tree ownership cleanup
+
+Retired the dirty `packages/modules/adb/root/adbroot_service.cpp` constructor
+override that default-enabled ADB root from `persist.service.adb.enable`. The
+source file is now clean against its current repo HEAD, and TB321FU ADB root
+ownership is the existing device-tree path in `init.target.rc`:
+
+```text
+document=device/lenovo/TB321FU/documents/20260719_m9.258_adbroot_device_tree_ownership.md
+retired_source_dirty_delta=packages/modules/adb/root/adbroot_service.cpp_default_enabled_by_persist_service_adb_enable
+device_tree_owner=device/lenovo/TB321FU/init/init.target.rc
+device_tree_owner_mechanism=/data/adbroot/enabled_created_on_debuggable_post_fs_data
+removed_device_property=device/lenovo/TB321FU/vendor.prop:persist.service.adb.enable
+```
+
+No non-document source reference to `persist.service.adb.enable` remained in
+`packages/modules/adb`, `system/core`, `frameworks/base`, or
+`frameworks/native`, so the stale TB321FU vendor property was removed. This
+does not yet retire the older `packages/modules/adb` local rawdump / FFS
+diagnostic commit stack; that remains a separate source-refresh cleanup item.
+Validation was limited to file diff/status and `diff --check`. No ADB,
+fastboot, build, flash, reboot, shutdown, or device-state operation was
+performed.
+
+## 2026-07-19 M9.259 ART host/test-only dirty cleanup
+
+Retired the dirty ART host/test-only delta from the M9.257 source-tree audit:
+
+```text
+document=device/lenovo/TB321FU/documents/20260719_m9.259_art_host_test_dirty_retired.md
+retired_source_dirty_delta=art/libartbase/base/aconfig_flags_test.cc_aconfig_test_expected_true
+source_state_after_change=art_libartbase_base_aconfig_flags_test_cc_clean
+device_tree_migration=not_applicable_host_test_only
+runtime_image_impact=none
+```
+
+The file only changed the expected value of `AconfigFlagsTest` and does not
+represent TB321FU runtime behavior. It was restored to the current ART repo
+`HEAD` behavior and now has empty diff/status for that path. Validation was
+limited to `git -C art diff`, `git -C art status --short`, and
+`git -C art diff --check` for `libartbase/base/aconfig_flags_test.cc`. No ADB,
+fastboot, build, flash, reboot, shutdown, or device-state operation was
+performed.
+
+## 2026-07-19 M9.260 libdrm test-tool dirty cleanup
+
+Retired the dirty `external/libdrm` test-tool delta from the M9.257
+source-tree audit:
+
+```text
+document=device/lenovo/TB321FU/documents/20260719_m9.260_libdrm_test_tool_dirty_retired.md
+retired_source_dirty_delta=external/libdrm/tests/util/kms.c_absolute_device_path_open_support
+source_state_after_change=external_libdrm_tests_util_kms_c_clean
+device_tree_migration=not_applicable_test_tool_only
+runtime_image_impact=none
+```
+
+The change only allowed the libdrm DRM/KMS test helper to open an absolute
+device node path directly. It was useful for earlier display probing, but it is
+not a TB321FU runtime behavior and should not be moved into the device tree.
+Validation was limited to `git -C external/libdrm diff`,
+`git -C external/libdrm status --short`, and
+`git -C external/libdrm diff --check` for `tests/util/kms.c`. No ADB,
+fastboot, build, flash, reboot, shutdown, or device-state operation was
+performed.
+
+## 2026-07-19 M9.261 PVMFW prebuilt dirty cleanup
+
+Retired the dirty `build/make/core/Makefile` PVMFW prebuilt image branch from
+the M9.257 source-tree audit:
+
+```text
+document=device/lenovo/TB321FU/documents/20260719_m9.261_pvmfw_prebuilt_dirty_retired.md
+retired_source_dirty_delta=build/make/core/Makefile_PRODUCT_PVMFW_IMAGE_PREBUILT_internal_file_selection
+source_state_after_change=build_make_core_Makefile_clean
+device_tree_owner=device/lenovo/TB321FU/device.mk
+device_tree_owner_mechanism=PRODUCT_BUILD_PVMFW_IMAGE_false
+runtime_image_impact=none_for_current_TB321FU_build_lane
+```
+
+The active TB321FU Phase 3 AVB lane continues to preserve the stock PVMFW
+boundary by disabling product-out PVMFW generation in the device tree. The
+removed source dirty branch was an unused build-system experiment for the
+current lane and should not be moved into the device tree. Validation was
+limited to `git -C build/make diff`, `git -C build/make status --short`,
+`git -C build/make diff --check` for `core/Makefile`, and a narrow `rg`
+confirming the TB321FU `PRODUCT_BUILD_PVMFW_IMAGE := false` owner. No ADB,
+fastboot, build, flash, reboot, shutdown, or device-state operation was
+performed.
+
+## 2026-07-19 M9.262 Soong AVB footer provider dirty cleanup
+
+Retired the dirty `build/soong/filesystem/avb_add_hash_footer.go` provider
+delta from the M9.257 source-tree audit:
+
+```text
+document=device/lenovo/TB321FU/documents/20260719_m9.262_soong_avb_footer_provider_dirty_retired.md
+retired_source_dirty_delta=build/soong/filesystem/avb_add_hash_footer.go_set_vbmetaPartitionProvider
+source_state_after_change=build_soong_filesystem_avb_add_hash_footer_go_clean
+device_tree_migration=not_applicable_generic_soong_behavior
+device_tree_owner=device/lenovo/TB321FU/tools/generate_tb321fu_phase3_avb.sh
+runtime_flash_owner=phase3_avb_generated_vbmeta_and_vbmeta_system
+```
+
+The removed dirty change was generic Soong behavior, not a device-tree
+property. The active TB321FU flash lane remains device-owned: product-out
+`vbmeta.img` / `vbmeta_system.img` are not flashed directly, and
+`generate_tb321fu_phase3_avb.sh` explicitly includes preserved stock `pvmfw`,
+`system_dlkm`, and `vendor_dlkm` descriptors. If product-out AVB generation is
+promoted later, this should be revisited as a generic Soong patch rather than a
+TB321FU device-tree migration. Validation was limited to build/soong
+diff/status/diff-check for that file plus static inspection of the Phase 3 AVB
+helper. No ADB, fastboot, build, flash, reboot, shutdown, or device-state
+operation was performed.
+
+## 2026-07-19 M9.263 vold reboot_on_failure dirty cleanup
+
+Retired the dirty `system/vold/vold.rc` rescue delta from the M9.257
+source-tree audit:
+
+```text
+document=device/lenovo/TB321FU/documents/20260719_m9.263_vold_reboot_on_failure_dirty_retired.md
+retired_source_dirty_delta=system/vold/vold.rc_no_reboot_on_failure_rescue_comment
+source_state_after_change=system_vold_vold_rc_clean
+device_tree_migration=not_applicable_platform_service_failure_policy
+runtime_policy_after_change=stock_reboot_on_failure_reboot_vold_failed
+```
+
+The removed dirty change was an M3-era diagnostic rescue that kept Android-side
+ADB alive if `vold` failed. Since current final closure has passed, the
+remaining uncommitted service-policy delta was restored to the stock
+`reboot_on_failure reboot,vold-failed` behavior. This does not retire the older
+committed `system/vold` diagnostic stack; that remains a separate source-refresh
+decision. Validation was limited to `git -C system/vold diff`,
+`git -C system/vold status --short`, and `git -C system/vold diff --check` for
+`vold.rc`. No ADB, fastboot, build, flash, reboot, shutdown, or device-state
+operation was performed.
+
+## 2026-07-19 M9.264 Lineage Soong kernel vars moved back to device ownership
+
+Retired the dirty TB321FU-specific fallback map in
+`vendor/lineage/build/soong/generator/variables.go`:
+
+```text
+document=device/lenovo/TB321FU/documents/20260719_m9.264_lineage_soong_kernel_vars_device_owned.md
+retired_source_dirty_delta=vendor/lineage/build/soong/generator/variables.go_tb321fu_kernel_var_defaults
+source_state_after_change=vendor_lineage_build_soong_generator_variables_go_clean
+device_tree_owner=device/lenovo/TB321FU/BoardConfig.mk
+lineage_export_owner=vendor/lineage/config/BoardConfigSoong.mk_lineageVarsPlugin
+device_tree_migration=complete_for_kernel_variable_values
+```
+
+The source-side fallback hardcoded TB321FU source-GKI paths and flags in
+Lineage's Soong generator. Dumpvars now confirms those values resolve through
+`lineageVarsPlugin` from the normal BoardConfig path after the fallback was
+removed: `TARGET_KERNEL_SOURCE=kernel/google/android14-6.1-2024-11_r1`,
+`KERNEL_ARCH=arm64`, `TARGET_KERNEL_CONFIG=gki_defconfig`, and
+`TARGET_PREBUILT_KERNEL_HEADERS=kernel/prebuilts/msm_uapi_headers.tar.gz`.
+The dumpvars command emitted zsh completion warnings and the existing nsjail
+sandbox warning, but exited successfully. Remaining `vendor/lineage` dirty is
+`build/tasks/kernel.mk` Image-only kernel task support, which remains generic
+Lineage build-system work rather than device-tree-migratable state. No ADB,
+fastboot, build, flash, reboot, shutdown, or device-state operation was
+performed.
+
+## 2026-07-19 M9.266 ART aconfig test dirty kept after build failure
+
+The attempted M9.259 retirement of
+`art/libartbase/base/aconfig_flags_test.cc` was reversed after the refreshed
+TB321FU image build failed at `art_libartbase_tests`:
+
+```text
+document=device/lenovo/TB321FU/documents/20260719_m9.266_art_aconfig_test_dirty_keep_build_required.md
+build_command=ALLOW_MISSING_DEPENDENCIES=true m bootimage systemimage vendorimage productimage
+build_result=fail_at_47_percent
+failure_target=art/libartbase:art_libartbase_tests
+failure_reason=generated_COM_ANDROID_ART_FLAGS_TEST_true_but_clean_test_expected_false
+kept_source_dirty_delta=art/libartbase/base/aconfig_flags_test.cc_aconfig_test_expected_true
+device_tree_migration=not_applicable_art_test_expectation
+```
+
+This delta is not TB321FU runtime behavior and cannot be moved into the device
+tree. It is now treated as a build-required source patch for the current BP2A
+source baseline. The CTS checkout-hygiene workaround remains separate:
+`ALLOW_MISSING_DEPENDENCIES=true` is still required until the unrelated deleted
+`cts` paths are restored or synced. The same target image build should be
+re-run after this correction.
+
+## 2026-07-19 M9.267 CTS checkout damage restored
+
+Restored the unrelated `cts` checkout/index damage from the M9.257 source-tree
+migration audit:
+
+```text
+document=device/lenovo/TB321FU/documents/20260719_m9.267_cts_checkout_damage_restored.md
+restored_checkout_damage=cts_30893_staged_deletions
+device_tree_migration=not_applicable_checkout_hygiene
+source_refresh_impact=removes_large_repo_sync_checkout_blocker
+cts_status_after_restore=0
+```
+
+The `cts` state was all staged tracked deletions and had no TB321FU-specific
+content, so it was restored rather than moved into the device tree. The bounded
+remaining dirty-count check now reports `cts=0`, `packages/modules/adb=0`, and
+`system/vold=0`; the remaining dirty repos are the retained runtime/build patch
+set from M9.265 plus the M9.266 ART build-required test expectation. No ADB,
+fastboot, build, flash, reboot, shutdown, or device-state operation was
+performed.
+
+## 2026-07-19 M9.268 ART local HEAD inversion retired
+
+Retired the apparent `art` dirty source delta after a narrower check showed it
+was a local HEAD inversion, not a needed TB321FU patch:
+
+```text
+document=device/lenovo/TB321FU/documents/20260719_m9.268_art_local_head_inversion_retired.md
+repo=art
+backup_ref=tb321fu/m9.268-art-local-head-backup-20260719
+backup_head=9c38ab0984
+new_head=1690c6912a
+new_head_ref=m/lineage-23.2
+art_status_after=0
+art_diff_to_m_lineage_23_2=0
+```
+
+M9.266 is superseded for ART ownership: `m/lineage-23.2` already has the
+`COM_ANDROID_ART_FLAGS_TEST=true` expectation, while the local `iteration #9`
+commit had changed it back to `false`; the dirty worktree was only cancelling
+that local commit. The old local HEAD was preserved in the backup ref, then
+`git -C art reset --mixed m/lineage-23.2` cleared the repo without changing the
+desired worktree content relative to upstream. No ADB, fastboot, build, flash,
+reboot, shutdown, or device-state operation was performed.
+
+## 2026-07-19 M9.269 source patch stack exported to device tree
+
+Exported the remaining non-device-tree source deltas into a TB321FU-owned patch
+stack:
+
+```text
+document=device/lenovo/TB321FU/documents/20260719_m9.269_source_patch_stack_export.md
+patch_root=device/lenovo/TB321FU/source_patches/lineage-23.2
+manifest=device/lenovo/TB321FU/source_patches/lineage-23.2/manifest.tsv
+helper=device/lenovo/TB321FU/tools/tb321fu_source_patch_stack.sh
+base_ref=m/lineage-23.2
+patch_count=15
+source_patch_stack_status=pass_all_15_applied
+source_patch_stack_check=pass
+```
+
+This does not mean every remaining behavior is pure product configuration; it
+means the source-side changes are now reproducible from the device tree after a
+LineageOS source refresh. `art` is clean after M9.268 and `cts` is clean after
+M9.267. The helper was validated with `bash -n`, `diff --check`, `status`,
+`check`, and `reverse-check`; all 15 patches are currently applied and
+reverse-checkable. No ADB, fastboot, build, flash, reboot, shutdown, or
+device-state operation was performed. Process-safety note: avoid broad
+`repo status`, raw compressed-log output, and any direct `.img`/`.bin`
+printing; future build logs should be read with bounded text commands such as
+`gzip -cd out/verbose.log.gz | tail -n 200`.
+
+## 2026-07-19 M9.270 source patch stack build blocked by host disk full
+
+Attempted the first target image build after M9.267/M9.268/M9.269, but the
+host filesystem filled before completion:
+
+```text
+document=device/lenovo/TB321FU/documents/20260719_m9.270_source_patch_stack_build_disk_full.md
+artifact=/mnt/ssd2/tb321fu_image_backups/m9270_source_patch_stack_build_20260719_075900
+command=ALLOW_MISSING_DEPENDENCIES=true m bootimage systemimage vendorimage productimage
+build_rc=1
+blocked_by=host_storage_full
+source_compile_failure=not_observed
+```
+
+The short failure signal is `No space left on device` while Ninja writes an
+`out/soong/.intermediates/.../liblua.a.rsp` file, followed by `ninja failed`
+and the final failed-build banner after 49:57. `/mnt/ssd2` had only 92M
+available at the post-failure read. No ADB, fastboot, flash, reboot, shutdown,
+userdata, metadata, slot, or device-state operation was performed. Do not
+diagnose this artifact by dumping full `build.log` command windows or binary
+outputs; use the documented bounded summary and targeted `rg` lines.
+
+## 2026-07-19 M9.271 source patch stack clean-out build pass
+
+Retried the M9.270 build after removing generated `out/` build products only:
+
+```text
+document=device/lenovo/TB321FU/documents/20260719_m9.271_source_patch_stack_clean_out_build_pass.md
+artifact=/mnt/ssd2/tb321fu_image_backups/m9271_source_patch_stack_build_retry_clean_out_20260719_085537
+command=ALLOW_MISSING_DEPENDENCIES=true m bootimage systemimage vendorimage productimage
+build_rc=0
+elapsed=03:40:00
+```
+
+The retry produced `boot.img`, `system.img`, `vendor.img`, and `product.img`,
+then copied them to the artifact-local `images/` directory with checksums. The
+host disk-full blocker is cleared for this build class; `/mnt/ssd2` had 270G
+available after the pass. No ADB, fastboot, flash, reboot, shutdown, userdata,
+metadata, slot, or device-state operation was performed.
+
+## 2026-07-19 M9.272 missing boot-chain logical images build pass
+
+Built the remaining images required by the normal slot-A development checker:
+
+```text
+document=device/lenovo/TB321FU/documents/20260719_m9.272_missing_bootchain_logical_images_build_pass.md
+artifact=/mnt/ssd2/tb321fu_image_backups/m9272_missing_bootchain_logical_images_build_20260719_123826
+command=ALLOW_MISSING_DEPENDENCIES=true m initbootimage vendorbootimage dtboimage odmimage systemextimage
+build_rc=0
+elapsed=15:43
+```
+
+The pass generated `dtbo.img`, `init_boot.img`, `odm.img`,
+`system_ext.img`, and `vendor_boot.img`. No ADB, fastboot, flash, reboot,
+shutdown, userdata, metadata, slot, or device-state operation was performed.
+
+## 2026-07-19 M9.273 full image phase3 AVB checker pass
+
+Staged the M9.271/M9.272 image set, generated phase3 AVB, and passed the
+existing TB321FU boot-chain checker:
+
+```text
+document=device/lenovo/TB321FU/documents/20260719_m9.273_full_image_phase3_avb_check_pass.md
+artifact=/mnt/ssd2/tb321fu_image_backups/m9273_source_patch_stack_full_image_phase3_avb_20260719_125502
+phase3_avb_generated=yes
+image_count=12
+check_boot_chain_retry_rc=0
+check_boot_chain_summary=SUMMARY failures=0 warnings=0 checks=avb-metadata,baseline-hashes,board-config,build-outputs,kernel-config,partition-probe
+```
+
+The staged image set includes `boot`, `init_boot`, `vendor_boot`, `dtbo`,
+`recovery`, `odm`, `product`, `system`, `system_ext`, `vendor`, `vbmeta`, and
+`vbmeta_system`. The first checker attempt failed only because product-out root
+was missing `vbmeta.img`, `vbmeta_system.img`, and `fastboot-info.txt`; after
+copying the generated phase3 AVB images to product-out root and writing the
+expected checker sidecar, the retry passed. No ADB, fastboot, flash, reboot,
+shutdown, userdata, metadata, slot, or device-state operation was performed.

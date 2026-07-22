@@ -1,0 +1,17 @@
+diff --git a/system/audio_bluetooth_hw/Android.bp b/system/audio_bluetooth_hw/Android.bp
+index 1b8e850160..5b7c5153c2 100644
+--- a/system/audio_bluetooth_hw/Android.bp
++++ b/system/audio_bluetooth_hw/Android.bp
+@@ -35,6 +35,12 @@ cc_library_shared {
+         "utils.cc",
+     ],
+     header_libs: ["libhardware_headers"],
++    include_dirs: [
++        // aidl_session must come before session to prevent HIDL headers from
++        // shadowing identically-named AIDL session headers in device_port_proxy.cc
++        "hardware/interfaces/bluetooth/audio/utils/aidl_session",
++        "hardware/interfaces/bluetooth/audio/utils/session",
++    ],
+     shared_libs: [
+         "libaudioutils",
+         "libbase",

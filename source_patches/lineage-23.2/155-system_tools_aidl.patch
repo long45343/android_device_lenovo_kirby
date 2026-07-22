@@ -1,0 +1,27 @@
+diff --git a/build/aidl_interface.go b/build/aidl_interface.go
+index c814b48a..533b7186 100644
+--- a/build/aidl_interface.go
++++ b/build/aidl_interface.go
+@@ -339,6 +339,10 @@ type CommonBackendProperties struct {
+ type CommonNativeBackendProperties struct {
+ 	CommonBackendProperties
+ 
++	// Whether to install generated native shared libraries.
++	// Defaults to true.
++	Installable *bool
++
+ 	// Must be NDK libraries, for stable types.
+ 	Additional_shared_libraries []string
+ 
+diff --git a/build/aidl_interface_backends.go b/build/aidl_interface_backends.go
+index b50617ad..d1dd0536 100644
+--- a/build/aidl_interface_backends.go
++++ b/build/aidl_interface_backends.go
+@@ -161,6 +161,7 @@ func addCppLibrary(mctx android.DefaultableHookContext, i *aidlInterface, versio
+ 		Cmake_snapshot_supported:  i.properties.Cmake_snapshot_supported,
+ 		Defaults:                  []string{"aidl-cpp-module-defaults"},
+ 		Double_loadable:           i.properties.Double_loadable,
++		Installable:               commonProperties.Installable,
+ 		Generated_sources:         []string{cppSourceGen},
+ 		Generated_headers:         []string{cppSourceGen},
+ 		Export_generated_headers:  []string{cppSourceGen},

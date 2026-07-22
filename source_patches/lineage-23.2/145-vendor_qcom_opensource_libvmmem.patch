@@ -1,0 +1,17 @@
+diff --git a/Android.bp b/Android.bp
+index 1721dd0..1210ac0 100644
+--- a/Android.bp
++++ b/Android.bp
+@@ -23,7 +23,6 @@ cc_library {
+     ],
+     header_libs: [
+         "qti_kernel_headers",
+-        "device_kernel_headers",
+         "libvmmem_headers",
+     ],
+     shared_libs: [
+@@ -31,4 +30,3 @@ cc_library {
+         "libbase",
+     ],
+ }
+-

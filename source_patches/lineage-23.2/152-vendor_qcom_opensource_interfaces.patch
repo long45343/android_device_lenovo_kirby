@@ -1,0 +1,84 @@
+diff --git a/display/mapper/2.0/Android.bp b/display/mapper/2.0/Android.bp
+index 7208282..2f58567 100644
+--- a/display/mapper/2.0/Android.bp
++++ b/display/mapper/2.0/Android.bp
+@@ -2,6 +2,7 @@
+ 
+ hidl_interface {
+     name: "vendor.qti.hardware.display.mapper@2.0",
++    installable: false,
+     root: "vendor.qti.hardware.display",
+     system_ext_specific: true,
+     srcs: [
+diff --git a/display/mapper/3.0/Android.bp b/display/mapper/3.0/Android.bp
+index 8117717..8d8eb92 100644
+--- a/display/mapper/3.0/Android.bp
++++ b/display/mapper/3.0/Android.bp
+@@ -2,6 +2,7 @@
+ 
+ hidl_interface {
+     name: "vendor.qti.hardware.display.mapper@3.0",
++    installable: false,
+     root: "vendor.qti.hardware.display",
+     system_ext_specific: true,
+     srcs: [
+diff --git a/display/mapper/4.0/Android.bp b/display/mapper/4.0/Android.bp
+index c4ee016..564e549 100644
+--- a/display/mapper/4.0/Android.bp
++++ b/display/mapper/4.0/Android.bp
+@@ -2,6 +2,7 @@
+ 
+ hidl_interface {
+     name: "vendor.qti.hardware.display.mapper@4.0",
++    installable: false,
+     root: "vendor.qti.hardware.display",
+     system_ext_specific: true,
+     srcs: [
+diff --git a/display/mapperextensions/1.0/Android.bp b/display/mapperextensions/1.0/Android.bp
+index c52ac8c..4ea1817 100644
+--- a/display/mapperextensions/1.0/Android.bp
++++ b/display/mapperextensions/1.0/Android.bp
+@@ -2,6 +2,7 @@
+ 
+ hidl_interface {
+     name: "vendor.qti.hardware.display.mapperextensions@1.0",
++    installable: false,
+     root: "vendor.qti.hardware.display",
+     system_ext_specific: true,
+     srcs: [
+diff --git a/display/mapperextensions/1.1/Android.bp b/display/mapperextensions/1.1/Android.bp
+index e5e27bf..0b88478 100644
+--- a/display/mapperextensions/1.1/Android.bp
++++ b/display/mapperextensions/1.1/Android.bp
+@@ -2,6 +2,7 @@
+ 
+ hidl_interface {
+     name: "vendor.qti.hardware.display.mapperextensions@1.1",
++    installable: false,
+     root: "vendor.qti.hardware.display",
+     system_ext_specific: true,
+     srcs: [
+diff --git a/display/mapperextensions/1.2/Android.bp b/display/mapperextensions/1.2/Android.bp
+index 778ee1a..a136633 100644
+--- a/display/mapperextensions/1.2/Android.bp
++++ b/display/mapperextensions/1.2/Android.bp
+@@ -2,6 +2,7 @@
+ 
+ hidl_interface {
+     name: "vendor.qti.hardware.display.mapperextensions@1.2",
++    installable: false,
+     owner: "qti",
+     root: "vendor.qti.hardware.display",
+     system_ext_specific: true,
+diff --git a/display/mapperextensions/1.3/Android.bp b/display/mapperextensions/1.3/Android.bp
+index b22ce3b..3e623ff 100644
+--- a/display/mapperextensions/1.3/Android.bp
++++ b/display/mapperextensions/1.3/Android.bp
+@@ -2,6 +2,7 @@
+ 
+ hidl_interface {
+     name: "vendor.qti.hardware.display.mapperextensions@1.3",
++    installable: false,
+     owner: "qti",
+     root: "vendor.qti.hardware.display",
+     system_ext_specific: true,

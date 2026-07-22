@@ -1,0 +1,43 @@
+diff --git a/Android.bp b/Android.bp
+index a45aa86..8631494 100644
+--- a/Android.bp
++++ b/Android.bp
+@@ -5,32 +5,32 @@
+ 
+ cc_library_headers {
+     name: "audio_kernel_headers",
+-    defaults: ["generated_kernel_header_defaults"],
++    defaults: ["prebuilt_kernel_header_defaults"],
+ }
+ 
+ cc_library_headers {
+     name: "qti_audio_kernel_uapi",
+-    defaults: ["generated_kernel_header_defaults"],
++    defaults: ["prebuilt_kernel_header_defaults"],
+ }
+ 
+ cc_library_headers {
+     name: "qti_display_kernel_headers",
+-    defaults: ["generated_kernel_header_defaults"],
++    defaults: ["prebuilt_kernel_header_defaults"],
+ }
+ 
+ cc_library_headers {
+     name: "qti_ipa_kernel_headers",
+-    defaults: ["generated_kernel_header_defaults"],
++    defaults: ["prebuilt_kernel_header_defaults"],
+ }
+ 
+ cc_library_headers {
+     name: "qti_kernel_headers",
+-    defaults: ["generated_kernel_header_defaults"],
++    defaults: ["prebuilt_kernel_header_defaults"],
+ }
+ 
+ cc_library_headers {
+     name: "smmu_proxy_uapi_header",
+-    defaults: ["generated_kernel_header_defaults"],
++    defaults: ["prebuilt_kernel_header_defaults"],
+ }
+ 
+ soong_config_module_type {

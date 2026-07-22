@@ -1,0 +1,416 @@
+diff --git a/services/core/java/com/android/server/audio/AudioDeviceBroker.java b/services/core/java/com/android/server/audio/AudioDeviceBroker.java
+index 902b1115e027..2c34b789f2eb 100644
+--- a/services/core/java/com/android/server/audio/AudioDeviceBroker.java
++++ b/services/core/java/com/android/server/audio/AudioDeviceBroker.java
+@@ -82,6 +82,7 @@ import android.os.Process;
+ import android.os.RemoteCallbackList;
+ import android.os.RemoteException;
+ import android.os.SystemClock;
++import android.os.SystemProperties;
+ import android.os.UserHandle;
+ import android.provider.Settings;
+ import android.sysprop.BluetoothProperties;
+@@ -117,7 +118,6 @@ import java.util.stream.Collectors;
+ public class AudioDeviceBroker {
+ 
+     private static final String TAG = "AS.AudioDeviceBroker";
+-
+     private static final long BROKER_WAKELOCK_TIMEOUT_MS = 5000; //5s
+ 
+     /*package*/ static final  int BTA2DP_DOCK_TIMEOUT_MS = 8000;
+@@ -708,6 +708,12 @@ public class AudioDeviceBroker {
+ 
+     /* package */ static List<AudioDeviceInfo> getAvailableCommunicationDevices() {
+         ArrayList<AudioDeviceInfo> commDevices = new ArrayList<>();
++        if (shouldSkipTb321fuBootAudioPolicySync()) {
++            AudioService.sDeviceLogger.enqueue((new EventLogger.StringEvent(
++                    "TB321FU bring-up: skipping communication-device query while audio policy "
++                            + "is unavailable during boot")).printLog(TAG));
++            return commDevices;
++        }
+         AudioDeviceInfo[] allDevices =
+                 AudioManager.getDevicesStatic(AudioManager.GET_DEVICES_OUTPUTS);
+         for (AudioDeviceInfo device : allDevices) {
+@@ -724,6 +730,11 @@ public class AudioDeviceBroker {
+         return commDevices;
+     }
+ 
++    private static boolean shouldSkipTb321fuBootAudioPolicySync() {
++        return "TB321FU".equals(SystemProperties.get("ro.product.device"))
++                && !SystemProperties.getBoolean("sys.boot_completed", false);
++    }
++
+     private @Nullable AudioDeviceInfo getCommunicationDeviceOfType(int type) {
+         return getAvailableCommunicationDevices().stream().filter(d -> d.getType() == type)
+                 .findFirst().orElse(null);
+diff --git a/services/core/java/com/android/server/audio/AudioService.java b/services/core/java/com/android/server/audio/AudioService.java
+index 358f17028764..feeeb21515f1 100644
+--- a/services/core/java/com/android/server/audio/AudioService.java
++++ b/services/core/java/com/android/server/audio/AudioService.java
+@@ -336,6 +336,9 @@ public class AudioService extends IAudioService.Stub
+             AudioSystemAdapter.OnVolRangeInitRequestListener {
+ 
+     private static final String TAG = "AS.AudioService";
++    private static final boolean TB321FU_SKIP_BOOT_AUDIO_HAL_SYNC =
++            "TB321FU".equals(SystemProperties.get("ro.product.device"));
++    private static final int TB321FU_BOOT_AUDIO_POLICY_RETRY_LIMIT = 30;
+ 
+     private final AudioSystemAdapter mAudioSystem;
+     private final SystemServerAdapter mSystemServer;
+@@ -797,6 +800,10 @@ public class AudioService extends IAudioService.Stub
+     private final boolean mUseFixedVolume;
+     private final boolean mRingerModeAffectsAlarm;
+     private final boolean mUseVolumeGroupAliases;
++    private boolean mTb321fuVolumeFixedQuerySkipped;
++    private boolean mTb321fuStreamVolumeInitDeferred;
++    private int mTb321fuBootAudioPolicyRetryCount;
++    private boolean mTb321fuBootAudioPolicyRetryLimitLogged;
+ 
+     // If absolute volume is supported in AVRCP device
+     private volatile boolean mAvrcpAbsVolSupported = false;
+@@ -1688,9 +1695,7 @@ public class AudioService extends IAudioService.Stub
+ 
+         mMediaFocusControl = new MediaFocusControl(mContext, mPlaybackMonitor);
+ 
+-        readAndSetLowRamDevice();
+-
+-        mIsCallScreeningModeSupported = AudioSystem.isCallScreeningModeSupported();
++        readAndSetLowRamAndCallScreeningState("AudioService()");
+ 
+         if (mSystemServer.isPrivileged()) {
+             LocalServices.addService(AudioManagerInternal.class, new AudioServiceInternal());
+@@ -1817,8 +1822,8 @@ public class AudioService extends IAudioService.Stub
+                 if (dev == AudioSystem.DEVICE_OUT_BLUETOOTH_A2DP) {
+                     enabled = mAvrcpAbsVolSupported;
+                 }
+-                final int result = mAudioSystem.setDeviceAbsoluteVolumeEnabled(dev, /*address=*/"",
+-                        enabled, stream);
++                final int result = mAudioSystem.setDeviceAbsoluteVolumeEnabled(dev,
++                        /*address=*/"", enabled, stream);
+                 if (result != AudioSystem.AUDIO_STATUS_OK) {
+                     sVolumeLogger.enqueueAndSlog(
+                             new VolumeEvent(VolumeEvent.VOL_ABS_DEVICE_ENABLED_ERROR,
+@@ -2148,7 +2153,61 @@ public class AudioService extends IAudioService.Stub
+         return false;
+     }
+ 
++    private boolean shouldParkTb321fuBootAudioPolicySync() {
++        return TB321FU_SKIP_BOOT_AUDIO_HAL_SYNC
++                && !mSystemReady
++                && !mAudioPolicy.isServiceAvailable();
++    }
++
++    private boolean shouldDeferTb321fuBootStreamVolumeInit() {
++        return TB321FU_SKIP_BOOT_AUDIO_HAL_SYNC
++                && !SystemProperties.getBoolean("sys.boot_completed", false)
++                && !mAudioPolicy.isServiceAvailable();
++    }
++
++    private void resetTb321fuBootAudioPolicyRetryState() {
++        if (mTb321fuBootAudioPolicyRetryCount > 0) {
++            Slog.i(TAG, "TB321FU bring-up: audio policy available after "
++                    + mTb321fuBootAudioPolicyRetryCount + " boot retry attempt(s)");
++            sLifecycleLogger.enqueue(new EventLogger.StringEvent(
++                    "TB321FU boot audio policy available after "
++                            + mTb321fuBootAudioPolicyRetryCount + " retry attempt(s)"));
++        }
++        mTb321fuBootAudioPolicyRetryCount = 0;
++        mTb321fuBootAudioPolicyRetryLimitLogged = false;
++    }
++
+     public void onAudioServerDied() {
++        if (shouldParkTb321fuBootAudioPolicySync()) {
++            mTb321fuBootAudioPolicyRetryCount++;
++            if (mTb321fuBootAudioPolicyRetryCount <= TB321FU_BOOT_AUDIO_POLICY_RETRY_LIMIT) {
++                if (mTb321fuBootAudioPolicyRetryCount == 1
++                        || mTb321fuBootAudioPolicyRetryCount == TB321FU_BOOT_AUDIO_POLICY_RETRY_LIMIT
++                        || mTb321fuBootAudioPolicyRetryCount % 10 == 0) {
++                    Slog.w(TAG, "TB321FU bring-up: parking pre-system-ready audio server retry "
++                            + "while audio policy is unavailable; retry "
++                            + mTb321fuBootAudioPolicyRetryCount + "/"
++                            + TB321FU_BOOT_AUDIO_POLICY_RETRY_LIMIT);
++                    sLifecycleLogger.enqueue(new EventLogger.StringEvent(
++                            "onAudioServerDied() parked during TB321FU bring-up; retry "
++                                    + mTb321fuBootAudioPolicyRetryCount + "/"
++                                    + TB321FU_BOOT_AUDIO_POLICY_RETRY_LIMIT));
++                }
++                sendMsg(mAudioHandler, MSG_AUDIO_SERVER_DIED, SENDMSG_REPLACE, 0, 0,
++                        null, INDICATE_SYSTEM_READY_RETRY_DELAY_MS);
++                return;
++            }
++            if (!mTb321fuBootAudioPolicyRetryLimitLogged) {
++                mTb321fuBootAudioPolicyRetryLimitLogged = true;
++                Slog.e(TAG, "TB321FU bring-up: audio policy unavailable after "
++                        + TB321FU_BOOT_AUDIO_POLICY_RETRY_LIMIT
++                        + " boot retries; falling back to stock audio server retry path");
++                sLifecycleLogger.enqueue(new EventLogger.StringEvent(
++                        "TB321FU boot audio policy retry limit reached; falling back"));
++            }
++        } else if (TB321FU_SKIP_BOOT_AUDIO_HAL_SYNC && mAudioPolicy.isServiceAvailable()) {
++            resetTb321fuBootAudioPolicyRetryState();
++        }
+         if (!mSystemReady ||
+                 (AudioSystem.checkAudioFlinger() != AudioSystem.AUDIO_STATUS_OK)) {
+             sDeviceLogger.enqueueAndSlog("AudioService.onAudioServerDied",
+@@ -2170,10 +2229,7 @@ public class AudioService extends IAudioService.Stub
+         // Note that we only execute this when the media server
+         // process restarts after a crash, not the first time it is started.
+         AudioSystem.setParameters("restarting=true");
+-
+-        readAndSetLowRamDevice();
+-
+-        mIsCallScreeningModeSupported = AudioSystem.isCallScreeningModeSupported();
++        readAndSetLowRamAndCallScreeningState("onAudioServerDied");
+ 
+         // Restore device connection states, BT state
+         mDeviceBroker.onAudioServerDied();
+@@ -3439,7 +3495,6 @@ public class AudioService extends IAudioService.Stub
+         updateUserMutableStreams();
+ 
+         updateMasterMono(cr);
+-
+         updateMasterBalance(cr);
+ 
+         // Each stream will read its own persisted settings
+@@ -8997,6 +9052,14 @@ public class AudioService extends IAudioService.Stub
+         if (mUseFixedVolume) {
+             return true;
+         }
++        if (TB321FU_SKIP_BOOT_AUDIO_HAL_SYNC) {
++            if (!mTb321fuVolumeFixedQuerySkipped) {
++                mTb321fuVolumeFixedQuerySkipped = true;
++                Slog.w(TAG, "TB321FU bring-up: skipping isVolumeFixed device query while "
++                        + "audio policy is unavailable");
++            }
++            return false;
++        }
+         final AudioAttributes attributes = new AudioAttributes.Builder()
+                 .setUsage(AudioAttributes.USAGE_MEDIA)
+                 .build();
+@@ -10076,7 +10139,15 @@ public class AudioService extends IAudioService.Stub
+             }
+ 
+             int status;
+-            if (volumeGroupManagementUpdate()) {
++            if (shouldDeferTb321fuBootStreamVolumeInit()) {
++                status = AudioSystem.AUDIO_STATUS_SERVER_DIED;
++                if (!mTb321fuStreamVolumeInitDeferred) {
++                    mTb321fuStreamVolumeInitDeferred = true;
++                    sVolumeLogger.enqueue(new EventLogger.StringEvent(
++                            "TB321FU bring-up: deferring boot stream volume native init until "
++                                    + "audio policy is available").printSlog(ALOGW, TAG));
++                }
++            } else if (volumeGroupManagementUpdate()) {
+                 int groupId = getVolumeGroupForStreamType(mStreamType);
+                 status = initMinMaxForVolumeGroup(groupId, indexMinVolCurve, indexMaxVolCurve,
+                         /* logEvent= */ true);
+@@ -13708,6 +13779,17 @@ public class AudioService extends IAudioService.Stub
+         }
+     }
+ 
++    private void readAndSetLowRamAndCallScreeningState(String reason) {
++        if (TB321FU_SKIP_BOOT_AUDIO_HAL_SYNC) {
++            Slog.w(TAG, "TB321FU bring-up: skipping readAndSetLowRamDevice for " + reason);
++            Slog.w(TAG, "TB321FU bring-up: skipping isCallScreeningModeSupported for " + reason);
++            mIsCallScreeningModeSupported = false;
++            return;
++        }
++        readAndSetLowRamDevice();
++        mIsCallScreeningModeSupported = AudioSystem.isCallScreeningModeSupported();
++    }
++
+     private void enforceVolumeController(String action) {
+         mContext.enforceCallingOrSelfPermission(Manifest.permission.STATUS_BAR_SERVICE,
+                 "Only SystemUI can " + action);
+@@ -15800,6 +15882,11 @@ public class AudioService extends IAudioService.Stub
+     }
+ 
+     private void updateAudioHalPids() {
++        if (shouldParkTb321fuBootAudioPolicySync()) {
++            Slog.w(TAG, "TB321FU bring-up: skipping updateAudioHalPids while audio policy is "
++                    + "unavailable");
++            return;
++        }
+         Set<Integer> pidsSet = getAudioHalPids();
+         if (pidsSet.isEmpty()) {
+             Slog.w(TAG, "Could not retrieve audio HAL service pids");
+diff --git a/services/core/java/com/android/server/audio/AudioSystemAdapter.java b/services/core/java/com/android/server/audio/AudioSystemAdapter.java
+index 017066790c3b..5a2ecc716dce 100644
+--- a/services/core/java/com/android/server/audio/AudioSystemAdapter.java
++++ b/services/core/java/com/android/server/audio/AudioSystemAdapter.java
+@@ -33,6 +33,7 @@ import android.os.IBinder;
+ import android.os.RemoteCallbackList;
+ import android.os.RemoteException;
+ import android.os.SystemClock;
++import android.os.SystemProperties;
+ import android.util.ArrayMap;
+ import android.util.Log;
+ import android.util.Pair;
+@@ -60,6 +61,8 @@ public class AudioSystemAdapter implements AudioSystem.RoutingUpdateCallback,
+         AudioSystem.VolumeRangeInitRequestCallback {
+ 
+     private static final String TAG = "AudioSystemAdapter";
++    private static final boolean TB321FU_SKIP_BOOT_AUDIO_POLICY_SYNC =
++            "TB321FU".equals(SystemProperties.get("ro.product.device"));
+ 
+     // initialized in factory getDefaultAdapter()
+     private static AudioSystemAdapter sSingletonDefaultAdapter;
+@@ -324,6 +327,11 @@ public class AudioSystemAdapter implements AudioSystem.RoutingUpdateCallback,
+ 
+     private @NonNull ArrayList<AudioDeviceAttributes> getDevicesForAttributesImpl(
+             @NonNull AudioAttributes attributes, boolean forVolume) {
++        if (shouldSkipTb321fuBootAudioPolicySync()) {
++            Log.w(TAG, "TB321FU bring-up: audio policy unavailable; using no routed devices "
++                    + "during boot");
++            return new ArrayList<>();
++        }
+         if (USE_CACHE_FOR_GETDEVICES) {
+             ArrayList<AudioDeviceAttributes> res;
+             final Pair<AudioAttributes, Boolean> key = new Pair(attributes, forVolume);
+@@ -755,6 +763,11 @@ public class AudioSystemAdapter implements AudioSystem.RoutingUpdateCallback,
+      * otherwise.
+      */
+     public List<AudioProductStrategy> getAudioProductStrategies(boolean filterInternal) {
++        if (shouldSkipTb321fuBootAudioPolicySync()) {
++            Log.w(TAG, "TB321FU bring-up: audio policy unavailable; using empty product "
++                    + "strategies during boot");
++            return Collections.emptyList();
++        }
+         if (filterInternal) {
+             synchronized (sAudioProductStrategiesLock) {
+                 if (sAudioProductStrategiesWithoutInternal == null) {
+@@ -767,6 +780,11 @@ public class AudioSystemAdapter implements AudioSystem.RoutingUpdateCallback,
+         return getAllProductStrategies();
+     }
+ 
++    private static boolean shouldSkipTb321fuBootAudioPolicySync() {
++        return TB321FU_SKIP_BOOT_AUDIO_POLICY_SYNC
++                && !SystemProperties.getBoolean("sys.boot_completed", false);
++    }
++
+     /**
+      * Returns all audio product strategies
+      *
+diff --git a/services/core/java/com/android/server/pm/BackgroundUserSoundNotifier.java b/services/core/java/com/android/server/pm/BackgroundUserSoundNotifier.java
+index 9cf083581ce9..9bf42c61843b 100644
+--- a/services/core/java/com/android/server/pm/BackgroundUserSoundNotifier.java
++++ b/services/core/java/com/android/server/pm/BackgroundUserSoundNotifier.java
+@@ -36,6 +36,7 @@ import android.media.AudioPlaybackConfiguration;
+ import android.media.audiopolicy.AudioPolicy;
+ import android.os.Looper;
+ import android.os.RemoteException;
++import android.os.SystemProperties;
+ import android.os.UserHandle;
+ import android.os.UserManager;
+ import android.util.ArraySet;
+@@ -59,6 +60,9 @@ public class BackgroundUserSoundNotifier {
+             "com.android.server.ACTION_DISMISS_NOTIFICATION";
+     private static final String EXTRA_NOTIFICATION_CLIENT_UID =
+             "com.android.server.EXTRA_CLIENT_UID";
++    private static final boolean TB321FU_SKIP_BOOT_AUDIO_POLICY =
++            "TB321FU".equals(SystemProperties.get("ro.product.device"));
++
+     /**
+      * UIDs of audio focus infos with active notifications.
+      */
+@@ -96,6 +100,12 @@ public class BackgroundUserSoundNotifier {
+ 
+     @SuppressLint("MissingPermission")
+     private void setupFocusControlAudioPolicy() {
++        if (TB321FU_SKIP_BOOT_AUDIO_POLICY) {
++            Log.w(LOG_TAG, "TB321FU bring-up: skipping background-user focus audio policy while "
++                    + "audio policy is unavailable");
++            return;
++        }
++
+         // Used to configure our audio policy to handle focus events.
+         // This gives us the ability to decide which audio focus requests to accept and bypasses
+         // the framework ducking logic.
+diff --git a/services/java/com/android/server/SystemServer.java b/services/java/com/android/server/SystemServer.java
+index a184d6a7efe8..043d25f57ebf 100644
+--- a/services/java/com/android/server/SystemServer.java
++++ b/services/java/com/android/server/SystemServer.java
+@@ -487,6 +487,8 @@ public final class SystemServer implements Dumpable {
+     private static final String TETHERING_CONNECTOR_CLASS = "android.net.ITetheringConnector";
+ 
+     private static final String PERSISTENT_DATA_BLOCK_PROP = "ro.frp.pst";
++    private static final boolean TB321FU_SKIP_SOUNDTRIGGER_BOOT_SERVICES =
++            "TB321FU".equals(SystemProperties.get("ro.product.device"));
+ 
+     private static final String UNCRYPT_PACKAGE_FILE = "/cache/recovery/uncrypt_file";
+     private static final String BLOCK_MAP_FILE = "/cache/recovery/block.map";
+@@ -2454,9 +2456,14 @@ public final class SystemServer implements Dumpable {
+             }
+             t.traceEnd();
+ 
+-            t.traceBegin("StartSoundTriggerMiddlewareService");
+-            mSystemServiceManager.startService(SoundTriggerMiddlewareService.Lifecycle.class);
+-            t.traceEnd();
++            if (TB321FU_SKIP_SOUNDTRIGGER_BOOT_SERVICES) {
++                Slog.w(TAG, "TB321FU bring-up: skipping SoundTriggerMiddlewareService while "
++                        + "SoundTrigger HAL blocks boot");
++            } else {
++                t.traceBegin("StartSoundTriggerMiddlewareService");
++                mSystemServiceManager.startService(SoundTriggerMiddlewareService.Lifecycle.class);
++                t.traceEnd();
++            }
+ 
+             if (mPackageManager.hasSystemFeature(PackageManager.FEATURE_BROADCAST_RADIO)) {
+                 t.traceBegin("StartBroadcastRadioService");
+@@ -2551,9 +2558,14 @@ public final class SystemServer implements Dumpable {
+             mSystemServiceManager.startService(JobSchedulerService.class);
+             t.traceEnd();
+ 
+-            t.traceBegin("StartSoundTrigger");
+-            mSystemServiceManager.startService(SoundTriggerService.class);
+-            t.traceEnd();
++            if (TB321FU_SKIP_SOUNDTRIGGER_BOOT_SERVICES) {
++                Slog.w(TAG, "TB321FU bring-up: skipping SoundTriggerService while "
++                        + "SoundTrigger HAL blocks boot");
++            } else {
++                t.traceBegin("StartSoundTrigger");
++                mSystemServiceManager.startService(SoundTriggerService.class);
++                t.traceEnd();
++            }
+ 
+             t.traceBegin("StartTrustManager");
+             mSystemServiceManager.startService(TrustManagerService.class);
+diff --git a/services/tests/mockingservicestests/src/com/android/server/crashrecovery/Android.bp b/services/tests/mockingservicestests/src/com/android/server/crashrecovery/Android.bp
+index 16adf8f8c7fe..57cf2363ead3 100644
+--- a/services/tests/mockingservicestests/src/com/android/server/crashrecovery/Android.bp
++++ b/services/tests/mockingservicestests/src/com/android/server/crashrecovery/Android.bp
+@@ -59,7 +59,7 @@ android_test {
+         "device-tests",
+         "mts-crashrecovery",
+     ],
+-    min_sdk_version: "36",
++    min_sdk_version: "35",
+ 
+     // Test coverage system runs on different devices. Need to
+     // compile for all architecture.
+diff --git a/services/tests/mockingservicestests/src/com/android/server/rollback/Android.bp b/services/tests/mockingservicestests/src/com/android/server/rollback/Android.bp
+index 7c02370ef758..eca426380181 100644
+--- a/services/tests/mockingservicestests/src/com/android/server/rollback/Android.bp
++++ b/services/tests/mockingservicestests/src/com/android/server/rollback/Android.bp
+@@ -57,7 +57,7 @@ android_test {
+         "device-tests",
+         "mts-crashrecovery",
+     ],
+-    min_sdk_version: "36",
++    min_sdk_version: "35",
+ 
+     // Test coverage system runs on different devices. Need to
+     // compile for all architecture.
+diff --git a/tests/PackageWatchdog/Android.bp b/tests/PackageWatchdog/Android.bp
+index 61d4e02d6da8..b3d04a6a5a64 100644
+--- a/tests/PackageWatchdog/Android.bp
++++ b/tests/PackageWatchdog/Android.bp
+@@ -56,7 +56,7 @@ android_test {
+         "device-tests",
+         "mts-crashrecovery",
+     ],
+-    min_sdk_version: "36",
++    min_sdk_version: "35",
+ 
+     // Test coverage system runs on different devices. Need to
+     // compile for all architecture.

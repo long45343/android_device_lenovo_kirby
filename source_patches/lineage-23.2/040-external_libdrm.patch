@@ -1,0 +1,12 @@
+diff --git a/Android.bp b/Android.bp
+index 149aed68..7699b0c6 100644
+--- a/Android.bp
++++ b/Android.bp
+@@ -94,6 +94,7 @@ cc_library {
+     vendor_available: true,
+     product_available: true,
+     min_sdk_version: "34",
++    installable: false,
+     apex_available: [
+         "//apex_available:platform",
+         "//apex_available:anyapex",

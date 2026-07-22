@@ -1,0 +1,12 @@
+diff --git a/audio-effects/post_proc/effect_api.h b/audio-effects/post_proc/effect_api.h
+index 095101539..4e6ca90be 100644
+--- a/audio-effects/post_proc/effect_api.h
++++ b/audio-effects/post_proc/effect_api.h
+@@ -30,6 +30,7 @@
+ #ifndef OFFLOAD_EFFECT_API_H_
+ #define OFFLOAD_EFFECT_API_H_
+ #include "PalApi.h"
++#include <sound/devdep_params.h>
+ 
+ 
+ #define EQ_PARAM_LATENCY 0x80000000
