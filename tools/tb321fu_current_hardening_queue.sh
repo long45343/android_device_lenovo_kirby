@@ -6,7 +6,7 @@ usage() {
 Usage:
   tb321fu_current_hardening_queue.sh [--summary|--queue|--commands|--paths]
 
-Print the current TB321FU hardening queue after M9.449.
+Print the current TB321FU hardening queue after M9.450.
 This helper is local/read-only. It does not use adb, fastboot, launch apps,
 run audits, reboot, flash, sideload, or mutate device state.
 USAGE
@@ -60,6 +60,7 @@ m9446_doc="device/lenovo/kirby/documents/20260723_m9.446_component_gatecheck_rev
 m9447_doc="device/lenovo/kirby/documents/20260723_m9.447_final_human_gate_snapshot_hardening.md"
 m9448_doc="device/lenovo/kirby/documents/20260723_m9.448_physical_gate_timestamp_order_hardening.md"
 m9449_doc="device/lenovo/kirby/documents/20260723_m9.449_physical_lane_timestamp_chain_hardening.md"
+m9450_doc="device/lenovo/kirby/documents/20260723_m9.450_component_gatecheck_generated_at_hardening.md"
 dmesg_todo_doc="device/lenovo/kirby/documents/20260722_m9.418_dmesg_error_classification_todos.md"
 
 m9422_artifact="/mnt/ssd2/tb321fu_image_backups/m9422_ui_perf_dmesg_source_flash_ready_20260723_020453"
@@ -84,6 +85,7 @@ m9446_physical_package="/mnt/ssd2/tb321fu_image_backups/m9446_physical_runtime_g
 m9447_physical_package="/mnt/ssd2/tb321fu_image_backups/m9447_physical_runtime_gate_package_20260723_063936"
 m9448_physical_package="/mnt/ssd2/tb321fu_image_backups/m9448_physical_runtime_gate_package_20260723_064345"
 m9449_physical_package="/mnt/ssd2/tb321fu_image_backups/m9449_physical_runtime_gate_package_20260723_064834"
+m9450_physical_package="/mnt/ssd2/tb321fu_image_backups/m9450_physical_runtime_gate_package_20260723_065600"
 
 boot_latency_helper="device/lenovo/kirby/tools/tb321fu_boot_latency_audit.sh"
 port1_trace_helper="device/lenovo/kirby/tools/tb321fu_usb_port1_runtime_trace.sh"
@@ -117,6 +119,7 @@ m9446_component_gatecheck_review_hardening_doc=${m9446_doc}
 m9447_final_human_gate_snapshot_hardening_doc=${m9447_doc}
 m9448_physical_gate_timestamp_order_hardening_doc=${m9448_doc}
 m9449_physical_lane_timestamp_chain_hardening_doc=${m9449_doc}
+m9450_component_gatecheck_generated_at_hardening_doc=${m9450_doc}
 dmesg_todo_doc=${dmesg_todo_doc}
 m9422_flash_ready_artifact=${m9422_artifact}
 m9423_port1_static_artifact=${m9423_artifact}
@@ -140,6 +143,7 @@ m9446_physical_runtime_gate_package=${m9446_physical_package}
 m9447_physical_runtime_gate_package=${m9447_physical_package}
 m9448_physical_runtime_gate_package=${m9448_physical_package}
 m9449_physical_runtime_gate_package=${m9449_physical_package}
+m9450_physical_runtime_gate_package=${m9450_physical_package}
 boot_latency_helper=${boot_latency_helper}
 port1_trace_helper=${port1_trace_helper}
 wifi_ipv6_ndp_recurrence_helper=${wifi_ipv6_helper}
@@ -151,8 +155,8 @@ EOF
 
 print_summary() {
   cat <<EOF
-current_queue_version=M9.449
-current_queue_classification=m9449_physical_lane_timestamp_chain_hardened_current_live_path_ready
+current_queue_version=M9.450
+current_queue_classification=m9450_component_gatecheck_generated_at_hardened_current_live_path_ready
 closure_packet_classification=post_source_gki_hardening_closure_pass
 closure_packet_pending_count=0
 closure_packet_fail_count=0
@@ -195,6 +199,7 @@ m9446_physical_package=${m9446_physical_package}
 m9447_physical_package=${m9447_physical_package}
 m9448_physical_package=${m9448_physical_package}
 m9449_physical_package=${m9449_physical_package}
+m9450_physical_package=${m9450_physical_package}
 m9436_host_classification=build_pass_phase3_bootchain_pass_patch_stack_pass
 m9436_runtime_classification=boot_completed_root_dmesg_begin_1_e2fsck_avc_0
 m9437_runtime_pregate_classification=adb_runtime_pregate_pass_physical_observation_pending
@@ -210,15 +215,16 @@ m9445_physical_package_check=superseded_by_m9446_component_gatecheck_review_chec
 m9446_physical_package_check=superseded_by_m9447_final_machine_snapshot_checker
 m9447_physical_package_check=superseded_by_m9448_timestamp_order_checker
 m9448_physical_package_check=superseded_by_m9449_lane_timestamp_chain_checker
-m9449_physical_package_check=fail_closed_until_lane_timestamp_chain_final_machine_snapshot_component_gatecheck_artifact_review_pass_port1_unroot_perf_summary_content_ordered_visual_timestamps_human_gate_focus_evidence_human_fields_component_pending_zero_port1_conclusion_camera_summaries_and_artifacts_filled
+m9449_physical_package_check=superseded_by_m9450_component_gatecheck_generated_at_checker
+m9450_physical_package_check=fail_closed_until_component_gatecheck_generated_at_lane_timestamp_chain_final_machine_snapshot_component_gatecheck_artifact_review_pass_port1_unroot_perf_summary_content_ordered_visual_timestamps_human_gate_focus_evidence_human_fields_component_pending_zero_port1_conclusion_camera_summaries_and_artifacts_filled
 next_required_gate=physical_visual_and_accessory_gates_per_m9425_runbook
-nonphysical_implementation_remaining=none_identified_after_m9449_physical_lane_timestamp_chain_hardening
+nonphysical_implementation_remaining=none_identified_after_m9450_component_gatecheck_generated_at_hardening
 EOF
 }
 
 print_queue() {
   cat <<EOF
-# TB321FU current hardening queue after M9.449
+# TB321FU current hardening queue after M9.450
 
 ## 1. Current live baseline
 
@@ -334,16 +340,23 @@ carry host start/end timestamps, Port1 carries host end, component sanity carrie
 host start/end, and the checker requires pre-lane human-gate <= rear still <=
 short video <= Port1 <= component sanity <= final human-gate.
 
+M9.450 validates the component gatecheck generation timestamp. The checker now
+requires \`component_gatecheck_after_physical.txt\` to contain a timezone-qualified
+\`generated_at\` value, and requires component sanity end <= component gatecheck
+generated_at <= final human-gate host date. A stale component gatecheck copied
+from before the final physical lane, or generated after the final snapshot, can
+no longer close the package.
+
 Artifact:
-${m9449_physical_package}
+${m9450_physical_package}
 
 Detailed record:
-${m9449_doc}
+${m9450_doc}
 
 ## 5. Non-physical implementation status
 
-No non-physical implementation item remains identified after the M9.449
-physical-lane timestamp-chain hardening pass.
+No non-physical implementation item remains identified after the M9.450
+component-gatecheck generated-at hardening pass.
 
 - DMESG-LATE-MOUNT-001: closed by M9.436.
 - DMESG-E2FSCK-001: closed by M9.436.
@@ -359,14 +372,15 @@ physical-lane timestamp-chain hardening pass.
 - Physical final machine-snapshot gap: closed by M9.447.
 - Physical gate timestamp-order gap: closed by M9.448.
 - Physical lane timestamp-chain gap: closed by M9.449.
+- Physical component-gatecheck generated-at gap: closed by M9.450.
 
 ## 6. Deferred physical/runtime gate
 
 - Use the M9.425 runbook style for future runtime validation. M9.435 has
   been superseded by M9.436; do not blindly reflash the older M9.422
   image set.
-- Prefer the M9.449 package artifact for the next physical window:
-  ${physical_gate_package_helper} --check --artifact-dir ${m9449_physical_package}
+- Prefer the M9.450 package artifact for the next physical window:
+  ${physical_gate_package_helper} --check --artifact-dir ${m9450_physical_package}
 - Verify UI-001 Glimpse in portrait and landscape with three-button navigation.
 - Add PERF-001 visual Lenovo-logo, bootanimation, and lockscreen timestamps.
 - Run the DMESG-003 physical credential lock/unlock cycle.
@@ -381,7 +395,7 @@ Runbook:
 ${m9425_doc}
 
 Artifact:
-${m9449_physical_package}
+${m9450_physical_package}
 
 ## 7. Monitor / reopen-only items
 
@@ -421,6 +435,7 @@ ${m9449_physical_package}
 - Physical final machine-snapshot validation: M9.447 pass.
 - Physical gate timestamp-order validation: M9.448 pass.
 - Physical lane timestamp-chain validation: M9.449 pass.
+- Physical component-gatecheck generated-at validation: M9.450 pass.
 - DMESG-LATE-MOUNT-001 and DMESG-E2FSCK-001: closed by M9.436.
 - Prime protected playback / Gate 7 / closure packet: closed by M9.255.
 - DEV-001 / DEV-002, Dolby MEDIA-001/002, BT-001, safe path, practical-app
@@ -444,20 +459,20 @@ device/lenovo/kirby/tools/tb321fu_source_patch_stack.sh reverse-check
 
 # Current-live physical/runtime gate. M9.436 is already live on slot A, so do
 # not reflash merely to run the remaining physical checks. Use the prepared
-# M9.449 package unless a newer image has explicitly superseded M9.436.
+# M9.450 package unless a newer image has explicitly superseded M9.436.
 adb -s HA2C5K1V wait-for-device
 adb -s HA2C5K1V shell 'getprop ro.boot.slot_suffix; getprop sys.boot_completed; getprop init.svc.bootanim; id'
 
-# M9.449 physical package helper for the next human-observation window.
+# M9.450 physical package helper for the next human-observation window.
 device/lenovo/kirby/tools/tb321fu_m9438_physical_runtime_gate_package.sh \
   --prepare \
   --serial HA2C5K1V \
-  --artifact-dir /mnt/ssd2/tb321fu_image_backups/m9449_physical_runtime_gate_package_<timestamp>
+  --artifact-dir /mnt/ssd2/tb321fu_image_backups/m9450_physical_runtime_gate_package_<timestamp>
 
 device/lenovo/kirby/tools/tb321fu_m9438_physical_runtime_gate_package.sh \
   --check \
   --serial HA2C5K1V \
-  --artifact-dir /mnt/ssd2/tb321fu_image_backups/m9449_physical_runtime_gate_package_<timestamp>
+  --artifact-dir /mnt/ssd2/tb321fu_image_backups/m9450_physical_runtime_gate_package_<timestamp>
 
 # Recurrence-only; run before Wi-Fi reconnect if stale IPv6/GUA symptoms return
 device/lenovo/kirby/tools/tb321fu_wifi_ipv6_ndp_recurrence_collect.sh \

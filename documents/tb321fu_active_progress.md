@@ -292,6 +292,21 @@ session left active, or physical operation was performed. Artifact:
 `/mnt/ssd2/tb321fu_image_backups/m9449_physical_runtime_gate_package_20260723_064834`.
 Detailed record:
 `device/lenovo/kirby/documents/20260723_m9.449_physical_lane_timestamp_chain_hardening.md`.
+M9.450 closes a stale derived-review gap in the same physical package. The
+checker now requires `component_gatecheck_after_physical.txt` to carry a
+timezone-qualified `generated_at` value and enforces component sanity end <=
+component gatecheck generated_at <= final human-gate host date. The freshly
+prepared package remains fail-closed while unfilled with failure_count 46.
+Durable fixture validation confirmed no new fail rows for a valid generated-at
+window, plus expected failures when the gatecheck predates component sanity,
+postdates the final snapshot, or carries malformed ISO text. No flash, reboot,
+sideload, wipe, role write, dmesg clear, camera capture, root session left
+active, or physical operation was performed. Artifact:
+`/mnt/ssd2/tb321fu_image_backups/m9450_physical_runtime_gate_package_20260723_065600`.
+Validation artifact:
+`/mnt/ssd2/tb321fu_image_backups/m9450_component_gatecheck_generated_at_validation_20260723_065849`.
+Detailed record:
+`device/lenovo/kirby/documents/20260723_m9.450_component_gatecheck_generated_at_hardening.md`.
 M9.416 closes `IDENTITY-001` and
 `BUILD-001`: M9.413 remains the host clean-build evidence, while M9.416 fixes
 the Qualcomm Codec2 first-boot seccomp blocker with the proven `uname` and

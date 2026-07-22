@@ -62,7 +62,7 @@ if [[ -z "${artifact_dir}" ]]; then
     echo "ERROR: --artifact-dir is required for --check" >&2
     exit 2
   fi
-  artifact_dir="/mnt/ssd2/tb321fu_image_backups/m9449_physical_runtime_gate_package_$(date +%Y%m%d_%H%M%S)"
+  artifact_dir="/mnt/ssd2/tb321fu_image_backups/m9450_physical_runtime_gate_package_$(date +%Y%m%d_%H%M%S)"
 fi
 
 value_from_file() {
@@ -122,7 +122,7 @@ EOF
   cp -p -- "${artifact_dir}/visual_timestamps.env" "${artifact_dir}/visual_timestamps.env.template"
 
   cat >"${artifact_dir}/human_observation.env" <<'EOF'
-# M9.449 remaining physical runtime gate observation.
+# M9.450 remaining physical runtime gate observation.
 # Use pass/fail plus concise notes. Do not include credentials, account data,
 # notification bodies, scene details, or private content.
 
@@ -235,7 +235,7 @@ EOF
   chmod 0755 "${artifact_dir}/run_physical_gate_commands.sh"
 
   cat >"${artifact_dir}/README.md" <<EOF
-# M9.449 remaining physical runtime gate package
+# M9.450 remaining physical runtime gate package
 
 This package covers only the gates still pending after M9.437:
 
@@ -268,7 +268,7 @@ device/lenovo/kirby/tools/tb321fu_m9438_physical_runtime_gate_package.sh \\
 EOF
 
   cat >"${artifact_dir}/summary.env" <<EOF
-classification=m9449_physical_runtime_gate_package_prepared
+classification=m9450_physical_runtime_gate_package_prepared
 artifact_dir=${artifact_dir}
 serial=${serial}
 device_mutation=none
@@ -293,7 +293,7 @@ check_package() {
   local gatecheck="${artifact_dir}/component_gatecheck_after_physical.txt"
   local rear_still="${artifact_dir}/camera_rear_still/summary.txt"
   local short_video="${artifact_dir}/camera_short_video/summary.txt"
-  local summary="${artifact_dir}/m9449_physical_gate_check_summary.env"
+  local summary="${artifact_dir}/m9450_physical_gate_check_summary.env"
 
   require_file() {
     local file="$1" label="$2"
@@ -402,6 +402,17 @@ check_package() {
       printf 'fail_%s=expected_ge_%s_got:%s\n' "${label}" "${expected}" "${actual:-missing}" >>"${summary}"
       failures=$((failures + 1))
     fi
+  }
+
+  markdown_value() {
+    local file="$1" key="$2"
+    sed -nE "s/^- ${key}: \`(.+)\`$/\\1/p" "${file}" 2>/dev/null | head -1
+  }
+
+  require_markdown_iso_key() {
+    local file="$1" key="$2" label="$3" value
+    value="$(markdown_value "${file}" "${key}")"
+    require_iso_text "${value}" "${label}"
   }
 
   require_epoch_key() {
@@ -550,7 +561,7 @@ PY
 
   : >"${summary}"
   {
-    echo "classification=m9449_physical_runtime_gate_check"
+    echo "classification=m9450_physical_runtime_gate_check"
     echo "artifact_dir=${artifact_dir}"
     echo "serial=${serial}"
   } >>"${summary}"
@@ -763,10 +774,24 @@ PY
   fi
 
   if [[ -s "${gatecheck}" ]]; then
+    gatecheck_generated_at="$(markdown_value "${gatecheck}" generated_at)"
+    require_markdown_iso_key "${gatecheck}" generated_at component_gatecheck_generated_at
     require_markdown_count_ge "${gatecheck}" artifact_count 1 component_gatecheck_artifact_count
     require_markdown_count_exact "${gatecheck}" stop_count 0 component_gatecheck_stop_count
     require_markdown_count_exact "${gatecheck}" review_count 0 component_gatecheck_review_count
     require_markdown_count_ge "${gatecheck}" pass_candidate_count 1 component_gatecheck_pass_candidate_count
+    if [[ -s "${sanity}" ]]; then
+      require_iso_order_values \
+        "$(value_from_file host_end_iso "${sanity}")" \
+        "${gatecheck_generated_at}" \
+        component_sanity_end_gatecheck_generated_order
+    fi
+    if [[ -s "${human_gate_after}/host_date.txt" ]]; then
+      require_iso_order_values \
+        "${gatecheck_generated_at}" \
+        "$(first_line "${human_gate_after}/host_date.txt")" \
+        component_gatecheck_generated_human_gate_after_order
+    fi
   fi
 
   if [[ -s "${rear_still}" ]]; then
