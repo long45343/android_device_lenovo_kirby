@@ -405,6 +405,20 @@ Validation artifact:
 `/mnt/ssd2/tb321fu_image_backups/m9456_logo_prewake_validation_20260723_074316`.
 Detailed record:
 `device/lenovo/kirby/documents/20260723_m9.456_logo_prewake_snapshot_hardening.md`.
+M9.457 fixes the remaining operator-facing README placeholder in the prepared
+physical package. M9.456 already generated concrete paths for files to fill and
+the logo-discrepancy collectors, but the README `Run:` command still showed the
+literal `${artifact_dir}/run_physical_gate_commands.sh`. The package generator
+now emits the concrete run command path, and the checker classification/summary
+file move to M9.457 names. A fresh package was prepared, its pre-wake snapshot
+was collected with ADB read-only evidence (`boot_completed=1`, `bootanim=stopped`,
+display OFF/asleep, no BootAnimation layer), and the package remains fail-closed
+with failure_count 47 until physical fields are filled. No flash, reboot,
+sideload, wipe, USB role write, dmesg clear, root session, app launch, camera
+capture, or physical operation was performed. The current physical package is now M9.457. Artifact:
+`/mnt/ssd2/tb321fu_image_backups/m9457_physical_runtime_gate_package_20260723_075225`.
+Detailed record:
+`device/lenovo/kirby/documents/20260723_m9.457_physical_package_readme_concrete_path.md`.
 M9.416 closes `IDENTITY-001` and
 `BUILD-001`: M9.413 remains the host clean-build evidence, while M9.416 fixes
 the Qualcomm Codec2 first-boot seccomp blocker with the proven `uname` and

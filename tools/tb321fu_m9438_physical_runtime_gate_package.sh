@@ -62,7 +62,7 @@ if [[ -z "${artifact_dir}" ]]; then
     echo "ERROR: --artifact-dir is required for --check" >&2
     exit 2
   fi
-  artifact_dir="/mnt/ssd2/tb321fu_image_backups/m9456_physical_runtime_gate_package_$(date +%Y%m%d_%H%M%S)"
+  artifact_dir="/mnt/ssd2/tb321fu_image_backups/m9457_physical_runtime_gate_package_$(date +%Y%m%d_%H%M%S)"
 fi
 
 value_from_file() {
@@ -129,7 +129,7 @@ EOF
   cp -p -- "${artifact_dir}/visual_timestamps.env" "${artifact_dir}/visual_timestamps.env.template"
 
   cat >"${artifact_dir}/human_observation.env" <<'EOF'
-# M9.456 remaining physical runtime gate observation.
+# M9.457 remaining physical runtime gate observation.
 # Use pass/fail plus concise notes. Do not include credentials, account data,
 # notification bodies, scene details, or private content.
 
@@ -354,7 +354,7 @@ EOF
   chmod 0755 "${artifact_dir}/run_physical_gate_commands.sh"
 
   cat >"${artifact_dir}/README.md" <<EOF
-# M9.456 remaining physical runtime gate package
+# M9.457 remaining physical runtime gate package
 
 This package covers only the gates still pending after M9.437:
 
@@ -371,7 +371,7 @@ This package covers only the gates still pending after M9.437:
 Run:
 
 \`\`\`bash
-\${artifact_dir}/run_physical_gate_commands.sh
+${artifact_dir}/run_physical_gate_commands.sh
 \`\`\`
 
 Then fill:
@@ -393,7 +393,7 @@ device/lenovo/kirby/tools/tb321fu_m9438_physical_runtime_gate_package.sh \\
 EOF
 
   cat >"${artifact_dir}/summary.env" <<EOF
-classification=m9456_physical_runtime_gate_package_prepared
+classification=m9457_physical_runtime_gate_package_prepared
 artifact_dir=${artifact_dir}
 serial=${serial}
 host_start_iso=$(date -Is)
@@ -421,7 +421,7 @@ check_package() {
   local short_video="${artifact_dir}/camera_short_video/summary.txt"
   local logo_prewake="${artifact_dir}/logo_visual_discrepancy_prewake"
   local logo_after_wake="${artifact_dir}/logo_visual_discrepancy_after_wake"
-  local summary="${artifact_dir}/m9456_physical_gate_check_summary.env"
+  local summary="${artifact_dir}/m9457_physical_gate_check_summary.env"
 
   require_file() {
     local file="$1" label="$2"
@@ -769,7 +769,7 @@ PY
 
   : >"${summary}"
   {
-    echo "classification=m9456_physical_runtime_gate_check"
+    echo "classification=m9457_physical_runtime_gate_check"
     echo "artifact_dir=${artifact_dir}"
     echo "serial=${serial}"
   } >>"${summary}"
