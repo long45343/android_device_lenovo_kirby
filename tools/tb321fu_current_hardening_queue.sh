@@ -6,7 +6,7 @@ usage() {
 Usage:
   tb321fu_current_hardening_queue.sh [--summary|--queue|--commands|--paths]
 
-Print the current TB321FU hardening queue after M9.436.
+Print the current TB321FU hardening queue after M9.437.
 This helper is local/read-only. It does not use adb, fastboot, launch apps,
 run audits, reboot, flash, sideload, or mutate device state.
 USAGE
@@ -47,6 +47,7 @@ m9424_doc="device/lenovo/kirby/documents/20260723_m9.424_dmesg005_camera_sensor_
 m9425_doc="device/lenovo/kirby/documents/20260723_m9.425_runtime_gate_runbook_and_port1_trace.md"
 m9435_doc="device/lenovo/kirby/documents/20260723_m9.435_deferred_late_mount_rollback_dmesg_runtime.md"
 m9436_doc="device/lenovo/kirby/documents/20260723_m9.436_deferred_late_mount_action_guard_runtime.md"
+m9437_doc="device/lenovo/kirby/documents/20260723_m9.437_adb_runtime_pregate.md"
 dmesg_todo_doc="device/lenovo/kirby/documents/20260722_m9.418_dmesg_error_classification_todos.md"
 
 m9422_artifact="/mnt/ssd2/tb321fu_image_backups/m9422_ui_perf_dmesg_source_flash_ready_20260723_020453"
@@ -57,6 +58,7 @@ m9433_artifact="/mnt/ssd2/tb321fu_image_backups/m9433_deferred_late_mount_single
 m9434_artifact="/mnt/ssd2/tb321fu_image_backups/m9434_deferred_late_mount_rc_trigger_retire_20260723_044407"
 m9435_artifact="/mnt/ssd2/tb321fu_image_backups/m9435_m9432_deferred_late_mount_rollback_20260723_050211"
 m9436_artifact="/mnt/ssd2/tb321fu_image_backups/m9436_deferred_late_mount_action_guard_20260723_051935"
+m9437_artifact="/mnt/ssd2/tb321fu_image_backups/m9437_adb_runtime_pregate_20260723_053827"
 
 boot_latency_helper="device/lenovo/kirby/tools/tb321fu_boot_latency_audit.sh"
 port1_trace_helper="device/lenovo/kirby/tools/tb321fu_usb_port1_runtime_trace.sh"
@@ -76,6 +78,7 @@ m9424_dmesg005_camera_static_doc=${m9424_doc}
 m9425_runtime_gate_runbook_doc=${m9425_doc}
 m9435_deferred_late_mount_rollback_doc=${m9435_doc}
 m9436_deferred_late_mount_action_guard_doc=${m9436_doc}
+m9437_adb_runtime_pregate_doc=${m9437_doc}
 dmesg_todo_doc=${dmesg_todo_doc}
 m9422_flash_ready_artifact=${m9422_artifact}
 m9423_port1_static_artifact=${m9423_artifact}
@@ -85,6 +88,7 @@ m9433_rejected_single_queue_artifact=${m9433_artifact}
 m9434_rejected_rc_trigger_retire_artifact=${m9434_artifact}
 m9435_live_bootable_rollback_artifact=${m9435_artifact}
 m9436_live_bootable_action_guard_artifact=${m9436_artifact}
+m9437_adb_runtime_pregate_artifact=${m9437_artifact}
 boot_latency_helper=${boot_latency_helper}
 port1_trace_helper=${port1_trace_helper}
 wifi_ipv6_ndp_recurrence_helper=${wifi_ipv6_helper}
@@ -95,8 +99,8 @@ EOF
 
 print_summary() {
   cat <<EOF
-current_queue_version=M9.436
-current_queue_classification=m9436_bootable_runtime_dmesg_nonphysical_implementation_closed
+current_queue_version=M9.437
+current_queue_classification=m9437_adb_runtime_pregate_pass_physical_observation_pending
 closure_packet_classification=post_source_gki_hardening_closure_pass
 closure_packet_pending_count=0
 closure_packet_fail_count=0
@@ -106,13 +110,13 @@ build_001_status=M9.416_closed_runtime_pass
 power_001_status=M9.421_closed_stock_firmware_boundary
 power_002_status=M9.421_closed_stock_firmware_boundary
 prime_gate7_status=M9.255_closed_packet_gate7_final_closure_pass
-ui_001_status=M9.422_source_ready_flash_ready_runtime_visual_check_pending
-perf_001_status=M9.422_source_ready_flash_ready_runtime_boot_timing_pending
+ui_001_status=M9.437_source_ready_physical_glimpse_visual_check_pending
+perf_001_status=M9.437_adb_boot_marker_snapshot_pass_visual_timestamps_pending
 dmesg_001_status=M9.435_runtime_zero_health_ucsi_avc
 dmesg_002_status=M9.435_runtime_zero_init_functionfs_and_ffs_file_exists
-dmesg_003_status=M9.435_runtime_zero_keymint_kmsg_avc_lockscreen_fbe_smoke_pending
-dmesg_004_status=M9.422_source_ready_runtime_firmware_fallback_component_smoke_pending
-dmesg_005_status=M9.424_monitor_no_prune_stock_multi_supplier_camera_probe
+dmesg_003_status=M9.437_adb_fbe_snapshot_pass_physical_credential_cycle_pending
+dmesg_004_status=M9.437_core_component_sanity_pass_physical_component_smoke_pending
+dmesg_005_status=M9.437_camera_framework_observed_m9424_monitor_no_prune_still_video_smoke_pending
 dmesg_006_status=monitor_until_repeated_service_pair_or_user_symptom
 dmesg_007_status=monitor_until_wifi_symptom_recurrence
 dmesg_008_status=M9.422_debug_helper_hygiene_done_no_production_shell_sysfs_access
@@ -125,16 +129,18 @@ usb_port1_status=M9.423_static_policy_review_done_runtime_physical_mapping_trace
 usb_port1_trace_helper_status=M9.425_ready_readonly_before_final_collector
 wifi_ipv6_ndp_status=M9.422_recurrence_collector_ready_monitor_only_capture_before_reconnect_if_symptom_returns
 m9436_artifact=${m9436_artifact}
+m9437_artifact=${m9437_artifact}
 m9436_host_classification=build_pass_phase3_bootchain_pass_patch_stack_pass
 m9436_runtime_classification=boot_completed_root_dmesg_begin_1_e2fsck_avc_0
-next_required_gate=remaining_physical_visual_component_gates_per_m9425_runbook
+m9437_runtime_pregate_classification=adb_runtime_pregate_pass_physical_observation_pending
+next_required_gate=physical_visual_and_accessory_gates_per_m9425_runbook
 nonphysical_implementation_remaining=none_identified_after_m9436_root_dmesg
 EOF
 }
 
 print_queue() {
   cat <<EOF
-# TB321FU current hardening queue after M9.436
+# TB321FU current hardening queue after M9.437
 
 ## 1. Current live baseline
 
@@ -150,7 +156,27 @@ ${m9436_artifact}
 Detailed record:
 ${m9436_doc}
 
-## 2. Non-physical implementation status
+## 2. ADB-only pre-gate status
+
+M9.437 collected all currently useful non-physical runtime evidence without
+reboot, flash, sideload, dmesg clear, role writes, camera capture, or human
+operation.
+
+- PERF-001: boot-marker snapshot collected; visual timestamps still pending.
+- DMESG-003: FBE/unlocked-user ADB snapshot passed; physical credential
+  lock/unlock cycle still pending.
+- DMESG-004: source-GKI component sanity is \`source_gki_component_core_pass\`
+  with failures 0; physical component behavior still pending.
+- DMESG-005: camera framework observed; still/video smoke still pending and
+  M9.424 monitor/no-prune remains in effect.
+
+Artifact:
+${m9437_artifact}
+
+Detailed record:
+${m9437_doc}
+
+## 3. Non-physical implementation status
 
 No non-physical implementation item remains identified after the M9.436 root
 dmesg pass.
@@ -158,14 +184,15 @@ dmesg pass.
 - DMESG-LATE-MOUNT-001: closed by M9.436.
 - DMESG-E2FSCK-001: closed by M9.436.
 
-## 3. Deferred physical/runtime gate
+## 4. Deferred physical/runtime gate
 
 - Use the M9.425 runbook style for future runtime validation. M9.435 has
   been superseded by M9.436; do not blindly reflash the older M9.422
   image set.
 - Verify UI-001 Glimpse in portrait and landscape with three-button navigation.
-- Measure PERF-001 boot timing with boot markers and visual timestamps.
-- Verify remaining DMESG-003 lockscreen/FBE and DMESG-004 component checks.
+- Add PERF-001 visual Lenovo-logo, bootanimation, and lockscreen timestamps.
+- Run the DMESG-003 physical credential lock/unlock cycle.
+- Verify DMESG-004 physical touch, camera, CVP/CDSP, and folio behavior.
 - Run camera still/video smoke; keep DMESG-005 monitor/no-prune unless the
   M9.424 reopen conditions are met.
 - Run the Port1 physical attach trace before any USB role writes.
@@ -176,9 +203,9 @@ Runbook:
 ${m9425_doc}
 
 Artifact:
-${m9436_artifact}
+${m9437_artifact}
 
-## 4. Monitor / reopen-only items
+## 5. Monitor / reopen-only items
 
 - DMESG-005: monitor/no-prune after M9.424; do not remove Stock multi-supplier
   camera entries without stronger SKU evidence or a real camera regression.
@@ -195,14 +222,15 @@ ${m9436_artifact}
 - Wi-Fi IPv6/NDP stale-GUA return path: monitor recurrence only; use the
   collector before Wi-Fi reconnect.
 
-## 5. Closed / do-not-reopen without new regression
+## 6. Closed / do-not-reopen without new regression
 
 - IDENTITY-001 and BUILD-001: closed by M9.416 runtime closure.
 - POWER-001 and POWER-002: closed by M9.421 as Stock-firmware-boundary items.
 - DMESG-001 health/UCSI AVC and DMESG-002 init/functionfs/ffs noise:
   runtime-zero in M9.435.
-- DMESG-003 KeyMint kmsg AVC: runtime-zero in M9.435; keep only the functional
-  lockscreen/FBE smoke pending.
+- DMESG-003 KeyMint kmsg AVC: runtime-zero in M9.435; M9.437 ADB FBE
+  pre-gate passed.
+- DMESG-004 ADB component core sanity: M9.437 pass.
 - DMESG-LATE-MOUNT-001 and DMESG-E2FSCK-001: closed by M9.436.
 - Prime protected playback / Gate 7 / closure packet: closed by M9.255.
 - DEV-001 / DEV-002, Dolby MEDIA-001/002, BT-001, safe path, practical-app

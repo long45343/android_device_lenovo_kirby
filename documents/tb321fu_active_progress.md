@@ -112,6 +112,24 @@ recurrence-only capture. Artifact:
 `/mnt/ssd2/tb321fu_image_backups/m9436_deferred_late_mount_action_guard_20260723_051935`.
 Detailed record:
 `device/lenovo/kirby/documents/20260723_m9.436_deferred_late_mount_action_guard_runtime.md`.
+M9.437 advances the remaining queue as far as possible without physical
+operation. It collects a read-only PERF boot-marker snapshot, component
+preflight, explicit-only component gatecheck, source-GKI component sanity,
+FBE/unlocked-user snapshot, and component-focus runtime snapshot on live
+M9.436 slot A. No reboot, flash, sideload, dmesg clear, role write, camera
+capture, or human physical operation was performed. Results: boot-marker
+snapshot collected with visual timestamps pending, component gatecheck
+STOP/REVIEW 0, source-GKI component sanity `source_gki_component_core_pass`
+with failures 0 / pending 2 for folio/USB accessory physical evidence,
+`ro.crypto.state=encrypted`, `ro.crypto.type=file`, user 0
+`RUNNING_UNLOCKED`, and keystore2/gatekeeperd/credstore running. The remaining
+work is now strictly physical or recurrence-only: Glimpse visual check, visual
+boot timing, credential lock/unlock cycle, physical touch/camera/video/folio
+smoke, Port1 attach trace, and Wi-Fi IPv6/NDP capture only if the stale-GUA
+symptom recurs. Artifact:
+`/mnt/ssd2/tb321fu_image_backups/m9437_adb_runtime_pregate_20260723_053827`.
+Detailed record:
+`device/lenovo/kirby/documents/20260723_m9.437_adb_runtime_pregate.md`.
 M9.416 closes `IDENTITY-001` and
 `BUILD-001`: M9.413 remains the host clean-build evidence, while M9.416 fixes
 the Qualcomm Codec2 first-boot seccomp blocker with the proven `uname` and
