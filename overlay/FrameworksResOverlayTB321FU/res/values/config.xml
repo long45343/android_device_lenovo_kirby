@@ -29,4 +29,12 @@
 
     <!-- Folio Hall sensor is bridged to the standard Linux lid switch path. -->
     <bool name="config_lidControlsSleep">true</bool>
+
+    <!--
+        POWER-002 practical indicator: the hardware RGB LED nodes are not
+        externally visible on TB321FU, so wake the keyguard on charger attach or
+        detach and let the existing framework battery UI show powered/charging
+        state once Android is alive.
+    -->
+    <bool name="config_unplugTurnsOnScreen">true</bool>
 </resources>

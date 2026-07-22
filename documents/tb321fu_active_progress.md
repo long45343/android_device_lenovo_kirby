@@ -90,11 +90,63 @@ plus
   check found root-visible `/sys/class/leds/red`, `green`, and `blue` nodes
   backed by QTI tri-LED, but manual max-brightness red/green/blue testing was
   not visible to the user. Treat a physical RGB charging LED as unavailable on
-  this device; the next practical improvement is a screen/framework/boot-
-  animation indicator for USB-powered/charging state after the unavoidable
-  boot path starts.
+  this device. M9.419 implements and flashes the screen-side practical
+  indicator: `config_unplugTurnsOnScreen=true` in the TB321FU framework overlay.
+  Runtime now reports `mWakeUpWhenPluggedOrUnpluggedConfig=true`, and simulated
+  USB detach/attach from screen-off wakes from `Asleep/0` to `Awake/1`. This
+  makes the framework battery UI visible after Android is alive, but it does
+  not change the pre-Android Port0/Port1 VBUS boot selection.
   Detailed evidence and next steps:
-  `device/lenovo/kirby/documents/20260722_m9.417_power001_power002_matrix.md`.
+  `device/lenovo/kirby/documents/20260722_m9.417_power001_power002_matrix.md`
+  and
+  `device/lenovo/kirby/documents/20260723_m9.419_power002_indicator_sony_cleanup_vendor.md`.
+
+## M9.419 Sony Cleanup / POWER-002 Indicator Vendor Lane
+
+- The TB321FU workspace no longer references or parses unrelated Sony/Xperia
+  projects. `.repo/local_manifests/roomservice.xml` has no Sony entries,
+  `repo list` has no Sony rows, and `device/sony`, `hardware/sony`, and
+  `kernel/sony` contain no Android build files. The removed working trees were
+  moved to `/mnt/ssd2/tb321fu_removed_repos_20260722/` for recoverability.
+- `m FrameworksResOverlayTB321FU` and `m vendorimage` now pass without
+  `ALLOW_MISSING_DEPENDENCIES` or `SOONG_ALLOW_MISSING_DEPENDENCIES`; the old
+  Sony `qcril_config_database` missing filegroup failure is resolved by removal
+  from the Kirby build graph, not by adding Sony proprietary files.
+- A rejected first vendor image omitted `/vendor/firmware_mnt/.placeholder` to
+  avoid Soong fsgen's `../firmware_mnt` error and caused no ADB return for 180
+  samples after flash. It later surfaced in bootloader fastboot. The corrected
+  source keeps the mountpoint using a Make prebuilt module in
+  `device/lenovo/kirby/Android.mk`; the repaired vendor image restores the
+  placeholder, passes Phase3/check-boot-chain, flashes only `vendor_a` and
+  `vbmeta_a`, boots slot A, and confirms `/vendor/firmware_mnt` mounted from
+  `/dev/block/sde6`.
+- Runtime evidence: non-root ADB, `sys.boot_completed=1`,
+  `init.svc.bootanim=stopped`, slot `_a`, overlay
+  `com.lenovo.overlay.frameworks.res.tb321fu` enabled, and
+  `mWakeUpWhenPluggedOrUnpluggedConfig=true`. The battery simulation gate
+  passes screen wake on both unplug and reattach. Detailed evidence:
+  `device/lenovo/kirby/documents/20260723_m9.419_power002_indicator_sony_cleanup_vendor.md`.
+
+## M9.418 Root Dmesg / Build Hygiene ToDo Registration
+
+- A rooted current dmesg capture after M9.417 found no current kernel panic,
+  Oops, watchdog bite, CPU warning call trace, or `Bad power count` line. The
+  remaining errors are classified as ToDos instead of root-cause evidence for
+  the power-off charging behavior.
+- Highest-priority dmesg follow-ups are: persistent `hal_health_default` denial
+  reading `/sys/class/power_supply/ucsi-source-psy-soc:qcom,pmic_glink:qcom,ucsi2/type`,
+  init/functionfs USB denials plus repeated `ffs.adb` symlink noise, vendor
+  KeyMint `/mnt/vendor` / `kmsg` denials, firmware-loader fallback spam,
+  camera absent-sensor/I2C probe noise, binder transient allocation failures,
+  low-priority WLAN CFR/thermal/roam noise, and shell-only typec/LED AVC test
+  hygiene.
+- The Sony/Xperia structural/build-hygiene ToDo registered here was
+  implemented in M9.419 by removing the unrelated Sony projects from the local
+  manifest and build tree. This was not a missing Sony-made TB321FU component
+  driver; the `qcril_config_database` failure came from an unrelated Xperia
+  build graph and is now resolved by excluding that graph from Kirby.
+- Detailed ToDo list:
+  `device/lenovo/kirby/documents/20260722_m9.418_dmesg_error_classification_todos.md`.
 
 ## M9.416 IDENTITY-001 / BUILD-001 Runtime Closure
 
