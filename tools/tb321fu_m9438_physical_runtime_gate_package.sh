@@ -62,7 +62,7 @@ if [[ -z "${artifact_dir}" ]]; then
     echo "ERROR: --artifact-dir is required for --check" >&2
     exit 2
   fi
-  artifact_dir="/mnt/ssd2/tb321fu_image_backups/m9443_physical_runtime_gate_package_$(date +%Y%m%d_%H%M%S)"
+  artifact_dir="/mnt/ssd2/tb321fu_image_backups/m9444_physical_runtime_gate_package_$(date +%Y%m%d_%H%M%S)"
 fi
 
 value_from_file() {
@@ -122,7 +122,7 @@ EOF
   cp -p -- "${artifact_dir}/visual_timestamps.env" "${artifact_dir}/visual_timestamps.env.template"
 
   cat >"${artifact_dir}/human_observation.env" <<'EOF'
-# M9.443 remaining physical runtime gate observation.
+# M9.444 remaining physical runtime gate observation.
 # Use pass/fail plus concise notes. Do not include credentials, account data,
 # notification bodies, scene details, or private content.
 
@@ -230,7 +230,7 @@ EOF
   chmod 0755 "${artifact_dir}/run_physical_gate_commands.sh"
 
   cat >"${artifact_dir}/README.md" <<EOF
-# M9.443 remaining physical runtime gate package
+# M9.444 remaining physical runtime gate package
 
 This package covers only the gates still pending after M9.437:
 
@@ -262,7 +262,7 @@ device/lenovo/kirby/tools/tb321fu_m9438_physical_runtime_gate_package.sh \\
 EOF
 
   cat >"${artifact_dir}/summary.env" <<EOF
-classification=m9443_physical_runtime_gate_package_prepared
+classification=m9444_physical_runtime_gate_package_prepared
 artifact_dir=${artifact_dir}
 serial=${serial}
 device_mutation=none
@@ -286,7 +286,7 @@ check_package() {
   local gatecheck="${artifact_dir}/component_gatecheck_after_physical.txt"
   local rear_still="${artifact_dir}/camera_rear_still/summary.txt"
   local short_video="${artifact_dir}/camera_short_video/summary.txt"
-  local summary="${artifact_dir}/m9443_physical_gate_check_summary.env"
+  local summary="${artifact_dir}/m9444_physical_gate_check_summary.env"
 
   require_file() {
     local file="$1" label="$2"
@@ -331,6 +331,15 @@ check_package() {
     local file="$1" key="$2" expected="$3" label="$4" actual
     actual="$(value_from_file "${key}" "${file}")"
     if ! int_ge "${actual}" "${expected}"; then
+      printf 'fail_%s=expected_ge_%s_got:%s\n' "${label}" "${expected}" "${actual:-missing}" >>"${summary}"
+      failures=$((failures + 1))
+    fi
+  }
+
+  require_num_ge_key() {
+    local file="$1" key="$2" expected="$3" label="$4" actual
+    actual="$(value_from_file "${key}" "${file}")"
+    if ! is_epoch "${actual}" || ! is_epoch "${expected}" || ! num_le "${expected}" "${actual}"; then
       printf 'fail_%s=expected_ge_%s_got:%s\n' "${label}" "${expected}" "${actual:-missing}" >>"${summary}"
       failures=$((failures + 1))
     fi
@@ -396,7 +405,7 @@ check_package() {
 
   : >"${summary}"
   {
-    echo "classification=m9443_physical_runtime_gate_check"
+    echo "classification=m9444_physical_runtime_gate_check"
     echo "artifact_dir=${artifact_dir}"
     echo "serial=${serial}"
   } >>"${summary}"
@@ -505,6 +514,16 @@ check_package() {
       printf 'fail_perf_summary=classification:%s_visual:%s\n' "${perf_class:-missing}" "${perf_visual:-missing}" >>"${summary}"
       failures=$((failures + 1))
     fi
+    require_exact_key "${perf}" root_action attempted perf_root_action
+    require_exact_key "${perf}" runtime_boot_completed 1 perf_boot_completed
+    require_exact_key "${perf}" runtime_bootanim stopped perf_bootanim_stopped
+    require_exact_key "${perf}" dmesg_collection collected perf_dmesg_collection
+    require_count_ge_key "${perf}" bootmark_count 1 perf_bootmark_count
+    require_exact_key "${perf}" early_boot_marker_window present perf_early_boot_marker_window
+    require_exact_key "${perf}" planned_physical_operations none perf_planned_physical_operations
+    require_exact_key "${perf}" planned_reboot_operations none perf_planned_reboot_operations
+    require_num_ge_key "${perf}" logo_to_bootanimation_visual_s 0 perf_logo_to_bootanimation_visual_s
+    require_num_ge_key "${perf}" bootanimation_to_lockscreen_visual_s 0 perf_bootanimation_to_lockscreen_visual_s
   fi
 
   if [[ -s "${human_gate}/summary.txt" ]]; then

@@ -209,6 +209,18 @@ physical operation was performed. Artifact:
 `/mnt/ssd2/tb321fu_image_backups/m9443_physical_runtime_gate_package_20260723_071250`.
 Detailed record:
 `device/lenovo/kirby/documents/20260723_m9.443_visual_timestamp_order_hardening.md`.
+M9.444 tightens PERF-001 machine summary validation. The package checker now
+requires rooted dmesg collection, boot complete, bootanimation stopped, at
+least one bootmark, an early boot marker window, no planned physical/reboot
+operation, and non-negative visual boot deltas. The freshly prepared package
+still fails closed while unfilled with failure_count 37. Targeted temporary-
+package tests confirmed valid PERF summaries produce no summary-content
+`fail_perf_*` rows and invalid summaries do. No flash, reboot, sideload, wipe,
+role write, dmesg clear, camera capture, root session, or physical operation
+was performed. Artifact:
+`/mnt/ssd2/tb321fu_image_backups/m9444_physical_runtime_gate_package_20260723_073024`.
+Detailed record:
+`device/lenovo/kirby/documents/20260723_m9.444_perf_summary_content_hardening.md`.
 M9.416 closes `IDENTITY-001` and
 `BUILD-001`: M9.413 remains the host clean-build evidence, while M9.416 fixes
 the Qualcomm Codec2 first-boot seccomp blocker with the proven `uname` and
