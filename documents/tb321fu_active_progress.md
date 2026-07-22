@@ -40,9 +40,13 @@ M9.422 advances the source side of the remaining non-physical queue:
 `PERF-001` has boot markers plus a read-only latency helper, `DMESG-001`
 through `DMESG-004` have targeted policy/init source fixes, and `DMESG-008`
 debug helper hygiene avoids non-root dmesg/sysfs probing. `m init Glimpse
-systemimage vendorimage` passes, and the now-25-row source patch stack passes
-status, forward check, and reverse check. Runtime flash/reboot/physical gates
-remain pending. Detailed record:
+systemimage vendorimage` passes, and a coherent flash-ready host image build
+also passes for boot/init_boot/vendor_boot/system_ext/product/odm/system/vendor.
+Phase3 AVB generation and boot-chain validation pass with failures 0 /
+warnings 0, and the now-25-row source patch stack passes status, forward check,
+and reverse check. Runtime flash/reboot/physical gates remain pending. Artifact:
+`/mnt/ssd2/tb321fu_image_backups/m9422_ui_perf_dmesg_source_flash_ready_20260723_020453`.
+Detailed record:
 `device/lenovo/kirby/documents/20260723_m9.422_ui_perf_dmesg_source_progress.md`.
 M9.416 closes `IDENTITY-001` and
 `BUILD-001`: M9.413 remains the host clean-build evidence, while M9.416 fixes
@@ -150,7 +154,12 @@ plus
   classified current reachability as `wifi_ipv6_ndp_positive`.
 - Host validation passed:
   `m init Glimpse systemimage vendorimage`, `bash -n` for the new helpers, and
-  source patch stack `status/check/reverse-check` with 25 rows.
+  source patch stack `status/check/reverse-check` with 25 rows. A follow-up
+  coherent flash-ready image build also passed for
+  `bootimage initbootimage vendorbootimage systemextimage productimage odmimage
+  systemimage vendorimage`; Phase3 AVB generation and boot-chain validation
+  passed with failures 0 / warnings 0. Artifact:
+  `/mnt/ssd2/tb321fu_image_backups/m9422_ui_perf_dmesg_source_flash_ready_20260723_020453`.
 - No sideload, flash, reboot, power-off, or physical operation was performed.
   Runtime gates remain deferred for the next permitted device-operation window.
   Detailed record:
