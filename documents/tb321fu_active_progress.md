@@ -160,6 +160,20 @@ clear, camera capture, or physical operation was performed. Artifact:
 `/mnt/ssd2/tb321fu_image_backups/m9439_physical_runtime_gate_package_20260723_055752`.
 Detailed record:
 `device/lenovo/kirby/documents/20260723_m9.439_physical_gate_package_hardening.md`.
+M9.440 hardens the same physical gate package checker again after auditing the
+M9.439 close conditions. The package now requires component sanity
+`pending=0`, component gatecheck `stop_count=0`, a rooted Port1 physical watch
+window with no role/dmesg/reboot/flash/sideload mutation, and a bounded closing
+value for `usb_port1_result` (`pass`, `mapped`, `recognized`,
+`no_regression`, or `reclassified_<explicit_boundary>`). This prevents the
+remaining physical gate from passing on artifact presence, component pending
+rows, or free-form Port1 notes. The freshly prepared package correctly fails
+closed while unfilled with failure_count 30. No flash, reboot, sideload, wipe,
+role write, dmesg clear, camera capture, root session, or physical operation
+was performed. Artifact:
+`/mnt/ssd2/tb321fu_image_backups/m9440_physical_runtime_gate_package_20260723_063039`.
+Detailed record:
+`device/lenovo/kirby/documents/20260723_m9.440_physical_gate_checker_content_hardening.md`.
 M9.416 closes `IDENTITY-001` and
 `BUILD-001`: M9.413 remains the host clean-build evidence, while M9.416 fixes
 the Qualcomm Codec2 first-boot seccomp blocker with the proven `uname` and

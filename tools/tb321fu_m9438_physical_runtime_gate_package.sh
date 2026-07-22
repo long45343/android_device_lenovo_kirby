@@ -62,7 +62,7 @@ if [[ -z "${artifact_dir}" ]]; then
     echo "ERROR: --artifact-dir is required for --check" >&2
     exit 2
   fi
-  artifact_dir="/mnt/ssd2/tb321fu_image_backups/m9438_physical_runtime_gate_package_$(date +%Y%m%d_%H%M%S)"
+  artifact_dir="/mnt/ssd2/tb321fu_image_backups/m9440_physical_runtime_gate_package_$(date +%Y%m%d_%H%M%S)"
 fi
 
 value_from_file() {
@@ -96,6 +96,10 @@ is_recorded() {
   [[ -n "${1:-}" ]] && [[ ! "${1}" =~ ^(pending|PENDING|missing|MISSING|unknown|UNKNOWN|none|NONE|not-tested|not_tested|NOT_TESTED|n/a|N/A)$ ]]
 }
 
+is_port1_result_closing() {
+  [[ "${1:-}" =~ ^(pass|PASS|Pass|mapped|MAPPED|Mapped|recognized|RECOGNIZED|Recognized|no_regression|NO_REGRESSION|reclassified_[A-Za-z0-9_:-]+)$ ]]
+}
+
 is_epoch() {
   [[ "${1:-}" =~ ^[0-9]+([.][0-9]+)?$ ]]
 }
@@ -112,7 +116,7 @@ EOF
   cp -p -- "${artifact_dir}/visual_timestamps.env" "${artifact_dir}/visual_timestamps.env.template"
 
   cat >"${artifact_dir}/human_observation.env" <<'EOF'
-# M9.439 remaining physical runtime gate observation.
+# M9.440 remaining physical runtime gate observation.
 # Use pass/fail plus concise notes. Do not include credentials, account data,
 # notification bodies, scene details, or private content.
 
@@ -146,6 +150,8 @@ dmesg005_new_media_visible=pending
 dmesg005_user_visible_error=none
 
 usb_port1_trace_completed=pending
+# Closing values are pass, mapped, recognized, no_regression, or
+# reclassified_<explicit_boundary>. Do not use free-form text here.
 usb_port1_result=pending
 usb_port1_user_visible_error=none
 
@@ -218,7 +224,7 @@ EOF
   chmod 0755 "${artifact_dir}/run_physical_gate_commands.sh"
 
   cat >"${artifact_dir}/README.md" <<EOF
-# M9.439 remaining physical runtime gate package
+# M9.440 remaining physical runtime gate package
 
 This package covers only the gates still pending after M9.437:
 
@@ -250,7 +256,7 @@ device/lenovo/kirby/tools/tb321fu_m9438_physical_runtime_gate_package.sh \\
 EOF
 
   cat >"${artifact_dir}/summary.env" <<EOF
-classification=m9439_physical_runtime_gate_package_prepared
+classification=m9440_physical_runtime_gate_package_prepared
 artifact_dir=${artifact_dir}
 serial=${serial}
 device_mutation=none
@@ -270,9 +276,10 @@ check_package() {
   local perf="${artifact_dir}/perf001_boot_latency_with_visual/summary.env"
   local port1="${artifact_dir}/usb_port1_runtime_trace/summary.env"
   local sanity="${artifact_dir}/source_gki_component_sanity_after_physical/classification.txt"
+  local gatecheck="${artifact_dir}/component_gatecheck_after_physical.txt"
   local rear_still="${artifact_dir}/camera_rear_still/summary.txt"
   local short_video="${artifact_dir}/camera_short_video/summary.txt"
-  local summary="${artifact_dir}/m9438_physical_gate_check_summary.env"
+  local summary="${artifact_dir}/m9440_physical_gate_check_summary.env"
 
   require_file() {
     local file="$1" label="$2"
@@ -322,6 +329,15 @@ check_package() {
     fi
   }
 
+  require_markdown_count_exact() {
+    local file="$1" key="$2" expected="$3" label="$4" actual
+    actual="$(sed -nE "s/^- ${key}: \`([0-9]+)\`$/\\1/p" "${file}" 2>/dev/null | head -1)"
+    if [[ "${actual}" != "${expected}" ]]; then
+      printf 'fail_%s=expected_%s_got:%s\n' "${label}" "${expected}" "${actual:-missing}" >>"${summary}"
+      failures=$((failures + 1))
+    fi
+  }
+
   require_epoch_key() {
     local key="$1"
     local actual
@@ -334,7 +350,7 @@ check_package() {
 
   : >"${summary}"
   {
-    echo "classification=m9439_physical_runtime_gate_check"
+    echo "classification=m9440_physical_runtime_gate_check"
     echo "artifact_dir=${artifact_dir}"
     echo "serial=${serial}"
   } >>"${summary}"
@@ -344,6 +360,7 @@ check_package() {
   require_file "${perf}" perf_summary >/dev/null || true
   require_file "${port1}" port1_summary >/dev/null || true
   require_file "${sanity}" component_sanity >/dev/null || true
+  require_file "${gatecheck}" component_gatecheck >/dev/null || true
   require_file "${rear_still}" camera_rear_still_summary >/dev/null || true
   require_file "${short_video}" camera_short_video_summary >/dev/null || true
 
@@ -369,9 +386,11 @@ check_package() {
       usb_port1_trace_completed; do
       require_yes_key "${key}"
     done
-    for key in usb_port1_result; do
-      require_recorded_key "${key}"
-    done
+    actual="$(value_from_file usb_port1_result "${obs}")"
+    if ! is_port1_result_closing "${actual}"; then
+      printf 'fail_usb_port1_result=expected_closing_value_got:%s\n' "${actual:-missing}" >>"${summary}"
+      failures=$((failures + 1))
+    fi
     require_yes_key overall_result
     for key in lenovo_logo_first_epoch bootanimation_first_epoch lockscreen_first_epoch; do
       require_epoch_key "${key}"
@@ -434,19 +453,41 @@ check_package() {
 
   if [[ -s "${port1}" ]]; then
     port1_class="$(value_from_file classification "${port1}")"
+    port1_watch_seconds="$(value_from_file watch_seconds "${port1}")"
+    port1_adb_root="$(value_from_file adb_root_requested "${port1}")"
     if [[ "${port1_class}" != "usb_port1_runtime_trace_collected" ]]; then
       printf 'fail_port1_summary=classification:%s\n' "${port1_class:-missing}" >>"${summary}"
       failures=$((failures + 1))
     fi
+    if ! int_ge "${port1_watch_seconds}" 1; then
+      printf 'fail_port1_watch_seconds=expected_ge_1_got:%s\n' "${port1_watch_seconds:-missing}" >>"${summary}"
+      failures=$((failures + 1))
+    fi
+    if [[ "${port1_adb_root}" != "1" ]]; then
+      printf 'fail_port1_adb_root_requested=expected_1_got:%s\n' "${port1_adb_root:-missing}" >>"${summary}"
+      failures=$((failures + 1))
+    fi
+    for key in role_write_operation dmesg_clear_operation reboot_operation flash_operation sideload_operation; do
+      actual="$(value_from_file "${key}" "${port1}")"
+      if [[ "${actual}" != "none" ]]; then
+        printf 'fail_port1_%s=expected_none_got:%s\n' "${key}" "${actual:-missing}" >>"${summary}"
+        failures=$((failures + 1))
+      fi
+    done
   fi
 
   if [[ -s "${sanity}" ]]; then
     sanity_class="$(value_from_file classification "${sanity}")"
     sanity_failures="$(value_from_file failures "${sanity}")"
-    if [[ "${sanity_class}" != "source_gki_component_core_pass" || "${sanity_failures}" != "0" ]]; then
-      printf 'fail_component_sanity=classification:%s_failures:%s\n' "${sanity_class:-missing}" "${sanity_failures:-missing}" >>"${summary}"
+    sanity_pending="$(value_from_file pending "${sanity}")"
+    if [[ "${sanity_class}" != "source_gki_component_core_pass" || "${sanity_failures}" != "0" || "${sanity_pending}" != "0" ]]; then
+      printf 'fail_component_sanity=classification:%s_failures:%s_pending:%s\n' "${sanity_class:-missing}" "${sanity_failures:-missing}" "${sanity_pending:-missing}" >>"${summary}"
       failures=$((failures + 1))
     fi
+  fi
+
+  if [[ -s "${gatecheck}" ]]; then
+    require_markdown_count_exact "${gatecheck}" stop_count 0 component_gatecheck_stop_count
   fi
 
   if [[ -s "${rear_still}" ]]; then
