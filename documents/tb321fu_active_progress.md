@@ -146,6 +146,20 @@ artifacts are filled. No camera capture, flash, reboot, sideload, wipe, role
 write, dmesg clear, root session, or physical operation was performed. Detailed
 record:
 `device/lenovo/kirby/documents/20260723_m9.438_camera_gate_checker_and_physical_package.md`.
+M9.439 tightens the physical gate package checker and corrects the current queue
+command path. The package checker now requires camera rear-still and short-video
+machine summaries with `PASS_LIKELY`, new media counts, strict-crash zero, and
+runtime/provider/cameraserver continuity, in addition to human observation
+fields, matching visual timestamp env values, `active_slot=_a`,
+`safe_path_unchanged=yes`, and `overall_result` yes/pass. The freshly prepared
+package correctly fails closed while unfilled with failure_count 29. The queue
+commands now treat the already-live M9.436 slot-A runtime as the normal physical
+gate target and move `flash_tb321fu_slot_a_development.sh` to an optional
+superseded-build-only path. No flash, reboot, sideload, wipe, role write, dmesg
+clear, camera capture, or physical operation was performed. Artifact:
+`/mnt/ssd2/tb321fu_image_backups/m9439_physical_runtime_gate_package_20260723_055752`.
+Detailed record:
+`device/lenovo/kirby/documents/20260723_m9.439_physical_gate_package_hardening.md`.
 M9.416 closes `IDENTITY-001` and
 `BUILD-001`: M9.413 remains the host clean-build evidence, while M9.416 fixes
 the Qualcomm Codec2 first-boot seccomp blocker with the proven `uname` and

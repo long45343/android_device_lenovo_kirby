@@ -11,7 +11,7 @@ Usage:
   tb321fu_m9438_physical_runtime_gate_package.sh --prepare [options]
   tb321fu_m9438_physical_runtime_gate_package.sh --check --artifact-dir DIR [options]
 
-Prepare and fail-closed check the remaining M9.437/M9.438 physical runtime
+Prepare and fail-closed check the remaining M9.437+ physical runtime
 gate package. The helper itself does not flash, reboot, sideload, wipe data,
 write USB roles, clear dmesg, launch apps, take photos, or perform physical
 operations. It only writes host-side templates/commands under the artifact
@@ -80,6 +80,11 @@ value_from_file() {
   ' "${file}" 2>/dev/null || true
 }
 
+int_ge() {
+  local actual="${1:-}" expected="${2:-0}"
+  [[ "${actual}" =~ ^[0-9]+$ ]] && (( actual >= expected ))
+}
+
 is_yes() {
   case "${1:-}" in
     yes|YES|Yes|pass|PASS|Pass|true|TRUE|True|1) return 0 ;;
@@ -107,7 +112,7 @@ EOF
   cp -p -- "${artifact_dir}/visual_timestamps.env" "${artifact_dir}/visual_timestamps.env.template"
 
   cat >"${artifact_dir}/human_observation.env" <<'EOF'
-# M9.438 remaining physical runtime gate observation.
+# M9.439 remaining physical runtime gate observation.
 # Use pass/fail plus concise notes. Do not include credentials, account data,
 # notification bodies, scene details, or private content.
 
@@ -213,7 +218,7 @@ EOF
   chmod 0755 "${artifact_dir}/run_physical_gate_commands.sh"
 
   cat >"${artifact_dir}/README.md" <<EOF
-# M9.438 remaining physical runtime gate package
+# M9.439 remaining physical runtime gate package
 
 This package covers only the gates still pending after M9.437:
 
@@ -245,7 +250,7 @@ device/lenovo/kirby/tools/tb321fu_m9438_physical_runtime_gate_package.sh \\
 EOF
 
   cat >"${artifact_dir}/summary.env" <<EOF
-classification=m9438_physical_runtime_gate_package_prepared
+classification=m9439_physical_runtime_gate_package_prepared
 artifact_dir=${artifact_dir}
 serial=${serial}
 device_mutation=none
@@ -265,6 +270,8 @@ check_package() {
   local perf="${artifact_dir}/perf001_boot_latency_with_visual/summary.env"
   local port1="${artifact_dir}/usb_port1_runtime_trace/summary.env"
   local sanity="${artifact_dir}/source_gki_component_sanity_after_physical/classification.txt"
+  local rear_still="${artifact_dir}/camera_rear_still/summary.txt"
+  local short_video="${artifact_dir}/camera_short_video/summary.txt"
   local summary="${artifact_dir}/m9438_physical_gate_check_summary.env"
 
   require_file() {
@@ -297,6 +304,24 @@ check_package() {
     fi
   }
 
+  require_exact_key() {
+    local file="$1" key="$2" expected="$3" label="$4" actual
+    actual="$(value_from_file "${key}" "${file}")"
+    if [[ "${actual}" != "${expected}" ]]; then
+      printf 'fail_%s=expected_%s_got:%s\n' "${label}" "${expected}" "${actual:-missing}" >>"${summary}"
+      failures=$((failures + 1))
+    fi
+  }
+
+  require_count_ge_key() {
+    local file="$1" key="$2" expected="$3" label="$4" actual
+    actual="$(value_from_file "${key}" "${file}")"
+    if ! int_ge "${actual}" "${expected}"; then
+      printf 'fail_%s=expected_ge_%s_got:%s\n' "${label}" "${expected}" "${actual:-missing}" >>"${summary}"
+      failures=$((failures + 1))
+    fi
+  }
+
   require_epoch_key() {
     local key="$1"
     local actual
@@ -309,7 +334,7 @@ check_package() {
 
   : >"${summary}"
   {
-    echo "classification=m9438_physical_runtime_gate_check"
+    echo "classification=m9439_physical_runtime_gate_check"
     echo "artifact_dir=${artifact_dir}"
     echo "serial=${serial}"
   } >>"${summary}"
@@ -319,8 +344,14 @@ check_package() {
   require_file "${perf}" perf_summary >/dev/null || true
   require_file "${port1}" port1_summary >/dev/null || true
   require_file "${sanity}" component_sanity >/dev/null || true
+  require_file "${rear_still}" camera_rear_still_summary >/dev/null || true
+  require_file "${short_video}" camera_short_video_summary >/dev/null || true
 
   if [[ -s "${obs}" ]]; then
+    require_recorded_key observer
+    require_recorded_key date_time
+    require_exact_key "${obs}" active_slot _a human_active_slot
+    require_exact_key "${obs}" safe_path_unchanged yes human_safe_path_unchanged
     for key in \
       ui_glimpse_portrait_visible \
       ui_glimpse_landscape_visible \
@@ -338,9 +369,10 @@ check_package() {
       usb_port1_trace_completed; do
       require_yes_key "${key}"
     done
-    for key in usb_port1_result overall_result; do
+    for key in usb_port1_result; do
       require_recorded_key "${key}"
     done
+    require_yes_key overall_result
     for key in lenovo_logo_first_epoch bootanimation_first_epoch lockscreen_first_epoch; do
       require_epoch_key "${key}"
     done
@@ -351,6 +383,18 @@ check_package() {
       actual="$(value_from_file "${key}" "${obs}")"
       if [[ "${actual}" != "no" ]]; then
         printf 'fail_%s=expected_no_got:%s\n' "${key}" "${actual:-missing}" >>"${summary}"
+        failures=$((failures + 1))
+      fi
+    done
+    for key in \
+      dmesg003_user_visible_error \
+      dmesg004_cvp_cdsp_user_visible_regression \
+      dmesg005_user_visible_error \
+      usb_port1_user_visible_error \
+      blocking_issue; do
+      actual="$(value_from_file "${key}" "${obs}")"
+      if [[ "${actual}" != "none" ]]; then
+        printf 'fail_%s=expected_none_got:%s\n' "${key}" "${actual:-missing}" >>"${summary}"
         failures=$((failures + 1))
       fi
     done
@@ -368,6 +412,13 @@ check_package() {
       if ! is_epoch "${actual}"; then
         printf 'fail_visual_%s=invalid_epoch:%s\n' "${key}" "${actual:-missing}" >>"${summary}"
         failures=$((failures + 1))
+      fi
+      if [[ -s "${obs}" ]]; then
+        obs_actual="$(value_from_file "${key}" "${obs}")"
+        if [[ -n "${actual}" && -n "${obs_actual}" && "${actual}" != "${obs_actual}" ]]; then
+          printf 'fail_visual_%s=human_mismatch_visual:%s_human:%s\n' "${key}" "${actual}" "${obs_actual}" >>"${summary}"
+          failures=$((failures + 1))
+        fi
       fi
     done
   fi
@@ -396,6 +447,28 @@ check_package() {
       printf 'fail_component_sanity=classification:%s_failures:%s\n' "${sanity_class:-missing}" "${sanity_failures:-missing}" >>"${summary}"
       failures=$((failures + 1))
     fi
+  fi
+
+  if [[ -s "${rear_still}" ]]; then
+    require_exact_key "${rear_still}" scenario rear-still camera_rear_still_scenario
+    require_exact_key "${rear_still}" result PASS_LIKELY camera_rear_still_result
+    require_count_ge_key "${rear_still}" new_image_count 1 camera_rear_still_new_image
+    require_exact_key "${rear_still}" strict_camera_crash_count 0 camera_rear_still_strict
+    require_exact_key "${rear_still}" runtime_identity_continuity true camera_rear_still_identity
+    require_exact_key "${rear_still}" camera_provider_pid_continuity true camera_rear_still_provider_pid
+    require_exact_key "${rear_still}" cameraserver_pid_continuity true camera_rear_still_cameraserver_pid
+    require_exact_key "${rear_still}" new_camera_runtime_error_count 0 camera_rear_still_runtime_errors
+  fi
+
+  if [[ -s "${short_video}" ]]; then
+    require_exact_key "${short_video}" scenario video camera_short_video_scenario
+    require_exact_key "${short_video}" result PASS_LIKELY camera_short_video_result
+    require_count_ge_key "${short_video}" new_video_count 1 camera_short_video_new_video
+    require_exact_key "${short_video}" strict_camera_crash_count 0 camera_short_video_strict
+    require_exact_key "${short_video}" runtime_identity_continuity true camera_short_video_identity
+    require_exact_key "${short_video}" camera_provider_pid_continuity true camera_short_video_provider_pid
+    require_exact_key "${short_video}" cameraserver_pid_continuity true camera_short_video_cameraserver_pid
+    require_exact_key "${short_video}" new_camera_runtime_error_count 0 camera_short_video_runtime_errors
   fi
 
   {

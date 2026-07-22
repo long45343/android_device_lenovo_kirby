@@ -6,7 +6,7 @@ usage() {
 Usage:
   tb321fu_current_hardening_queue.sh [--summary|--queue|--commands|--paths]
 
-Print the current TB321FU hardening queue after M9.438.
+Print the current TB321FU hardening queue after M9.439.
 This helper is local/read-only. It does not use adb, fastboot, launch apps,
 run audits, reboot, flash, sideload, or mutate device state.
 USAGE
@@ -49,6 +49,7 @@ m9435_doc="device/lenovo/kirby/documents/20260723_m9.435_deferred_late_mount_rol
 m9436_doc="device/lenovo/kirby/documents/20260723_m9.436_deferred_late_mount_action_guard_runtime.md"
 m9437_doc="device/lenovo/kirby/documents/20260723_m9.437_adb_runtime_pregate.md"
 m9438_doc="device/lenovo/kirby/documents/20260723_m9.438_camera_gate_checker_and_physical_package.md"
+m9439_doc="device/lenovo/kirby/documents/20260723_m9.439_physical_gate_package_hardening.md"
 dmesg_todo_doc="device/lenovo/kirby/documents/20260722_m9.418_dmesg_error_classification_todos.md"
 
 m9422_artifact="/mnt/ssd2/tb321fu_image_backups/m9422_ui_perf_dmesg_source_flash_ready_20260723_020453"
@@ -62,6 +63,7 @@ m9436_artifact="/mnt/ssd2/tb321fu_image_backups/m9436_deferred_late_mount_action
 m9437_artifact="/mnt/ssd2/tb321fu_image_backups/m9437_adb_runtime_pregate_20260723_053827"
 m9438_camera_artifact="/mnt/ssd2/tb321fu_image_backups/m9438_camera_identity_checker_20260723_054750"
 m9438_physical_package="/mnt/ssd2/tb321fu_image_backups/m9438_physical_runtime_gate_package_20260723_055008"
+m9439_physical_package="/mnt/ssd2/tb321fu_image_backups/m9439_physical_runtime_gate_package_20260723_055752"
 
 boot_latency_helper="device/lenovo/kirby/tools/tb321fu_boot_latency_audit.sh"
 port1_trace_helper="device/lenovo/kirby/tools/tb321fu_usb_port1_runtime_trace.sh"
@@ -84,6 +86,7 @@ m9435_deferred_late_mount_rollback_doc=${m9435_doc}
 m9436_deferred_late_mount_action_guard_doc=${m9436_doc}
 m9437_adb_runtime_pregate_doc=${m9437_doc}
 m9438_camera_gate_checker_and_physical_package_doc=${m9438_doc}
+m9439_physical_gate_package_hardening_doc=${m9439_doc}
 dmesg_todo_doc=${dmesg_todo_doc}
 m9422_flash_ready_artifact=${m9422_artifact}
 m9423_port1_static_artifact=${m9423_artifact}
@@ -96,6 +99,7 @@ m9436_live_bootable_action_guard_artifact=${m9436_artifact}
 m9437_adb_runtime_pregate_artifact=${m9437_artifact}
 m9438_camera_identity_checker_artifact=${m9438_camera_artifact}
 m9438_physical_runtime_gate_package=${m9438_physical_package}
+m9439_physical_runtime_gate_package=${m9439_physical_package}
 boot_latency_helper=${boot_latency_helper}
 port1_trace_helper=${port1_trace_helper}
 wifi_ipv6_ndp_recurrence_helper=${wifi_ipv6_helper}
@@ -107,8 +111,8 @@ EOF
 
 print_summary() {
   cat <<EOF
-current_queue_version=M9.438
-current_queue_classification=m9438_camera_gate_checker_pass_physical_package_ready
+current_queue_version=M9.439
+current_queue_classification=m9439_physical_package_hardened_current_live_path_ready
 closure_packet_classification=post_source_gki_hardening_closure_pass
 closure_packet_pending_count=0
 closure_packet_fail_count=0
@@ -140,19 +144,21 @@ m9436_artifact=${m9436_artifact}
 m9437_artifact=${m9437_artifact}
 m9438_camera_artifact=${m9438_camera_artifact}
 m9438_physical_package=${m9438_physical_package}
+m9439_physical_package=${m9439_physical_package}
 m9436_host_classification=build_pass_phase3_bootchain_pass_patch_stack_pass
 m9436_runtime_classification=boot_completed_root_dmesg_begin_1_e2fsck_avc_0
 m9437_runtime_pregate_classification=adb_runtime_pregate_pass_physical_observation_pending
 m9438_camera_log_mask_check=pass_failure_count_0
-m9438_physical_package_check=fail_closed_until_human_fields_and_artifacts_filled
+m9438_physical_package_check=superseded_by_m9439_stricter_package_check
+m9439_physical_package_check=fail_closed_until_human_fields_camera_summaries_and_artifacts_filled
 next_required_gate=physical_visual_and_accessory_gates_per_m9425_runbook
-nonphysical_implementation_remaining=none_identified_after_m9438_checker_fix
+nonphysical_implementation_remaining=none_identified_after_m9439_package_hardening
 EOF
 }
 
 print_queue() {
   cat <<EOF
-# TB321FU current hardening queue after M9.438
+# TB321FU current hardening queue after M9.439
 
 ## 1. Current live baseline
 
@@ -207,7 +213,21 @@ ${m9438_physical_package}
 Detailed record:
 ${m9438_doc}
 
-## 4. Non-physical implementation status
+## 4. Physical package checker hardening
+
+M9.439 supersedes the M9.438 prepared physical package with a stricter
+fail-closed checker. It requires camera rear-still and short-video machine
+summaries in addition to human observations, visual timestamps, Port1 trace,
+and component sanity. It also makes the live M9.436 slot-A runtime the normal
+physical gate target, with flash only for a future superseding build.
+
+Artifact:
+${m9439_physical_package}
+
+Detailed record:
+${m9439_doc}
+
+## 5. Non-physical implementation status
 
 No non-physical implementation item remains identified after the M9.436 root
 dmesg pass.
@@ -215,14 +235,15 @@ dmesg pass.
 - DMESG-LATE-MOUNT-001: closed by M9.436.
 - DMESG-E2FSCK-001: closed by M9.436.
 - Camera/component checker false-negative risk: closed by M9.438.
+- Physical package checker coverage gap: closed by M9.439.
 
-## 5. Deferred physical/runtime gate
+## 6. Deferred physical/runtime gate
 
 - Use the M9.425 runbook style for future runtime validation. M9.435 has
   been superseded by M9.436; do not blindly reflash the older M9.422
   image set.
-- Prefer the M9.438 package helper for the next physical window:
-  ${physical_gate_package_helper} --check --artifact-dir ${m9438_physical_package}
+- Prefer the M9.439 package artifact for the next physical window:
+  ${physical_gate_package_helper} --check --artifact-dir ${m9439_physical_package}
 - Verify UI-001 Glimpse in portrait and landscape with three-button navigation.
 - Add PERF-001 visual Lenovo-logo, bootanimation, and lockscreen timestamps.
 - Run the DMESG-003 physical credential lock/unlock cycle.
@@ -237,9 +258,9 @@ Runbook:
 ${m9425_doc}
 
 Artifact:
-${m9438_physical_package}
+${m9439_physical_package}
 
-## 6. Monitor / reopen-only items
+## 7. Monitor / reopen-only items
 
 - DMESG-005: monitor/no-prune after M9.424; do not remove Stock multi-supplier
   camera entries without stronger SKU evidence or a real camera regression.
@@ -256,7 +277,7 @@ ${m9438_physical_package}
 - Wi-Fi IPv6/NDP stale-GUA return path: monitor recurrence only; use the
   collector before Wi-Fi reconnect.
 
-## 7. Closed / do-not-reopen without new regression
+## 8. Closed / do-not-reopen without new regression
 
 - IDENTITY-001 and BUILD-001: closed by M9.416 runtime closure.
 - POWER-001 and POWER-002: closed by M9.421 as Stock-firmware-boundary items.
@@ -266,6 +287,7 @@ ${m9438_physical_package}
   pre-gate passed.
 - DMESG-004 ADB component core sanity: M9.437 pass.
 - Camera preflight and checker identity: M9.438 pass.
+- Physical package checker coverage: M9.439 pass.
 - DMESG-LATE-MOUNT-001 and DMESG-E2FSCK-001: closed by M9.436.
 - Prime protected playback / Gate 7 / closure packet: closed by M9.255.
 - DEV-001 / DEV-002, Dolby MEDIA-001/002, BT-001, safe path, practical-app
@@ -287,41 +309,34 @@ device/lenovo/kirby/tools/tb321fu_source_patch_stack.sh status
 device/lenovo/kirby/tools/tb321fu_source_patch_stack.sh check
 device/lenovo/kirby/tools/tb321fu_source_patch_stack.sh reverse-check
 
-# Physical/runtime gate; run only when flash/reboot/physical observation is allowed
-device/lenovo/kirby/tools/flash_tb321fu_slot_a_development.sh \
-  --serial HA2C5K1V \
-  --product-out out/target/product/kirby \
-  --reboot
-
+# Current-live physical/runtime gate. M9.436 is already live on slot A, so do
+# not reflash merely to run the remaining physical checks. Use the prepared
+# M9.439 package unless a newer image has explicitly superseded M9.436.
 adb -s HA2C5K1V wait-for-device
 adb -s HA2C5K1V shell 'getprop ro.boot.slot_suffix; getprop sys.boot_completed; getprop init.svc.bootanim; id'
 
-device/lenovo/kirby/tools/tb321fu_boot_latency_audit.sh \
-  --serial HA2C5K1V \
-  --adb-root \
-  --output-dir /mnt/ssd2/tb321fu_image_backups/m9425_perf001_post_m9422_boot_latency_<timestamp>
-
-device/lenovo/kirby/tools/tb321fu_usb_port1_runtime_trace.sh \
-  --serial HA2C5K1V \
-  --adb-root \
-  --watch-seconds 30 \
-  --output-dir /mnt/ssd2/tb321fu_image_backups/m9425_port1_attach_trace_<timestamp>
-
-# Recurrence-only; run before Wi-Fi reconnect if stale IPv6/GUA symptoms return
-device/lenovo/kirby/tools/tb321fu_wifi_ipv6_ndp_recurrence_collect.sh \
-  --serial HA2C5K1V \
-  --output-dir /mnt/ssd2/tb321fu_image_backups/m9425_wifi_ipv6_ndp_recurrence_<timestamp>
-
-# M9.438 physical package helper for the next human-observation window
+# M9.439 physical package helper for the next human-observation window.
 device/lenovo/kirby/tools/tb321fu_m9438_physical_runtime_gate_package.sh \
   --prepare \
   --serial HA2C5K1V \
-  --artifact-dir /mnt/ssd2/tb321fu_image_backups/m9438_physical_runtime_gate_package_<timestamp>
+  --artifact-dir /mnt/ssd2/tb321fu_image_backups/m9439_physical_runtime_gate_package_<timestamp>
 
 device/lenovo/kirby/tools/tb321fu_m9438_physical_runtime_gate_package.sh \
   --check \
   --serial HA2C5K1V \
-  --artifact-dir /mnt/ssd2/tb321fu_image_backups/m9438_physical_runtime_gate_package_<timestamp>
+  --artifact-dir /mnt/ssd2/tb321fu_image_backups/m9439_physical_runtime_gate_package_<timestamp>
+
+# Recurrence-only; run before Wi-Fi reconnect if stale IPv6/GUA symptoms return
+device/lenovo/kirby/tools/tb321fu_wifi_ipv6_ndp_recurrence_collect.sh \
+  --serial HA2C5K1V \
+  --output-dir /mnt/ssd2/tb321fu_image_backups/m9439_wifi_ipv6_ndp_recurrence_<timestamp>
+
+# Optional only if a newer build explicitly supersedes the live M9.436 slot-A
+# runtime. Do not use this path for ordinary physical observation on M9.436.
+device/lenovo/kirby/tools/flash_tb321fu_slot_a_development.sh \
+  --serial HA2C5K1V \
+  --product-out out/target/product/kirby \
+  --reboot
 EOF
 }
 
