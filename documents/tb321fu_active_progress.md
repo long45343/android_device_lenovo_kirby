@@ -174,6 +174,19 @@ was performed. Artifact:
 `/mnt/ssd2/tb321fu_image_backups/m9440_physical_runtime_gate_package_20260723_063039`.
 Detailed record:
 `device/lenovo/kirby/documents/20260723_m9.440_physical_gate_checker_content_hardening.md`.
+M9.441 adds the read-only `human_gate_before_camera_port1` machine evidence to
+the remaining physical gate close conditions. The checker now requires the
+core/folio/usb/thermal human-gate collector summary, current device identity
+and slot, boot complete, Wi-Fi enabled state, target serial visible in ADB,
+thermal status normal with HAL ready, folio lid input path, touch input path,
+USB manager/port-manager dumps, and absence of collector error output. A
+separate read-only shape probe confirmed the expected collector output format.
+The freshly prepared package correctly fails closed while unfilled with
+failure_count 37. No flash, reboot, sideload, wipe, role write, dmesg clear,
+camera capture, root session, or physical operation was performed. Artifact:
+`/mnt/ssd2/tb321fu_image_backups/m9441_physical_runtime_gate_package_20260723_064635`.
+Detailed record:
+`device/lenovo/kirby/documents/20260723_m9.441_human_gate_machine_evidence_hardening.md`.
 M9.416 closes `IDENTITY-001` and
 `BUILD-001`: M9.413 remains the host clean-build evidence, while M9.416 fixes
 the Qualcomm Codec2 first-boot seccomp blocker with the proven `uname` and
