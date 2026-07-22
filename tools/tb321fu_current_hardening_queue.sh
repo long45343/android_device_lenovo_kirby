@@ -6,7 +6,7 @@ usage() {
 Usage:
   tb321fu_current_hardening_queue.sh [--summary|--queue|--commands|--paths]
 
-Print the current TB321FU hardening queue after M9.455.
+Print the current TB321FU hardening queue after M9.456.
 This helper is local/read-only. It does not use adb, fastboot, launch apps,
 run audits, reboot, flash, sideload, or mutate device state.
 USAGE
@@ -66,6 +66,7 @@ m9452_doc="device/lenovo/kirby/documents/20260723_m9.452_logo_visual_discrepancy
 m9453_doc="device/lenovo/kirby/documents/20260723_m9.453_logo_after_wake_snapshot_hardening.md"
 m9454_doc="device/lenovo/kirby/documents/20260723_m9.454_registered_todo_status_alignment.md"
 m9455_doc="device/lenovo/kirby/documents/20260723_m9.455_logo_after_wake_timestamp_hardening.md"
+m9456_doc="device/lenovo/kirby/documents/20260723_m9.456_logo_prewake_snapshot_hardening.md"
 dmesg_todo_doc="device/lenovo/kirby/documents/20260722_m9.418_dmesg_error_classification_todos.md"
 
 m9422_artifact="/mnt/ssd2/tb321fu_image_backups/m9422_ui_perf_dmesg_source_flash_ready_20260723_020453"
@@ -99,6 +100,8 @@ m9453_logo_validation="/mnt/ssd2/tb321fu_image_backups/m9453_logo_after_wake_che
 m9454_todo_alignment="/mnt/ssd2/tb321fu_image_backups/m9454_todo_status_alignment_20260723_072442"
 m9455_physical_package="/mnt/ssd2/tb321fu_image_backups/m9455_physical_runtime_gate_package_20260723_072913"
 m9455_logo_timestamp_validation="/mnt/ssd2/tb321fu_image_backups/m9455_logo_after_wake_timestamp_validation_20260723_072948"
+m9456_physical_package="/mnt/ssd2/tb321fu_image_backups/m9456_physical_runtime_gate_package_20260723_074247"
+m9456_logo_prewake_validation="/mnt/ssd2/tb321fu_image_backups/m9456_logo_prewake_validation_20260723_074316"
 
 boot_latency_helper="device/lenovo/kirby/tools/tb321fu_boot_latency_audit.sh"
 port1_trace_helper="device/lenovo/kirby/tools/tb321fu_usb_port1_runtime_trace.sh"
@@ -138,6 +141,7 @@ m9452_logo_visual_discrepancy_package_hardening_doc=${m9452_doc}
 m9453_logo_after_wake_snapshot_hardening_doc=${m9453_doc}
 m9454_registered_todo_status_alignment_doc=${m9454_doc}
 m9455_logo_after_wake_timestamp_hardening_doc=${m9455_doc}
+m9456_logo_prewake_snapshot_hardening_doc=${m9456_doc}
 dmesg_todo_doc=${dmesg_todo_doc}
 m9422_flash_ready_artifact=${m9422_artifact}
 m9423_port1_static_artifact=${m9423_artifact}
@@ -170,6 +174,8 @@ m9453_logo_after_wake_checker_validation=${m9453_logo_validation}
 m9454_todo_status_alignment=${m9454_todo_alignment}
 m9455_physical_runtime_gate_package=${m9455_physical_package}
 m9455_logo_after_wake_timestamp_validation=${m9455_logo_timestamp_validation}
+m9456_physical_runtime_gate_package=${m9456_physical_package}
+m9456_logo_prewake_validation=${m9456_logo_prewake_validation}
 boot_latency_helper=${boot_latency_helper}
 port1_trace_helper=${port1_trace_helper}
 wifi_ipv6_ndp_recurrence_helper=${wifi_ipv6_helper}
@@ -181,8 +187,8 @@ EOF
 
 print_summary() {
   cat <<EOF
-current_queue_version=M9.455
-current_queue_classification=m9455_logo_after_wake_timestamp_hardened_current_live_path_ready
+current_queue_version=M9.456
+current_queue_classification=m9456_logo_prewake_snapshot_hardened_current_live_path_ready
 closure_packet_classification=post_source_gki_hardening_closure_pass
 closure_packet_pending_count=0
 closure_packet_fail_count=0
@@ -210,7 +216,7 @@ dmesg_mediacodec_prop_logdr_status=monitor_only
 usb_port1_status=M9.423_static_policy_review_done_runtime_physical_mapping_trace_pending
 usb_port1_trace_helper_status=M9.425_ready_readonly_before_final_collector
 wifi_ipv6_ndp_status=M9.422_recurrence_collector_ready_monitor_only_capture_before_reconnect_if_symptom_returns
-logo_visual_discrepancy_status=M9.455_post_wake_snapshot_timestamp_checker_ready
+logo_visual_discrepancy_status=M9.456_prewake_and_post_wake_snapshot_timestamp_checker_ready
 m9436_artifact=${m9436_artifact}
 m9437_artifact=${m9437_artifact}
 m9438_camera_artifact=${m9438_camera_artifact}
@@ -235,6 +241,8 @@ m9453_logo_validation=${m9453_logo_validation}
 m9454_todo_alignment=${m9454_todo_alignment}
 m9455_physical_package=${m9455_physical_package}
 m9455_logo_timestamp_validation=${m9455_logo_timestamp_validation}
+m9456_physical_package=${m9456_physical_package}
+m9456_logo_prewake_validation=${m9456_logo_prewake_validation}
 m9436_host_classification=build_pass_phase3_bootchain_pass_patch_stack_pass
 m9436_runtime_classification=boot_completed_root_dmesg_begin_1_e2fsck_avc_0
 m9437_runtime_pregate_classification=adb_runtime_pregate_pass_physical_observation_pending
@@ -254,15 +262,16 @@ m9449_physical_package_check=superseded_by_m9450_component_gatecheck_generated_a
 m9450_physical_package_check=superseded_by_m9452_logo_visual_discrepancy_checker
 m9452_physical_package_check=superseded_by_m9453_logo_after_wake_snapshot_checker
 m9453_physical_package_check=superseded_by_m9455_logo_after_wake_timestamp_checker
-m9455_physical_package_check=fail_closed_until_logo_after_wake_timestamp_if_seen_logo_after_wake_snapshot_if_seen_logo_visual_discrepancy_recorded_component_gatecheck_generated_at_lane_timestamp_chain_final_machine_snapshot_component_gatecheck_artifact_review_pass_port1_unroot_perf_summary_content_ordered_visual_timestamps_human_gate_focus_evidence_human_fields_component_pending_zero_port1_conclusion_camera_summaries_and_artifacts_filled
+m9455_physical_package_check=superseded_by_m9456_logo_prewake_snapshot_checker
+m9456_physical_package_check=fail_closed_until_logo_prewake_snapshot_if_seen_logo_after_wake_timestamp_if_seen_logo_after_wake_snapshot_if_seen_logo_visual_discrepancy_recorded_component_gatecheck_generated_at_lane_timestamp_chain_final_machine_snapshot_component_gatecheck_artifact_review_pass_port1_unroot_perf_summary_content_ordered_visual_timestamps_human_gate_focus_evidence_human_fields_component_pending_zero_port1_conclusion_camera_summaries_and_artifacts_filled
 next_required_gate=physical_visual_and_accessory_gates_per_m9425_runbook
-nonphysical_implementation_remaining=none_identified_after_m9455_logo_after_wake_timestamp_hardening
+nonphysical_implementation_remaining=none_identified_after_m9456_logo_prewake_snapshot_hardening
 EOF
 }
 
 print_queue() {
   cat <<EOF
-# TB321FU current hardening queue after M9.455
+# TB321FU current hardening queue after M9.456
 
 ## 1. Current live baseline
 
@@ -326,17 +335,27 @@ human-gate host date. The after-wake snapshot may predate the formal pre-lane
 human gate because this visual discrepancy can be observed at the beginning of
 the physical window before the runbook gate starts.
 
+M9.456 adds the matching pre-wake machine snapshot. When
+\`logo_visual_discrepancy_seen=yes\`, the checker now requires
+\`logo_visual_discrepancy_prewake\` to prove ADB online, slot A, boot complete,
+bootanimation stopped, non-root shell, Android asleep/dozing or display-off,
+no BootAnimation layer, and SystemUI/launcher/keyguard/focus evidence before
+the power-button wake. The timestamp chain is package host start <= pre-wake
+snapshot <= after-wake snapshot <= final human-gate snapshot. The generated
+logo collectors also record full \`id\` output as \`shell_id=...\` so
+\`uid=<numeric>\` remains the only parsed uid key.
+
 Artifact:
 ${m9451_logo_snapshot}
 
 Current physical package:
-${m9455_physical_package}
+${m9456_physical_package}
 
 Validation:
-${m9455_logo_timestamp_validation}
+${m9456_logo_prewake_validation}
 
 Detailed record:
-${m9455_doc}
+${m9456_doc}
 
 ## 3. Camera/component gate checker status
 
@@ -442,17 +461,21 @@ package instead of reopening closed dmesg items.
 M9.455 supersedes the active physical package again by preventing stale copied
 Lenovo-logo after-wake snapshots from satisfying the discrepancy branch.
 
+M9.456 supersedes it by also requiring a package-local pre-wake snapshot before
+the power-button wake whenever that branch is seen, and by fixing the generated
+logo collectors so parsed \`uid\` is numeric.
+
 Artifact:
-${m9455_physical_package}
+${m9456_physical_package}
 
 Detailed record:
-${m9455_doc}
+${m9456_doc}
 
 ## 5. Non-physical implementation status
 
-No non-physical implementation item remains identified after the M9.455
-Lenovo-logo after-wake timestamp hardening pass. The active physical package is
-M9.455.
+No non-physical implementation item remains identified after the M9.456
+Lenovo-logo pre-wake snapshot hardening pass. The active physical package is
+M9.456.
 
 - DMESG-LATE-MOUNT-001: closed by M9.436.
 - DMESG-E2FSCK-001: closed by M9.436.
@@ -473,14 +496,15 @@ M9.455.
 - Lenovo-logo after-wake machine-snapshot gap: closed by M9.453.
 - Registered ToDos stale open/order gap: closed by M9.454.
 - Lenovo-logo after-wake timestamp gap: closed by M9.455.
+- Lenovo-logo pre-wake package-local snapshot gap: closed by M9.456.
 
 ## 6. Deferred physical/runtime gate
 
 - Use the M9.425 runbook style for future runtime validation. M9.435 has
   been superseded by M9.436; do not blindly reflash the older M9.422
   image set.
-- Prefer the M9.455 package artifact for the next physical window:
-  ${physical_gate_package_helper} --check --artifact-dir ${m9455_physical_package}
+- Prefer the M9.456 package artifact for the next physical window:
+  ${physical_gate_package_helper} --check --artifact-dir ${m9456_physical_package}
 - Verify UI-001 Glimpse in portrait and landscape with three-button navigation.
 - Add PERF-001 visual Lenovo-logo, bootanimation, and lockscreen timestamps.
 - Run the DMESG-003 physical credential lock/unlock cycle.
@@ -491,24 +515,29 @@ M9.455.
 - Capture Wi-Fi IPv6/NDP recurrence only if the stale-GUA symptom returns,
   before reconnecting Wi-Fi.
 - If the panel visually appears stuck at Lenovo logo while ADB still reports
-  \`sys.boot_completed=1\`, first short-press power and record whether the
-  display wakes. Do not go to fastboot unless ADB is lost, boot completion is
-  false, or a separate boot-chain failure appears.
-- If that branch is seen, immediately run
-  \`${m9455_physical_package}/collect_logo_visual_discrepancy_after_wake.sh\`
-  after the power-button wake.
+  \`sys.boot_completed=1\`, first run the pre-wake collector, then short-press
+  power and record whether the display wakes. Do not go to fastboot unless ADB
+  is lost, boot completion is false, or a separate boot-chain failure appears.
+- If that branch is seen, run
+  \`${m9456_physical_package}/collect_logo_visual_discrepancy_prewake.sh\`
+  before the power-button wake, then run
+  \`${m9456_physical_package}/collect_logo_visual_discrepancy_after_wake.sh\`
+  immediately after the wake.
 
 Runbook:
 ${m9425_doc}
 
 Artifact:
-${m9455_physical_package}
+${m9456_physical_package}
 
 Registered ToDo alignment:
 ${m9454_todo_alignment}
 
 Logo after-wake timestamp validation:
 ${m9455_logo_timestamp_validation}
+
+Logo pre-wake snapshot validation:
+${m9456_logo_prewake_validation}
 
 ## 7. Monitor / reopen-only items
 
@@ -557,6 +586,7 @@ ${m9455_logo_timestamp_validation}
 - Lenovo-logo after-wake snapshot validation: M9.453 pass.
 - Registered ToDo status alignment: M9.454 pass.
 - Lenovo-logo after-wake timestamp validation: M9.455 pass.
+- Lenovo-logo pre-wake snapshot validation: M9.456 pass.
 - DMESG-LATE-MOUNT-001 and DMESG-E2FSCK-001: closed by M9.436.
 - Prime protected playback / Gate 7 / closure packet: closed by M9.255.
 - DEV-001 / DEV-002, Dolby MEDIA-001/002, BT-001, safe path, practical-app
@@ -580,20 +610,20 @@ device/lenovo/kirby/tools/tb321fu_source_patch_stack.sh reverse-check
 
 # Current-live physical/runtime gate. M9.436 is already live on slot A, so do
 # not reflash merely to run the remaining physical checks. Use the prepared
-# M9.455 package unless a newer image has explicitly superseded M9.436.
+# M9.456 package unless a newer image has explicitly superseded M9.436.
 adb -s HA2C5K1V wait-for-device
 adb -s HA2C5K1V shell 'getprop ro.boot.slot_suffix; getprop sys.boot_completed; getprop init.svc.bootanim; id'
 
-# M9.455 physical package helper for the next human-observation window.
+# M9.456 physical package helper for the next human-observation window.
 device/lenovo/kirby/tools/tb321fu_m9438_physical_runtime_gate_package.sh \
   --prepare \
   --serial HA2C5K1V \
-  --artifact-dir /mnt/ssd2/tb321fu_image_backups/m9455_physical_runtime_gate_package_<timestamp>
+  --artifact-dir /mnt/ssd2/tb321fu_image_backups/m9456_physical_runtime_gate_package_<timestamp>
 
 device/lenovo/kirby/tools/tb321fu_m9438_physical_runtime_gate_package.sh \
   --check \
   --serial HA2C5K1V \
-  --artifact-dir /mnt/ssd2/tb321fu_image_backups/m9455_physical_runtime_gate_package_<timestamp>
+  --artifact-dir /mnt/ssd2/tb321fu_image_backups/m9456_physical_runtime_gate_package_<timestamp>
 
 # Recurrence-only; run before Wi-Fi reconnect if stale IPv6/GUA symptoms return
 device/lenovo/kirby/tools/tb321fu_wifi_ipv6_ndp_recurrence_collect.sh \

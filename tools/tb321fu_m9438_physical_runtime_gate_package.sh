@@ -62,7 +62,7 @@ if [[ -z "${artifact_dir}" ]]; then
     echo "ERROR: --artifact-dir is required for --check" >&2
     exit 2
   fi
-  artifact_dir="/mnt/ssd2/tb321fu_image_backups/m9455_physical_runtime_gate_package_$(date +%Y%m%d_%H%M%S)"
+  artifact_dir="/mnt/ssd2/tb321fu_image_backups/m9456_physical_runtime_gate_package_$(date +%Y%m%d_%H%M%S)"
 fi
 
 value_from_file() {
@@ -129,7 +129,7 @@ EOF
   cp -p -- "${artifact_dir}/visual_timestamps.env" "${artifact_dir}/visual_timestamps.env.template"
 
   cat >"${artifact_dir}/human_observation.env" <<'EOF'
-# M9.455 remaining physical runtime gate observation.
+# M9.456 remaining physical runtime gate observation.
 # Use pass/fail plus concise notes. Do not include credentials, account data,
 # notification bodies, scene details, or private content.
 
@@ -149,7 +149,9 @@ bootanimation_first_epoch=pending
 lockscreen_first_epoch=pending
 
 # If the panel visually appears stuck at Lenovo logo while ADB says Android is
-# boot-complete, short-press power first instead of going to fastboot. Set
+# boot-complete, collect the pre-wake snapshot before short-pressing power.
+# Then short-press power, collect the after-wake snapshot, and continue unless
+# ADB is lost or Android is no longer boot-complete. Set
 # logo_visual_discrepancy_seen=no when this class does not occur during the
 # physical gate.
 logo_visual_discrepancy_seen=pending
@@ -189,6 +191,54 @@ blocking_issue=none
 notes=
 EOF
 
+  cat >"${artifact_dir}/collect_logo_visual_discrepancy_prewake.sh" <<'SCRIPT'
+#!/usr/bin/env bash
+set -euo pipefail
+
+serial="${TB321FU_SERIAL:-__SERIAL__}"
+script_dir="$(cd "$(dirname "$0")" && pwd)"
+out_dir="${1:-${script_dir}/logo_visual_discrepancy_prewake}"
+
+mkdir -p "${out_dir}"
+date -Is >"${out_dir}/host_date.txt"
+adb -s "${serial}" get-state >"${out_dir}/host_adb_state.txt" 2>&1 || true
+adb -s "${serial}" shell '
+date
+echo shell_id=$(id)
+echo uid=$(id -u)
+echo ro_boot_serialno=$(getprop ro.boot.serialno)
+echo ro_product_model=$(getprop ro.product.model)
+echo ro_product_device=$(getprop ro.product.device)
+echo slot=$(getprop ro.boot.slot_suffix)
+echo boot_completed=$(getprop sys.boot_completed)
+echo bootanim=$(getprop init.svc.bootanim)
+' >"${out_dir}/device_state.txt" 2>&1 || true
+adb -s "${serial}" shell 'dumpsys power 2>/dev/null | grep -E "mWakefulness=|mInteractive=|Display Power|mScreenState=|mHoldingDisplaySuspendBlocker" | head -160' \
+  >"${out_dir}/power_display_focus.txt" 2>&1 || true
+adb -s "${serial}" shell 'dumpsys display 2>/dev/null | grep -Ei "DisplayDeviceInfo|state=|state OFF|committedState|mScreenState|Display Power|mInteractive|brightness|mBrightness" | head -240' \
+  >"${out_dir}/display_focus.txt" 2>&1 || true
+adb -s "${serial}" shell 'dumpsys window 2>/dev/null | grep -E "mCurrentFocus=|mFocusedApp=|ResumedActivity|mShowingDream=|mDreamingLockscreen=" | head -120' \
+  >"${out_dir}/top_activity_window.txt" 2>&1 || true
+adb -s "${serial}" shell 'dumpsys SurfaceFlinger --list 2>/dev/null' \
+  >"${out_dir}/surfaceflinger_layers.txt" 2>&1 || true
+adb -s "${serial}" shell 'logcat -d -v threadtime -b main,system,crash -t 1200 2>/dev/null | grep -Ei "BootAnimation|SurfaceFlinger|DisplayPower|WindowManager|PowerManager|SDM|HWC|composer|drm|panel|fatal|timeout|hang|ANR" | tail -400' \
+  >"${out_dir}/logcat_display_tail.txt" 2>&1 || true
+
+{
+  echo "classification=logo_visual_discrepancy_prewake_snapshot"
+  echo "artifact_dir=${out_dir}"
+  echo "serial=${serial}"
+  printf "host_adb_state=%s\n" "$(sed -n '1p' "${out_dir}/host_adb_state.txt")"
+  printf "boot_completed=%s\n" "$(sed -n 's/^boot_completed=//p' "${out_dir}/device_state.txt" | head -1)"
+  printf "bootanim=%s\n" "$(sed -n 's/^bootanim=//p' "${out_dir}/device_state.txt" | head -1)"
+  printf "wakefulness_asleep_or_doze_rows=%s\n" "$(grep -Ec 'mWakefulness=Asleep|mWakefulness=Dozing|mInteractive=false' "${out_dir}/power_display_focus.txt" 2>/dev/null || true)"
+  printf "display_off_rows=%s\n" "$(grep -Eic 'state OFF|committedState OFF|mScreenState=OFF' "${out_dir}/display_focus.txt" 2>/dev/null || true)"
+  printf "bootanimation_layer_count=%s\n" "$(grep -Ec 'BootAnimation' "${out_dir}/surfaceflinger_layers.txt" 2>/dev/null || true)"
+} >"${out_dir}/summary.env"
+SCRIPT
+  sed -i "s/__SERIAL__/${serial}/g" "${artifact_dir}/collect_logo_visual_discrepancy_prewake.sh"
+  chmod 0755 "${artifact_dir}/collect_logo_visual_discrepancy_prewake.sh"
+
   cat >"${artifact_dir}/collect_logo_visual_discrepancy_after_wake.sh" <<'SCRIPT'
 #!/usr/bin/env bash
 set -euo pipefail
@@ -202,7 +252,7 @@ date -Is >"${out_dir}/host_date.txt"
 adb -s "${serial}" get-state >"${out_dir}/host_adb_state.txt" 2>&1 || true
 adb -s "${serial}" shell '
 date
-id
+echo shell_id=$(id)
 echo uid=$(id -u)
 echo ro_boot_serialno=$(getprop ro.boot.serialno)
 echo ro_product_model=$(getprop ro.product.model)
@@ -248,7 +298,9 @@ artifact_dir="${artifact_dir}"
 echo "1. Fill \${artifact_dir}/visual_timestamps.env from human/video timing."
 echo "2. Fill \${artifact_dir}/human_observation.env while executing the physical gates."
 echo "3. Run the commands below in order. Stop on a real regression."
-echo "If Lenovo-logo visual discrepancy occurs, wake with power button, then run:"
+echo "If Lenovo-logo visual discrepancy occurs, first run:"
+echo "  \${artifact_dir}/collect_logo_visual_discrepancy_prewake.sh"
+echo "Then wake with the power button and run:"
 echo "  \${artifact_dir}/collect_logo_visual_discrepancy_after_wake.sh"
 
 device/lenovo/kirby/tools/tb321fu_boot_latency_audit.sh \\
@@ -302,13 +354,13 @@ EOF
   chmod 0755 "${artifact_dir}/run_physical_gate_commands.sh"
 
   cat >"${artifact_dir}/README.md" <<EOF
-# M9.455 remaining physical runtime gate package
+# M9.456 remaining physical runtime gate package
 
 This package covers only the gates still pending after M9.437:
 
 - UI-001 Glimpse portrait/landscape and three-button navigation.
 - PERF-001 visual Lenovo-logo, bootanimation, and lockscreen timestamps.
-- M9.451 Lenovo-logo visual discrepancy wake observation and post-wake snapshot.
+- M9.451 Lenovo-logo visual discrepancy pre-wake and post-wake snapshots.
 - DMESG-003 physical credential lock/unlock cycle.
 - DMESG-004 physical touch, folio, Wi-Fi, and component behavior.
 - DMESG-005 camera still/video smoke.
@@ -327,6 +379,8 @@ Then fill:
 - \`${artifact_dir}/visual_timestamps.env\`
 - \`${artifact_dir}/human_observation.env\`
 - If \`logo_visual_discrepancy_seen=yes\`, run
+  \`${artifact_dir}/collect_logo_visual_discrepancy_prewake.sh\` before the
+  power-button wake, then run
   \`${artifact_dir}/collect_logo_visual_discrepancy_after_wake.sh\` immediately
   after the power-button wake.
 
@@ -339,7 +393,7 @@ device/lenovo/kirby/tools/tb321fu_m9438_physical_runtime_gate_package.sh \\
 EOF
 
   cat >"${artifact_dir}/summary.env" <<EOF
-classification=m9455_physical_runtime_gate_package_prepared
+classification=m9456_physical_runtime_gate_package_prepared
 artifact_dir=${artifact_dir}
 serial=${serial}
 host_start_iso=$(date -Is)
@@ -365,8 +419,9 @@ check_package() {
   local gatecheck="${artifact_dir}/component_gatecheck_after_physical.txt"
   local rear_still="${artifact_dir}/camera_rear_still/summary.txt"
   local short_video="${artifact_dir}/camera_short_video/summary.txt"
+  local logo_prewake="${artifact_dir}/logo_visual_discrepancy_prewake"
   local logo_after_wake="${artifact_dir}/logo_visual_discrepancy_after_wake"
-  local summary="${artifact_dir}/m9455_physical_gate_check_summary.env"
+  local summary="${artifact_dir}/m9456_physical_gate_check_summary.env"
 
   require_file() {
     local file="$1" label="$2"
@@ -517,6 +572,42 @@ check_package() {
           "${label}" "${logo}" "${bootanim}" "${lockscreen}" >>"${summary}"
         failures=$((failures + 1))
       fi
+    fi
+  }
+
+  check_logo_prewake_artifact() {
+    local gate_dir="$1"
+    require_file "${gate_dir}/summary.env" logo_prewake_summary >/dev/null || true
+    require_file "${gate_dir}/host_date.txt" logo_prewake_host_date >/dev/null || true
+    require_file "${gate_dir}/host_adb_state.txt" logo_prewake_host_adb_state >/dev/null || true
+    require_file "${gate_dir}/device_state.txt" logo_prewake_device_state >/dev/null || true
+    require_file "${gate_dir}/power_display_focus.txt" logo_prewake_power_display_focus >/dev/null || true
+    require_file "${gate_dir}/display_focus.txt" logo_prewake_display_focus >/dev/null || true
+    require_file "${gate_dir}/top_activity_window.txt" logo_prewake_top_activity_window >/dev/null || true
+    require_file "${gate_dir}/surfaceflinger_layers.txt" logo_prewake_surfaceflinger_layers >/dev/null || true
+    require_absent_file "${gate_dir}/error.txt" logo_prewake_error
+
+    if [[ -s "${gate_dir}/host_adb_state.txt" ]]; then
+      require_grep "${gate_dir}/host_adb_state.txt" '^device$' logo_prewake_adb_state
+    fi
+    if [[ -s "${gate_dir}/device_state.txt" ]]; then
+      require_exact_key "${gate_dir}/device_state.txt" slot _a logo_prewake_slot
+      require_exact_key "${gate_dir}/device_state.txt" boot_completed 1 logo_prewake_boot_completed
+      require_exact_key "${gate_dir}/device_state.txt" bootanim stopped logo_prewake_bootanim_stopped
+      require_uid_nonroot "${gate_dir}/device_state.txt" uid logo_prewake_uid
+    fi
+    if [[ -s "${gate_dir}/power_display_focus.txt" ]]; then
+      require_grep "${gate_dir}/power_display_focus.txt" 'mWakefulness=Asleep|mWakefulness=Dozing|mInteractive=false' logo_prewake_power_not_awake
+    fi
+    if [[ -s "${gate_dir}/display_focus.txt" ]]; then
+      require_grep "${gate_dir}/display_focus.txt" 'state OFF|committedState OFF|mScreenState=OFF' logo_prewake_display_off
+    fi
+    if [[ -s "${gate_dir}/surfaceflinger_layers.txt" ]]; then
+      require_absent_grep "${gate_dir}/surfaceflinger_layers.txt" 'BootAnimation' logo_prewake_no_bootanimation_layer
+      require_grep "${gate_dir}/surfaceflinger_layers.txt" 'StatusBar|NotificationShade|Launcher|launcher3|Keyguard' logo_prewake_systemui_layer
+    fi
+    if [[ -s "${gate_dir}/top_activity_window.txt" ]]; then
+      require_grep "${gate_dir}/top_activity_window.txt" 'mCurrentFocus=Window|mFocusedApp=ActivityRecord|ResumedActivity' logo_prewake_focus
     fi
   }
 
@@ -678,7 +769,7 @@ PY
 
   : >"${summary}"
   {
-    echo "classification=m9455_physical_runtime_gate_check"
+    echo "classification=m9456_physical_runtime_gate_check"
     echo "artifact_dir=${artifact_dir}"
     echo "serial=${serial}"
   } >>"${summary}"
@@ -746,15 +837,25 @@ PY
     if is_yes "${logo_discrepancy_seen}"; then
       require_yes_key logo_visual_discrepancy_adb_booted_if_seen
       require_yes_key logo_visual_discrepancy_power_wake_ok_if_seen
+      check_logo_prewake_artifact "${logo_prewake}"
       check_logo_after_wake_artifact "${logo_after_wake}"
       require_file "${artifact_dir}/summary.env" package_summary >/dev/null || true
-      if [[ -s "${artifact_dir}/summary.env" && -s "${logo_after_wake}/host_date.txt" ]]; then
+      if [[ -s "${artifact_dir}/summary.env" && -s "${logo_prewake}/host_date.txt" ]]; then
         require_iso_key "${artifact_dir}/summary.env" host_start_iso package_host_start_iso
-        require_iso_file "${logo_after_wake}/host_date.txt" logo_after_wake_host_date_iso
+        require_iso_file "${logo_prewake}/host_date.txt" logo_prewake_host_date_iso
         require_iso_order_values \
           "$(value_from_file host_start_iso "${artifact_dir}/summary.env")" \
+          "$(first_line "${logo_prewake}/host_date.txt")" \
+          package_start_logo_prewake_order
+      fi
+      if [[ -s "${logo_after_wake}/host_date.txt" ]]; then
+        require_iso_file "${logo_after_wake}/host_date.txt" logo_after_wake_host_date_iso
+      fi
+      if [[ -s "${logo_prewake}/host_date.txt" && -s "${logo_after_wake}/host_date.txt" ]]; then
+        require_iso_order_values \
+          "$(first_line "${logo_prewake}/host_date.txt")" \
           "$(first_line "${logo_after_wake}/host_date.txt")" \
-          package_start_logo_after_wake_order
+          logo_prewake_after_wake_order
       fi
       if [[ -s "${logo_after_wake}/host_date.txt" && -s "${human_gate_after}/host_date.txt" ]]; then
         require_iso_order_values \

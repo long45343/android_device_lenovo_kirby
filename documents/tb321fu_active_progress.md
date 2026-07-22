@@ -382,6 +382,29 @@ Validation artifact:
 `/mnt/ssd2/tb321fu_image_backups/m9455_logo_after_wake_timestamp_validation_20260723_072948`.
 Detailed record:
 `device/lenovo/kirby/documents/20260723_m9.455_logo_after_wake_timestamp_hardening.md`.
+M9.456 closes the package-local pre-wake evidence gap for the Lenovo-logo visual
+discrepancy branch. The physical package now generates
+`collect_logo_visual_discrepancy_prewake.sh` and, when
+`logo_visual_discrepancy_seen=yes`, requires package `host_start_iso <=
+logo_visual_discrepancy_prewake/host_date.txt <=
+logo_visual_discrepancy_after_wake/host_date.txt <=
+human_gate_after_camera_port1/host_date.txt`. The pre-wake snapshot must prove
+ADB `device`, slot A, boot complete, bootanimation stopped, non-root shell,
+Android asleep/dozing or display-off state, no BootAnimation layer, and
+SystemUI/launcher/keyguard/focus evidence. The collector uid output was also
+fixed so full `id` output is recorded as `shell_id=...` and `uid=<numeric>` is
+the only parsed uid key. A fresh package includes a real pre-wake snapshot of
+the current boot-complete/asleep state and remains fail-closed with
+failure_count 47 until physical fields are filled. Fixture validation passed
+for good order and failed as expected for missing pre-wake, before-package,
+pre-wake-after-after-wake, after-final, and malformed pre-wake ISO cases. No
+flash, reboot, sideload, wipe, USB role write, dmesg clear, root session,
+camera capture, or physical operation was performed. Current package:
+`/mnt/ssd2/tb321fu_image_backups/m9456_physical_runtime_gate_package_20260723_074247`.
+Validation artifact:
+`/mnt/ssd2/tb321fu_image_backups/m9456_logo_prewake_validation_20260723_074316`.
+Detailed record:
+`device/lenovo/kirby/documents/20260723_m9.456_logo_prewake_snapshot_hardening.md`.
 M9.416 closes `IDENTITY-001` and
 `BUILD-001`: M9.413 remains the host clean-build evidence, while M9.416 fixes
 the Qualcomm Codec2 first-boot seccomp blocker with the proven `uname` and
