@@ -130,6 +130,22 @@ symptom recurs. Artifact:
 `/mnt/ssd2/tb321fu_image_backups/m9437_adb_runtime_pregate_20260723_053827`.
 Detailed record:
 `device/lenovo/kirby/documents/20260723_m9.437_adb_runtime_pregate.md`.
+M9.438 removes a non-physical false-negative blocker in the remaining
+camera/component gate tooling. Local camera/component/practical checkers now
+expect `ro.product.device=kirby` while keeping `ro.product.model=TB321FU`.
+The camera log-mask checker now treats absent stock `persist.vendor.camera.*`
+properties as valid when the authoritative runtime
+`/vendor/etc/camera/camxoverridesettings.txt` matches the source override; if a
+persist property is present, it must still match. Unit tests, py_compile, bash
+syntax checks, the M9.437 component preflight checker, and a real read-only
+camera log-mask runtime check all pass. M9.438 also adds a fail-closed physical
+runtime gate package helper and prepares:
+`/mnt/ssd2/tb321fu_image_backups/m9438_physical_runtime_gate_package_20260723_055008`.
+The package check intentionally fails until human observations and physical
+artifacts are filled. No camera capture, flash, reboot, sideload, wipe, role
+write, dmesg clear, root session, or physical operation was performed. Detailed
+record:
+`device/lenovo/kirby/documents/20260723_m9.438_camera_gate_checker_and_physical_package.md`.
 M9.416 closes `IDENTITY-001` and
 `BUILD-001`: M9.413 remains the host clean-build evidence, while M9.416 fixes
 the Qualcomm Codec2 first-boot seccomp blocker with the proven `uname` and

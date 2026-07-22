@@ -1,0 +1,423 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+serial="HA2C5K1V"
+artifact_dir=""
+mode="prepare"
+
+usage() {
+  cat <<'USAGE'
+Usage:
+  tb321fu_m9438_physical_runtime_gate_package.sh --prepare [options]
+  tb321fu_m9438_physical_runtime_gate_package.sh --check --artifact-dir DIR [options]
+
+Prepare and fail-closed check the remaining M9.437/M9.438 physical runtime
+gate package. The helper itself does not flash, reboot, sideload, wipe data,
+write USB roles, clear dmesg, launch apps, take photos, or perform physical
+operations. It only writes host-side templates/commands under the artifact
+directory, or checks a completed artifact.
+
+Options:
+  --serial SERIAL      Device serial for generated commands. Default: HA2C5K1V.
+  --artifact-dir DIR   Artifact directory. Required for --check; optional for
+                       --prepare.
+  --prepare            Generate package templates and command script. Default.
+  --check              Validate a completed package fail-closed.
+  -h, --help           Show this help.
+USAGE
+}
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --serial)
+      serial="${2:?missing value for --serial}"
+      shift 2
+      ;;
+    --artifact-dir|--output-dir)
+      artifact_dir="${2:?missing value for --artifact-dir}"
+      shift 2
+      ;;
+    --prepare)
+      mode="prepare"
+      shift
+      ;;
+    --check)
+      mode="check"
+      shift
+      ;;
+    -h|--help|help)
+      usage
+      exit 0
+      ;;
+    *)
+      echo "ERROR: unknown argument: $1" >&2
+      usage >&2
+      exit 2
+      ;;
+  esac
+done
+
+if [[ -z "${artifact_dir}" ]]; then
+  if [[ "${mode}" == "check" ]]; then
+    echo "ERROR: --artifact-dir is required for --check" >&2
+    exit 2
+  fi
+  artifact_dir="/mnt/ssd2/tb321fu_image_backups/m9438_physical_runtime_gate_package_$(date +%Y%m%d_%H%M%S)"
+fi
+
+value_from_file() {
+  local key="$1" file="$2"
+  awk -F= -v key="${key}" '
+    $1 == key {
+      sub(/^[^=]*=/, "")
+      print
+      found=1
+      exit
+    }
+    END {
+      if (!found) exit 1
+    }
+  ' "${file}" 2>/dev/null || true
+}
+
+is_yes() {
+  case "${1:-}" in
+    yes|YES|Yes|pass|PASS|Pass|true|TRUE|True|1) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+is_recorded() {
+  [[ -n "${1:-}" ]] && [[ ! "${1}" =~ ^(pending|PENDING|missing|MISSING|unknown|UNKNOWN|none|NONE|not-tested|not_tested|NOT_TESTED|n/a|N/A)$ ]]
+}
+
+is_epoch() {
+  [[ "${1:-}" =~ ^[0-9]+([.][0-9]+)?$ ]]
+}
+
+prepare_package() {
+  mkdir -p "${artifact_dir}"
+
+  cat >"${artifact_dir}/visual_timestamps.env" <<'EOF'
+# Fill from human/video observation before running the PERF helper.
+lenovo_logo_first_epoch=pending
+bootanimation_first_epoch=pending
+lockscreen_first_epoch=pending
+EOF
+  cp -p -- "${artifact_dir}/visual_timestamps.env" "${artifact_dir}/visual_timestamps.env.template"
+
+  cat >"${artifact_dir}/human_observation.env" <<'EOF'
+# M9.438 remaining physical runtime gate observation.
+# Use pass/fail plus concise notes. Do not include credentials, account data,
+# notification bodies, scene details, or private content.
+
+observer=pending
+date_time=pending
+active_slot=_a
+safe_path_unchanged=yes
+
+ui_glimpse_portrait_visible=pending
+ui_glimpse_landscape_visible=pending
+ui_glimpse_three_button_nav_unobscured=pending
+ui_glimpse_back_or_nav_exit_ok=pending
+
+perf_visual_timestamps_recorded=pending
+lenovo_logo_first_epoch=pending
+bootanimation_first_epoch=pending
+lockscreen_first_epoch=pending
+
+dmesg003_credential_lock_unlock_cycle=pending
+dmesg003_unlock_returns_to_user0=pending
+dmesg003_user_visible_error=none
+
+dmesg004_touch_physical=pending
+dmesg004_folio_close_open=pending
+dmesg004_wifi_user_visible=pending
+dmesg004_cvp_cdsp_user_visible_regression=none
+
+dmesg005_camera_still_photo=pending
+dmesg005_camera_short_video=pending
+dmesg005_new_media_visible=pending
+dmesg005_user_visible_error=none
+
+usb_port1_trace_completed=pending
+usb_port1_result=pending
+usb_port1_user_visible_error=none
+
+wifi_ipv6_ndp_stale_symptom_seen=no
+wifi_ipv6_ndp_recurrence_captured=not_applicable
+
+unexpected_reboot_or_hang_seen=no
+display_corruption_or_black_screen_seen=no
+abnormal_heat_seen=no
+overall_result=pending
+blocking_issue=none
+notes=
+EOF
+
+  cat >"${artifact_dir}/run_physical_gate_commands.sh" <<EOF
+#!/usr/bin/env bash
+set -euo pipefail
+
+cd /mnt/ssd2/lineage-23-TB321FU
+serial="${serial}"
+artifact_dir="${artifact_dir}"
+
+echo "1. Fill \${artifact_dir}/visual_timestamps.env from human/video timing."
+echo "2. Fill \${artifact_dir}/human_observation.env while executing the physical gates."
+echo "3. Run the commands below in order. Stop on a real regression."
+
+device/lenovo/kirby/tools/tb321fu_boot_latency_audit.sh \\
+  --serial "\${serial}" \\
+  --adb-root \\
+  --visual-timestamps "\${artifact_dir}/visual_timestamps.env" \\
+  --output-dir "\${artifact_dir}/perf001_boot_latency_with_visual"
+
+python3 device/lenovo/kirby/tools/tb321fu_human_gate_collect.py \\
+  --serial "\${serial}" \\
+  --artifact-dir "\${artifact_dir}/human_gate_before_camera_port1" \\
+  --gate core --gate folio --gate usb --gate thermal
+
+device/lenovo/kirby/tools/tb321fu_camera_matrix_lane.sh rear-still \\
+  --serial "\${serial}" \\
+  --artifact-dir "\${artifact_dir}/camera_rear_still" \\
+  --window-seconds 30 \\
+  --file-wait-seconds 20
+
+device/lenovo/kirby/tools/tb321fu_camera_matrix_lane.sh video \\
+  --serial "\${serial}" \\
+  --artifact-dir "\${artifact_dir}/camera_short_video" \\
+  --window-seconds 45 \\
+  --file-wait-seconds 30
+
+device/lenovo/kirby/tools/tb321fu_usb_port1_runtime_trace.sh \\
+  --serial "\${serial}" \\
+  --adb-root \\
+  --watch-seconds 30 \\
+  --output-dir "\${artifact_dir}/usb_port1_runtime_trace"
+
+device/lenovo/kirby/tools/tb321fu_source_gki_component_sanity.sh \\
+  --serial "\${serial}" \\
+  --artifact-dir "\${artifact_dir}/source_gki_component_sanity_after_physical"
+
+python3 device/lenovo/kirby/tools/tb321fu_component_validation_gatecheck.py \\
+  --artifact-root "\${artifact_dir}/empty_gatecheck_root" \\
+  --artifact-dir "\${artifact_dir}/source_gki_component_sanity_after_physical" \\
+  --output "\${artifact_dir}/component_gatecheck_after_physical.txt" || true
+
+device/lenovo/kirby/tools/tb321fu_m9438_physical_runtime_gate_package.sh \\
+  --check \\
+  --serial "\${serial}" \\
+  --artifact-dir "\${artifact_dir}"
+EOF
+  chmod 0755 "${artifact_dir}/run_physical_gate_commands.sh"
+
+  cat >"${artifact_dir}/README.md" <<EOF
+# M9.438 remaining physical runtime gate package
+
+This package covers only the gates still pending after M9.437:
+
+- UI-001 Glimpse portrait/landscape and three-button navigation.
+- PERF-001 visual Lenovo-logo, bootanimation, and lockscreen timestamps.
+- DMESG-003 physical credential lock/unlock cycle.
+- DMESG-004 physical touch, folio, Wi-Fi, and component behavior.
+- DMESG-005 camera still/video smoke.
+- USB-PORT1 physical attach trace.
+- WIFI-IPV6-NDP recurrence capture only if the stale-GUA symptom appears.
+
+Run:
+
+\`\`\`bash
+\${artifact_dir}/run_physical_gate_commands.sh
+\`\`\`
+
+Then fill:
+
+- \`${artifact_dir}/visual_timestamps.env\`
+- \`${artifact_dir}/human_observation.env\`
+
+Finally rerun:
+
+\`\`\`bash
+device/lenovo/kirby/tools/tb321fu_m9438_physical_runtime_gate_package.sh \\
+  --check --serial ${serial} --artifact-dir ${artifact_dir}
+\`\`\`
+EOF
+
+  cat >"${artifact_dir}/summary.env" <<EOF
+classification=m9438_physical_runtime_gate_package_prepared
+artifact_dir=${artifact_dir}
+serial=${serial}
+device_mutation=none
+physical_operation_performed=none
+reboot_flash_sideload=none
+check_status=not_run
+EOF
+
+  printf '%s\n' "${artifact_dir}"
+  cat "${artifact_dir}/summary.env"
+}
+
+check_package() {
+  local failures=0
+  local obs="${artifact_dir}/human_observation.env"
+  local visual="${artifact_dir}/visual_timestamps.env"
+  local perf="${artifact_dir}/perf001_boot_latency_with_visual/summary.env"
+  local port1="${artifact_dir}/usb_port1_runtime_trace/summary.env"
+  local sanity="${artifact_dir}/source_gki_component_sanity_after_physical/classification.txt"
+  local summary="${artifact_dir}/m9438_physical_gate_check_summary.env"
+
+  require_file() {
+    local file="$1" label="$2"
+    if [[ ! -s "${file}" ]]; then
+      printf 'fail_%s=missing_or_empty:%s\n' "${label}" "${file}" >>"${summary}"
+      failures=$((failures + 1))
+      return 1
+    fi
+    return 0
+  }
+
+  require_yes_key() {
+    local key="$1"
+    local actual
+    actual="$(value_from_file "${key}" "${obs}")"
+    if ! is_yes "${actual}"; then
+      printf 'fail_%s=expected_yes_or_pass_got:%s\n' "${key}" "${actual:-missing}" >>"${summary}"
+      failures=$((failures + 1))
+    fi
+  }
+
+  require_recorded_key() {
+    local key="$1"
+    local actual
+    actual="$(value_from_file "${key}" "${obs}")"
+    if ! is_recorded "${actual}"; then
+      printf 'fail_%s=missing_or_pending\n' "${key}" >>"${summary}"
+      failures=$((failures + 1))
+    fi
+  }
+
+  require_epoch_key() {
+    local key="$1"
+    local actual
+    actual="$(value_from_file "${key}" "${obs}")"
+    if ! is_epoch "${actual}"; then
+      printf 'fail_%s=invalid_epoch:%s\n' "${key}" "${actual:-missing}" >>"${summary}"
+      failures=$((failures + 1))
+    fi
+  }
+
+  : >"${summary}"
+  {
+    echo "classification=m9438_physical_runtime_gate_check"
+    echo "artifact_dir=${artifact_dir}"
+    echo "serial=${serial}"
+  } >>"${summary}"
+
+  require_file "${obs}" human_observation >/dev/null || true
+  require_file "${visual}" visual_timestamps >/dev/null || true
+  require_file "${perf}" perf_summary >/dev/null || true
+  require_file "${port1}" port1_summary >/dev/null || true
+  require_file "${sanity}" component_sanity >/dev/null || true
+
+  if [[ -s "${obs}" ]]; then
+    for key in \
+      ui_glimpse_portrait_visible \
+      ui_glimpse_landscape_visible \
+      ui_glimpse_three_button_nav_unobscured \
+      ui_glimpse_back_or_nav_exit_ok \
+      perf_visual_timestamps_recorded \
+      dmesg003_credential_lock_unlock_cycle \
+      dmesg003_unlock_returns_to_user0 \
+      dmesg004_touch_physical \
+      dmesg004_folio_close_open \
+      dmesg004_wifi_user_visible \
+      dmesg005_camera_still_photo \
+      dmesg005_camera_short_video \
+      dmesg005_new_media_visible \
+      usb_port1_trace_completed; do
+      require_yes_key "${key}"
+    done
+    for key in usb_port1_result overall_result; do
+      require_recorded_key "${key}"
+    done
+    for key in lenovo_logo_first_epoch bootanimation_first_epoch lockscreen_first_epoch; do
+      require_epoch_key "${key}"
+    done
+    for key in \
+      unexpected_reboot_or_hang_seen \
+      display_corruption_or_black_screen_seen \
+      abnormal_heat_seen; do
+      actual="$(value_from_file "${key}" "${obs}")"
+      if [[ "${actual}" != "no" ]]; then
+        printf 'fail_%s=expected_no_got:%s\n' "${key}" "${actual:-missing}" >>"${summary}"
+        failures=$((failures + 1))
+      fi
+    done
+    stale_seen="$(value_from_file wifi_ipv6_ndp_stale_symptom_seen "${obs}")"
+    stale_captured="$(value_from_file wifi_ipv6_ndp_recurrence_captured "${obs}")"
+    if [[ "${stale_seen}" == "yes" ]] && ! is_yes "${stale_captured}"; then
+      printf 'fail_wifi_ipv6_ndp_recurrence=stale_seen_without_capture\n' >>"${summary}"
+      failures=$((failures + 1))
+    fi
+  fi
+
+  if [[ -s "${visual}" ]]; then
+    for key in lenovo_logo_first_epoch bootanimation_first_epoch lockscreen_first_epoch; do
+      actual="$(value_from_file "${key}" "${visual}")"
+      if ! is_epoch "${actual}"; then
+        printf 'fail_visual_%s=invalid_epoch:%s\n' "${key}" "${actual:-missing}" >>"${summary}"
+        failures=$((failures + 1))
+      fi
+    done
+  fi
+
+  if [[ -s "${perf}" ]]; then
+    perf_class="$(value_from_file classification "${perf}")"
+    perf_visual="$(value_from_file visual_timestamps "${perf}")"
+    if [[ "${perf_class}" != "perf001_boot_latency_snapshot_collected" || "${perf_visual}" != "provided" ]]; then
+      printf 'fail_perf_summary=classification:%s_visual:%s\n' "${perf_class:-missing}" "${perf_visual:-missing}" >>"${summary}"
+      failures=$((failures + 1))
+    fi
+  fi
+
+  if [[ -s "${port1}" ]]; then
+    port1_class="$(value_from_file classification "${port1}")"
+    if [[ "${port1_class}" != "usb_port1_runtime_trace_collected" ]]; then
+      printf 'fail_port1_summary=classification:%s\n' "${port1_class:-missing}" >>"${summary}"
+      failures=$((failures + 1))
+    fi
+  fi
+
+  if [[ -s "${sanity}" ]]; then
+    sanity_class="$(value_from_file classification "${sanity}")"
+    sanity_failures="$(value_from_file failures "${sanity}")"
+    if [[ "${sanity_class}" != "source_gki_component_core_pass" || "${sanity_failures}" != "0" ]]; then
+      printf 'fail_component_sanity=classification:%s_failures:%s\n' "${sanity_class:-missing}" "${sanity_failures:-missing}" >>"${summary}"
+      failures=$((failures + 1))
+    fi
+  fi
+
+  {
+    echo "failure_count=${failures}"
+    if (( failures == 0 )); then
+      echo "result=pass"
+      echo "queue_impact=all_remaining_physical_gates_pass_ready"
+    else
+      echo "result=fail"
+      echo "queue_impact=physical_gates_not_closed"
+    fi
+  } >>"${summary}"
+
+  cat "${summary}"
+  (( failures == 0 ))
+}
+
+case "${mode}" in
+  prepare) prepare_package ;;
+  check) check_package ;;
+  *)
+    echo "ERROR: unsupported mode: ${mode}" >&2
+    exit 2
+    ;;
+esac
