@@ -250,12 +250,14 @@ if (( adb_root && restore_unroot )) && [[ "${initial_uid:-missing}" != "0" ]]; t
   run_adb wait_for_device_after_unroot.txt wait-for-device
   run_shell post_unroot_state.txt 'printf "uid=%s\n" "$(id -u)"; printf "adb_root=%s\n" "$(getprop service.adb.root)"; printf "boot_completed=%s\n" "$(getprop sys.boot_completed)"'
 fi
+host_end_iso="$(date -Iseconds)"
 
 {
   echo "classification=usb_port1_runtime_trace_collected"
   echo "artifact_dir=$artifact_dir"
   echo "serial=$serial"
   echo "host_start_iso=$host_start_iso"
+  echo "host_end_iso=$host_end_iso"
   echo "watch_seconds=$watch_seconds"
   echo "adb_root_requested=$adb_root"
   echo "root_action=$root_action"

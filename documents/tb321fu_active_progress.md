@@ -277,6 +277,21 @@ operation was performed. Artifact:
 `/mnt/ssd2/tb321fu_image_backups/m9448_physical_runtime_gate_package_20260723_064345`.
 Detailed record:
 `device/lenovo/kirby/documents/20260723_m9.448_physical_gate_timestamp_order_hardening.md`.
+M9.449 extends the timestamp hardening from snapshots to the full physical lane
+chain. The camera matrix collector now writes `host_start_iso` and
+`host_end_iso` into camera summaries, the Port1 trace writes `host_end_iso`, and
+source-GKI component sanity writes `host_start_iso`/`host_end_iso` into its
+classification. The package checker requires the full order:
+pre-lane human-gate <= rear still <= short video <= Port1 <= component sanity <=
+final human-gate. The freshly prepared package remains fail-closed while
+unfilled with failure_count 46. Targeted temporary tests confirmed no
+timestamp-chain fail rows for a valid lane order, and expected failures for
+reversed lane ordering plus malformed camera/Port1/component ISO timestamps. No
+flash, reboot, sideload, wipe, role write, dmesg clear, camera capture, root
+session left active, or physical operation was performed. Artifact:
+`/mnt/ssd2/tb321fu_image_backups/m9449_physical_runtime_gate_package_20260723_064834`.
+Detailed record:
+`device/lenovo/kirby/documents/20260723_m9.449_physical_lane_timestamp_chain_hardening.md`.
 M9.416 closes `IDENTITY-001` and
 `BUILD-001`: M9.413 remains the host clean-build evidence, while M9.416 fixes
 the Qualcomm Codec2 first-boot seccomp blocker with the proven `uname` and

@@ -10,6 +10,7 @@ on brittle UI coordinates for camera switch, lens selection, or video mode.
 from __future__ import annotations
 
 import argparse
+import datetime as dt
 import ipaddress
 import json
 import re
@@ -510,6 +511,8 @@ def run_manual_window(serial: str, activity: str, scenario: str, wait_s: int, *,
 def summarize(
     expected_serial: str,
     scenario: str,
+    host_start_iso: str,
+    host_end_iso: str,
     before: list[MediaFile],
     after: list[MediaFile],
     added: list[MediaFile],
@@ -608,6 +611,8 @@ def summarize(
     lines = [
         f"scenario={scenario}",
         f"result={result}",
+        f"host_start_iso={host_start_iso}",
+        f"host_end_iso={host_end_iso}",
         f"before_file_count={len(before)}",
         f"after_file_count={len(after)}",
         f"new_file_count={len(added)}",
@@ -706,6 +711,7 @@ def main() -> int:
     out_dir: Path = args.artifact_dir
     out_dir.mkdir(parents=True, exist_ok=True)
 
+    host_start_iso = dt.datetime.now().astimezone().isoformat()
     since_epoch = int(adb_shell(args.serial, "date +%s", timeout=10).stdout.strip() or "0")
     before = list_camera_files(args.serial)
     before_probe = collect_probe_bundle(args.serial)
@@ -797,9 +803,12 @@ def main() -> int:
         out_dir / "logcat_collection_status.env",
         f"start_epoch={since_epoch}\nlogcat_return={logcat_proc.returncode}",
     )
+    host_end_iso = dt.datetime.now().astimezone().isoformat()
     summary = summarize(
         args.serial,
         args.scenario,
+        host_start_iso,
+        host_end_iso,
         before,
         after,
         added,

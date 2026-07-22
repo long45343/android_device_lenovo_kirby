@@ -62,7 +62,7 @@ if [[ -z "${artifact_dir}" ]]; then
     echo "ERROR: --artifact-dir is required for --check" >&2
     exit 2
   fi
-  artifact_dir="/mnt/ssd2/tb321fu_image_backups/m9448_physical_runtime_gate_package_$(date +%Y%m%d_%H%M%S)"
+  artifact_dir="/mnt/ssd2/tb321fu_image_backups/m9449_physical_runtime_gate_package_$(date +%Y%m%d_%H%M%S)"
 fi
 
 value_from_file() {
@@ -122,7 +122,7 @@ EOF
   cp -p -- "${artifact_dir}/visual_timestamps.env" "${artifact_dir}/visual_timestamps.env.template"
 
   cat >"${artifact_dir}/human_observation.env" <<'EOF'
-# M9.448 remaining physical runtime gate observation.
+# M9.449 remaining physical runtime gate observation.
 # Use pass/fail plus concise notes. Do not include credentials, account data,
 # notification bodies, scene details, or private content.
 
@@ -235,7 +235,7 @@ EOF
   chmod 0755 "${artifact_dir}/run_physical_gate_commands.sh"
 
   cat >"${artifact_dir}/README.md" <<EOF
-# M9.448 remaining physical runtime gate package
+# M9.449 remaining physical runtime gate package
 
 This package covers only the gates still pending after M9.437:
 
@@ -268,7 +268,7 @@ device/lenovo/kirby/tools/tb321fu_m9438_physical_runtime_gate_package.sh \\
 EOF
 
   cat >"${artifact_dir}/summary.env" <<EOF
-classification=m9448_physical_runtime_gate_package_prepared
+classification=m9449_physical_runtime_gate_package_prepared
 artifact_dir=${artifact_dir}
 serial=${serial}
 device_mutation=none
@@ -293,7 +293,7 @@ check_package() {
   local gatecheck="${artifact_dir}/component_gatecheck_after_physical.txt"
   local rear_still="${artifact_dir}/camera_rear_still/summary.txt"
   local short_video="${artifact_dir}/camera_short_video/summary.txt"
-  local summary="${artifact_dir}/m9448_physical_gate_check_summary.env"
+  local summary="${artifact_dir}/m9449_physical_gate_check_summary.env"
 
   require_file() {
     local file="$1" label="$2"
@@ -461,6 +461,12 @@ PY
     require_iso_text "${value}" "${label}"
   }
 
+  require_iso_key() {
+    local file="$1" key="$2" label="$3" value
+    value="$(value_from_file "${key}" "${file}")"
+    require_iso_text "${value}" "${label}"
+  }
+
   require_iso_order_values() {
     local earlier="$1" later="$2" label="$3"
     if [[ -z "${earlier}" || -z "${later}" ]]; then
@@ -544,7 +550,7 @@ PY
 
   : >"${summary}"
   {
-    echo "classification=m9448_physical_runtime_gate_check"
+    echo "classification=m9449_physical_runtime_gate_check"
     echo "artifact_dir=${artifact_dir}"
     echo "serial=${serial}"
   } >>"${summary}"
@@ -692,6 +698,7 @@ PY
     port1_restore_unroot="$(value_from_file restore_unroot_requested "${port1}")"
     port1_unroot_action="$(value_from_file unroot_action "${port1}")"
     port1_host_start_iso="$(value_from_file host_start_iso "${port1}")"
+    port1_host_end_iso="$(value_from_file host_end_iso "${port1}")"
     if [[ "${port1_class}" != "usb_port1_runtime_trace_collected" ]]; then
       printf 'fail_port1_summary=classification:%s\n' "${port1_class:-missing}" >>"${summary}"
       failures=$((failures + 1))
@@ -701,6 +708,8 @@ PY
       failures=$((failures + 1))
     fi
     require_iso_text "${port1_host_start_iso}" port1_host_start_iso
+    require_iso_text "${port1_host_end_iso}" port1_host_end_iso
+    require_iso_order_values "${port1_host_start_iso}" "${port1_host_end_iso}" port1_host_start_end_order
     if [[ -s "${human_gate}/host_date.txt" ]]; then
       require_iso_order_values "$(first_line "${human_gate}/host_date.txt")" "${port1_host_start_iso}" human_gate_before_port1_start_order
     fi
@@ -746,6 +755,11 @@ PY
       printf 'fail_component_sanity=classification:%s_failures:%s_pending:%s\n' "${sanity_class:-missing}" "${sanity_failures:-missing}" "${sanity_pending:-missing}" >>"${summary}"
       failures=$((failures + 1))
     fi
+    sanity_host_start_iso="$(value_from_file host_start_iso "${sanity}")"
+    sanity_host_end_iso="$(value_from_file host_end_iso "${sanity}")"
+    require_iso_text "${sanity_host_start_iso}" component_sanity_host_start_iso
+    require_iso_text "${sanity_host_end_iso}" component_sanity_host_end_iso
+    require_iso_order_values "${sanity_host_start_iso}" "${sanity_host_end_iso}" component_sanity_host_start_end_order
   fi
 
   if [[ -s "${gatecheck}" ]]; then
@@ -764,6 +778,12 @@ PY
     require_exact_key "${rear_still}" camera_provider_pid_continuity true camera_rear_still_provider_pid
     require_exact_key "${rear_still}" cameraserver_pid_continuity true camera_rear_still_cameraserver_pid
     require_exact_key "${rear_still}" new_camera_runtime_error_count 0 camera_rear_still_runtime_errors
+    require_iso_key "${rear_still}" host_start_iso camera_rear_still_host_start_iso
+    require_iso_key "${rear_still}" host_end_iso camera_rear_still_host_end_iso
+    require_iso_order_values \
+      "$(value_from_file host_start_iso "${rear_still}")" \
+      "$(value_from_file host_end_iso "${rear_still}")" \
+      camera_rear_still_host_start_end_order
   fi
 
   if [[ -s "${short_video}" ]]; then
@@ -775,6 +795,43 @@ PY
     require_exact_key "${short_video}" camera_provider_pid_continuity true camera_short_video_provider_pid
     require_exact_key "${short_video}" cameraserver_pid_continuity true camera_short_video_cameraserver_pid
     require_exact_key "${short_video}" new_camera_runtime_error_count 0 camera_short_video_runtime_errors
+    require_iso_key "${short_video}" host_start_iso camera_short_video_host_start_iso
+    require_iso_key "${short_video}" host_end_iso camera_short_video_host_end_iso
+    require_iso_order_values \
+      "$(value_from_file host_start_iso "${short_video}")" \
+      "$(value_from_file host_end_iso "${short_video}")" \
+      camera_short_video_host_start_end_order
+  fi
+
+  if [[ -s "${human_gate}/host_date.txt" && -s "${rear_still}" ]]; then
+    require_iso_order_values \
+      "$(first_line "${human_gate}/host_date.txt")" \
+      "$(value_from_file host_start_iso "${rear_still}")" \
+      human_gate_before_camera_rear_start_order
+  fi
+  if [[ -s "${rear_still}" && -s "${short_video}" ]]; then
+    require_iso_order_values \
+      "$(value_from_file host_end_iso "${rear_still}")" \
+      "$(value_from_file host_start_iso "${short_video}")" \
+      camera_rear_end_short_video_start_order
+  fi
+  if [[ -s "${short_video}" && -s "${port1}" ]]; then
+    require_iso_order_values \
+      "$(value_from_file host_end_iso "${short_video}")" \
+      "$(value_from_file host_start_iso "${port1}")" \
+      camera_short_video_end_port1_start_order
+  fi
+  if [[ -s "${port1}" && -s "${sanity}" ]]; then
+    require_iso_order_values \
+      "$(value_from_file host_end_iso "${port1}")" \
+      "$(value_from_file host_start_iso "${sanity}")" \
+      port1_end_component_sanity_start_order
+  fi
+  if [[ -s "${sanity}" && -s "${human_gate_after}/host_date.txt" ]]; then
+    require_iso_order_values \
+      "$(value_from_file host_end_iso "${sanity}")" \
+      "$(first_line "${human_gate_after}/host_date.txt")" \
+      component_sanity_end_human_gate_after_order
   fi
 
   {
