@@ -62,7 +62,7 @@ if [[ -z "${artifact_dir}" ]]; then
     echo "ERROR: --artifact-dir is required for --check" >&2
     exit 2
   fi
-  artifact_dir="/mnt/ssd2/tb321fu_image_backups/m9441_physical_runtime_gate_package_$(date +%Y%m%d_%H%M%S)"
+  artifact_dir="/mnt/ssd2/tb321fu_image_backups/m9442_physical_runtime_gate_package_$(date +%Y%m%d_%H%M%S)"
 fi
 
 value_from_file() {
@@ -116,7 +116,7 @@ EOF
   cp -p -- "${artifact_dir}/visual_timestamps.env" "${artifact_dir}/visual_timestamps.env.template"
 
   cat >"${artifact_dir}/human_observation.env" <<'EOF'
-# M9.441 remaining physical runtime gate observation.
+# M9.442 remaining physical runtime gate observation.
 # Use pass/fail plus concise notes. Do not include credentials, account data,
 # notification bodies, scene details, or private content.
 
@@ -224,7 +224,7 @@ EOF
   chmod 0755 "${artifact_dir}/run_physical_gate_commands.sh"
 
   cat >"${artifact_dir}/README.md" <<EOF
-# M9.441 remaining physical runtime gate package
+# M9.442 remaining physical runtime gate package
 
 This package covers only the gates still pending after M9.437:
 
@@ -256,7 +256,7 @@ device/lenovo/kirby/tools/tb321fu_m9438_physical_runtime_gate_package.sh \\
 EOF
 
   cat >"${artifact_dir}/summary.env" <<EOF
-classification=m9441_physical_runtime_gate_package_prepared
+classification=m9442_physical_runtime_gate_package_prepared
 artifact_dir=${artifact_dir}
 serial=${serial}
 device_mutation=none
@@ -280,7 +280,7 @@ check_package() {
   local gatecheck="${artifact_dir}/component_gatecheck_after_physical.txt"
   local rear_still="${artifact_dir}/camera_rear_still/summary.txt"
   local short_video="${artifact_dir}/camera_short_video/summary.txt"
-  local summary="${artifact_dir}/m9441_physical_gate_check_summary.env"
+  local summary="${artifact_dir}/m9442_physical_gate_check_summary.env"
 
   require_file() {
     local file="$1" label="$2"
@@ -376,7 +376,7 @@ check_package() {
 
   : >"${summary}"
   {
-    echo "classification=m9441_physical_runtime_gate_check"
+    echo "classification=m9442_physical_runtime_gate_check"
     echo "artifact_dir=${artifact_dir}"
     echo "serial=${serial}"
   } >>"${summary}"
@@ -500,6 +500,12 @@ check_package() {
 
   if [[ -s "${human_gate}/host_adb_devices.txt" ]]; then
     require_grep "${human_gate}/host_adb_devices.txt" "^${serial}[[:space:]]+device\\b" human_gate_adb_device
+  fi
+
+  if [[ -s "${human_gate}/top_activity_window.txt" ]]; then
+    require_grep "${human_gate}/top_activity_window.txt" '^  ResumedActivity: ActivityRecord' human_gate_resumed_activity
+    require_grep "${human_gate}/top_activity_window.txt" '^  mCurrentFocus=Window' human_gate_current_focus
+    require_grep "${human_gate}/top_activity_window.txt" '^  mFocusedApp=ActivityRecord' human_gate_focused_app
   fi
 
   if [[ -s "${human_gate}/thermal_top.txt" ]]; then

@@ -187,6 +187,17 @@ camera capture, root session, or physical operation was performed. Artifact:
 `/mnt/ssd2/tb321fu_image_backups/m9441_physical_runtime_gate_package_20260723_064635`.
 Detailed record:
 `device/lenovo/kirby/documents/20260723_m9.441_human_gate_machine_evidence_hardening.md`.
+M9.442 tightens the `human_gate_before_camera_port1` requirement by validating
+the content of `top_activity_window.txt`, not merely its presence. The package
+checker now requires a resumed activity, current focus window, and focused app
+record. The freshly prepared package still fails closed while unfilled with
+failure_count 37, and a targeted temporary-package test using the current
+read-only shape probe confirmed the new focus checks pass with real collector
+output. No flash, reboot, sideload, wipe, role write, dmesg clear, camera
+capture, root session, or physical operation was performed. Artifact:
+`/mnt/ssd2/tb321fu_image_backups/m9442_physical_runtime_gate_package_20260723_065840`.
+Detailed record:
+`device/lenovo/kirby/documents/20260723_m9.442_human_gate_focus_evidence_hardening.md`.
 M9.416 closes `IDENTITY-001` and
 `BUILD-001`: M9.413 remains the host clean-build evidence, while M9.416 fixes
 the Qualcomm Codec2 first-boot seccomp blocker with the proven `uname` and
