@@ -62,7 +62,7 @@ if [[ -z "${artifact_dir}" ]]; then
     echo "ERROR: --artifact-dir is required for --check" >&2
     exit 2
   fi
-  artifact_dir="/mnt/ssd2/tb321fu_image_backups/m9450_physical_runtime_gate_package_$(date +%Y%m%d_%H%M%S)"
+  artifact_dir="/mnt/ssd2/tb321fu_image_backups/m9452_physical_runtime_gate_package_$(date +%Y%m%d_%H%M%S)"
 fi
 
 value_from_file() {
@@ -88,6 +88,13 @@ int_ge() {
 is_yes() {
   case "${1:-}" in
     yes|YES|Yes|pass|PASS|Pass|true|TRUE|True|1) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+is_no() {
+  case "${1:-}" in
+    no|NO|No|false|FALSE|False|0) return 0 ;;
     *) return 1 ;;
   esac
 }
@@ -122,7 +129,7 @@ EOF
   cp -p -- "${artifact_dir}/visual_timestamps.env" "${artifact_dir}/visual_timestamps.env.template"
 
   cat >"${artifact_dir}/human_observation.env" <<'EOF'
-# M9.450 remaining physical runtime gate observation.
+# M9.452 remaining physical runtime gate observation.
 # Use pass/fail plus concise notes. Do not include credentials, account data,
 # notification bodies, scene details, or private content.
 
@@ -140,6 +147,16 @@ perf_visual_timestamps_recorded=pending
 lenovo_logo_first_epoch=pending
 bootanimation_first_epoch=pending
 lockscreen_first_epoch=pending
+
+# If the panel visually appears stuck at Lenovo logo while ADB says Android is
+# boot-complete, short-press power first instead of going to fastboot. Set
+# logo_visual_discrepancy_seen=no when this class does not occur during the
+# physical gate.
+logo_visual_discrepancy_seen=pending
+logo_visual_discrepancy_adb_booted_if_seen=not_applicable
+logo_visual_discrepancy_power_wake_ok_if_seen=not_applicable
+logo_visual_discrepancy_after_wake_still_logo=no
+logo_visual_discrepancy_user_visible_error=none
 
 dmesg003_credential_lock_unlock_cycle=pending
 dmesg003_unlock_returns_to_user0=pending
@@ -235,12 +252,13 @@ EOF
   chmod 0755 "${artifact_dir}/run_physical_gate_commands.sh"
 
   cat >"${artifact_dir}/README.md" <<EOF
-# M9.450 remaining physical runtime gate package
+# M9.452 remaining physical runtime gate package
 
 This package covers only the gates still pending after M9.437:
 
 - UI-001 Glimpse portrait/landscape and three-button navigation.
 - PERF-001 visual Lenovo-logo, bootanimation, and lockscreen timestamps.
+- M9.451 Lenovo-logo visual discrepancy wake observation.
 - DMESG-003 physical credential lock/unlock cycle.
 - DMESG-004 physical touch, folio, Wi-Fi, and component behavior.
 - DMESG-005 camera still/video smoke.
@@ -268,7 +286,7 @@ device/lenovo/kirby/tools/tb321fu_m9438_physical_runtime_gate_package.sh \\
 EOF
 
   cat >"${artifact_dir}/summary.env" <<EOF
-classification=m9450_physical_runtime_gate_package_prepared
+classification=m9452_physical_runtime_gate_package_prepared
 artifact_dir=${artifact_dir}
 serial=${serial}
 device_mutation=none
@@ -293,7 +311,7 @@ check_package() {
   local gatecheck="${artifact_dir}/component_gatecheck_after_physical.txt"
   local rear_still="${artifact_dir}/camera_rear_still/summary.txt"
   local short_video="${artifact_dir}/camera_short_video/summary.txt"
-  local summary="${artifact_dir}/m9450_physical_gate_check_summary.env"
+  local summary="${artifact_dir}/m9452_physical_gate_check_summary.env"
 
   require_file() {
     local file="$1" label="$2"
@@ -561,7 +579,7 @@ PY
 
   : >"${summary}"
   {
-    echo "classification=m9450_physical_runtime_gate_check"
+    echo "classification=m9452_physical_runtime_gate_check"
     echo "artifact_dir=${artifact_dir}"
     echo "serial=${serial}"
   } >>"${summary}"
@@ -625,6 +643,21 @@ PY
       require_epoch_key "${key}"
     done
     require_timestamp_order "${obs}" human
+    logo_discrepancy_seen="$(value_from_file logo_visual_discrepancy_seen "${obs}")"
+    if is_yes "${logo_discrepancy_seen}"; then
+      require_yes_key logo_visual_discrepancy_adb_booted_if_seen
+      require_yes_key logo_visual_discrepancy_power_wake_ok_if_seen
+      actual="$(value_from_file logo_visual_discrepancy_after_wake_still_logo "${obs}")"
+      if ! is_no "${actual}"; then
+        printf 'fail_logo_visual_discrepancy_after_wake_still_logo=expected_no_got:%s\n' "${actual:-missing}" >>"${summary}"
+        failures=$((failures + 1))
+      fi
+    elif is_no "${logo_discrepancy_seen}"; then
+      :
+    else
+      printf 'fail_logo_visual_discrepancy_seen=expected_yes_or_no_got:%s\n' "${logo_discrepancy_seen:-missing}" >>"${summary}"
+      failures=$((failures + 1))
+    fi
     for key in \
       unexpected_reboot_or_hang_seen \
       display_corruption_or_black_screen_seen \
@@ -640,6 +673,7 @@ PY
       dmesg004_cvp_cdsp_user_visible_regression \
       dmesg005_user_visible_error \
       usb_port1_user_visible_error \
+      logo_visual_discrepancy_user_visible_error \
       blocking_issue; do
       actual="$(value_from_file "${key}" "${obs}")"
       if [[ "${actual}" != "none" ]]; then

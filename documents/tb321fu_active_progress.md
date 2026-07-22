@@ -319,6 +319,22 @@ physical package remains M9.450. Artifact:
 `/mnt/ssd2/tb321fu_image_backups/m9450_logo_visible_but_adb_booted_snapshot_20260723_070448`.
 Detailed record:
 `device/lenovo/kirby/documents/20260723_m9.451_logo_visual_discrepancy_adb_booted_snapshot.md`.
+M9.452 moves the M9.451 Lenovo-logo visual discrepancy decision into the
+physical package. `human_observation.env` now requires
+`logo_visual_discrepancy_seen=yes|no`; if yes, the checker requires ADB
+boot-complete confirmation, power-button wake success, no Lenovo-logo visual
+state after wake, and no user-visible error. The freshly prepared package
+fails closed while unfilled with failure_count 47. Durable fixture validation
+confirmed no new logo fail rows for `seen=no` and a good `seen=yes` path, plus
+expected failures for missing ADB/wake proof, wake-still-logo, and invalid
+`seen` values. No flash, reboot, sideload, wipe, role write, dmesg clear,
+camera capture, root session left active, or physical operation was performed.
+The current physical package is now M9.452. Artifact:
+`/mnt/ssd2/tb321fu_image_backups/m9452_physical_runtime_gate_package_20260723_071058`.
+Validation artifact:
+`/mnt/ssd2/tb321fu_image_backups/m9452_logo_visual_discrepancy_checker_validation_20260723_071121`.
+Detailed record:
+`device/lenovo/kirby/documents/20260723_m9.452_logo_visual_discrepancy_package_hardening.md`.
 M9.416 closes `IDENTITY-001` and
 `BUILD-001`: M9.413 remains the host clean-build evidence, while M9.416 fixes
 the Qualcomm Codec2 first-boot seccomp blocker with the proven `uname` and
