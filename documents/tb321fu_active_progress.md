@@ -399,7 +399,8 @@ failure_count 47 until physical fields are filled. Fixture validation passed
 for good order and failed as expected for missing pre-wake, before-package,
 pre-wake-after-after-wake, after-final, and malformed pre-wake ISO cases. No
 flash, reboot, sideload, wipe, USB role write, dmesg clear, root session,
-camera capture, or physical operation was performed. Current package:
+camera capture, or physical operation was performed. The current physical
+package is now M9.456. Artifact:
 `/mnt/ssd2/tb321fu_image_backups/m9456_physical_runtime_gate_package_20260723_074247`.
 Validation artifact:
 `/mnt/ssd2/tb321fu_image_backups/m9456_logo_prewake_validation_20260723_074316`.
