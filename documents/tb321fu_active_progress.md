@@ -232,6 +232,22 @@ session left active, or physical operation was performed. Artifact:
 `/mnt/ssd2/tb321fu_image_backups/m9445_physical_runtime_gate_package_20260723_075244`.
 Detailed record:
 `device/lenovo/kirby/documents/20260723_m9.445_port1_unroot_hardening.md`.
+M9.446 tightens component gatecheck validation for the same remaining physical
+package. The package checker now requires `component_gatecheck_after_physical.txt`
+to prove `artifact_count>=1`, `stop_count=0`, `review_count=0`, and
+`pass_candidate_count>=1`; `stop_count=0` alone is no longer sufficient. The
+component gatecheck now treats
+`source_gki_component_sanity_after_physical/classification.txt` as first-class
+source-GKI component sanity evidence, emitting PASS_CANDIDATE only for
+`classification=source_gki_component_core_pass`, `failures=0`, and `pending=0`.
+Targeted temporary tests confirmed the source-GKI pass, pending-review negative,
+and generic `system_server_start_count` STOP paths. The freshly prepared package
+still fails closed while unfilled with failure_count 37. No flash, reboot,
+sideload, wipe, role write, dmesg clear, camera capture, root session left
+active, or physical operation was performed. Artifact:
+`/mnt/ssd2/tb321fu_image_backups/m9446_physical_runtime_gate_package_20260723_062956`.
+Detailed record:
+`device/lenovo/kirby/documents/20260723_m9.446_component_gatecheck_review_hardening.md`.
 M9.416 closes `IDENTITY-001` and
 `BUILD-001`: M9.413 remains the host clean-build evidence, while M9.416 fixes
 the Qualcomm Codec2 first-boot seccomp blocker with the proven `uname` and
@@ -420,9 +436,10 @@ plus
   `DMESG-005` as M9.424 monitor/no-prune, Port1 as M9.423 static-reviewed with
   runtime mapping pending, and M9.425 as the authoritative physical/runtime
   gate order.
-- It reports
+- At M9.426 it reported
   `current_queue_classification=runtime_physical_gate_pending_no_remaining_nonphysical_implementation`.
-  No device mutation was performed. Detailed record:
+  The current queue helper summary supersedes that historical value. No device
+  mutation was performed. Detailed record:
   `device/lenovo/kirby/documents/20260723_m9.426_current_hardening_queue_refresh.md`.
 
 ## M9.419 Non-Kirby Checkout Cleanup / POWER-002 Indicator Vendor Lane

@@ -62,7 +62,7 @@ if [[ -z "${artifact_dir}" ]]; then
     echo "ERROR: --artifact-dir is required for --check" >&2
     exit 2
   fi
-  artifact_dir="/mnt/ssd2/tb321fu_image_backups/m9445_physical_runtime_gate_package_$(date +%Y%m%d_%H%M%S)"
+  artifact_dir="/mnt/ssd2/tb321fu_image_backups/m9446_physical_runtime_gate_package_$(date +%Y%m%d_%H%M%S)"
 fi
 
 value_from_file() {
@@ -122,7 +122,7 @@ EOF
   cp -p -- "${artifact_dir}/visual_timestamps.env" "${artifact_dir}/visual_timestamps.env.template"
 
   cat >"${artifact_dir}/human_observation.env" <<'EOF'
-# M9.445 remaining physical runtime gate observation.
+# M9.446 remaining physical runtime gate observation.
 # Use pass/fail plus concise notes. Do not include credentials, account data,
 # notification bodies, scene details, or private content.
 
@@ -230,7 +230,7 @@ EOF
   chmod 0755 "${artifact_dir}/run_physical_gate_commands.sh"
 
   cat >"${artifact_dir}/README.md" <<EOF
-# M9.445 remaining physical runtime gate package
+# M9.446 remaining physical runtime gate package
 
 This package covers only the gates still pending after M9.437:
 
@@ -262,7 +262,7 @@ device/lenovo/kirby/tools/tb321fu_m9438_physical_runtime_gate_package.sh \\
 EOF
 
   cat >"${artifact_dir}/summary.env" <<EOF
-classification=m9445_physical_runtime_gate_package_prepared
+classification=m9446_physical_runtime_gate_package_prepared
 artifact_dir=${artifact_dir}
 serial=${serial}
 device_mutation=none
@@ -286,7 +286,7 @@ check_package() {
   local gatecheck="${artifact_dir}/component_gatecheck_after_physical.txt"
   local rear_still="${artifact_dir}/camera_rear_still/summary.txt"
   local short_video="${artifact_dir}/camera_short_video/summary.txt"
-  local summary="${artifact_dir}/m9445_physical_gate_check_summary.env"
+  local summary="${artifact_dir}/m9446_physical_gate_check_summary.env"
 
   require_file() {
     local file="$1" label="$2"
@@ -388,6 +388,15 @@ check_package() {
     fi
   }
 
+  require_markdown_count_ge() {
+    local file="$1" key="$2" expected="$3" label="$4" actual
+    actual="$(sed -nE "s/^- ${key}: \`([0-9]+)\`$/\\1/p" "${file}" 2>/dev/null | head -1)"
+    if ! int_ge "${actual}" "${expected}"; then
+      printf 'fail_%s=expected_ge_%s_got:%s\n' "${label}" "${expected}" "${actual:-missing}" >>"${summary}"
+      failures=$((failures + 1))
+    fi
+  }
+
   require_epoch_key() {
     local key="$1"
     local actual
@@ -414,7 +423,7 @@ check_package() {
 
   : >"${summary}"
   {
-    echo "classification=m9445_physical_runtime_gate_check"
+    echo "classification=m9446_physical_runtime_gate_check"
     echo "artifact_dir=${artifact_dir}"
     echo "serial=${serial}"
   } >>"${summary}"
@@ -630,7 +639,10 @@ check_package() {
   fi
 
   if [[ -s "${gatecheck}" ]]; then
+    require_markdown_count_ge "${gatecheck}" artifact_count 1 component_gatecheck_artifact_count
     require_markdown_count_exact "${gatecheck}" stop_count 0 component_gatecheck_stop_count
+    require_markdown_count_exact "${gatecheck}" review_count 0 component_gatecheck_review_count
+    require_markdown_count_ge "${gatecheck}" pass_candidate_count 1 component_gatecheck_pass_candidate_count
   fi
 
   if [[ -s "${rear_still}" ]]; then
