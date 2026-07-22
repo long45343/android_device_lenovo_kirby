@@ -6,7 +6,7 @@ usage() {
 Usage:
   tb321fu_current_hardening_queue.sh [--summary|--queue|--commands|--paths]
 
-Print the current TB321FU hardening queue after M9.450.
+Print the current TB321FU hardening queue after M9.451.
 This helper is local/read-only. It does not use adb, fastboot, launch apps,
 run audits, reboot, flash, sideload, or mutate device state.
 USAGE
@@ -61,6 +61,7 @@ m9447_doc="device/lenovo/kirby/documents/20260723_m9.447_final_human_gate_snapsh
 m9448_doc="device/lenovo/kirby/documents/20260723_m9.448_physical_gate_timestamp_order_hardening.md"
 m9449_doc="device/lenovo/kirby/documents/20260723_m9.449_physical_lane_timestamp_chain_hardening.md"
 m9450_doc="device/lenovo/kirby/documents/20260723_m9.450_component_gatecheck_generated_at_hardening.md"
+m9451_doc="device/lenovo/kirby/documents/20260723_m9.451_logo_visual_discrepancy_adb_booted_snapshot.md"
 dmesg_todo_doc="device/lenovo/kirby/documents/20260722_m9.418_dmesg_error_classification_todos.md"
 
 m9422_artifact="/mnt/ssd2/tb321fu_image_backups/m9422_ui_perf_dmesg_source_flash_ready_20260723_020453"
@@ -86,6 +87,7 @@ m9447_physical_package="/mnt/ssd2/tb321fu_image_backups/m9447_physical_runtime_g
 m9448_physical_package="/mnt/ssd2/tb321fu_image_backups/m9448_physical_runtime_gate_package_20260723_064345"
 m9449_physical_package="/mnt/ssd2/tb321fu_image_backups/m9449_physical_runtime_gate_package_20260723_064834"
 m9450_physical_package="/mnt/ssd2/tb321fu_image_backups/m9450_physical_runtime_gate_package_20260723_065600"
+m9451_logo_snapshot="/mnt/ssd2/tb321fu_image_backups/m9450_logo_visible_but_adb_booted_snapshot_20260723_070448"
 
 boot_latency_helper="device/lenovo/kirby/tools/tb321fu_boot_latency_audit.sh"
 port1_trace_helper="device/lenovo/kirby/tools/tb321fu_usb_port1_runtime_trace.sh"
@@ -120,6 +122,7 @@ m9447_final_human_gate_snapshot_hardening_doc=${m9447_doc}
 m9448_physical_gate_timestamp_order_hardening_doc=${m9448_doc}
 m9449_physical_lane_timestamp_chain_hardening_doc=${m9449_doc}
 m9450_component_gatecheck_generated_at_hardening_doc=${m9450_doc}
+m9451_logo_visual_discrepancy_snapshot_doc=${m9451_doc}
 dmesg_todo_doc=${dmesg_todo_doc}
 m9422_flash_ready_artifact=${m9422_artifact}
 m9423_port1_static_artifact=${m9423_artifact}
@@ -144,6 +147,7 @@ m9447_physical_runtime_gate_package=${m9447_physical_package}
 m9448_physical_runtime_gate_package=${m9448_physical_package}
 m9449_physical_runtime_gate_package=${m9449_physical_package}
 m9450_physical_runtime_gate_package=${m9450_physical_package}
+m9451_logo_visual_discrepancy_snapshot=${m9451_logo_snapshot}
 boot_latency_helper=${boot_latency_helper}
 port1_trace_helper=${port1_trace_helper}
 wifi_ipv6_ndp_recurrence_helper=${wifi_ipv6_helper}
@@ -155,8 +159,8 @@ EOF
 
 print_summary() {
   cat <<EOF
-current_queue_version=M9.450
-current_queue_classification=m9450_component_gatecheck_generated_at_hardened_current_live_path_ready
+current_queue_version=M9.451
+current_queue_classification=m9451_logo_visual_discrepancy_snapshot_current_live_path_ready
 closure_packet_classification=post_source_gki_hardening_closure_pass
 closure_packet_pending_count=0
 closure_packet_fail_count=0
@@ -184,6 +188,7 @@ dmesg_mediacodec_prop_logdr_status=monitor_only
 usb_port1_status=M9.423_static_policy_review_done_runtime_physical_mapping_trace_pending
 usb_port1_trace_helper_status=M9.425_ready_readonly_before_final_collector
 wifi_ipv6_ndp_status=M9.422_recurrence_collector_ready_monitor_only_capture_before_reconnect_if_symptom_returns
+logo_visual_discrepancy_status=M9.451_adb_boot_completed_display_off_asleep_no_fastboot
 m9436_artifact=${m9436_artifact}
 m9437_artifact=${m9437_artifact}
 m9438_camera_artifact=${m9438_camera_artifact}
@@ -200,6 +205,7 @@ m9447_physical_package=${m9447_physical_package}
 m9448_physical_package=${m9448_physical_package}
 m9449_physical_package=${m9449_physical_package}
 m9450_physical_package=${m9450_physical_package}
+m9451_logo_snapshot=${m9451_logo_snapshot}
 m9436_host_classification=build_pass_phase3_bootchain_pass_patch_stack_pass
 m9436_runtime_classification=boot_completed_root_dmesg_begin_1_e2fsck_avc_0
 m9437_runtime_pregate_classification=adb_runtime_pregate_pass_physical_observation_pending
@@ -218,13 +224,13 @@ m9448_physical_package_check=superseded_by_m9449_lane_timestamp_chain_checker
 m9449_physical_package_check=superseded_by_m9450_component_gatecheck_generated_at_checker
 m9450_physical_package_check=fail_closed_until_component_gatecheck_generated_at_lane_timestamp_chain_final_machine_snapshot_component_gatecheck_artifact_review_pass_port1_unroot_perf_summary_content_ordered_visual_timestamps_human_gate_focus_evidence_human_fields_component_pending_zero_port1_conclusion_camera_summaries_and_artifacts_filled
 next_required_gate=physical_visual_and_accessory_gates_per_m9425_runbook
-nonphysical_implementation_remaining=none_identified_after_m9450_component_gatecheck_generated_at_hardening
+nonphysical_implementation_remaining=none_identified_after_m9451_logo_snapshot_m9450_package_current
 EOF
 }
 
 print_queue() {
   cat <<EOF
-# TB321FU current hardening queue after M9.450
+# TB321FU current hardening queue after M9.451
 
 ## 1. Current live baseline
 
@@ -259,6 +265,21 @@ ${m9437_artifact}
 
 Detailed record:
 ${m9437_doc}
+
+M9.451 records the immediate Lenovo-logo visual discrepancy check. The user
+reported that the device appeared stuck at the Lenovo logo, but ADB remained
+online with \`sys.boot_completed=1\`, bootanimation stopped, WindowManager focus
+on NotificationShade/Settings, no BootAnimation SurfaceFlinger layer, and root
+dmesg had no targeted display/GPU/panel fatal rows. dumpsys display/power showed
+the internal display OFF/asleep. Root ADB was used only for dmesg and restored
+to non-root. Do not return to fastboot solely for this state; wake the screen
+with a short power-button press first.
+
+Artifact:
+${m9451_logo_snapshot}
+
+Detailed record:
+${m9451_doc}
 
 ## 3. Camera/component gate checker status
 
@@ -355,8 +376,9 @@ ${m9450_doc}
 
 ## 5. Non-physical implementation status
 
-No non-physical implementation item remains identified after the M9.450
-component-gatecheck generated-at hardening pass.
+No non-physical implementation item remains identified after the M9.451
+Lenovo-logo visual discrepancy snapshot. The active physical package remains
+M9.450.
 
 - DMESG-LATE-MOUNT-001: closed by M9.436.
 - DMESG-E2FSCK-001: closed by M9.436.
@@ -390,6 +412,10 @@ component-gatecheck generated-at hardening pass.
 - Run the Port1 physical attach trace before any USB role writes.
 - Capture Wi-Fi IPv6/NDP recurrence only if the stale-GUA symptom returns,
   before reconnecting Wi-Fi.
+- If the panel visually appears stuck at Lenovo logo while ADB still reports
+  \`sys.boot_completed=1\`, first short-press power and record whether the
+  display wakes. Do not go to fastboot unless ADB is lost, boot completion is
+  false, or a separate boot-chain failure appears.
 
 Runbook:
 ${m9425_doc}
@@ -413,6 +439,9 @@ ${m9450_physical_package}
   \`custom_version_prop\`, and \`misctrl_prop\` denials.
 - Wi-Fi IPv6/NDP stale-GUA return path: monitor recurrence only; use the
   collector before Wi-Fi reconnect.
+- Lenovo-logo visual discrepancy while ADB booted: M9.451 classifies the
+  observed state as display OFF/asleep, not boot hang. Reopen as display wake
+  failure only if the panel fails to wake while ADB remains boot-complete.
 
 ## 8. Closed / do-not-reopen without new regression
 
@@ -436,6 +465,7 @@ ${m9450_physical_package}
 - Physical gate timestamp-order validation: M9.448 pass.
 - Physical lane timestamp-chain validation: M9.449 pass.
 - Physical component-gatecheck generated-at validation: M9.450 pass.
+- Lenovo-logo visual discrepancy ADB snapshot: M9.451 pass / no fastboot.
 - DMESG-LATE-MOUNT-001 and DMESG-E2FSCK-001: closed by M9.436.
 - Prime protected playback / Gate 7 / closure packet: closed by M9.255.
 - DEV-001 / DEV-002, Dolby MEDIA-001/002, BT-001, safe path, practical-app

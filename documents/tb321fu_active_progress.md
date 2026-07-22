@@ -307,6 +307,18 @@ Validation artifact:
 `/mnt/ssd2/tb321fu_image_backups/m9450_component_gatecheck_generated_at_validation_20260723_065849`.
 Detailed record:
 `device/lenovo/kirby/documents/20260723_m9.450_component_gatecheck_generated_at_hardening.md`.
+M9.451 records the immediate operator decision for the user's report that the
+device appeared to be stuck at the Lenovo logo. ADB remained online,
+`sys.boot_completed=1`, `init.svc.bootanim=stopped`, WindowManager focus was
+`NotificationShade` / Settings, SurfaceFlinger had no BootAnimation layer, root
+dmesg had zero targeted display/GPU/panel fatal rows, and dumpsys display/power
+reported the internal display OFF/asleep. Root ADB was used only for dmesg and
+was restored to `uid=2000(shell)`. Do not return to fastboot solely for this
+state; first short-press power and record whether the display wakes. The current
+physical package remains M9.450. Artifact:
+`/mnt/ssd2/tb321fu_image_backups/m9450_logo_visible_but_adb_booted_snapshot_20260723_070448`.
+Detailed record:
+`device/lenovo/kirby/documents/20260723_m9.451_logo_visual_discrepancy_adb_booted_snapshot.md`.
 M9.416 closes `IDENTITY-001` and
 `BUILD-001`: M9.413 remains the host clean-build evidence, while M9.416 fixes
 the Qualcomm Codec2 first-boot seccomp blocker with the proven `uname` and
