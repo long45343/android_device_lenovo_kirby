@@ -62,7 +62,7 @@ if [[ -z "${artifact_dir}" ]]; then
     echo "ERROR: --artifact-dir is required for --check" >&2
     exit 2
   fi
-  artifact_dir="/mnt/ssd2/tb321fu_image_backups/m9447_physical_runtime_gate_package_$(date +%Y%m%d_%H%M%S)"
+  artifact_dir="/mnt/ssd2/tb321fu_image_backups/m9448_physical_runtime_gate_package_$(date +%Y%m%d_%H%M%S)"
 fi
 
 value_from_file() {
@@ -122,7 +122,7 @@ EOF
   cp -p -- "${artifact_dir}/visual_timestamps.env" "${artifact_dir}/visual_timestamps.env.template"
 
   cat >"${artifact_dir}/human_observation.env" <<'EOF'
-# M9.447 remaining physical runtime gate observation.
+# M9.448 remaining physical runtime gate observation.
 # Use pass/fail plus concise notes. Do not include credentials, account data,
 # notification bodies, scene details, or private content.
 
@@ -235,7 +235,7 @@ EOF
   chmod 0755 "${artifact_dir}/run_physical_gate_commands.sh"
 
   cat >"${artifact_dir}/README.md" <<EOF
-# M9.447 remaining physical runtime gate package
+# M9.448 remaining physical runtime gate package
 
 This package covers only the gates still pending after M9.437:
 
@@ -268,7 +268,7 @@ device/lenovo/kirby/tools/tb321fu_m9438_physical_runtime_gate_package.sh \\
 EOF
 
   cat >"${artifact_dir}/summary.env" <<EOF
-classification=m9447_physical_runtime_gate_package_prepared
+classification=m9448_physical_runtime_gate_package_prepared
 artifact_dir=${artifact_dir}
 serial=${serial}
 device_mutation=none
@@ -293,7 +293,7 @@ check_package() {
   local gatecheck="${artifact_dir}/component_gatecheck_after_physical.txt"
   local rear_still="${artifact_dir}/camera_rear_still/summary.txt"
   local short_video="${artifact_dir}/camera_short_video/summary.txt"
-  local summary="${artifact_dir}/m9447_physical_gate_check_summary.env"
+  local summary="${artifact_dir}/m9448_physical_gate_check_summary.env"
 
   require_file() {
     local file="$1" label="$2"
@@ -428,10 +428,83 @@ check_package() {
     fi
   }
 
+  first_line() {
+    sed -n '1{s/\r$//;p;q;}' "$1" 2>/dev/null || true
+  }
+
+  iso_epoch() {
+    python3 - "$1" <<'PY'
+import datetime as dt
+import sys
+
+value = sys.argv[1].strip()
+if value.endswith("Z"):
+    value = value[:-1] + "+00:00"
+parsed = dt.datetime.fromisoformat(value)
+if parsed.tzinfo is None:
+    raise ValueError("timezone missing")
+print(f"{parsed.timestamp():.6f}")
+PY
+  }
+
+  require_iso_text() {
+    local value="$1" label="$2"
+    if [[ -z "${value}" ]] || ! iso_epoch "${value}" >/dev/null 2>&1; then
+      printf 'fail_%s=invalid_iso:%s\n' "${label}" "${value:-missing}" >>"${summary}"
+      failures=$((failures + 1))
+    fi
+  }
+
+  require_iso_file() {
+    local file="$1" label="$2" value
+    value="$(first_line "${file}")"
+    require_iso_text "${value}" "${label}"
+  }
+
+  require_iso_order_values() {
+    local earlier="$1" later="$2" label="$3"
+    if [[ -z "${earlier}" || -z "${later}" ]]; then
+      printf 'fail_%s=missing_iso_order_value:%s,%s\n' "${label}" "${earlier:-missing}" "${later:-missing}" >>"${summary}"
+      failures=$((failures + 1))
+      return
+    fi
+    if ! python3 - "$earlier" "$later" <<'PY' >/dev/null 2>&1
+import datetime as dt
+import sys
+
+def parse(value: str) -> float:
+    value = value.strip()
+    if value.endswith("Z"):
+        value = value[:-1] + "+00:00"
+    parsed = dt.datetime.fromisoformat(value)
+    if parsed.tzinfo is None:
+        raise ValueError("timezone missing")
+    return parsed.timestamp()
+
+left = parse(sys.argv[1])
+right = parse(sys.argv[2])
+if right < left:
+    raise SystemExit(1)
+PY
+    then
+      printf 'fail_%s=expected_later_ge_earlier_got:%s,%s\n' "${label}" "${earlier}" "${later}" >>"${summary}"
+      failures=$((failures + 1))
+    fi
+  }
+
+  require_iso_order_files() {
+    local earlier_file="$1" later_file="$2" label="$3"
+    require_iso_order_values "$(first_line "${earlier_file}")" "$(first_line "${later_file}")" "${label}"
+  }
+
   check_human_gate_artifact() {
     local gate_dir="$1" label="$2"
     if [[ -s "${gate_dir}/summary.txt" ]]; then
       require_text_key_exact "${gate_dir}/summary.txt" gates "core folio thermal usb" "${label}_gates"
+    fi
+
+    if [[ -s "${gate_dir}/host_date.txt" ]]; then
+      require_iso_file "${gate_dir}/host_date.txt" "${label}_host_date"
     fi
 
     if [[ -s "${gate_dir}/device_state.txt" ]]; then
@@ -471,7 +544,7 @@ check_package() {
 
   : >"${summary}"
   {
-    echo "classification=m9447_physical_runtime_gate_check"
+    echo "classification=m9448_physical_runtime_gate_check"
     echo "artifact_dir=${artifact_dir}"
     echo "serial=${serial}"
   } >>"${summary}"
@@ -479,6 +552,7 @@ check_package() {
   require_file "${obs}" human_observation >/dev/null || true
   require_file "${visual}" visual_timestamps >/dev/null || true
   require_file "${human_gate}/summary.txt" human_gate_summary >/dev/null || true
+  require_file "${human_gate}/host_date.txt" human_gate_host_date >/dev/null || true
   require_file "${human_gate}/device_state.txt" human_gate_device_state >/dev/null || true
   require_file "${human_gate}/host_adb_devices.txt" human_gate_host_adb_devices >/dev/null || true
   require_file "${human_gate}/top_activity_window.txt" human_gate_top_activity_window >/dev/null || true
@@ -487,6 +561,7 @@ check_package() {
   require_file "${human_gate}/thermal_top.txt" human_gate_thermal_top >/dev/null || true
   require_absent_file "${human_gate}/error.txt" human_gate_error
   require_file "${human_gate_after}/summary.txt" human_gate_after_summary >/dev/null || true
+  require_file "${human_gate_after}/host_date.txt" human_gate_after_host_date >/dev/null || true
   require_file "${human_gate_after}/device_state.txt" human_gate_after_device_state >/dev/null || true
   require_file "${human_gate_after}/host_adb_devices.txt" human_gate_after_host_adb_devices >/dev/null || true
   require_file "${human_gate_after}/top_activity_window.txt" human_gate_after_top_activity_window >/dev/null || true
@@ -602,6 +677,12 @@ check_package() {
 
   check_human_gate_artifact "${human_gate}" human_gate
   check_human_gate_artifact "${human_gate_after}" human_gate_after
+  if [[ -s "${human_gate}/host_date.txt" && -s "${human_gate_after}/host_date.txt" ]]; then
+    require_iso_order_files \
+      "${human_gate}/host_date.txt" \
+      "${human_gate_after}/host_date.txt" \
+      human_gate_before_after_host_date_order
+  fi
 
   if [[ -s "${port1}" ]]; then
     port1_class="$(value_from_file classification "${port1}")"
@@ -610,6 +691,7 @@ check_package() {
     port1_initial_uid="$(value_from_file initial_uid "${port1}")"
     port1_restore_unroot="$(value_from_file restore_unroot_requested "${port1}")"
     port1_unroot_action="$(value_from_file unroot_action "${port1}")"
+    port1_host_start_iso="$(value_from_file host_start_iso "${port1}")"
     if [[ "${port1_class}" != "usb_port1_runtime_trace_collected" ]]; then
       printf 'fail_port1_summary=classification:%s\n' "${port1_class:-missing}" >>"${summary}"
       failures=$((failures + 1))
@@ -617,6 +699,13 @@ check_package() {
     if ! int_ge "${port1_watch_seconds}" 1; then
       printf 'fail_port1_watch_seconds=expected_ge_1_got:%s\n' "${port1_watch_seconds:-missing}" >>"${summary}"
       failures=$((failures + 1))
+    fi
+    require_iso_text "${port1_host_start_iso}" port1_host_start_iso
+    if [[ -s "${human_gate}/host_date.txt" ]]; then
+      require_iso_order_values "$(first_line "${human_gate}/host_date.txt")" "${port1_host_start_iso}" human_gate_before_port1_start_order
+    fi
+    if [[ -s "${human_gate_after}/host_date.txt" ]]; then
+      require_iso_order_values "${port1_host_start_iso}" "$(first_line "${human_gate_after}/host_date.txt")" port1_start_human_gate_after_order
     fi
     if [[ "${port1_adb_root}" != "1" ]]; then
       printf 'fail_port1_adb_root_requested=expected_1_got:%s\n' "${port1_adb_root:-missing}" >>"${summary}"

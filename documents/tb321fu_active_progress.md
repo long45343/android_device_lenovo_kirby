@@ -263,6 +263,20 @@ active, or physical operation was performed. Artifact:
 `/mnt/ssd2/tb321fu_image_backups/m9447_physical_runtime_gate_package_20260723_063936`.
 Detailed record:
 `device/lenovo/kirby/documents/20260723_m9.447_final_human_gate_snapshot_hardening.md`.
+M9.448 tightens the physical package's snapshot chronology. The checker now
+requires `human_gate_before_camera_port1/host_date.txt` and
+`human_gate_after_camera_port1/host_date.txt`, parses them as timezone-qualified
+ISO datetimes, and requires pre-lane host date <= Port1 `host_start_iso` <= final
+host date, plus pre-lane host date <= final host date. The freshly prepared
+package fails closed while unfilled with failure_count 46. Targeted temporary
+tests confirmed no timestamp fail rows for `06:00 <= 06:05 <= 06:10`, explicit
+order failures when the final snapshot predates Port1, and ISO parse failures
+for malformed host/Port1 timestamps. No flash, reboot, sideload, wipe, role
+write, dmesg clear, camera capture, root session left active, or physical
+operation was performed. Artifact:
+`/mnt/ssd2/tb321fu_image_backups/m9448_physical_runtime_gate_package_20260723_064345`.
+Detailed record:
+`device/lenovo/kirby/documents/20260723_m9.448_physical_gate_timestamp_order_hardening.md`.
 M9.416 closes `IDENTITY-001` and
 `BUILD-001`: M9.413 remains the host clean-build evidence, while M9.416 fixes
 the Qualcomm Codec2 first-boot seccomp blocker with the proven `uname` and
