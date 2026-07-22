@@ -50,6 +50,52 @@ and
 plus
 `device/lenovo/kirby/documents/20260722_m9.416_identity_build_runtime_closure.md`.
 
+## M9.417 POWER-001 / POWER-002 Matrix State
+
+- POWER-001 is now classified beyond the Android framework boundary on the
+  current M9.416 runtime. Host-driven GlobalActions UI shutdown tapped
+  `電源を切る`, reached `ShutdownThread: Performing low-level shutdown`,
+  recorded `INIT_REBOOT_REASON_USERREQUESTED`, lost ADB, and did not return
+  within the 420-second watch. A later observer found the device already in
+  bootloader fastboot on the existing Port0 host USB connection, before any new
+  VBUS-edge operation for that case.
+- POWER-002 host Port0 VBUS edge from powered-off state entered bootloader
+  fastboot (`18d1:d00d`, product `kirby`) rather than Android ADB. Fastboot
+  variables reported `off-mode-charge=1`, `charger-screen-enabled=1`,
+  `factory-mode=1`, `recovery-hotkey=1`, and `fastboot-hotkey=1`.
+- Both fastboot recoveries returned to slot-A Android via scoped
+  `fastboot -s HA2C5K1V reboot`; boot completed in 80 samples, root snapshots
+  showed no panic/watchdog evidence, and `adb unroot` restored uid 2000.
+- POWER-002 plain USB charger-adapter Port0 is now captured. After Android UI
+  shutdown and host disconnect, the user connected a plain charger to Port0 and
+  observed Lenovo logo, a long delay, bootanimation, then lock screen. Host
+  reconnect found Android already boot complete with `ro.bootmode=unknown`,
+  `ro.boot.bootreason=shutdown,userrequested`, `sys.boot_completed=1`, and
+  `init.svc.bootanim=stopped`; no fastboot appeared in this plain-charger
+  observer. The earlier bootanimation hang did not reproduce, but the primary
+  off-mode-charging expectation still fails because the tablet boots normal
+  Android instead of staying in charger mode.
+- POWER-001/POWER-002 are not closed yet. The remaining decision is whether
+  these Port0-power outcomes are acceptable unlocked/debug behavior because
+  Android now completes, or whether primary off-mode charging / no-delayed-
+  fastboot policy must be enforced. If enforcement is required, the boundary is
+  bootloader/ABL/PMIC/off-mode-charge policy, not the Android power menu.
+  A control-boundary audit now records that the current plain-charger path
+  reaches Android with `ro.bootmode=unknown`, so LineageOS userspace cannot
+  force charger mode for this observed path. Android source can still fix a
+  future `ro.bootmode=charger` handoff bug or a normal-boot bootanimation hang,
+  but not the pre-Android Port0 VBUS wake / boot selection itself.
+- The Port1 charging-only workaround is not available: the user observed that
+  Port1 insertion/removal also booted the tablet. The follow-up LED feasibility
+  check found root-visible `/sys/class/leds/red`, `green`, and `blue` nodes
+  backed by QTI tri-LED, but manual max-brightness red/green/blue testing was
+  not visible to the user. Treat a physical RGB charging LED as unavailable on
+  this device; the next practical improvement is a screen/framework/boot-
+  animation indicator for USB-powered/charging state after the unavoidable
+  boot path starts.
+  Detailed evidence and next steps:
+  `device/lenovo/kirby/documents/20260722_m9.417_power001_power002_matrix.md`.
+
 ## M9.416 IDENTITY-001 / BUILD-001 Runtime Closure
 
 - The active slot-A runtime is now coherent Kirby production:
