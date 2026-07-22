@@ -104,7 +104,6 @@ on init
     chmod 0660 /sys/fs/cgroup/memory/bg/tasks
 
     # USB: enable configfs gadget so adbd can attach early.
-    # Sony sm8650-common ships an equivalent block in init.recovery.qcom.rc;
     # TB321FU has no normal-boot equivalent, leaving the dwc3 controller in
     # whatever default mode boot left it (often host or disabled), so adbd
     # binds nothing and exits, which then trips a system reboot.
@@ -113,9 +112,9 @@ on init
     # the UDC during bring-up before the regular UsbGadget HAL is up.
     setprop sys.usb.config adb
 
-# USB peripheral mode setup: pulled from sony_sm8650-common
-# rootdir/init.recovery.qcom.rc lines 36-40 (3-way vote: Sony explicit,
-# OnePlus / Xiaomi rely on stock vendor blobs which TB321FU does not have).
+# USB peripheral mode setup for the TB321FU early-ADB recovery path.
+# Keep this self-contained in the Kirby tree; do not depend on unrelated
+# external device/common trees.
 on property:ro.boot.usbcontroller=*
     setprop sys.usb.controller ${ro.boot.usbcontroller}
     wait /sys/bus/platform/devices/a600000.ssusb/mode

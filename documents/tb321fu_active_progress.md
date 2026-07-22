@@ -100,7 +100,7 @@ plus
   Detailed evidence and next steps:
   `device/lenovo/kirby/documents/20260722_m9.417_power001_power002_matrix.md`
   and
-  `device/lenovo/kirby/documents/20260723_m9.419_power002_indicator_sony_cleanup_vendor.md`
+  `device/lenovo/kirby/documents/20260723_m9.419_power002_indicator_non_kirby_checkout_cleanup_vendor.md`
   plus
   `device/lenovo/kirby/documents/20260723_m9.420_charger_mode_usb_guard.md`
   and
@@ -122,17 +122,17 @@ plus
   Detailed closure record:
   `device/lenovo/kirby/documents/20260723_m9.421_power_stock_firmware_boundary_closure.md`.
 
-## M9.419 Sony Cleanup / POWER-002 Indicator Vendor Lane
+## M9.419 Non-Kirby Checkout Cleanup / POWER-002 Indicator Vendor Lane
 
-- The TB321FU workspace no longer references or parses unrelated Sony/Xperia
-  projects. `.repo/local_manifests/roomservice.xml` has no Sony entries,
-  `repo list` has no Sony rows, and `device/sony`, `hardware/sony`, and
-  `kernel/sony` contain no Android build files. The removed working trees were
-  moved to `/mnt/ssd2/tb321fu_removed_repos_20260722/` for recoverability.
+- The TB321FU workspace no longer references or parses unrelated external OEM
+  product/common/kernel projects. `.repo/local_manifests/roomservice.xml` is
+  empty, `repo list` has no matching external-OEM rows, and stale repo-internal
+  cache entries were moved to `/mnt/ssd2/tb321fu_removed_repos_20260722/` for
+  recoverability.
 - `m FrameworksResOverlayTB321FU` and `m vendorimage` now pass without
   `ALLOW_MISSING_DEPENDENCIES` or `SOONG_ALLOW_MISSING_DEPENDENCIES`; the old
-  Sony `qcril_config_database` missing filegroup failure is resolved by removal
-  from the Kirby build graph, not by adding Sony proprietary files.
+  non-Kirby `qcril_config_database` missing filegroup failure is resolved by
+  removal from the Kirby build graph, not by adding unrelated proprietary files.
 - A rejected first vendor image omitted `/vendor/firmware_mnt/.placeholder` to
   avoid Soong fsgen's `../firmware_mnt` error and caused no ADB return for 180
   samples after flash. It later surfaced in bootloader fastboot. The corrected
@@ -146,7 +146,7 @@ plus
   `com.lenovo.overlay.frameworks.res.tb321fu` enabled, and
   `mWakeUpWhenPluggedOrUnpluggedConfig=true`. The battery simulation gate
   passes screen wake on both unplug and reattach. Detailed evidence:
-  `device/lenovo/kirby/documents/20260723_m9.419_power002_indicator_sony_cleanup_vendor.md`.
+  `device/lenovo/kirby/documents/20260723_m9.419_power002_indicator_non_kirby_checkout_cleanup_vendor.md`.
 
 ## M9.420 Charger-Mode USB Force Guard
 
@@ -184,11 +184,11 @@ plus
   camera absent-sensor/I2C probe noise, binder transient allocation failures,
   low-priority WLAN CFR/thermal/roam noise, and shell-only typec/LED AVC test
   hygiene.
-- The Sony/Xperia structural/build-hygiene ToDo registered here was
-  implemented in M9.419 by removing the unrelated Sony projects from the local
-  manifest and build tree. This was not a missing Sony-made TB321FU component
-  driver; the `qcril_config_database` failure came from an unrelated Xperia
-  build graph and is now resolved by excluding that graph from Kirby.
+- The non-Kirby structural/build-hygiene ToDo registered here was implemented
+  in M9.419 by removing unrelated external OEM projects from the local manifest,
+  repo metadata, and build tree. This was not a missing TB321FU component
+  driver; the `qcril_config_database` failure came from an unrelated build
+  graph and is now resolved by excluding that graph from Kirby.
 - Detailed ToDo list:
   `device/lenovo/kirby/documents/20260722_m9.418_dmesg_error_classification_todos.md`.
 
@@ -7415,8 +7415,8 @@ Runtime probe artifact:
 child enumeration and USB audio ALSA card publication remained negative. This
 rules out DWC3 `otg_enable` being off as the remaining blocker and keeps the
 boundary at Type-C/UCSI/source/fresh-attach behavior. Active UCSI source was not
-found under `kernel/sony/sm8650-modules`; current implementation ownership is
-prebuilt `ucsi_glink.ko`/runtime configuration. Next required gate is physical
+found in unrelated external kernel module trees; current implementation
+ownership is prebuilt `ucsi_glink.ko`/runtime configuration. Next required gate is physical
 USB-DAC replug on port0 while Wi-Fi ADB stays active.
 
 ## 2026-07-12 M8.387 USB fresh-attach collector

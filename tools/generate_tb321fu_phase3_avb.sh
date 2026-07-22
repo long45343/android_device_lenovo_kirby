@@ -189,9 +189,9 @@ rm -f "$vbmeta_system_img" "$vbmeta_img"
   --flags 0 \
   $(printf -- '--include_descriptors_from_image %q ' "${vbmeta_system_descriptor_images[@]}")
 
-# Phase A1 (rc-1, 3/3 ref vote): top-level vbmeta uses --flags 3
-# (HASHTREE_DISABLED | VERIFICATION_DISABLED) on oneplus_sm8650-common,
-# sony_sm8650-common, xiaomi_peridot. Aligning with majority.
+# Phase A1: top-level vbmeta uses --flags 3
+# (HASHTREE_DISABLED | VERIFICATION_DISABLED), matching the TB321FU slot-A
+# development AVB chain validated for this bring-up.
 "$avbtool_bin" make_vbmeta_image \
   --output "$vbmeta_img" \
   --algorithm SHA256_RSA4096 \
