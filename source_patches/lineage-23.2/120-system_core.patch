@@ -13,18 +13,15 @@ index 0974bd8e1..6a3adf756 100644
  #include <sys/ptrace.h>
  #include <sys/types.h>
 diff --git a/debuggerd/tombstoned/tombstoned.cpp b/debuggerd/tombstoned/tombstoned.cpp
-index 1c7cfef51..eae94781e 100644
+index 1c7cfef51..3b8557e95 100644
 --- a/debuggerd/tombstoned/tombstoned.cpp
 +++ b/debuggerd/tombstoned/tombstoned.cpp
-@@ -54,6 +54,56 @@ using android::base::unique_fd;
+@@ -54,6 +54,53 @@ using android::base::unique_fd;
  
  static InterceptManager* intercept_manager;
  
 +static void Tb321fuBootmark(const std::string& message) {
-+  unique_fd fd(open("/dev/kmsg", O_WRONLY | O_CLOEXEC));
-+  if (fd != -1) {
-+    dprintf(fd.get(), "<0>TB321FU_BOOTMARK:%s\n", message.c_str());
-+  }
++  (void)message;
 +}
 +
 +static std::string GetCrashArtifactDirectory(const char* property_name, const char* default_dir) {
@@ -73,7 +70,7 @@ index 1c7cfef51..eae94781e 100644
  struct CrashArtifact {
    unique_fd fd;
  
-@@ -121,7 +171,9 @@ class CrashQueue {
+@@ -121,7 +168,9 @@ class CrashQueue {
    }
  
    static CrashQueue* for_tombstones() {
@@ -84,7 +81,7 @@ index 1c7cfef51..eae94781e 100644
                              GetIntProperty("tombstoned.max_tombstone_count", 32),
                              1 /* max_concurrent_dumps */, true /* supports_proto */,
                              true /* world_readable */);
-@@ -129,7 +181,8 @@ class CrashQueue {
+@@ -129,7 +178,8 @@ class CrashQueue {
    }
  
    static CrashQueue* for_anrs() {
@@ -94,7 +91,7 @@ index 1c7cfef51..eae94781e 100644
                              GetIntProperty("tombstoned.max_anr_count", 64),
                              4 /* max_concurrent_dumps */, false /* supports_proto */,
                              false /* world_readable */);
-@@ -276,6 +329,8 @@ static void crash_completed_cb(evutil_socket_t sockfd, short ev, void* arg);
+@@ -276,6 +326,8 @@ static void crash_completed_cb(evutil_socket_t sockfd, short ev, void* arg);
  
  static void perform_request(std::unique_ptr<Crash> crash) {
    unique_fd output_fd;
@@ -103,7 +100,7 @@ index 1c7cfef51..eae94781e 100644
    if (intercept_manager->FindIntercept(crash->crash_pid, crash->crash_type, &output_fd)) {
      if (crash->crash_type == kDebuggerdTombstoneProto) {
        crash->output.proto = CrashArtifact::devnull();
-@@ -533,5 +588,6 @@ int main(int, char* []) {
+@@ -533,5 +585,6 @@ int main(int, char* []) {
    }
  
    LOG(INFO) << "tombstoned successfully initialized";
@@ -556,7 +553,7 @@ index 30bcf0944..6e958fc7d 100644
      }
      return apex_list;
 diff --git a/init/builtins.cpp b/init/builtins.cpp
-index 4cf2b3862..7ba82f955 100644
+index 4cf2b3862..a1aaa034f 100644
 --- a/init/builtins.cpp
 +++ b/init/builtins.cpp
 @@ -44,6 +44,7 @@
@@ -878,13 +875,19 @@ index 4cf2b3862..7ba82f955 100644
      return {};
  }
  
-@@ -781,6 +1003,13 @@ static int MakeSymlink(const std::string& target, const std::string& linkpath) {
+@@ -781,6 +1003,19 @@ static int MakeSymlink(const std::string& target, const std::string& linkpath) {
      }
  
      int rc = symlink(target.c_str(), linkpath.c_str());
 +    if (rc < 0 && errno == EEXIST) {
-+        if (std::string existing_target; android::base::Readlink(linkpath, &existing_target) &&
-+                                         existing_target == target) {
++        std::string existing_target;
++        const bool same_target =
++                android::base::Readlink(linkpath, &existing_target) && existing_target == target;
++        const bool same_tb321fu_adb_function =
++                linkpath == "/config/usb_gadget/g1/configs/b.1/f1" &&
++                target == "/config/usb_gadget/g1/functions/ffs.adb" &&
++                android::base::EndsWith(existing_target, "/usb_gadget/g1/functions/ffs.adb");
++        if (same_target || same_tb321fu_adb_function) {
 +            errno = 0;
 +            rc = 0;
 +        }
@@ -892,7 +895,7 @@ index 4cf2b3862..7ba82f955 100644
  
      if (!secontext.empty()) {
          int save_errno = errno;
-@@ -861,10 +1090,37 @@ static Result<void> do_verity_update_state(const BuiltinArguments& args) {
+@@ -861,10 +1096,37 @@ static Result<void> do_verity_update_state(const BuiltinArguments& args) {
  }
  
  static Result<void> do_write(const BuiltinArguments& args) {
@@ -930,7 +933,7 @@ index 4cf2b3862..7ba82f955 100644
  
      return {};
  }
-@@ -1106,6 +1362,16 @@ static Result<void> do_wait_for_prop(const BuiltinArguments& args) {
+@@ -1106,6 +1368,16 @@ static Result<void> do_wait_for_prop(const BuiltinArguments& args) {
      const char* value = args[2].c_str();
      size_t value_len = strlen(value);
  
@@ -947,7 +950,7 @@ index 4cf2b3862..7ba82f955 100644
      if (!IsLegalPropertyName(name)) {
          return Error() << "IsLegalPropertyName(" << name << ") failed";
      }
-@@ -1172,6 +1438,34 @@ static Result<void> do_installkey(const BuiltinArguments& args) {
+@@ -1172,6 +1444,34 @@ static Result<void> do_installkey(const BuiltinArguments& args) {
  }
  
  static Result<void> do_init_user0(const BuiltinArguments& args) {
@@ -982,7 +985,7 @@ index 4cf2b3862..7ba82f955 100644
      return ExecVdcRebootOnFailure("init_user0");
  }
  
-@@ -1225,6 +1519,7 @@ static void create_apex_data_dirs() {
+@@ -1225,6 +1525,7 @@ static void create_apex_data_dirs() {
  }
  
  static Result<void> do_perform_apex_config(const BuiltinArguments& args) {
@@ -990,7 +993,7 @@ index 4cf2b3862..7ba82f955 100644
      // Do create apex data directories if /data/misc/apexdata exists
      if (access("/data/misc/apexdata", 0) == 0) {
          create_apex_data_dirs();
-@@ -1257,13 +1552,77 @@ static Result<void> do_perform_apex_config(const BuiltinArguments& args) {
+@@ -1257,13 +1558,77 @@ static Result<void> do_perform_apex_config(const BuiltinArguments& args) {
      return {};
  }
  
@@ -9871,7 +9874,7 @@ index e41b804b4..19e6e1847 100644
  Result<uid_t> DecodeUid(const std::string& name);
  
 diff --git a/rootdir/init.rc b/rootdir/init.rc
-index 92dcdd013..dd391bd08 100644
+index 92dcdd013..b6ec711c8 100644
 --- a/rootdir/init.rc
 +++ b/rootdir/init.rc
 @@ -13,6 +13,17 @@ import /system/etc/init/hw/init.${ro.zygote}.rc
@@ -9922,7 +9925,7 @@ index 92dcdd013..dd391bd08 100644
  on init
      sysclktz 0
  
-@@ -543,6 +559,348 @@ service boringssl_self_test_apex64 /apex/com.android.conscrypt/bin/boringssl_sel
+@@ -543,6 +559,344 @@ service boringssl_self_test_apex64 /apex/com.android.conscrypt/bin/boringssl_sel
      capabilities
      user nobody
  
@@ -9979,15 +9982,11 @@ index 92dcdd013..dd391bd08 100644
 +    write /dev/kmsg "<0>TB321FU_BOOTMARK:TB321FU_DEFERRED_LATE_MOUNT_USB_STATE_TRIGGER"
 +    setprop sys.tb321fu.stage.deferred_late_mount usb_state_observed
 +
-+on property:sys.usb.state=adb && property:sys.tb321fu.deferred_late_mount_timeout=1 && property:sys.tb321fu.deferred_late_mount=false && property:sys.tb321fu.deferred_late_mount_done=false
-+    write /dev/kmsg "<0>TB321FU_BOOTMARK:TB321FU_DEFERRED_LATE_MOUNT_TIMEOUT_ADB_TRIGGER"
-+    trigger tb321fu-deferred-late-mount
-+
 +on property:sys.tb321fu.deferred_late_mount_timeout=1 && property:sys.tb321fu.deferred_late_mount=false && property:sys.tb321fu.deferred_late_mount_done=false
 +    write /dev/kmsg "<0>TB321FU_BOOTMARK:TB321FU_DEFERRED_LATE_MOUNT_TIMEOUT_NO_USB_TRIGGER"
 +    trigger tb321fu-deferred-late-mount
 +
-+on tb321fu-deferred-late-mount
++on tb321fu-deferred-late-mount && property:sys.tb321fu.deferred_late_mount=false && property:sys.tb321fu.deferred_late_mount_done=false
 +    setprop sys.tb321fu.deferred_late_mount true
 +    setprop sys.tb321fu.stage.deferred_late_mount in_progress
 +    write /dev/kmsg "<0>TB321FU_BOOTMARK:TB321FU_DEFERRED_LATE_MOUNT_NO_WAIT"
@@ -10271,7 +10270,7 @@ index 92dcdd013..dd391bd08 100644
  # Healthd can trigger a full boot from charger mode by signaling this
  # property when the power button is held.
  on property:sys.boot_from_charger_mode=1
-@@ -573,6 +931,7 @@ on late-init
+@@ -573,6 +927,7 @@ on late-init
  
      # Now we can mount /data. File encryption requires keymaster to decrypt
      # /data, which in turn can only be loaded when system properties are present.
@@ -10279,7 +10278,7 @@ index 92dcdd013..dd391bd08 100644
      trigger post-fs-data
  
      # Should be before netd, but after apex, properties and logging is available.
-@@ -658,6 +1017,41 @@ on post-fs
+@@ -658,6 +1013,37 @@ on post-fs
      mkdir /metadata/watchdog 0770 root system
      mkdir /metadata/tradeinmode 0770 root system
      mkdir /metadata/prefetch 0770 root system
@@ -10288,10 +10287,6 @@ index 92dcdd013..dd391bd08 100644
 +    restorecon /metadata/tb321fu_keystore2_trace.log
 +    chown keystore shell /metadata/tb321fu_keystore2_trace.log
 +    chmod 0664 /metadata/tb321fu_keystore2_trace.log
-+    write /metadata/tb321fu_servicemanager_trace.log "TB321FU_SERVICEMANAGER_TRACE[INIT]:INIT_TOUCHED"
-+    restorecon /metadata/tb321fu_servicemanager_trace.log
-+    chown system shell /metadata/tb321fu_servicemanager_trace.log
-+    chmod 0664 /metadata/tb321fu_servicemanager_trace.log
 +    write /metadata/tb321fu_init_trace.log "TB321FU_M33_INIT_TRACE[INIT]:INIT_TOUCHED"
 +    restorecon /metadata/tb321fu_init_trace.log
 +    chown system shell /metadata/tb321fu_init_trace.log
@@ -10321,7 +10316,7 @@ index 92dcdd013..dd391bd08 100644
  
      mkdir /metadata/apex 0700 root system
      mkdir /metadata/apex/sessions 0700 root system
-@@ -679,6 +1073,26 @@ on late-fs
+@@ -679,6 +1065,26 @@ on late-fs
      chmod 0755 /sys/kernel/debug/tracing
  
      # HALs required before storage encryption can get unlocked (FBE)
@@ -10348,7 +10343,7 @@ index 92dcdd013..dd391bd08 100644
      class_start early_hal
  
  # Only enable the bootreceiver tracing instance for kernels 5.10 and above.
-@@ -705,6 +1119,7 @@ on property:ro.product.cpu.abilist64=* && property:bootreceiver.enable=1
+@@ -705,6 +1111,7 @@ on property:ro.product.cpu.abilist64=* && property:bootreceiver.enable=1
      write /sys/kernel/tracing/instances/bootreceiver/events/error_report/error_report_end/enable 1
  
  on post-fs-data
@@ -10356,7 +10351,7 @@ index 92dcdd013..dd391bd08 100644
  
      # Start checkpoint before we touch data
      exec - system system -- /system/bin/vdc checkpoint prepareCheckpoint
-@@ -738,6 +1153,7 @@ on post-fs-data
+@@ -738,6 +1145,7 @@ on post-fs-data
  
      # Make sure that apexd is started in the default namespace
      enter_default_mount_ns
@@ -10364,7 +10359,7 @@ index 92dcdd013..dd391bd08 100644
  
      # set up keystore directory structure first so that we can end early boot
      # and start apexd
-@@ -756,14 +1172,20 @@ on post-fs-data
+@@ -756,14 +1164,20 @@ on post-fs-data
      # we can tell keystore to stop allowing use of early-boot keys,
      # and access its database for the first time to support creation and
      # use of MAX_BOOT_LEVEL keys.
@@ -10385,7 +10380,7 @@ index 92dcdd013..dd391bd08 100644
  
      start logd-reinit
  
-@@ -772,6 +1194,7 @@ on post-fs-data
+@@ -772,6 +1186,7 @@ on post-fs-data
      # so continue triggering this action here even though props are already loaded
      # by the 'load_persist_props' call above.
      trigger load_persist_props_action
@@ -10393,7 +10388,7 @@ index 92dcdd013..dd391bd08 100644
  
      # /data/apex is now available. Start apexd to scan and activate APEXes.
      #
-@@ -791,8 +1214,12 @@ on post-fs-data
+@@ -791,8 +1206,12 @@ on post-fs-data
      mkdir /data/apex/images 0755 root system
      mkdir /data/app-staging 0751 system system encryption=DeleteIfNecessary
      mkdir /data/apex/ota_reserved 0700 root system encryption=Require
@@ -10406,7 +10401,7 @@ index 92dcdd013..dd391bd08 100644
  
      # create rest of basic filesystem structure
      mkdir /data/misc/recovery 0770 system log
-@@ -877,6 +1304,7 @@ on post-fs-data
+@@ -877,6 +1296,7 @@ on post-fs-data
      mkdir /data/misc/odsign/metrics 0770 root system
      # directory used for connectivity blob store.
      mkdir /data/misc/connectivityblobdb 0770 system system
@@ -10414,7 +10409,7 @@ index 92dcdd013..dd391bd08 100644
  
      # Setup SurfaceFlinger shader caching
      mkdir /data/misc/surfaceflinger 0700 system system
-@@ -1020,6 +1448,7 @@ on post-fs-data
+@@ -1020,6 +1440,7 @@ on post-fs-data
      mkdir /data_mirror/data_de/null 0700 root root
      mkdir /data_mirror/misc_ce/null 0700 root root
      mkdir /data_mirror/misc_de/null 0700 root root
@@ -10422,7 +10417,7 @@ index 92dcdd013..dd391bd08 100644
  
      # Bind mount CE and DE data directory to mirror's default volume directory.
      # Note that because the /data mount has the "shared" propagation type, the
-@@ -1060,56 +1489,62 @@ on post-fs-data
+@@ -1060,56 +1481,62 @@ on post-fs-data
      mkdir /data/misc/stats-metadata/ 0770 statsd system
      mkdir /data/misc/stats-service/ 0770 statsd system
      mkdir /data/misc/train-info/ 0770 statsd system
@@ -10500,7 +10495,7 @@ index 92dcdd013..dd391bd08 100644
  
      # Set fscklog permission
      chown root system /dev/fscklogs/log
-@@ -1120,6 +1555,8 @@ on post-fs-data
+@@ -1120,6 +1547,8 @@ on post-fs-data
  
      # Update dm-verity state and set partition.*.verified properties.
      verity_update_state
@@ -10509,7 +10504,7 @@ index 92dcdd013..dd391bd08 100644
  
  on property:vold.checkpoint_committed=1
      trigger post-fs-data-checkpointed
-@@ -1151,7 +1588,7 @@ on bpf-progs-loaded
+@@ -1151,7 +1580,7 @@ on bpf-progs-loaded
  
  # It is recommended to put unnecessary data/ initialization from post-fs-data
  # to start-zygote in device's init.rc to unblock zygote start.
@@ -10518,7 +10513,7 @@ index 92dcdd013..dd391bd08 100644
      wait_for_prop odsign.verification.done 1
      start statsd
      start zygote
-@@ -1280,11 +1717,6 @@ on boot
+@@ -1280,11 +1709,6 @@ on boot
      # Define default initial receive window size in segments.
      setprop net.tcp_def_init_rwnd 60
  

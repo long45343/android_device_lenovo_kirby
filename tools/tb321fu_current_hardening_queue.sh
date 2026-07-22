@@ -6,7 +6,7 @@ usage() {
 Usage:
   tb321fu_current_hardening_queue.sh [--summary|--queue|--commands|--paths]
 
-Print the current TB321FU hardening queue after M9.425.
+Print the current TB321FU hardening queue after M9.436.
 This helper is local/read-only. It does not use adb, fastboot, launch apps,
 run audits, reboot, flash, sideload, or mutate device state.
 USAGE
@@ -45,12 +45,18 @@ m9422_doc="device/lenovo/kirby/documents/20260723_m9.422_ui_perf_dmesg_source_pr
 m9423_doc="device/lenovo/kirby/documents/20260723_m9.423_port1_usb_static_policy_review.md"
 m9424_doc="device/lenovo/kirby/documents/20260723_m9.424_dmesg005_camera_sensor_static_review.md"
 m9425_doc="device/lenovo/kirby/documents/20260723_m9.425_runtime_gate_runbook_and_port1_trace.md"
+m9435_doc="device/lenovo/kirby/documents/20260723_m9.435_deferred_late_mount_rollback_dmesg_runtime.md"
+m9436_doc="device/lenovo/kirby/documents/20260723_m9.436_deferred_late_mount_action_guard_runtime.md"
 dmesg_todo_doc="device/lenovo/kirby/documents/20260722_m9.418_dmesg_error_classification_todos.md"
 
 m9422_artifact="/mnt/ssd2/tb321fu_image_backups/m9422_ui_perf_dmesg_source_flash_ready_20260723_020453"
 m9423_artifact="/mnt/ssd2/tb321fu_image_backups/m9423_port1_usb_static_policy_review_20260723_020804"
 m9424_artifact="/mnt/ssd2/tb321fu_image_backups/m9424_dmesg005_camera_sensor_static_review_20260723_032521"
 m9425_artifact="/mnt/ssd2/tb321fu_image_backups/m9425_runtime_gate_runbook_and_port1_trace_20260723_032521"
+m9433_artifact="/mnt/ssd2/tb321fu_image_backups/m9433_deferred_late_mount_single_queue_20260723_042714"
+m9434_artifact="/mnt/ssd2/tb321fu_image_backups/m9434_deferred_late_mount_rc_trigger_retire_20260723_044407"
+m9435_artifact="/mnt/ssd2/tb321fu_image_backups/m9435_m9432_deferred_late_mount_rollback_20260723_050211"
+m9436_artifact="/mnt/ssd2/tb321fu_image_backups/m9436_deferred_late_mount_action_guard_20260723_051935"
 
 boot_latency_helper="device/lenovo/kirby/tools/tb321fu_boot_latency_audit.sh"
 port1_trace_helper="device/lenovo/kirby/tools/tb321fu_usb_port1_runtime_trace.sh"
@@ -68,11 +74,17 @@ m9422_ui_perf_dmesg_source_doc=${m9422_doc}
 m9423_port1_static_policy_doc=${m9423_doc}
 m9424_dmesg005_camera_static_doc=${m9424_doc}
 m9425_runtime_gate_runbook_doc=${m9425_doc}
+m9435_deferred_late_mount_rollback_doc=${m9435_doc}
+m9436_deferred_late_mount_action_guard_doc=${m9436_doc}
 dmesg_todo_doc=${dmesg_todo_doc}
 m9422_flash_ready_artifact=${m9422_artifact}
 m9423_port1_static_artifact=${m9423_artifact}
 m9424_camera_static_artifact=${m9424_artifact}
 m9425_runtime_gate_artifact=${m9425_artifact}
+m9433_rejected_single_queue_artifact=${m9433_artifact}
+m9434_rejected_rc_trigger_retire_artifact=${m9434_artifact}
+m9435_live_bootable_rollback_artifact=${m9435_artifact}
+m9436_live_bootable_action_guard_artifact=${m9436_artifact}
 boot_latency_helper=${boot_latency_helper}
 port1_trace_helper=${port1_trace_helper}
 wifi_ipv6_ndp_recurrence_helper=${wifi_ipv6_helper}
@@ -83,11 +95,12 @@ EOF
 
 print_summary() {
   cat <<EOF
-current_queue_version=M9.425
-current_queue_classification=runtime_physical_gate_pending_no_remaining_nonphysical_implementation
+current_queue_version=M9.436
+current_queue_classification=m9436_bootable_runtime_dmesg_nonphysical_implementation_closed
 closure_packet_classification=post_source_gki_hardening_closure_pass
 closure_packet_pending_count=0
 closure_packet_fail_count=0
+live_slot_a_status=M9.436_boot_completed_deferred_late_mount_action_guard
 identity_001_status=M9.416_closed_runtime_pass
 build_001_status=M9.416_closed_runtime_pass
 power_001_status=M9.421_closed_stock_firmware_boundary
@@ -95,37 +108,64 @@ power_002_status=M9.421_closed_stock_firmware_boundary
 prime_gate7_status=M9.255_closed_packet_gate7_final_closure_pass
 ui_001_status=M9.422_source_ready_flash_ready_runtime_visual_check_pending
 perf_001_status=M9.422_source_ready_flash_ready_runtime_boot_timing_pending
-dmesg_001_status=M9.422_source_ready_runtime_health_hal_ucsi_avc_check_pending
-dmesg_002_status=M9.422_source_ready_runtime_usb_functionfs_udc_check_pending
-dmesg_003_status=M9.422_source_ready_runtime_keymint_credential_check_pending
-dmesg_004_status=M9.422_source_ready_runtime_firmware_fallback_component_check_pending
+dmesg_001_status=M9.435_runtime_zero_health_ucsi_avc
+dmesg_002_status=M9.435_runtime_zero_init_functionfs_and_ffs_file_exists
+dmesg_003_status=M9.435_runtime_zero_keymint_kmsg_avc_lockscreen_fbe_smoke_pending
+dmesg_004_status=M9.422_source_ready_runtime_firmware_fallback_component_smoke_pending
 dmesg_005_status=M9.424_monitor_no_prune_stock_multi_supplier_camera_probe
 dmesg_006_status=monitor_until_repeated_service_pair_or_user_symptom
 dmesg_007_status=monitor_until_wifi_symptom_recurrence
 dmesg_008_status=M9.422_debug_helper_hygiene_done_no_production_shell_sysfs_access
+dmesg_late_mount_001_status=M9.436_closed_begin_count_1
+dmesg_e2fsck_001_status=M9.436_closed_e2fsck_avc_zero
+dmesg_backup_drmserver_status=monitor_only_until_repeated_symptom_or_stock_policy_proof
+dmesg_adbd_fifo_status=monitor_only
+dmesg_mediacodec_prop_logdr_status=monitor_only
 usb_port1_status=M9.423_static_policy_review_done_runtime_physical_mapping_trace_pending
 usb_port1_trace_helper_status=M9.425_ready_readonly_before_final_collector
 wifi_ipv6_ndp_status=M9.422_recurrence_collector_ready_monitor_only_capture_before_reconnect_if_symptom_returns
-m9422_host_artifact=${m9422_artifact}
-m9422_host_classification=m9422_ui_perf_dmesg_source_flash_ready_host_pass
-next_required_gate=physical_flash_reboot_runtime_validation_per_m9425_runbook
-nonphysical_implementation_remaining=none_identified_after_m9426_queue_refresh
+m9436_artifact=${m9436_artifact}
+m9436_host_classification=build_pass_phase3_bootchain_pass_patch_stack_pass
+m9436_runtime_classification=boot_completed_root_dmesg_begin_1_e2fsck_avc_0
+next_required_gate=remaining_physical_visual_component_gates_per_m9425_runbook
+nonphysical_implementation_remaining=none_identified_after_m9436_root_dmesg
 EOF
 }
 
 print_queue() {
   cat <<EOF
-# TB321FU current hardening queue after M9.425
+# TB321FU current hardening queue after M9.436
 
-## 1. Deferred physical/runtime gate
+## 1. Current live baseline
 
-This is the only active implementation-closing gate. It is deferred while
-physical flash/reboot/observation is unavailable.
+M9.436 is live on slot A and boot completed. It supersedes M9.435 by adding a
+property guard to the \`tb321fu-deferred-late-mount\` rc action. The rejected
+M9.433/M9.434 C++ timeout fallback / early latch design remains do-not-reapply.
+M9.436 root dmesg has \`TB321FU_DEFERRED_LATE_MOUNT_BEGIN=1\` and zero e2fsck
+AVCs.
 
-- Flash and boot the M9.422 candidate on slot A using the M9.425 runbook.
+Artifact:
+${m9436_artifact}
+
+Detailed record:
+${m9436_doc}
+
+## 2. Non-physical implementation status
+
+No non-physical implementation item remains identified after the M9.436 root
+dmesg pass.
+
+- DMESG-LATE-MOUNT-001: closed by M9.436.
+- DMESG-E2FSCK-001: closed by M9.436.
+
+## 3. Deferred physical/runtime gate
+
+- Use the M9.425 runbook style for future runtime validation. M9.435 has
+  been superseded by M9.436; do not blindly reflash the older M9.422
+  image set.
 - Verify UI-001 Glimpse in portrait and landscape with three-button navigation.
 - Measure PERF-001 boot timing with boot markers and visual timestamps.
-- Verify DMESG-001..004 against fresh root dmesg and component checks.
+- Verify remaining DMESG-003 lockscreen/FBE and DMESG-004 component checks.
 - Run camera still/video smoke; keep DMESG-005 monitor/no-prune unless the
   M9.424 reopen conditions are met.
 - Run the Port1 physical attach trace before any USB role writes.
@@ -136,9 +176,9 @@ Runbook:
 ${m9425_doc}
 
 Artifact:
-${m9422_artifact}
+${m9436_artifact}
 
-## 2. Monitor / reopen-only items
+## 4. Monitor / reopen-only items
 
 - DMESG-005: monitor/no-prune after M9.424; do not remove Stock multi-supplier
   camera entries without stronger SKU evidence or a real camera regression.
@@ -146,13 +186,24 @@ ${m9422_artifact}
   a repeated service pair or foreground user symptom.
 - DMESG-007: WLAN CFR/thermal/DHCP/roam noise; reopen only when tied to Wi-Fi
   instability, IPv6/NDP stale route recurrence, or throughput failure.
+- DMESG-BACKUP-001 / DMESG-DRMSERVER-001: monitor backup/drmserver
+  \`system_data_root_file\` denials; do not add broad data-root allows without a
+  repeated symptom or stock-policy proof.
+- DMESG-ADBD-FIFO-001: monitor the two adbd/init fifo denials.
+- DMESG-MEDIACODEC-001: monitor mediacodec \`logdr_socket\`,
+  \`custom_version_prop\`, and \`misctrl_prop\` denials.
 - Wi-Fi IPv6/NDP stale-GUA return path: monitor recurrence only; use the
   collector before Wi-Fi reconnect.
 
-## 3. Closed / do-not-reopen without new regression
+## 5. Closed / do-not-reopen without new regression
 
 - IDENTITY-001 and BUILD-001: closed by M9.416 runtime closure.
 - POWER-001 and POWER-002: closed by M9.421 as Stock-firmware-boundary items.
+- DMESG-001 health/UCSI AVC and DMESG-002 init/functionfs/ffs noise:
+  runtime-zero in M9.435.
+- DMESG-003 KeyMint kmsg AVC: runtime-zero in M9.435; keep only the functional
+  lockscreen/FBE smoke pending.
+- DMESG-LATE-MOUNT-001 and DMESG-E2FSCK-001: closed by M9.436.
 - Prime protected playback / Gate 7 / closure packet: closed by M9.255.
 - DEV-001 / DEV-002, Dolby MEDIA-001/002, BT-001, safe path, practical-app
   closure, DRM Info, location, Google Play, and power/thermal packet gates are
@@ -164,10 +215,10 @@ print_commands() {
   cat <<'EOF'
 # Host-only preflight before any device mutation
 cd /mnt/ssd2/lineage-23-TB321FU
-sha256sum -c /mnt/ssd2/tb321fu_image_backups/m9422_ui_perf_dmesg_source_flash_ready_20260723_020453/images.sha256
+sha256sum -c /mnt/ssd2/tb321fu_image_backups/m9436_deferred_late_mount_action_guard_20260723_051935/images.sha256
 python3 tools/tb321fu/check_boot_chain.py \
   --product-out out/target/product/kirby \
-  --avb-dir /mnt/ssd2/tb321fu_image_backups/m9422_ui_perf_dmesg_source_flash_ready_20260723_020453/phase3_avb \
+  --avb-dir /mnt/ssd2/tb321fu_image_backups/m9436_deferred_late_mount_action_guard_20260723_051935/phase3_avb \
   --checks all
 device/lenovo/kirby/tools/tb321fu_source_patch_stack.sh status
 device/lenovo/kirby/tools/tb321fu_source_patch_stack.sh check

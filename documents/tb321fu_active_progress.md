@@ -80,6 +80,38 @@ M9.423 Port1 static review, M9.424 camera no-prune monitor status, and the
 M9.425 physical/runtime gate as the only implementation-closing remaining work.
 Detailed record:
 `device/lenovo/kirby/documents/20260723_m9.426_current_hardening_queue_refresh.md`.
+M9.435 rejects the M9.433/M9.434 deferred late-mount single-queue attempts after
+M9.433 stopped at Lenovo logo and M9.434 fell back to Recovery instead of
+Android. M9.435 restores the known-bootable M9.432 deferred late-mount behavior,
+builds successfully, passes Phase3/boot-chain and patch-stack checks, flashes
+slot A, and boots Android with `sys.boot_completed=1`. Root dmesg confirms the
+M9.432 cleanups remain effective for camera/property/health/functionfs/KeyMint/
+tombstoned/servicemanager/vendor-init target classes, but
+`TB321FU_DEFERRED_LATE_MOUNT_BEGIN=2` and e2fsck AVCs remain open redesign
+items. Backup/drmserver system-data-root, adbd/init fifo, and mediacodec
+logdr/property denials are monitor-only unless a repeated functional symptom
+appears. Artifact:
+`/mnt/ssd2/tb321fu_image_backups/m9435_m9432_deferred_late_mount_rollback_20260723_050211`.
+Detailed record:
+`device/lenovo/kirby/documents/20260723_m9.435_deferred_late_mount_rollback_dmesg_runtime.md`.
+M9.436 supersedes M9.435 and closes the two open non-physical dmesg
+implementation items. Instead of reviving the unsafe M9.433/M9.434 C++ timeout
+fallback, it adds property guards directly to the `tb321fu-deferred-late-mount`
+rc action. Build, Phase3/boot-chain, hash, and patch-stack checks pass. The
+flash helper timed out waiting for Recovery ADB after the physical partition
+stage, but Recovery ADB was present immediately afterward; the logical slot-A
+flash was continued manually through fastbootd, slot A was reactivated, and
+Android boot completed. Root dmesg now reports
+`deferred_late_mount_begin_count=1`, `e2fsck_vendor_dsp_denials=0`, and
+`avc_total_count=16`. Remaining AVC classes are backup/drmserver data-root,
+adbd/init fifo, and mediacodec logdr/property monitor-only classes. No
+non-physical implementation item remains identified from the current dmesg pass;
+remaining work is physical/runtime validation for UI, boot timing,
+lockscreen/FBE, component/camera smoke, Port1 trace, and Wi-Fi IPv6/NDP
+recurrence-only capture. Artifact:
+`/mnt/ssd2/tb321fu_image_backups/m9436_deferred_late_mount_action_guard_20260723_051935`.
+Detailed record:
+`device/lenovo/kirby/documents/20260723_m9.436_deferred_late_mount_action_guard_runtime.md`.
 M9.416 closes `IDENTITY-001` and
 `BUILD-001`: M9.413 remains the host clean-build evidence, while M9.416 fixes
 the Qualcomm Codec2 first-boot seccomp blocker with the proven `uname` and
