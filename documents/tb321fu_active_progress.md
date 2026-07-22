@@ -50,7 +50,7 @@ and
 plus
 `device/lenovo/kirby/documents/20260722_m9.416_identity_build_runtime_closure.md`.
 
-## M9.417 POWER-001 / POWER-002 Matrix State
+## M9.417 / M9.421 POWER-001 / POWER-002 Closure State
 
 - POWER-001 is now classified beyond the Android framework boundary on the
   current M9.416 runtime. Host-driven GlobalActions UI shutdown tapped
@@ -75,17 +75,15 @@ plus
   observer. The earlier bootanimation hang did not reproduce, but the primary
   off-mode-charging expectation still fails because the tablet boots normal
   Android instead of staying in charger mode.
-- POWER-001/POWER-002 are not closed yet. The remaining decision is whether
-  these Port0-power outcomes are acceptable unlocked/debug behavior because
-  Android now completes, or whether primary off-mode charging / no-delayed-
-  fastboot policy must be enforced. If enforcement is required, the boundary is
-  bootloader/ABL/PMIC/off-mode-charge policy, not the Android power menu.
-  A control-boundary audit now records that the current plain-charger path
-  reaches Android with `ro.bootmode=unknown`, so LineageOS userspace cannot
-  force charger mode for this observed path. M9.420 now guards the Android
-  side of a future `ro.bootmode=charger` handoff, and Android can still address
-  a normal-boot bootanimation hang if it recurs, but Android userspace cannot
-  stop the pre-Android Port0 VBUS wake / boot selection itself.
+- M9.421 closes POWER-001/POWER-002 for normal LineageOS source work as
+  Stock-firmware-boundary items. A read-only root snapshot proved that the
+  active slot-A pre-Android firmware path matches extracted Stock firmware
+  after partition padding for XBL, XBL config, ABL, UEFI, UEFI secure app, AOP,
+  DEVCFG, and ImageFV. Therefore the observed Port0/Port1 VBUS boot selection
+  is already aligned with the active Stock-matching firmware boundary; further
+  enforcement of primary off-mode charging would require bootloader/PMIC/
+  persistent-firmware-state work or destructive full Stock ROM comparison, not
+  a normal LineageOS userspace change.
 - The Port1 charging-only workaround is not available: the user observed that
   Port1 insertion/removal also booted the tablet. The follow-up LED feasibility
   check found root-visible `/sys/class/leds/red`, `green`, and `blue` nodes
@@ -102,7 +100,25 @@ plus
   and
   `device/lenovo/kirby/documents/20260723_m9.419_power002_indicator_sony_cleanup_vendor.md`
   plus
-  `device/lenovo/kirby/documents/20260723_m9.420_charger_mode_usb_guard.md`.
+  `device/lenovo/kirby/documents/20260723_m9.420_charger_mode_usb_guard.md`
+  and
+  `device/lenovo/kirby/documents/20260723_m9.421_power_stock_firmware_boundary_closure.md`.
+
+## M9.421 POWER Stock-Firmware Boundary Closure
+
+- Read-only rooted partition hashing, followed by `adb unroot`, compared live
+  active slot-A pre-Android firmware partitions against extracted Stock firmware
+  files with zero padding to partition size. Active slot A reports
+  `ro.boot.slot_suffix=_a`, `ro.bootmode=unknown`, `ro.boot.bootreason=bootloader`,
+  and `sys.boot_completed=1`.
+- Stock padded matches on active slot A: `xbl_a`, `xbl_config_a`, `abl_a`,
+  `uefi_a`, `uefisecapp_a`, `aop_a`, `devcfg_a`, and `imagefv_a`. XBL, XBL
+  config, ABL, and AOP also match on slot B. Slot-B UEFI/UEFI-sec/DEVCFG/
+  ImageFV mismatches are not the active boot path.
+- Artifact:
+  `/mnt/ssd2/tb321fu_image_backups/m9421_power_stock_firmware_boundary_retry_20260723_003651`.
+  Detailed closure record:
+  `device/lenovo/kirby/documents/20260723_m9.421_power_stock_firmware_boundary_closure.md`.
 
 ## M9.419 Sony Cleanup / POWER-002 Indicator Vendor Lane
 
