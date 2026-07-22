@@ -1,0 +1,102 @@
+diff --git a/app/src/main/java/org/lineageos/glimpse/ViewActivity.kt b/app/src/main/java/org/lineageos/glimpse/ViewActivity.kt
+index 599b59b..27af398 100644
+--- a/app/src/main/java/org/lineageos/glimpse/ViewActivity.kt
++++ b/app/src/main/java/org/lineageos/glimpse/ViewActivity.kt
+@@ -20,6 +20,7 @@ import androidx.activity.enableEdgeToEdge
+ import androidx.activity.result.contract.ActivityResultContracts
+ import androidx.activity.viewModels
+ import androidx.appcompat.app.AppCompatActivity
++import androidx.core.graphics.Insets
+ import androidx.core.os.bundleOf
+ import androidx.core.util.Consumer
+ import androidx.core.view.ViewCompat
+@@ -65,6 +66,13 @@ import java.text.SimpleDateFormat
+  * An activity used to view one or mode medias.
+  */
+ class ViewActivity : AppCompatActivity(R.layout.activity_view) {
++    private data class ViewPadding(
++        val left: Int,
++        val top: Int,
++        val right: Int,
++        val bottom: Int,
++    )
++
+     // View models
+     private val viewModel by viewModels<LocalPlayerViewModel>()
+     private val intentsViewModel by viewModels<IntentsViewModel>()
+@@ -86,6 +94,8 @@ class ViewActivity : AppCompatActivity(R.layout.activity_view) {
+     private val keyguardManager by lazy { getSystemService(KeyguardManager::class.java) }
+ 
+     private var lastVideoUriPlayed: Uri? = null
++    private lateinit var bottomSheetBasePadding: ViewPadding
++    private var bottomSheetInsets = Insets.NONE
+ 
+     // Adapter
+     private val mediaViewerAdapter by lazy {
+@@ -189,22 +199,31 @@ class ViewActivity : AppCompatActivity(R.layout.activity_view) {
+             setShowWhenLocked(true)
+         }
+ 
++        bottomSheetBasePadding = ViewPadding(
++            bottomSheetLinearLayout.paddingLeft,
++            bottomSheetLinearLayout.paddingTop,
++            bottomSheetLinearLayout.paddingRight,
++            bottomSheetLinearLayout.paddingBottom,
++        )
++
+         ViewCompat.setOnApplyWindowInsetsListener(bottomSheetLinearLayout) { _, windowInsets ->
+-            val insets = windowInsets.getInsets(
++            val systemInsets = windowInsets.getInsets(
+                 WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+             )
++            val tappableInsets = windowInsets.getInsets(WindowInsetsCompat.Type.tappableElement())
++
++            bottomSheetInsets = Insets.of(
++                maxOf(systemInsets.left, tappableInsets.left),
++                maxOf(systemInsets.top, tappableInsets.top),
++                maxOf(systemInsets.right, tappableInsets.right),
++                maxOf(systemInsets.bottom, tappableInsets.bottom),
++            )
+ 
+             // Avoid updating the sheets height when they're hidden.
+             // Once the system bars will be made visible again, this function
+             // will be called again.
+             if (!viewModel.fullscreenMode.value) {
+-                bottomSheetLinearLayout.updatePadding(
+-                    left = insets.left,
+-                    right = insets.right,
+-                    bottom = insets.bottom
+-                )
+-
+-                updateSheetsHeight()
++                applyBottomSheetInsets()
+             }
+ 
+             windowInsets
+@@ -427,7 +446,7 @@ class ViewActivity : AppCompatActivity(R.layout.activity_view) {
+ 
+                     // If the sheets are being made visible again, update the values
+                     if (!fullscreenMode) {
+-                        updateSheetsHeight()
++                        applyBottomSheetInsets()
+                     }
+                 }
+             }
+@@ -579,6 +598,17 @@ class ViewActivity : AppCompatActivity(R.layout.activity_view) {
+         )
+     }
+ 
++    private fun applyBottomSheetInsets() {
++        bottomSheetLinearLayout.updatePadding(
++            left = bottomSheetBasePadding.left + bottomSheetInsets.left,
++            top = bottomSheetBasePadding.top,
++            right = bottomSheetBasePadding.right + bottomSheetInsets.right,
++            bottom = bottomSheetBasePadding.bottom + bottomSheetInsets.bottom,
++        )
++
++        updateSheetsHeight()
++    }
++
+     private fun dismissKeyguardAndRun(runnable: () -> Unit) {
+         if (!keyguardManager.isKeyguardLocked) {
+             runnable()

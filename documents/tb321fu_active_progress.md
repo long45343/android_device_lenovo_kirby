@@ -33,10 +33,17 @@ closure packet. M9.421 closes `POWER-001` and `POWER-002` for normal LineageOS
 source scope as Stock-firmware-boundary items after Android shutdown delivery,
 Android-side charging visibility, charger-mode handoff preservation, and
 active slot-A Stock firmware matching were documented. Separate non-blocking
-platform ToDos remain for low-priority Port1 accessory non-recognition,
-`UI-001` Glimpse photo-viewer bottom actions overlapping the three-button
-taskbar, `PERF-001` long Lenovo-logo to bootanimation latency/init wait audit,
-and monitoring recurrence of the Wi-Fi IPv6/NDP stale-GUA return-path class.
+platform ToDos remain for low-priority Port1 accessory non-recognition and
+monitoring recurrence of the Wi-Fi IPv6/NDP stale-GUA return-path class.
+M9.422 advances the source side of the remaining non-physical queue:
+`UI-001` Glimpse inset handling is exported as source patch row 105,
+`PERF-001` has boot markers plus a read-only latency helper, `DMESG-001`
+through `DMESG-004` have targeted policy/init source fixes, and `DMESG-008`
+debug helper hygiene avoids non-root dmesg/sysfs probing. `m init Glimpse
+systemimage vendorimage` passes, and the now-25-row source patch stack passes
+status, forward check, and reverse check. Runtime flash/reboot/physical gates
+remain pending. Detailed record:
+`device/lenovo/kirby/documents/20260723_m9.422_ui_perf_dmesg_source_progress.md`.
 M9.416 closes `IDENTITY-001` and
 `BUILD-001`: M9.413 remains the host clean-build evidence, while M9.416 fixes
 the Qualcomm Codec2 first-boot seccomp blocker with the proven `uname` and
@@ -121,6 +128,33 @@ plus
   `/mnt/ssd2/tb321fu_image_backups/m9421_power_stock_firmware_boundary_retry_20260723_003651`.
   Detailed closure record:
   `device/lenovo/kirby/documents/20260723_m9.421_power_stock_firmware_boundary_closure.md`.
+
+## M9.422 UI / PERF / DMESG Source-Side Progress
+
+- `UI-001` is source-ready through `packages/apps/Glimpse` inset handling and
+  exported source patch row 105. Runtime visual confirmation remains pending.
+- `PERF-001` has TB321FU boot markers for SurfaceFlinger, bootanimation start/
+  stop, and `sys.boot_completed=1`, plus
+  `tools/tb321fu_boot_latency_audit.sh`. The helper does not reboot or flash and
+  skips dmesg under non-root shell to avoid generating shell AVC noise.
+- `DMESG-001` labels the UCSI2 power-supply sysfs node for health HAL reads.
+  `DMESG-002` adds FunctionFS metadata access for init, labels the DWC3 UDC
+  node, and makes duplicate init `symlink` commands idempotent when the existing
+  link already points to the requested target. `DMESG-003` grants KeyMint
+  `/mnt/vendor` search only; `kmsg_device` write remains intentionally denied.
+  `DMESG-004` adds the normal-boot `proc_firmware_config` allow in system_ext
+  private policy. `DMESG-005` remains monitor/no-prune, and `DMESG-006/007`
+  remain monitor-only.
+- Added the read-only IPv6/NDP recurrence collector
+  `tools/tb321fu_wifi_ipv6_ndp_recurrence_collect.sh`; the latest hygiene smoke
+  classified current reachability as `wifi_ipv6_ndp_positive`.
+- Host validation passed:
+  `m init Glimpse systemimage vendorimage`, `bash -n` for the new helpers, and
+  source patch stack `status/check/reverse-check` with 25 rows.
+- No sideload, flash, reboot, power-off, or physical operation was performed.
+  Runtime gates remain deferred for the next permitted device-operation window.
+  Detailed record:
+  `device/lenovo/kirby/documents/20260723_m9.422_ui_perf_dmesg_source_progress.md`.
 
 ## M9.419 Non-Kirby Checkout Cleanup / POWER-002 Indicator Vendor Lane
 

@@ -1,0 +1,4 @@
+# Stock-derived init.qti.kernel.rc writes force_sysfs_fallback during normal
+# boot so ueventd serves firmware from firmware_mnt instead of leaving direct
+# kernel firmware reads to fail with EACCES first.
+allow init proc_firmware_config:file w_file_perms;

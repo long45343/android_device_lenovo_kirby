@@ -49,7 +49,18 @@ on boot
     chown system system /mnt/vendor/persist/factory/audio/aw_cali.bin
     chmod 0777 /dev/aw882xx_smartpa
 
+on property:init.svc.surfaceflinger=running
+    write /dev/kmsg "<0>TB321FU_BOOTMARK:SURFACEFLINGER_RUNNING"
+
+on property:init.svc.bootanim=running
+    write /dev/kmsg "<0>TB321FU_BOOTMARK:BOOTANIMATION_RUNNING"
+
+on property:init.svc.bootanim=stopped
+    write /dev/kmsg "<0>TB321FU_BOOTMARK:BOOTANIMATION_STOPPED"
+
 on property:sys.boot_completed=1
+    write /dev/kmsg "<0>TB321FU_BOOTMARK:SYS_BOOT_COMPLETED_PROPERTY"
+
     # Guard the app install path if the generic encrypted-data mkdir block did
     # not complete on a repaired userdata image.
     mkdir /data/app-private 0771 system system

@@ -1,1 +1,10 @@
-genfscon sysfs /bus/platform/devices/a600000.ssusb/mode u:object_r:vendor_sysfs_usb_device:s0
+genfscon sysfs /devices/platform/soc/a600000.ssusb/usb_role/a600000.ssusb-role-switch/role u:object_r:vendor_tb321fu_sysfs_usb_role:s0
+genfscon sysfs /devices/platform/soc/a600000.ssusb/a600000.dwc3/udc/a600000.dwc3 u:object_r:vendor_sysfs_usb_device:s0
+
+genfscon sysfs /devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,ucsi/typec/port0/data_role u:object_r:vendor_tb321fu_sysfs_typec_role:s0
+genfscon sysfs /devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,ucsi/typec/port1/data_role u:object_r:vendor_tb321fu_sysfs_typec_role:s0
+
+# TB321FU exposes the second UCSI source power_supply below the PMIC GLINK UCSI
+# device. Label it like other Qualcomm UCSI USB supplies so health HAL can read
+# its standard power_supply attributes without a generic sysfs denial.
+genfscon sysfs /devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,ucsi/power_supply/ucsi-source-psy-soc:qcom,pmic_glink:qcom,ucsi2 u:object_r:vendor_sysfs_usb_supply:s0

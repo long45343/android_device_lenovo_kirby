@@ -11,6 +11,17 @@ userdebug_or_eng(`
 # to recovery, otherwise init cannot force a600000.ssusb into peripheral mode.
 allow init vendor_sysfs_usb_device:file rw_file_perms;
 
+# Rebinding configfs ADB can make init stat the existing FunctionFS endpoint
+# and DWC3 UDC state. Keep this to metadata access for FunctionFS; actual ADB
+# endpoint I/O remains owned by adbd.
+allow init functionfs:file getattr;
+
+# TB321FU init's USB host-preservation guard reads role-switch and Type-C data
+# role state after boot. Label only those files and grant read-only access so the
+# guard does not flood audit logs while USB host/accessory use remains active.
+allow init vendor_tb321fu_sysfs_usb_role:file r_file_perms;
+allow init vendor_tb321fu_sysfs_typec_role:file r_file_perms;
+
 # Late ADSP boot is required before PMIC GLINK publishes battery/USB supplies.
 allow init vendor_sysfs_boot_adsp:file w_file_perms;
 

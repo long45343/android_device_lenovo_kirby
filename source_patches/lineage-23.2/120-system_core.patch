@@ -556,7 +556,7 @@ index 30bcf0944..6e958fc7d 100644
      }
      return apex_list;
 diff --git a/init/builtins.cpp b/init/builtins.cpp
-index 4cf2b3862..b97429c78 100644
+index 4cf2b3862..7ba82f955 100644
 --- a/init/builtins.cpp
 +++ b/init/builtins.cpp
 @@ -44,6 +44,7 @@
@@ -878,7 +878,21 @@ index 4cf2b3862..b97429c78 100644
      return {};
  }
  
-@@ -861,10 +1083,37 @@ static Result<void> do_verity_update_state(const BuiltinArguments& args) {
+@@ -781,6 +1003,13 @@ static int MakeSymlink(const std::string& target, const std::string& linkpath) {
+     }
+ 
+     int rc = symlink(target.c_str(), linkpath.c_str());
++    if (rc < 0 && errno == EEXIST) {
++        if (std::string existing_target; android::base::Readlink(linkpath, &existing_target) &&
++                                         existing_target == target) {
++            errno = 0;
++            rc = 0;
++        }
++    }
+ 
+     if (!secontext.empty()) {
+         int save_errno = errno;
+@@ -861,10 +1090,37 @@ static Result<void> do_verity_update_state(const BuiltinArguments& args) {
  }
  
  static Result<void> do_write(const BuiltinArguments& args) {
@@ -916,7 +930,7 @@ index 4cf2b3862..b97429c78 100644
  
      return {};
  }
-@@ -1106,6 +1355,16 @@ static Result<void> do_wait_for_prop(const BuiltinArguments& args) {
+@@ -1106,6 +1362,16 @@ static Result<void> do_wait_for_prop(const BuiltinArguments& args) {
      const char* value = args[2].c_str();
      size_t value_len = strlen(value);
  
@@ -933,7 +947,7 @@ index 4cf2b3862..b97429c78 100644
      if (!IsLegalPropertyName(name)) {
          return Error() << "IsLegalPropertyName(" << name << ") failed";
      }
-@@ -1172,6 +1431,34 @@ static Result<void> do_installkey(const BuiltinArguments& args) {
+@@ -1172,6 +1438,34 @@ static Result<void> do_installkey(const BuiltinArguments& args) {
  }
  
  static Result<void> do_init_user0(const BuiltinArguments& args) {
@@ -968,7 +982,7 @@ index 4cf2b3862..b97429c78 100644
      return ExecVdcRebootOnFailure("init_user0");
  }
  
-@@ -1225,6 +1512,7 @@ static void create_apex_data_dirs() {
+@@ -1225,6 +1519,7 @@ static void create_apex_data_dirs() {
  }
  
  static Result<void> do_perform_apex_config(const BuiltinArguments& args) {
@@ -976,7 +990,7 @@ index 4cf2b3862..b97429c78 100644
      // Do create apex data directories if /data/misc/apexdata exists
      if (access("/data/misc/apexdata", 0) == 0) {
          create_apex_data_dirs();
-@@ -1257,13 +1545,77 @@ static Result<void> do_perform_apex_config(const BuiltinArguments& args) {
+@@ -1257,13 +1552,77 @@ static Result<void> do_perform_apex_config(const BuiltinArguments& args) {
      return {};
  }
  

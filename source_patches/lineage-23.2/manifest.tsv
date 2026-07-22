@@ -12,6 +12,7 @@
 085|hardware/qcom-caf/sm8650/audio/primary-hal|085-hardware_qcom-caf_sm8650_audio_primary-hal.patch|2aa541f626ecc029fce24f3882aaee84c11fb161|generic_patch|Provide the stock MSM audio effect parameter declarations before the primary-HAL post-processing API prototypes.
 090|hardware/qcom-caf/sm8650/display|090-hardware_qcom-caf_sm8650_display.patch|1380ecb8b5a76e3c6d75e4c7842771a1f5f364b3|runtime_patch|QTI display HAL/SDM/DAL protected-video runtime patch stack.
 100|packages/apps/Aperture|100-packages_apps_Aperture.patch|4256784859185ccf5b05f7eb3bab7602d1ce83fb|runtime_patch|TB321FU Aperture camera video/thermal behavior retained until camera validates without it.
+105|packages/apps/Glimpse|105-packages_apps_Glimpse.patch|29694da7a9466f9eeac73073dec94b6a4268f66d|runtime_patch|Respect tappable/navigation insets in the photo viewer bottom action sheet for TB321FU three-button navigation.
 110|packages/modules/adb|110-packages_modules_adb.patch|262cc9ada912c17f30f3130ae22e8012be4e10fe|retire_candidate|Historical adbd rawdump/FFS diagnostics retained until transport revalidates without them.
 115|packages/modules/Bluetooth|115-packages_modules_Bluetooth.patch|58cc83ed8822c658ffbe53f10bb107feeedf3266|generic_patch|Expose the AIDL and legacy HIDL Bluetooth audio session headers to the compatibility audio HAL.
 120|system/core|120-system_core.patch|e99d3d82bd3dac2df72cb741e1067b19c38e87c6|retire_or_daemonize|Init/APEX/USB/deferred-mount diagnostics and host-role guard; USB logic may become device-owned daemon later.
