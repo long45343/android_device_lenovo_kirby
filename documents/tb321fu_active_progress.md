@@ -48,6 +48,17 @@ and reverse check. Runtime flash/reboot/physical gates remain pending. Artifact:
 `/mnt/ssd2/tb321fu_image_backups/m9422_ui_perf_dmesg_source_flash_ready_20260723_020453`.
 Detailed record:
 `device/lenovo/kirby/documents/20260723_m9.422_ui_perf_dmesg_source_progress.md`.
+M9.423 advances the low-priority Port1 accessory ToDo as far as possible
+without physical operation. The checked-in DTBO is byte-identical to extracted
+Stock ZUX, BoardConfig and Stock vendor properties both use `a600000.dwc3`,
+the base DTB exposes one OTG DWC3 controller plus UCSI, and the only
+`usb_port1` evidence is a Kirby QRD `connector1` graph endpoint in one
+Stock-matching DTBO entry. No source change is justified by static evidence;
+runtime physical Port1 attach/typec/UCSI role tracing remains pending.
+Artifact:
+`/mnt/ssd2/tb321fu_image_backups/m9423_port1_usb_static_policy_review_20260723_020804`.
+Detailed record:
+`device/lenovo/kirby/documents/20260723_m9.423_port1_usb_static_policy_review.md`.
 M9.416 closes `IDENTITY-001` and
 `BUILD-001`: M9.413 remains the host clean-build evidence, while M9.416 fixes
 the Qualcomm Codec2 first-boot seccomp blocker with the proven `uname` and
@@ -164,6 +175,27 @@ plus
   Runtime gates remain deferred for the next permitted device-operation window.
   Detailed record:
   `device/lenovo/kirby/documents/20260723_m9.422_ui_perf_dmesg_source_progress.md`.
+
+## M9.423 USB Port1 Static Policy Review
+
+- Host-only static review found no source-side Port1 fix to apply. The device
+  prebuilt `dtbo.img` / `dtbo_full.img` are byte-identical to extracted Stock
+  ZUX `dtbo.img` with SHA-256
+  `f5a3d30daad77410c0013154fdfef8cfb3f0586e88f5cf8dceaa2716c4fca534`.
+- BoardConfig and Stock vendor properties both select `a600000.dwc3`; the base
+  TB321FU DTB exposes one OTG DWC3 controller at `/soc/ssusb@a600000` plus
+  PMIC-GLINK UCSI. No DTBO entry adds an `a800000` controller or `4e00000`
+  `ssusb` node.
+- Only DTBO entry36 contains `usb_port1`. It is a Kirby QRD overlay
+  (`qcom,kirby-qrd`, board-id `<0x3000b 0x00>`) where `fragment@38` targets
+  `usb0` and `fragment@39` targets `ucsi`; `usb_port1` is the second connector
+  graph endpoint, not a second DWC3 controller.
+- Classification:
+  `m9423_port1_usb_static_policy_review_no_source_change_runtime_mapping_pending`.
+  Remaining work is a physical Port1 attach trace of `dumpsys usb`, Type-C
+  sysfs, UCSI/DWC3 role state, and kernel logs before any role writes. Detailed
+  record:
+  `device/lenovo/kirby/documents/20260723_m9.423_port1_usb_static_policy_review.md`.
 
 ## M9.419 Non-Kirby Checkout Cleanup / POWER-002 Indicator Vendor Lane
 
