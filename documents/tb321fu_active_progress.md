@@ -29,13 +29,15 @@ first_blocking_item=none
 
 Current Prime closure evidence is M9.245/M9.254/M9.255. The M9.240 and M9.244
 black-video branches are diagnostic only and must not be transferred into the
-closure packet. Separate non-blocking platform ToDos remain for `POWER-001`
-power-menu shutdown/Port0 power-trigger behavior, low-priority Port1 accessory
-non-recognition, `POWER-002` power-off USB charging auto-boot / bootanimation
-hang instead of staying in charger mode, `UI-001` Glimpse photo-viewer bottom
-actions overlapping the three-button taskbar, `PERF-001` long Lenovo-logo to
-bootanimation latency/init wait audit, and monitoring recurrence of the Wi-Fi
-IPv6/NDP stale-GUA return-path class. M9.416 closes `IDENTITY-001` and
+closure packet. M9.421 closes `POWER-001` and `POWER-002` for normal LineageOS
+source scope as Stock-firmware-boundary items after Android shutdown delivery,
+Android-side charging visibility, charger-mode handoff preservation, and
+active slot-A Stock firmware matching were documented. Separate non-blocking
+platform ToDos remain for low-priority Port1 accessory non-recognition,
+`UI-001` Glimpse photo-viewer bottom actions overlapping the three-button
+taskbar, `PERF-001` long Lenovo-logo to bootanimation latency/init wait audit,
+and monitoring recurrence of the Wi-Fi IPv6/NDP stale-GUA return-path class.
+M9.416 closes `IDENTITY-001` and
 `BUILD-001`: M9.413 remains the host clean-build evidence, while M9.416 fixes
 the Qualcomm Codec2 first-boot seccomp blocker with the proven `uname` and
 `setsockopt` extension-policy allowances, removes the temporary diagnostics,
