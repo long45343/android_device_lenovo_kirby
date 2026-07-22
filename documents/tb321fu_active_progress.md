@@ -73,6 +73,13 @@ without role writes or dmesg clearing, and restores non-root after `--adb-root`
 unless explicitly told not to. Runtime execution is still deferred. Detailed
 record:
 `device/lenovo/kirby/documents/20260723_m9.425_runtime_gate_runbook_and_port1_trace.md`.
+M9.426 refreshes the Codex-facing current hardening queue helper so new sessions
+do not inherit stale M9.413/M9.025 pending states. The helper now reports M9.416
+identity/build closure, M9.421 power closure, M9.422 flash-ready source work,
+M9.423 Port1 static review, M9.424 camera no-prune monitor status, and the
+M9.425 physical/runtime gate as the only implementation-closing remaining work.
+Detailed record:
+`device/lenovo/kirby/documents/20260723_m9.426_current_hardening_queue_refresh.md`.
 M9.416 closes `IDENTITY-001` and
 `BUILD-001`: M9.413 remains the host clean-build evidence, while M9.416 fixes
 the Qualcomm Codec2 first-boot seccomp blocker with the proven `uname` and
@@ -249,6 +256,22 @@ plus
 - No device mutation was performed while preparing this tooling. Detailed
   record:
   `device/lenovo/kirby/documents/20260723_m9.425_runtime_gate_runbook_and_port1_trace.md`.
+
+## M9.426 Current Hardening Queue Refresh
+
+- Replaced the stale local `tools/tb321fu_current_hardening_queue.sh` with a
+  small tracked read-only entrypoint supporting `--summary`, `--queue`,
+  `--commands`, and `--paths`. The old untracked helper was preserved in the
+  M9.426 artifact for recovery.
+- The helper now treats `IDENTITY-001` / `BUILD-001` as M9.416 closed,
+  `POWER-001` / `POWER-002` as M9.421 closed for normal LineageOS scope,
+  `DMESG-005` as M9.424 monitor/no-prune, Port1 as M9.423 static-reviewed with
+  runtime mapping pending, and M9.425 as the authoritative physical/runtime
+  gate order.
+- It reports
+  `current_queue_classification=runtime_physical_gate_pending_no_remaining_nonphysical_implementation`.
+  No device mutation was performed. Detailed record:
+  `device/lenovo/kirby/documents/20260723_m9.426_current_hardening_queue_refresh.md`.
 
 ## M9.419 Non-Kirby Checkout Cleanup / POWER-002 Indicator Vendor Lane
 
