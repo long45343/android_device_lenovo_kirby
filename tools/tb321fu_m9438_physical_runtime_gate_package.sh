@@ -62,7 +62,7 @@ if [[ -z "${artifact_dir}" ]]; then
     echo "ERROR: --artifact-dir is required for --check" >&2
     exit 2
   fi
-  artifact_dir="/mnt/ssd2/tb321fu_image_backups/m9452_physical_runtime_gate_package_$(date +%Y%m%d_%H%M%S)"
+  artifact_dir="/mnt/ssd2/tb321fu_image_backups/m9453_physical_runtime_gate_package_$(date +%Y%m%d_%H%M%S)"
 fi
 
 value_from_file() {
@@ -129,7 +129,7 @@ EOF
   cp -p -- "${artifact_dir}/visual_timestamps.env" "${artifact_dir}/visual_timestamps.env.template"
 
   cat >"${artifact_dir}/human_observation.env" <<'EOF'
-# M9.452 remaining physical runtime gate observation.
+# M9.453 remaining physical runtime gate observation.
 # Use pass/fail plus concise notes. Do not include credentials, account data,
 # notification bodies, scene details, or private content.
 
@@ -189,6 +189,54 @@ blocking_issue=none
 notes=
 EOF
 
+  cat >"${artifact_dir}/collect_logo_visual_discrepancy_after_wake.sh" <<'SCRIPT'
+#!/usr/bin/env bash
+set -euo pipefail
+
+serial="${TB321FU_SERIAL:-__SERIAL__}"
+script_dir="$(cd "$(dirname "$0")" && pwd)"
+out_dir="${1:-${script_dir}/logo_visual_discrepancy_after_wake}"
+
+mkdir -p "${out_dir}"
+date -Is >"${out_dir}/host_date.txt"
+adb -s "${serial}" get-state >"${out_dir}/host_adb_state.txt" 2>&1 || true
+adb -s "${serial}" shell '
+date
+id
+echo uid=$(id -u)
+echo ro_boot_serialno=$(getprop ro.boot.serialno)
+echo ro_product_model=$(getprop ro.product.model)
+echo ro_product_device=$(getprop ro.product.device)
+echo slot=$(getprop ro.boot.slot_suffix)
+echo boot_completed=$(getprop sys.boot_completed)
+echo bootanim=$(getprop init.svc.bootanim)
+' >"${out_dir}/device_state.txt" 2>&1 || true
+adb -s "${serial}" shell 'dumpsys power 2>/dev/null | grep -E "mWakefulness=|mInteractive=|Display Power|mScreenState=|mHoldingDisplaySuspendBlocker" | head -160' \
+  >"${out_dir}/power_display_focus.txt" 2>&1 || true
+adb -s "${serial}" shell 'dumpsys display 2>/dev/null | grep -Ei "DisplayDeviceInfo|state=|state ON|committedState|mScreenState|Display Power|mInteractive|brightness|mBrightness" | head -240' \
+  >"${out_dir}/display_focus.txt" 2>&1 || true
+adb -s "${serial}" shell 'dumpsys window 2>/dev/null | grep -E "mCurrentFocus=|mFocusedApp=|ResumedActivity|mShowingDream=|mDreamingLockscreen=" | head -120' \
+  >"${out_dir}/top_activity_window.txt" 2>&1 || true
+adb -s "${serial}" shell 'dumpsys SurfaceFlinger --list 2>/dev/null' \
+  >"${out_dir}/surfaceflinger_layers.txt" 2>&1 || true
+adb -s "${serial}" shell 'logcat -d -v threadtime -b main,system,crash -t 1200 2>/dev/null | grep -Ei "BootAnimation|SurfaceFlinger|DisplayPower|WindowManager|PowerManager|SDM|HWC|composer|drm|panel|fatal|timeout|hang|ANR" | tail -400' \
+  >"${out_dir}/logcat_display_tail.txt" 2>&1 || true
+
+{
+  echo "classification=logo_visual_discrepancy_after_wake_snapshot"
+  echo "artifact_dir=${out_dir}"
+  echo "serial=${serial}"
+  printf "host_adb_state=%s\n" "$(sed -n '1p' "${out_dir}/host_adb_state.txt")"
+  printf "boot_completed=%s\n" "$(sed -n 's/^boot_completed=//p' "${out_dir}/device_state.txt" | head -1)"
+  printf "bootanim=%s\n" "$(sed -n 's/^bootanim=//p' "${out_dir}/device_state.txt" | head -1)"
+  printf "wakefulness_or_interactive_rows=%s\n" "$(grep -Ec 'mWakefulness=Awake|mInteractive=true' "${out_dir}/power_display_focus.txt" 2>/dev/null || true)"
+  printf "display_on_rows=%s\n" "$(grep -Eic 'state ON|committedState ON|mScreenState=ON' "${out_dir}/display_focus.txt" 2>/dev/null || true)"
+  printf "bootanimation_layer_count=%s\n" "$(grep -Ec 'BootAnimation' "${out_dir}/surfaceflinger_layers.txt" 2>/dev/null || true)"
+} >"${out_dir}/summary.env"
+SCRIPT
+  sed -i "s/__SERIAL__/${serial}/g" "${artifact_dir}/collect_logo_visual_discrepancy_after_wake.sh"
+  chmod 0755 "${artifact_dir}/collect_logo_visual_discrepancy_after_wake.sh"
+
   cat >"${artifact_dir}/run_physical_gate_commands.sh" <<EOF
 #!/usr/bin/env bash
 set -euo pipefail
@@ -200,6 +248,8 @@ artifact_dir="${artifact_dir}"
 echo "1. Fill \${artifact_dir}/visual_timestamps.env from human/video timing."
 echo "2. Fill \${artifact_dir}/human_observation.env while executing the physical gates."
 echo "3. Run the commands below in order. Stop on a real regression."
+echo "If Lenovo-logo visual discrepancy occurs, wake with power button, then run:"
+echo "  \${artifact_dir}/collect_logo_visual_discrepancy_after_wake.sh"
 
 device/lenovo/kirby/tools/tb321fu_boot_latency_audit.sh \\
   --serial "\${serial}" \\
@@ -252,13 +302,13 @@ EOF
   chmod 0755 "${artifact_dir}/run_physical_gate_commands.sh"
 
   cat >"${artifact_dir}/README.md" <<EOF
-# M9.452 remaining physical runtime gate package
+# M9.453 remaining physical runtime gate package
 
 This package covers only the gates still pending after M9.437:
 
 - UI-001 Glimpse portrait/landscape and three-button navigation.
 - PERF-001 visual Lenovo-logo, bootanimation, and lockscreen timestamps.
-- M9.451 Lenovo-logo visual discrepancy wake observation.
+- M9.451 Lenovo-logo visual discrepancy wake observation and post-wake snapshot.
 - DMESG-003 physical credential lock/unlock cycle.
 - DMESG-004 physical touch, folio, Wi-Fi, and component behavior.
 - DMESG-005 camera still/video smoke.
@@ -276,6 +326,9 @@ Then fill:
 
 - \`${artifact_dir}/visual_timestamps.env\`
 - \`${artifact_dir}/human_observation.env\`
+- If \`logo_visual_discrepancy_seen=yes\`, run
+  \`${artifact_dir}/collect_logo_visual_discrepancy_after_wake.sh\` immediately
+  after the power-button wake.
 
 Finally rerun:
 
@@ -286,7 +339,7 @@ device/lenovo/kirby/tools/tb321fu_m9438_physical_runtime_gate_package.sh \\
 EOF
 
   cat >"${artifact_dir}/summary.env" <<EOF
-classification=m9452_physical_runtime_gate_package_prepared
+classification=m9453_physical_runtime_gate_package_prepared
 artifact_dir=${artifact_dir}
 serial=${serial}
 device_mutation=none
@@ -311,7 +364,8 @@ check_package() {
   local gatecheck="${artifact_dir}/component_gatecheck_after_physical.txt"
   local rear_still="${artifact_dir}/camera_rear_still/summary.txt"
   local short_video="${artifact_dir}/camera_short_video/summary.txt"
-  local summary="${artifact_dir}/m9452_physical_gate_check_summary.env"
+  local logo_after_wake="${artifact_dir}/logo_visual_discrepancy_after_wake"
+  local summary="${artifact_dir}/m9453_physical_gate_check_summary.env"
 
   require_file() {
     local file="$1" label="$2"
@@ -387,6 +441,14 @@ check_package() {
     fi
   }
 
+  require_absent_grep() {
+    local file="$1" pattern="$2" label="$3"
+    if grep -Eq "${pattern}" "${file}" 2>/dev/null; then
+      printf 'fail_%s=unexpected_pattern:%s\n' "${label}" "${pattern}" >>"${summary}"
+      failures=$((failures + 1))
+    fi
+  }
+
   require_absent_file() {
     local file="$1" label="$2"
     if [[ -e "${file}" ]]; then
@@ -454,6 +516,42 @@ check_package() {
           "${label}" "${logo}" "${bootanim}" "${lockscreen}" >>"${summary}"
         failures=$((failures + 1))
       fi
+    fi
+  }
+
+  check_logo_after_wake_artifact() {
+    local gate_dir="$1"
+    require_file "${gate_dir}/summary.env" logo_after_wake_summary >/dev/null || true
+    require_file "${gate_dir}/host_date.txt" logo_after_wake_host_date >/dev/null || true
+    require_file "${gate_dir}/host_adb_state.txt" logo_after_wake_host_adb_state >/dev/null || true
+    require_file "${gate_dir}/device_state.txt" logo_after_wake_device_state >/dev/null || true
+    require_file "${gate_dir}/power_display_focus.txt" logo_after_wake_power_display_focus >/dev/null || true
+    require_file "${gate_dir}/display_focus.txt" logo_after_wake_display_focus >/dev/null || true
+    require_file "${gate_dir}/top_activity_window.txt" logo_after_wake_top_activity_window >/dev/null || true
+    require_file "${gate_dir}/surfaceflinger_layers.txt" logo_after_wake_surfaceflinger_layers >/dev/null || true
+    require_absent_file "${gate_dir}/error.txt" logo_after_wake_error
+
+    if [[ -s "${gate_dir}/host_adb_state.txt" ]]; then
+      require_grep "${gate_dir}/host_adb_state.txt" '^device$' logo_after_wake_adb_state
+    fi
+    if [[ -s "${gate_dir}/device_state.txt" ]]; then
+      require_exact_key "${gate_dir}/device_state.txt" slot _a logo_after_wake_slot
+      require_exact_key "${gate_dir}/device_state.txt" boot_completed 1 logo_after_wake_boot_completed
+      require_exact_key "${gate_dir}/device_state.txt" bootanim stopped logo_after_wake_bootanim_stopped
+      require_uid_nonroot "${gate_dir}/device_state.txt" uid logo_after_wake_uid
+    fi
+    if [[ -s "${gate_dir}/power_display_focus.txt" ]]; then
+      require_grep "${gate_dir}/power_display_focus.txt" 'mWakefulness=Awake|mInteractive=true' logo_after_wake_power_awake
+    fi
+    if [[ -s "${gate_dir}/display_focus.txt" ]]; then
+      require_grep "${gate_dir}/display_focus.txt" 'state ON|committedState ON|mScreenState=ON' logo_after_wake_display_on
+    fi
+    if [[ -s "${gate_dir}/surfaceflinger_layers.txt" ]]; then
+      require_absent_grep "${gate_dir}/surfaceflinger_layers.txt" 'BootAnimation' logo_after_wake_no_bootanimation_layer
+      require_grep "${gate_dir}/surfaceflinger_layers.txt" 'StatusBar|NotificationShade|Launcher|launcher3|Keyguard' logo_after_wake_systemui_layer
+    fi
+    if [[ -s "${gate_dir}/top_activity_window.txt" ]]; then
+      require_grep "${gate_dir}/top_activity_window.txt" 'mCurrentFocus=Window|mFocusedApp=ActivityRecord|ResumedActivity' logo_after_wake_focus
     fi
   }
 
@@ -579,7 +677,7 @@ PY
 
   : >"${summary}"
   {
-    echo "classification=m9452_physical_runtime_gate_check"
+    echo "classification=m9453_physical_runtime_gate_check"
     echo "artifact_dir=${artifact_dir}"
     echo "serial=${serial}"
   } >>"${summary}"
@@ -647,6 +745,7 @@ PY
     if is_yes "${logo_discrepancy_seen}"; then
       require_yes_key logo_visual_discrepancy_adb_booted_if_seen
       require_yes_key logo_visual_discrepancy_power_wake_ok_if_seen
+      check_logo_after_wake_artifact "${logo_after_wake}"
       actual="$(value_from_file logo_visual_discrepancy_after_wake_still_logo "${obs}")"
       if ! is_no "${actual}"; then
         printf 'fail_logo_visual_discrepancy_after_wake_still_logo=expected_no_got:%s\n' "${actual:-missing}" >>"${summary}"

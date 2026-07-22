@@ -335,6 +335,24 @@ Validation artifact:
 `/mnt/ssd2/tb321fu_image_backups/m9452_logo_visual_discrepancy_checker_validation_20260723_071121`.
 Detailed record:
 `device/lenovo/kirby/documents/20260723_m9.452_logo_visual_discrepancy_package_hardening.md`.
+M9.453 adds machine evidence to the M9.452 logo-discrepancy branch. The package
+now generates `collect_logo_visual_discrepancy_after_wake.sh`; when
+`logo_visual_discrepancy_seen=yes`, the checker requires the post-wake
+`logo_visual_discrepancy_after_wake` artifact to prove ADB online, slot A,
+boot-complete, bootanimation stopped, non-root shell, awake/interactive display,
+display ON, no BootAnimation layer, SystemUI/launcher/keyguard layer, and
+focused/resumed window evidence. The freshly prepared package remains
+fail-closed while unfilled with failure_count 47. Durable fixture validation
+confirmed no new after-wake fail rows for `seen=no` and a good `seen=yes` path,
+plus expected failures for missing after-wake files and bad asleep/
+BootAnimation/focus snapshots. No flash, reboot, sideload, wipe, role write,
+dmesg clear, root session, camera capture, or physical operation was performed.
+The current physical package is now M9.453. Artifact:
+`/mnt/ssd2/tb321fu_image_backups/m9453_physical_runtime_gate_package_20260723_071733`.
+Validation artifact:
+`/mnt/ssd2/tb321fu_image_backups/m9453_logo_after_wake_checker_validation_20260723_071934`.
+Detailed record:
+`device/lenovo/kirby/documents/20260723_m9.453_logo_after_wake_snapshot_hardening.md`.
 M9.416 closes `IDENTITY-001` and
 `BUILD-001`: M9.413 remains the host clean-build evidence, while M9.416 fixes
 the Qualcomm Codec2 first-boot seccomp blocker with the proven `uname` and
