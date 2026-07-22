@@ -1902,7 +1902,7 @@ index 0148a5a29..c854cfb4d 100644
      return true;
  }
 diff --git a/init/init.cpp b/init/init.cpp
-index 7de53f999..da7c6331e 100644
+index 7de53f999..9f8247d48 100644
 --- a/init/init.cpp
 +++ b/init/init.cpp
 @@ -16,6 +16,7 @@
@@ -3736,13 +3736,19 @@ index 7de53f999..da7c6331e 100644
  
      am.QueueBuiltinAction(SetupCgroupsAction, "SetupCgroups");
      am.QueueBuiltinAction(TestPerfEventSelinuxAction, "TestPerfEventSelinux");
-@@ -1234,6 +2899,56 @@ int SecondStageMain(int argc, char** argv) {
+@@ -1234,6 +2899,62 @@ int SecondStageMain(int argc, char** argv) {
      // Trigger all the boot actions to get us started.
      am.QueueEventTrigger("init");
  
 +#ifndef RECOVERY
 +    am.QueueBuiltinAction(
 +            [](const BuiltinArguments& args) -> Result<void> {
++                const bool charger_mode = GetProperty("ro.bootmode", "") == "charger" ||
++                                          GetProperty("ro.boot.mode", "") == "charger";
++                if (charger_mode) {
++                    WriteBootMarker("INIT_USB_FORCE_SKIP_CHARGER");
++                    return {};
++                }
 +                WriteBootMarker("INIT_USB_FORCE_ACTION");
 +                SetProperty("sys.tb321fu.normal_usb_boot", "1");
 +                SetProperty("sys.usb.configfs", "1");
@@ -3793,7 +3799,7 @@ index 7de53f999..da7c6331e 100644
      // Copy logs captures from pstore. Flush the logs when boot completes
      am.QueueBuiltinAction(SetCopyRollbackLogsAction, "CopyRollbackLogs");
      // Don't mount filesystems or start core system services in charger mode.
-@@ -1246,6 +2961,21 @@ int SecondStageMain(int argc, char** argv) {
+@@ -1246,6 +2967,21 @@ int SecondStageMain(int argc, char** argv) {
  
      // Run all property triggers based on current state of the properties.
      am.QueueBuiltinAction(queue_property_triggers_action, "queue_property_triggers");
@@ -3815,7 +3821,7 @@ index 7de53f999..da7c6331e 100644
  
      // Restore prio before main loop
      setpriority(PRIO_PROCESS, 0, 0);
-@@ -1281,6 +3011,230 @@ int SecondStageMain(int argc, char** argv) {
+@@ -1281,6 +3017,230 @@ int SecondStageMain(int argc, char** argv) {
                  next_action_time = std::min(next_action_time, *next_process_action_time);
              }
          }

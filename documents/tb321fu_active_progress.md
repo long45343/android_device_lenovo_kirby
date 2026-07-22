@@ -1,6 +1,6 @@
 # TB321FU Active Progress
 
-Last updated: 2026-07-22 JST
+Last updated: 2026-07-23 JST
 
 This is the short handoff log for new sessions. Read `AGENTS.md` first, then
 this file, then the referenced milestone documents and artifact directories.
@@ -82,9 +82,10 @@ plus
   bootloader/ABL/PMIC/off-mode-charge policy, not the Android power menu.
   A control-boundary audit now records that the current plain-charger path
   reaches Android with `ro.bootmode=unknown`, so LineageOS userspace cannot
-  force charger mode for this observed path. Android source can still fix a
-  future `ro.bootmode=charger` handoff bug or a normal-boot bootanimation hang,
-  but not the pre-Android Port0 VBUS wake / boot selection itself.
+  force charger mode for this observed path. M9.420 now guards the Android
+  side of a future `ro.bootmode=charger` handoff, and Android can still address
+  a normal-boot bootanimation hang if it recurs, but Android userspace cannot
+  stop the pre-Android Port0 VBUS wake / boot selection itself.
 - The Port1 charging-only workaround is not available: the user observed that
   Port1 insertion/removal also booted the tablet. The follow-up LED feasibility
   check found root-visible `/sys/class/leds/red`, `green`, and `blue` nodes
@@ -99,7 +100,9 @@ plus
   Detailed evidence and next steps:
   `device/lenovo/kirby/documents/20260722_m9.417_power001_power002_matrix.md`
   and
-  `device/lenovo/kirby/documents/20260723_m9.419_power002_indicator_sony_cleanup_vendor.md`.
+  `device/lenovo/kirby/documents/20260723_m9.419_power002_indicator_sony_cleanup_vendor.md`
+  plus
+  `device/lenovo/kirby/documents/20260723_m9.420_charger_mode_usb_guard.md`.
 
 ## M9.419 Sony Cleanup / POWER-002 Indicator Vendor Lane
 
@@ -126,6 +129,26 @@ plus
   `mWakeUpWhenPluggedOrUnpluggedConfig=true`. The battery simulation gate
   passes screen wake on both unplug and reattach. Detailed evidence:
   `device/lenovo/kirby/documents/20260723_m9.419_power002_indicator_sony_cleanup_vendor.md`.
+
+## M9.420 Charger-Mode USB Force Guard
+
+- M9.420 closes the remaining Android-side charger-mode suspect from the
+  POWER-002 control-boundary audit. `system/core/init/init.cpp` now skips the
+  TB321FU `Tb321fuForceUsbAdb` action when `ro.bootmode=charger` or
+  `ro.boot.mode=charger`, and writes `INIT_USB_FORCE_SKIP_CHARGER` for audit.
+  This preserves Stock-style charger handoff if bootloader firmware actually
+  enters Android charger mode.
+- This does not change the observed Port0/Port1 VBUS-from-off behavior:
+  current physical evidence still shows bootloader fastboot for host USB and
+  normal Android with `ro.bootmode=unknown` for the plain-charger run. That
+  pre-Android selection remains outside LineageOS userspace control for the
+  observed path.
+- Build/patch evidence: `m init` passed, `120-system_core.patch` was refreshed
+  for the new guard, and source patch stack status/check/reverse-check all
+  pass. Artifact:
+  `/mnt/ssd2/tb321fu_image_backups/m9420_power_charger_mode_usb_guard_20260723_002008`.
+  Detailed record:
+  `device/lenovo/kirby/documents/20260723_m9.420_charger_mode_usb_guard.md`.
 
 ## M9.418 Root Dmesg / Build Hygiene ToDo Registration
 
