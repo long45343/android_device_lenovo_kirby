@@ -221,6 +221,17 @@ was performed. Artifact:
 `/mnt/ssd2/tb321fu_image_backups/m9444_physical_runtime_gate_package_20260723_073024`.
 Detailed record:
 `device/lenovo/kirby/documents/20260723_m9.444_perf_summary_content_hardening.md`.
+M9.445 tightens USB Port1 trace validation. The package checker now requires
+`restore_unroot_requested=1`; if the trace began from a non-root shell, it also
+requires `unroot_action=attempted` and `post_unroot_state.txt` with non-root
+`uid` plus `boot_completed=1`. The freshly prepared package still fails closed
+while unfilled with failure_count 37. Targeted temporary-package tests confirmed
+valid Port1 unroot evidence passes and missing unroot restoration fails. No
+flash, reboot, sideload, wipe, role write, dmesg clear, camera capture, root
+session left active, or physical operation was performed. Artifact:
+`/mnt/ssd2/tb321fu_image_backups/m9445_physical_runtime_gate_package_20260723_075244`.
+Detailed record:
+`device/lenovo/kirby/documents/20260723_m9.445_port1_unroot_hardening.md`.
 M9.416 closes `IDENTITY-001` and
 `BUILD-001`: M9.413 remains the host clean-build evidence, while M9.416 fixes
 the Qualcomm Codec2 first-boot seccomp blocker with the proven `uname` and
