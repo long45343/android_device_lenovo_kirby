@@ -365,6 +365,23 @@ session, camera capture, or physical operation was performed. Artifact:
 `/mnt/ssd2/tb321fu_image_backups/m9454_todo_status_alignment_20260723_072442`.
 Detailed record:
 `device/lenovo/kirby/documents/20260723_m9.454_registered_todo_status_alignment.md`.
+M9.455 hardens the M9.453 logo after-wake snapshot with timestamp freshness.
+The package summary now records `host_start_iso`; when
+`logo_visual_discrepancy_seen=yes`, the checker requires package
+`host_start_iso <= logo_visual_discrepancy_after_wake/host_date.txt <=
+human_gate_after_camera_port1/host_date.txt`. This prevents a stale copied
+after-wake snapshot from satisfying the branch while still allowing the wake
+snapshot to predate the formal pre-lane human gate. The freshly prepared package
+remains fail-closed while unfilled with failure_count 47. Fixture validation
+passed for good order and failed as expected for before-package, after-final,
+and malformed-ISO timestamps. No device command, flash, reboot, sideload, wipe,
+role write, dmesg clear, root session, camera capture, or physical operation was
+performed. The current physical package is now M9.455. Artifact:
+`/mnt/ssd2/tb321fu_image_backups/m9455_physical_runtime_gate_package_20260723_072913`.
+Validation artifact:
+`/mnt/ssd2/tb321fu_image_backups/m9455_logo_after_wake_timestamp_validation_20260723_072948`.
+Detailed record:
+`device/lenovo/kirby/documents/20260723_m9.455_logo_after_wake_timestamp_hardening.md`.
 M9.416 closes `IDENTITY-001` and
 `BUILD-001`: M9.413 remains the host clean-build evidence, while M9.416 fixes
 the Qualcomm Codec2 first-boot seccomp blocker with the proven `uname` and

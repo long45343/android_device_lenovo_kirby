@@ -62,7 +62,7 @@ if [[ -z "${artifact_dir}" ]]; then
     echo "ERROR: --artifact-dir is required for --check" >&2
     exit 2
   fi
-  artifact_dir="/mnt/ssd2/tb321fu_image_backups/m9453_physical_runtime_gate_package_$(date +%Y%m%d_%H%M%S)"
+  artifact_dir="/mnt/ssd2/tb321fu_image_backups/m9455_physical_runtime_gate_package_$(date +%Y%m%d_%H%M%S)"
 fi
 
 value_from_file() {
@@ -129,7 +129,7 @@ EOF
   cp -p -- "${artifact_dir}/visual_timestamps.env" "${artifact_dir}/visual_timestamps.env.template"
 
   cat >"${artifact_dir}/human_observation.env" <<'EOF'
-# M9.453 remaining physical runtime gate observation.
+# M9.455 remaining physical runtime gate observation.
 # Use pass/fail plus concise notes. Do not include credentials, account data,
 # notification bodies, scene details, or private content.
 
@@ -302,7 +302,7 @@ EOF
   chmod 0755 "${artifact_dir}/run_physical_gate_commands.sh"
 
   cat >"${artifact_dir}/README.md" <<EOF
-# M9.453 remaining physical runtime gate package
+# M9.455 remaining physical runtime gate package
 
 This package covers only the gates still pending after M9.437:
 
@@ -339,9 +339,10 @@ device/lenovo/kirby/tools/tb321fu_m9438_physical_runtime_gate_package.sh \\
 EOF
 
   cat >"${artifact_dir}/summary.env" <<EOF
-classification=m9453_physical_runtime_gate_package_prepared
+classification=m9455_physical_runtime_gate_package_prepared
 artifact_dir=${artifact_dir}
 serial=${serial}
+host_start_iso=$(date -Is)
 device_mutation=none
 physical_operation_performed=none
 reboot_flash_sideload=none
@@ -365,7 +366,7 @@ check_package() {
   local rear_still="${artifact_dir}/camera_rear_still/summary.txt"
   local short_video="${artifact_dir}/camera_short_video/summary.txt"
   local logo_after_wake="${artifact_dir}/logo_visual_discrepancy_after_wake"
-  local summary="${artifact_dir}/m9453_physical_gate_check_summary.env"
+  local summary="${artifact_dir}/m9455_physical_gate_check_summary.env"
 
   require_file() {
     local file="$1" label="$2"
@@ -677,7 +678,7 @@ PY
 
   : >"${summary}"
   {
-    echo "classification=m9453_physical_runtime_gate_check"
+    echo "classification=m9455_physical_runtime_gate_check"
     echo "artifact_dir=${artifact_dir}"
     echo "serial=${serial}"
   } >>"${summary}"
@@ -746,6 +747,21 @@ PY
       require_yes_key logo_visual_discrepancy_adb_booted_if_seen
       require_yes_key logo_visual_discrepancy_power_wake_ok_if_seen
       check_logo_after_wake_artifact "${logo_after_wake}"
+      require_file "${artifact_dir}/summary.env" package_summary >/dev/null || true
+      if [[ -s "${artifact_dir}/summary.env" && -s "${logo_after_wake}/host_date.txt" ]]; then
+        require_iso_key "${artifact_dir}/summary.env" host_start_iso package_host_start_iso
+        require_iso_file "${logo_after_wake}/host_date.txt" logo_after_wake_host_date_iso
+        require_iso_order_values \
+          "$(value_from_file host_start_iso "${artifact_dir}/summary.env")" \
+          "$(first_line "${logo_after_wake}/host_date.txt")" \
+          package_start_logo_after_wake_order
+      fi
+      if [[ -s "${logo_after_wake}/host_date.txt" && -s "${human_gate_after}/host_date.txt" ]]; then
+        require_iso_order_values \
+          "$(first_line "${logo_after_wake}/host_date.txt")" \
+          "$(first_line "${human_gate_after}/host_date.txt")" \
+          logo_after_wake_final_human_gate_order
+      fi
       actual="$(value_from_file logo_visual_discrepancy_after_wake_still_logo "${obs}")"
       if ! is_no "${actual}"; then
         printf 'fail_logo_visual_discrepancy_after_wake_still_logo=expected_no_got:%s\n' "${actual:-missing}" >>"${summary}"
