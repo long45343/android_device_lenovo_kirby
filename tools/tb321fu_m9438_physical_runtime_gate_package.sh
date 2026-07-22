@@ -62,7 +62,7 @@ if [[ -z "${artifact_dir}" ]]; then
     echo "ERROR: --artifact-dir is required for --check" >&2
     exit 2
   fi
-  artifact_dir="/mnt/ssd2/tb321fu_image_backups/m9446_physical_runtime_gate_package_$(date +%Y%m%d_%H%M%S)"
+  artifact_dir="/mnt/ssd2/tb321fu_image_backups/m9447_physical_runtime_gate_package_$(date +%Y%m%d_%H%M%S)"
 fi
 
 value_from_file() {
@@ -122,7 +122,7 @@ EOF
   cp -p -- "${artifact_dir}/visual_timestamps.env" "${artifact_dir}/visual_timestamps.env.template"
 
   cat >"${artifact_dir}/human_observation.env" <<'EOF'
-# M9.446 remaining physical runtime gate observation.
+# M9.447 remaining physical runtime gate observation.
 # Use pass/fail plus concise notes. Do not include credentials, account data,
 # notification bodies, scene details, or private content.
 
@@ -222,6 +222,11 @@ python3 device/lenovo/kirby/tools/tb321fu_component_validation_gatecheck.py \\
   --artifact-dir "\${artifact_dir}/source_gki_component_sanity_after_physical" \\
   --output "\${artifact_dir}/component_gatecheck_after_physical.txt" || true
 
+python3 device/lenovo/kirby/tools/tb321fu_human_gate_collect.py \\
+  --serial "\${serial}" \\
+  --artifact-dir "\${artifact_dir}/human_gate_after_camera_port1" \\
+  --gate core --gate folio --gate usb --gate thermal
+
 device/lenovo/kirby/tools/tb321fu_m9438_physical_runtime_gate_package.sh \\
   --check \\
   --serial "\${serial}" \\
@@ -230,7 +235,7 @@ EOF
   chmod 0755 "${artifact_dir}/run_physical_gate_commands.sh"
 
   cat >"${artifact_dir}/README.md" <<EOF
-# M9.446 remaining physical runtime gate package
+# M9.447 remaining physical runtime gate package
 
 This package covers only the gates still pending after M9.437:
 
@@ -240,6 +245,7 @@ This package covers only the gates still pending after M9.437:
 - DMESG-004 physical touch, folio, Wi-Fi, and component behavior.
 - DMESG-005 camera still/video smoke.
 - USB-PORT1 physical attach trace.
+- Final read-only machine snapshot after camera, Port1, and component checks.
 - WIFI-IPV6-NDP recurrence capture only if the stale-GUA symptom appears.
 
 Run:
@@ -262,7 +268,7 @@ device/lenovo/kirby/tools/tb321fu_m9438_physical_runtime_gate_package.sh \\
 EOF
 
   cat >"${artifact_dir}/summary.env" <<EOF
-classification=m9446_physical_runtime_gate_package_prepared
+classification=m9447_physical_runtime_gate_package_prepared
 artifact_dir=${artifact_dir}
 serial=${serial}
 device_mutation=none
@@ -280,13 +286,14 @@ check_package() {
   local obs="${artifact_dir}/human_observation.env"
   local visual="${artifact_dir}/visual_timestamps.env"
   local human_gate="${artifact_dir}/human_gate_before_camera_port1"
+  local human_gate_after="${artifact_dir}/human_gate_after_camera_port1"
   local perf="${artifact_dir}/perf001_boot_latency_with_visual/summary.env"
   local port1="${artifact_dir}/usb_port1_runtime_trace/summary.env"
   local sanity="${artifact_dir}/source_gki_component_sanity_after_physical/classification.txt"
   local gatecheck="${artifact_dir}/component_gatecheck_after_physical.txt"
   local rear_still="${artifact_dir}/camera_rear_still/summary.txt"
   local short_video="${artifact_dir}/camera_short_video/summary.txt"
-  local summary="${artifact_dir}/m9446_physical_gate_check_summary.env"
+  local summary="${artifact_dir}/m9447_physical_gate_check_summary.env"
 
   require_file() {
     local file="$1" label="$2"
@@ -421,9 +428,50 @@ check_package() {
     fi
   }
 
+  check_human_gate_artifact() {
+    local gate_dir="$1" label="$2"
+    if [[ -s "${gate_dir}/summary.txt" ]]; then
+      require_text_key_exact "${gate_dir}/summary.txt" gates "core folio thermal usb" "${label}_gates"
+    fi
+
+    if [[ -s "${gate_dir}/device_state.txt" ]]; then
+      require_text_key_exact "${gate_dir}/device_state.txt" ro_boot_serialno "${serial}" "${label}_serial"
+      require_text_key_exact "${gate_dir}/device_state.txt" ro_product_model TB321FU "${label}_model"
+      require_text_key_exact "${gate_dir}/device_state.txt" ro_product_device kirby "${label}_product_device"
+      require_text_key_exact "${gate_dir}/device_state.txt" slot _a "${label}_slot"
+      require_text_key_exact "${gate_dir}/device_state.txt" boot_completed 1 "${label}_boot_completed"
+      require_text_key_exact "${gate_dir}/device_state.txt" wifi_on 1 "${label}_wifi_on"
+    fi
+
+    if [[ -s "${gate_dir}/host_adb_devices.txt" ]]; then
+      require_grep "${gate_dir}/host_adb_devices.txt" "^${serial}[[:space:]]+device\\b" "${label}_adb_device"
+    fi
+
+    if [[ -s "${gate_dir}/top_activity_window.txt" ]]; then
+      require_grep "${gate_dir}/top_activity_window.txt" '^  ResumedActivity: ActivityRecord' "${label}_resumed_activity"
+      require_grep "${gate_dir}/top_activity_window.txt" '^  mCurrentFocus=Window' "${label}_current_focus"
+      require_grep "${gate_dir}/top_activity_window.txt" '^  mFocusedApp=ActivityRecord' "${label}_focused_app"
+    fi
+
+    if [[ -s "${gate_dir}/thermal_top.txt" ]]; then
+      require_grep "${gate_dir}/thermal_top.txt" '^Thermal Status: 0$' "${label}_thermal_status_normal"
+      require_grep "${gate_dir}/thermal_top.txt" 'HAL Ready: true' "${label}_thermal_hal_ready"
+    fi
+
+    if [[ -s "${gate_dir}/input_folio.txt" ]]; then
+      require_grep "${gate_dir}/input_folio.txt" 'TB321FU Folio Lid' "${label}_folio_lid_path"
+      require_grep "${gate_dir}/input_folio.txt" 'NVTCapacitiveTouchScreen' "${label}_touch_path"
+    fi
+
+    if [[ -s "${gate_dir}/usb_state.txt" ]]; then
+      require_grep "${gate_dir}/usb_state.txt" 'USB MANAGER STATE' "${label}_usb_manager_state"
+      require_grep "${gate_dir}/usb_state.txt" 'port_manager=' "${label}_usb_port_manager"
+    fi
+  }
+
   : >"${summary}"
   {
-    echo "classification=m9446_physical_runtime_gate_check"
+    echo "classification=m9447_physical_runtime_gate_check"
     echo "artifact_dir=${artifact_dir}"
     echo "serial=${serial}"
   } >>"${summary}"
@@ -438,6 +486,14 @@ check_package() {
   require_file "${human_gate}/usb_state.txt" human_gate_usb_state >/dev/null || true
   require_file "${human_gate}/thermal_top.txt" human_gate_thermal_top >/dev/null || true
   require_absent_file "${human_gate}/error.txt" human_gate_error
+  require_file "${human_gate_after}/summary.txt" human_gate_after_summary >/dev/null || true
+  require_file "${human_gate_after}/device_state.txt" human_gate_after_device_state >/dev/null || true
+  require_file "${human_gate_after}/host_adb_devices.txt" human_gate_after_host_adb_devices >/dev/null || true
+  require_file "${human_gate_after}/top_activity_window.txt" human_gate_after_top_activity_window >/dev/null || true
+  require_file "${human_gate_after}/input_folio.txt" human_gate_after_input_folio >/dev/null || true
+  require_file "${human_gate_after}/usb_state.txt" human_gate_after_usb_state >/dev/null || true
+  require_file "${human_gate_after}/thermal_top.txt" human_gate_after_thermal_top >/dev/null || true
+  require_absent_file "${human_gate_after}/error.txt" human_gate_after_error
   require_file "${perf}" perf_summary >/dev/null || true
   require_file "${port1}" port1_summary >/dev/null || true
   require_file "${sanity}" component_sanity >/dev/null || true
@@ -544,43 +600,8 @@ check_package() {
     require_num_ge_key "${perf}" bootanimation_to_lockscreen_visual_s 0 perf_bootanimation_to_lockscreen_visual_s
   fi
 
-  if [[ -s "${human_gate}/summary.txt" ]]; then
-    require_text_key_exact "${human_gate}/summary.txt" gates "core folio thermal usb" human_gate_gates
-  fi
-
-  if [[ -s "${human_gate}/device_state.txt" ]]; then
-    require_text_key_exact "${human_gate}/device_state.txt" ro_boot_serialno "${serial}" human_gate_serial
-    require_text_key_exact "${human_gate}/device_state.txt" ro_product_model TB321FU human_gate_model
-    require_text_key_exact "${human_gate}/device_state.txt" ro_product_device kirby human_gate_product_device
-    require_text_key_exact "${human_gate}/device_state.txt" slot _a human_gate_slot
-    require_text_key_exact "${human_gate}/device_state.txt" boot_completed 1 human_gate_boot_completed
-    require_text_key_exact "${human_gate}/device_state.txt" wifi_on 1 human_gate_wifi_on
-  fi
-
-  if [[ -s "${human_gate}/host_adb_devices.txt" ]]; then
-    require_grep "${human_gate}/host_adb_devices.txt" "^${serial}[[:space:]]+device\\b" human_gate_adb_device
-  fi
-
-  if [[ -s "${human_gate}/top_activity_window.txt" ]]; then
-    require_grep "${human_gate}/top_activity_window.txt" '^  ResumedActivity: ActivityRecord' human_gate_resumed_activity
-    require_grep "${human_gate}/top_activity_window.txt" '^  mCurrentFocus=Window' human_gate_current_focus
-    require_grep "${human_gate}/top_activity_window.txt" '^  mFocusedApp=ActivityRecord' human_gate_focused_app
-  fi
-
-  if [[ -s "${human_gate}/thermal_top.txt" ]]; then
-    require_grep "${human_gate}/thermal_top.txt" '^Thermal Status: 0$' human_gate_thermal_status_normal
-    require_grep "${human_gate}/thermal_top.txt" 'HAL Ready: true' human_gate_thermal_hal_ready
-  fi
-
-  if [[ -s "${human_gate}/input_folio.txt" ]]; then
-    require_grep "${human_gate}/input_folio.txt" 'TB321FU Folio Lid' human_gate_folio_lid_path
-    require_grep "${human_gate}/input_folio.txt" 'NVTCapacitiveTouchScreen' human_gate_touch_path
-  fi
-
-  if [[ -s "${human_gate}/usb_state.txt" ]]; then
-    require_grep "${human_gate}/usb_state.txt" 'USB MANAGER STATE' human_gate_usb_manager_state
-    require_grep "${human_gate}/usb_state.txt" 'port_manager=' human_gate_usb_port_manager
-  fi
+  check_human_gate_artifact "${human_gate}" human_gate
+  check_human_gate_artifact "${human_gate_after}" human_gate_after
 
   if [[ -s "${port1}" ]]; then
     port1_class="$(value_from_file classification "${port1}")"

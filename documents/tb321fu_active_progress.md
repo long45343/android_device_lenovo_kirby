@@ -248,6 +248,21 @@ active, or physical operation was performed. Artifact:
 `/mnt/ssd2/tb321fu_image_backups/m9446_physical_runtime_gate_package_20260723_062956`.
 Detailed record:
 `device/lenovo/kirby/documents/20260723_m9.446_component_gatecheck_review_hardening.md`.
+M9.447 tightens the same physical package by requiring a final read-only
+`human_gate_after_camera_port1` machine snapshot after camera, Port1, and
+component checks. The package checker now requires the final artifact summary,
+device state, host ADB visibility, focus/window state, input/folio state, USB
+state, thermal state, and no collector `error.txt`, then validates the same
+serial/model/product/slot/boot/Wi-Fi/focus/thermal/input/USB invariants as the
+pre-lane machine snapshot. The freshly prepared package fails closed while
+unfilled with failure_count 44. Targeted temporary tests confirmed a valid
+after-snapshot produces no `fail_human_gate_after_*` rows and a malformed final
+snapshot fails on slot/boot/Wi-Fi/thermal and identity fields. No flash, reboot,
+sideload, wipe, role write, dmesg clear, camera capture, root session left
+active, or physical operation was performed. Artifact:
+`/mnt/ssd2/tb321fu_image_backups/m9447_physical_runtime_gate_package_20260723_063936`.
+Detailed record:
+`device/lenovo/kirby/documents/20260723_m9.447_final_human_gate_snapshot_hardening.md`.
 M9.416 closes `IDENTITY-001` and
 `BUILD-001`: M9.413 remains the host clean-build evidence, while M9.416 fixes
 the Qualcomm Codec2 first-boot seccomp blocker with the proven `uname` and
