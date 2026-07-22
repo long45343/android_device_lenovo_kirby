@@ -6,7 +6,7 @@ usage() {
 Usage:
   tb321fu_current_hardening_queue.sh [--summary|--queue|--commands|--paths]
 
-Print the current TB321FU hardening queue after M9.453.
+Print the current TB321FU hardening queue after M9.454.
 This helper is local/read-only. It does not use adb, fastboot, launch apps,
 run audits, reboot, flash, sideload, or mutate device state.
 USAGE
@@ -64,6 +64,7 @@ m9450_doc="device/lenovo/kirby/documents/20260723_m9.450_component_gatecheck_gen
 m9451_doc="device/lenovo/kirby/documents/20260723_m9.451_logo_visual_discrepancy_adb_booted_snapshot.md"
 m9452_doc="device/lenovo/kirby/documents/20260723_m9.452_logo_visual_discrepancy_package_hardening.md"
 m9453_doc="device/lenovo/kirby/documents/20260723_m9.453_logo_after_wake_snapshot_hardening.md"
+m9454_doc="device/lenovo/kirby/documents/20260723_m9.454_registered_todo_status_alignment.md"
 dmesg_todo_doc="device/lenovo/kirby/documents/20260722_m9.418_dmesg_error_classification_todos.md"
 
 m9422_artifact="/mnt/ssd2/tb321fu_image_backups/m9422_ui_perf_dmesg_source_flash_ready_20260723_020453"
@@ -94,6 +95,7 @@ m9452_physical_package="/mnt/ssd2/tb321fu_image_backups/m9452_physical_runtime_g
 m9452_logo_validation="/mnt/ssd2/tb321fu_image_backups/m9452_logo_visual_discrepancy_checker_validation_20260723_071121"
 m9453_physical_package="/mnt/ssd2/tb321fu_image_backups/m9453_physical_runtime_gate_package_20260723_071733"
 m9453_logo_validation="/mnt/ssd2/tb321fu_image_backups/m9453_logo_after_wake_checker_validation_20260723_071934"
+m9454_todo_alignment="/mnt/ssd2/tb321fu_image_backups/m9454_todo_status_alignment_20260723_072442"
 
 boot_latency_helper="device/lenovo/kirby/tools/tb321fu_boot_latency_audit.sh"
 port1_trace_helper="device/lenovo/kirby/tools/tb321fu_usb_port1_runtime_trace.sh"
@@ -131,6 +133,7 @@ m9450_component_gatecheck_generated_at_hardening_doc=${m9450_doc}
 m9451_logo_visual_discrepancy_snapshot_doc=${m9451_doc}
 m9452_logo_visual_discrepancy_package_hardening_doc=${m9452_doc}
 m9453_logo_after_wake_snapshot_hardening_doc=${m9453_doc}
+m9454_registered_todo_status_alignment_doc=${m9454_doc}
 dmesg_todo_doc=${dmesg_todo_doc}
 m9422_flash_ready_artifact=${m9422_artifact}
 m9423_port1_static_artifact=${m9423_artifact}
@@ -160,6 +163,7 @@ m9452_physical_runtime_gate_package=${m9452_physical_package}
 m9452_logo_visual_discrepancy_checker_validation=${m9452_logo_validation}
 m9453_physical_runtime_gate_package=${m9453_physical_package}
 m9453_logo_after_wake_checker_validation=${m9453_logo_validation}
+m9454_todo_status_alignment=${m9454_todo_alignment}
 boot_latency_helper=${boot_latency_helper}
 port1_trace_helper=${port1_trace_helper}
 wifi_ipv6_ndp_recurrence_helper=${wifi_ipv6_helper}
@@ -171,8 +175,8 @@ EOF
 
 print_summary() {
   cat <<EOF
-current_queue_version=M9.453
-current_queue_classification=m9453_logo_after_wake_snapshot_hardened_current_live_path_ready
+current_queue_version=M9.454
+current_queue_classification=m9454_registered_todo_status_aligned_current_live_path_ready
 closure_packet_classification=post_source_gki_hardening_closure_pass
 closure_packet_pending_count=0
 closure_packet_fail_count=0
@@ -222,6 +226,7 @@ m9452_physical_package=${m9452_physical_package}
 m9452_logo_validation=${m9452_logo_validation}
 m9453_physical_package=${m9453_physical_package}
 m9453_logo_validation=${m9453_logo_validation}
+m9454_todo_alignment=${m9454_todo_alignment}
 m9436_host_classification=build_pass_phase3_bootchain_pass_patch_stack_pass
 m9436_runtime_classification=boot_completed_root_dmesg_begin_1_e2fsck_avc_0
 m9437_runtime_pregate_classification=adb_runtime_pregate_pass_physical_observation_pending
@@ -242,13 +247,13 @@ m9450_physical_package_check=superseded_by_m9452_logo_visual_discrepancy_checker
 m9452_physical_package_check=superseded_by_m9453_logo_after_wake_snapshot_checker
 m9453_physical_package_check=fail_closed_until_logo_after_wake_snapshot_if_seen_logo_visual_discrepancy_recorded_component_gatecheck_generated_at_lane_timestamp_chain_final_machine_snapshot_component_gatecheck_artifact_review_pass_port1_unroot_perf_summary_content_ordered_visual_timestamps_human_gate_focus_evidence_human_fields_component_pending_zero_port1_conclusion_camera_summaries_and_artifacts_filled
 next_required_gate=physical_visual_and_accessory_gates_per_m9425_runbook
-nonphysical_implementation_remaining=none_identified_after_m9453_logo_after_wake_snapshot_hardening
+nonphysical_implementation_remaining=none_identified_after_m9454_registered_todo_status_alignment
 EOF
 }
 
 print_queue() {
   cat <<EOF
-# TB321FU current hardening queue after M9.453
+# TB321FU current hardening queue after M9.454
 
 ## 1. Current live baseline
 
@@ -412,16 +417,22 @@ state after wake, and no user-visible error.
 M9.453 adds a generated post-wake collector and requires its machine snapshot
 whenever that branch is seen.
 
+M9.454 aligns the Registered ToDos entrypoint with the live queue. It marks
+DMESG-001 and DMESG-002 closed by M9.435 runtime-zero evidence, DMESG-006 and
+DMESG-007 monitor-only, and DMESG-008 closed as debug-helper hygiene. The
+Current ordering in the dmesg ToDo document now points to the M9.453 physical
+package instead of reopening closed dmesg items.
+
 Artifact:
 ${m9453_physical_package}
 
 Detailed record:
-${m9453_doc}
+${m9454_doc}
 
 ## 5. Non-physical implementation status
 
-No non-physical implementation item remains identified after the M9.453
-Lenovo-logo after-wake snapshot hardening pass. The active physical package is
+No non-physical implementation item remains identified after the M9.454
+Registered ToDo status alignment pass. The active physical package remains
 M9.453.
 
 - DMESG-LATE-MOUNT-001: closed by M9.436.
@@ -441,6 +452,7 @@ M9.453.
 - Physical component-gatecheck generated-at gap: closed by M9.450.
 - Lenovo-logo visual discrepancy package gap: closed by M9.452.
 - Lenovo-logo after-wake machine-snapshot gap: closed by M9.453.
+- Registered ToDos stale open/order gap: closed by M9.454.
 
 ## 6. Deferred physical/runtime gate
 
@@ -471,6 +483,9 @@ ${m9425_doc}
 
 Artifact:
 ${m9453_physical_package}
+
+Registered ToDo alignment:
+${m9454_todo_alignment}
 
 ## 7. Monitor / reopen-only items
 
@@ -517,6 +532,7 @@ ${m9453_physical_package}
 - Lenovo-logo visual discrepancy ADB snapshot: M9.451 pass / no fastboot.
 - Lenovo-logo visual discrepancy package validation: M9.452 pass.
 - Lenovo-logo after-wake snapshot validation: M9.453 pass.
+- Registered ToDo status alignment: M9.454 pass.
 - DMESG-LATE-MOUNT-001 and DMESG-E2FSCK-001: closed by M9.436.
 - Prime protected playback / Gate 7 / closure packet: closed by M9.255.
 - DEV-001 / DEV-002, Dolby MEDIA-001/002, BT-001, safe path, practical-app

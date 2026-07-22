@@ -353,6 +353,18 @@ Validation artifact:
 `/mnt/ssd2/tb321fu_image_backups/m9453_logo_after_wake_checker_validation_20260723_071934`.
 Detailed record:
 `device/lenovo/kirby/documents/20260723_m9.453_logo_after_wake_snapshot_hardening.md`.
+M9.454 aligns the lower Registered ToDos status fields in the dmesg
+classification entrypoint with the live M9.453 queue. `DMESG-001` and
+`DMESG-002` are no longer shown as open because M9.435 proved their matching
+runtime denials/noise at zero; `DMESG-006` and `DMESG-007` are monitor-only;
+`DMESG-008` is closed as debug-helper hygiene with no production shell sysfs
+access. The Current ordering section now points at the active M9.453 physical
+package and physical/runtime gates instead of reopening closed dmesg items. No
+device command, flash, reboot, sideload, wipe, role write, dmesg clear, root
+session, camera capture, or physical operation was performed. Artifact:
+`/mnt/ssd2/tb321fu_image_backups/m9454_todo_status_alignment_20260723_072442`.
+Detailed record:
+`device/lenovo/kirby/documents/20260723_m9.454_registered_todo_status_alignment.md`.
 M9.416 closes `IDENTITY-001` and
 `BUILD-001`: M9.413 remains the host clean-build evidence, while M9.416 fixes
 the Qualcomm Codec2 first-boot seccomp blocker with the proven `uname` and
