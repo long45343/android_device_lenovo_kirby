@@ -228,9 +228,9 @@ and component sanity. It also makes the live M9.436 slot-A runtime the normal
 physical gate target, with flash only for a future superseding build.
 
 M9.440 further hardens content validation. The checker now requires component
-sanity `pending=0`, component gatecheck `stop_count=0`, a real Port1 physical
+sanity \`pending=0\`, component gatecheck \`stop_count=0\`, a real Port1 physical
 watch window with rooted dmesg collection, no USB role/dmesg/reboot/flash/
-sideload mutation, and a bounded closing value for `usb_port1_result` instead
+sideload mutation, and a bounded closing value for \`usb_port1_result\` instead
 of free-form text.
 
 Artifact:
