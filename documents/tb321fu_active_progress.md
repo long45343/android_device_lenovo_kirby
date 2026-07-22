@@ -66,6 +66,13 @@ and the failing plus succeeding modules/bins are Stock ZUX-derived. Do not prune
 camera supplier entries without stronger SKU evidence or a real camera
 regression. Detailed record:
 `device/lenovo/kirby/documents/20260723_m9.424_dmesg005_camera_sensor_static_review.md`.
+M9.425 adds a read-only Port1 runtime trace helper and a physical-window
+runbook for the M9.422 candidate. The helper captures before/final Type-C,
+USB-role, DWC3/UCSI, USB device, battery, and optional root dmesg snapshots
+without role writes or dmesg clearing, and restores non-root after `--adb-root`
+unless explicitly told not to. Runtime execution is still deferred. Detailed
+record:
+`device/lenovo/kirby/documents/20260723_m9.425_runtime_gate_runbook_and_port1_trace.md`.
 M9.416 closes `IDENTITY-001` and
 `BUILD-001`: M9.413 remains the host clean-build evidence, while M9.416 fixes
 the Qualcomm Codec2 first-boot seccomp blocker with the proven `uname` and
@@ -224,6 +231,24 @@ plus
   rules out LCE, or CCI/ICP errors correlate with visible camera failure.
   Detailed record:
   `device/lenovo/kirby/documents/20260723_m9.424_dmesg005_camera_sensor_static_review.md`.
+
+## M9.425 Runtime Gate Runbook / Port1 Trace Helper
+
+- Added `tools/tb321fu_usb_port1_runtime_trace.sh`. It collects before/final
+  `dumpsys usb`, Type-C sysfs, USB role sysfs, `a600000.ssusb`/DWC3/UCSI
+  candidates, `/sys/bus/usb/devices`, battery/power-supply state, and optional
+  root dmesg USB/Type-C tails. It does not write USB roles, clear dmesg, reboot,
+  flash, sideload, wipe data, or launch apps. With `--adb-root`, it restores
+  non-root unless `--no-restore-unroot` is explicitly supplied.
+- Wrote the physical-window M9.422 runtime gate order: host artifact/hash/
+  boot-chain/patch-stack recheck, slot-A development flash via the existing
+  safe-path helper, boot identity, PERF-001 boot latency, DMESG-001..004
+  targeted checks, UI-001 physical Glimpse verification, DMESG-005 camera smoke,
+  Port1 attach trace, and Wi-Fi IPv6/NDP recurrence capture only if the symptom
+  returns.
+- No device mutation was performed while preparing this tooling. Detailed
+  record:
+  `device/lenovo/kirby/documents/20260723_m9.425_runtime_gate_runbook_and_port1_trace.md`.
 
 ## M9.419 Non-Kirby Checkout Cleanup / POWER-002 Indicator Vendor Lane
 
