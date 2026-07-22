@@ -143,10 +143,13 @@ plus
   normal Android with `ro.bootmode=unknown` for the plain-charger run. That
   pre-Android selection remains outside LineageOS userspace control for the
   observed path.
-- Build/patch evidence: `m init` passed, `120-system_core.patch` was refreshed
-  for the new guard, and source patch stack status/check/reverse-check all
-  pass. Artifact:
+- Build/patch evidence: `m init` and `m systemimage` passed,
+  `120-system_core.patch` was refreshed for the new guard, and source patch
+  stack status/check/reverse-check all pass. The M9.420 system image has
+  Phase3/check-boot-chain failures 0 / warnings 0 and is not flashed. Artifact:
   `/mnt/ssd2/tb321fu_image_backups/m9420_power_charger_mode_usb_guard_20260723_002008`.
+  System-image artifact:
+  `/mnt/ssd2/tb321fu_image_backups/m9420_power_charger_mode_usb_guard_systemimage_20260723_003104`.
   Detailed record:
   `device/lenovo/kirby/documents/20260723_m9.420_charger_mode_usb_guard.md`.
 
