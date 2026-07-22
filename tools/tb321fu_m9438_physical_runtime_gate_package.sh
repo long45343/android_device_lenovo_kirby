@@ -62,7 +62,7 @@ if [[ -z "${artifact_dir}" ]]; then
     echo "ERROR: --artifact-dir is required for --check" >&2
     exit 2
   fi
-  artifact_dir="/mnt/ssd2/tb321fu_image_backups/m9442_physical_runtime_gate_package_$(date +%Y%m%d_%H%M%S)"
+  artifact_dir="/mnt/ssd2/tb321fu_image_backups/m9443_physical_runtime_gate_package_$(date +%Y%m%d_%H%M%S)"
 fi
 
 value_from_file() {
@@ -104,6 +104,12 @@ is_epoch() {
   [[ "${1:-}" =~ ^[0-9]+([.][0-9]+)?$ ]]
 }
 
+num_le() {
+  local left="${1:-}" right="${2:-}"
+  is_epoch "${left}" && is_epoch "${right}" && \
+    awk -v left="${left}" -v right="${right}" 'BEGIN { exit(left <= right ? 0 : 1) }'
+}
+
 prepare_package() {
   mkdir -p "${artifact_dir}"
 
@@ -116,7 +122,7 @@ EOF
   cp -p -- "${artifact_dir}/visual_timestamps.env" "${artifact_dir}/visual_timestamps.env.template"
 
   cat >"${artifact_dir}/human_observation.env" <<'EOF'
-# M9.442 remaining physical runtime gate observation.
+# M9.443 remaining physical runtime gate observation.
 # Use pass/fail plus concise notes. Do not include credentials, account data,
 # notification bodies, scene details, or private content.
 
@@ -224,7 +230,7 @@ EOF
   chmod 0755 "${artifact_dir}/run_physical_gate_commands.sh"
 
   cat >"${artifact_dir}/README.md" <<EOF
-# M9.442 remaining physical runtime gate package
+# M9.443 remaining physical runtime gate package
 
 This package covers only the gates still pending after M9.437:
 
@@ -256,7 +262,7 @@ device/lenovo/kirby/tools/tb321fu_m9438_physical_runtime_gate_package.sh \\
 EOF
 
   cat >"${artifact_dir}/summary.env" <<EOF
-classification=m9442_physical_runtime_gate_package_prepared
+classification=m9443_physical_runtime_gate_package_prepared
 artifact_dir=${artifact_dir}
 serial=${serial}
 device_mutation=none
@@ -280,7 +286,7 @@ check_package() {
   local gatecheck="${artifact_dir}/component_gatecheck_after_physical.txt"
   local rear_still="${artifact_dir}/camera_rear_still/summary.txt"
   local short_video="${artifact_dir}/camera_short_video/summary.txt"
-  local summary="${artifact_dir}/m9442_physical_gate_check_summary.env"
+  local summary="${artifact_dir}/m9443_physical_gate_check_summary.env"
 
   require_file() {
     local file="$1" label="$2"
@@ -374,9 +380,23 @@ check_package() {
     fi
   }
 
+  require_timestamp_order() {
+    local file="$1" label="$2" logo bootanim lockscreen
+    logo="$(value_from_file lenovo_logo_first_epoch "${file}")"
+    bootanim="$(value_from_file bootanimation_first_epoch "${file}")"
+    lockscreen="$(value_from_file lockscreen_first_epoch "${file}")"
+    if is_epoch "${logo}" && is_epoch "${bootanim}" && is_epoch "${lockscreen}"; then
+      if ! num_le "${logo}" "${bootanim}" || ! num_le "${bootanim}" "${lockscreen}"; then
+        printf 'fail_%s_timestamp_order=expected_logo_le_bootanimation_le_lockscreen_got:%s,%s,%s\n' \
+          "${label}" "${logo}" "${bootanim}" "${lockscreen}" >>"${summary}"
+        failures=$((failures + 1))
+      fi
+    fi
+  }
+
   : >"${summary}"
   {
-    echo "classification=m9442_physical_runtime_gate_check"
+    echo "classification=m9443_physical_runtime_gate_check"
     echo "artifact_dir=${artifact_dir}"
     echo "serial=${serial}"
   } >>"${summary}"
@@ -429,6 +449,7 @@ check_package() {
     for key in lenovo_logo_first_epoch bootanimation_first_epoch lockscreen_first_epoch; do
       require_epoch_key "${key}"
     done
+    require_timestamp_order "${obs}" human
     for key in \
       unexpected_reboot_or_hang_seen \
       display_corruption_or_black_screen_seen \
@@ -474,6 +495,7 @@ check_package() {
         fi
       fi
     done
+    require_timestamp_order "${visual}" visual
   fi
 
   if [[ -s "${perf}" ]]; then

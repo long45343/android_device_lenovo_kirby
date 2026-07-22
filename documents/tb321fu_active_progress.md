@@ -198,6 +198,17 @@ capture, root session, or physical operation was performed. Artifact:
 `/mnt/ssd2/tb321fu_image_backups/m9442_physical_runtime_gate_package_20260723_065840`.
 Detailed record:
 `device/lenovo/kirby/documents/20260723_m9.442_human_gate_focus_evidence_hardening.md`.
+M9.443 tightens PERF-001 visual timestamp validation. The package checker now
+requires both `human_observation.env` and `visual_timestamps.env`, when numeric,
+to keep `lenovo_logo_first_epoch <= bootanimation_first_epoch <=
+lockscreen_first_epoch`. The freshly prepared package still fails closed while
+unfilled with failure_count 37. Targeted temporary-package tests confirmed the
+new order check rejects `30,20,40` and accepts `10,20,40`. No flash, reboot,
+sideload, wipe, role write, dmesg clear, camera capture, root session, or
+physical operation was performed. Artifact:
+`/mnt/ssd2/tb321fu_image_backups/m9443_physical_runtime_gate_package_20260723_071250`.
+Detailed record:
+`device/lenovo/kirby/documents/20260723_m9.443_visual_timestamp_order_hardening.md`.
 M9.416 closes `IDENTITY-001` and
 `BUILD-001`: M9.413 remains the host clean-build evidence, while M9.416 fixes
 the Qualcomm Codec2 first-boot seccomp blocker with the proven `uname` and
