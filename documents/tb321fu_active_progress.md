@@ -59,6 +59,13 @@ Artifact:
 `/mnt/ssd2/tb321fu_image_backups/m9423_port1_usb_static_policy_review_20260723_020804`.
 Detailed record:
 `device/lenovo/kirby/documents/20260723_m9.423_port1_usb_static_policy_review.md`.
+M9.424 narrows `DMESG-005` camera absent-sensor/I2C noise to
+monitor/no-prune: current dmesg shows failed alternate LCE supplier probes
+followed by successful TXD probes for the same main/front slots, macro succeeds,
+and the failing plus succeeding modules/bins are Stock ZUX-derived. Do not prune
+camera supplier entries without stronger SKU evidence or a real camera
+regression. Detailed record:
+`device/lenovo/kirby/documents/20260723_m9.424_dmesg005_camera_sensor_static_review.md`.
 M9.416 closes `IDENTITY-001` and
 `BUILD-001`: M9.413 remains the host clean-build evidence, while M9.416 fixes
 the Qualcomm Codec2 first-boot seccomp blocker with the proven `uname` and
@@ -196,6 +203,27 @@ plus
   sysfs, UCSI/DWC3 role state, and kernel logs before any role writes. Detailed
   record:
   `device/lenovo/kirby/documents/20260723_m9.423_port1_usb_static_policy_review.md`.
+
+## M9.424 DMESG-005 Camera Sensor Static Review
+
+- Host-only review keeps `DMESG-005` as monitor/no-prune. The current dmesg
+  shows failed alternate supplier probes followed by successful probes for the
+  same logical slots: `kirby_lce_gc13a0_main` fails on slot 0, then
+  `kirby_txd_ov13b10_main` succeeds; `kirby_lce_s5k4h7_front` fails on slot 1,
+  then `kirby_txd_sc820cs_front` succeeds; `kirby_lce_sc202cs_macro` succeeds
+  on slot 2.
+- The failing LCE and succeeding TXD modules, matching sensormodule bins, and
+  matching tuned bins are all Stock ZUX-derived and SHA-matched against
+  `stock_rom/unpacked_20260706_ZUX_1.5.10.106/tree_vendor`. The Kirby QRD DTBO
+  exposes three camera sensor nodes matching the observed main/front/macro
+  logical slots.
+- No source prune is justified without stronger SKU evidence; removing the LCE
+  candidates could make this TXD-populated unit quieter but risk breaking an
+  LCE-populated TB321FU. Reopen only if camera smoke regresses, Stock runtime on
+  the same unit proves a different sequence, a SKU-specific authoritative list
+  rules out LCE, or CCI/ICP errors correlate with visible camera failure.
+  Detailed record:
+  `device/lenovo/kirby/documents/20260723_m9.424_dmesg005_camera_sensor_static_review.md`.
 
 ## M9.419 Non-Kirby Checkout Cleanup / POWER-002 Indicator Vendor Lane
 
