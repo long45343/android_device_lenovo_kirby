@@ -443,6 +443,16 @@ PERF visual timestamps, credential cycle, component smoke, camera still/video,
 Port1 trace, before/after human-gate snapshots, and final overall result.
 Detailed record:
 `device/lenovo/kirby/documents/20260723_m9.459_logo_after_wake_machine_pass.md`.
+M9.460 captures the read-only `human_gate_before_camera_port1` snapshot in the
+active M9.457 package with host date `2026-07-23T10:29:12.994726+09:00`, shell
+uid 2000, slot A, and `boot_completed=1`. This closes the eight missing
+before-snapshot rows and supersedes the post-M9.459 `failure_count=44` state.
+The current package check is `failure_count=36`, all remaining rows are
+classified as physical/final-gate ToDos: after-camera/Port1 final snapshot,
+PERF visual boot timestamps, UI/Glimpse visual gate, credential lock/unlock,
+component smoke plus component sanity/gatecheck, camera still/video smoke,
+Port1 physical trace, and final overall result. Detailed record:
+`device/lenovo/kirby/documents/20260723_m9.460_physical_gate_before_snapshot_and_remaining_todos.md`.
 M9.416 closes `IDENTITY-001` and
 `BUILD-001`: M9.413 remains the host clean-build evidence, while M9.416 fixes
 the Qualcomm Codec2 first-boot seccomp blocker with the proven `uname` and
