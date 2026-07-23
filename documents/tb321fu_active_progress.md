@@ -531,6 +531,26 @@ and
 `/mnt/ssd2/tb321fu_image_backups/m9467_media_c2audio_recurrence_gate_20260723_111427`.
 Detailed record:
 `device/lenovo/kirby/documents/20260723_m9.467_media_c2audio_recurrence_gate_closure.md`.
+M9.468 advances the active M9.457 physical package to failure_count 2. Camera
+rear-still and short-video machine summaries are pass-likely with new media,
+zero strict camera crash rows, camera provider/cameraserver PID continuity, and
+zero new camera runtime errors. The user-visible camera layout/quick-edit
+checks are recorded. Glimpse was opened through `ACTION_VIEW` on the new JPEG;
+host-side portrait and landscape screencaps show normal image-viewer layout and
+unobscured three-button navigation, and Home returns to Launcher. The source-GKI
+component sanity helper now correctly recognizes `TB321FU Folio Lid` and USB
+configured state, producing failures 0 / pending 0; component gatecheck has
+STOP 0 / REVIEW 0 / PASS_CANDIDATE 1. Port1 physical attach tracing did not
+leave a final Android `port1` partner, but root dmesg captured UCSI connector-2
+and fsa4480 `cc_port_num 2`, so the bounded result is `mapped`. Source helper
+fixes are limited to the rear-still media-evidence path, current-boot camera
+log-mask timeout handling, and component-sanity grep alternation. The only
+remaining package fields are `dmesg004_folio_close_open` and `overall_result`;
+do not set `overall_result` until folio close/open is confirmed and the package
+checker returns pass. Artifact:
+`/mnt/ssd2/tb321fu_image_backups/m9457_physical_runtime_gate_package_20260723_075225`.
+Detailed record:
+`device/lenovo/kirby/documents/20260723_m9.468_physical_gate_camera_glimpse_port1_progress.md`.
 M9.416 closes `IDENTITY-001` and
 `BUILD-001`: M9.413 remains the host clean-build evidence, while M9.416 fixes
 the Qualcomm Codec2 first-boot seccomp blocker with the proven `uname` and

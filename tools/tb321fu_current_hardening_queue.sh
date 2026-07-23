@@ -6,7 +6,7 @@ usage() {
 Usage:
   tb321fu_current_hardening_queue.sh [--summary|--queue|--commands|--paths]
 
-Print the current TB321FU hardening queue after M9.467.
+Print the current TB321FU hardening queue after M9.468.
 This helper is local/read-only. It does not use adb, fastboot, launch apps,
 run audits, reboot, flash, sideload, or mutate device state.
 USAGE
@@ -76,6 +76,7 @@ m9462_doc="device/lenovo/kirby/documents/20260723_m9.462_google_play_login_failu
 m9463_doc="device/lenovo/kirby/documents/20260723_m9.463_gms_bluetooth_permission_fix.md"
 m9464_doc="device/lenovo/kirby/documents/20260723_m9.464_google_play_login_success_gapps_auth_closed.md"
 m9467_doc="device/lenovo/kirby/documents/20260723_m9.467_media_c2audio_recurrence_gate_closure.md"
+m9468_doc="device/lenovo/kirby/documents/20260723_m9.468_physical_gate_camera_glimpse_port1_progress.md"
 dmesg_todo_doc="device/lenovo/kirby/documents/20260722_m9.418_dmesg_error_classification_todos.md"
 
 m9422_artifact="/mnt/ssd2/tb321fu_image_backups/m9422_ui_perf_dmesg_source_flash_ready_20260723_020453"
@@ -122,6 +123,7 @@ m9464_gapps_login_success_artifact="/mnt/ssd2/tb321fu_image_backups/m9464_google
 m9465_media_c2audio_current_artifact="/mnt/ssd2/tb321fu_image_backups/m9465_media_c2audio_current_state_20260723_110809"
 m9466_media_c2audio_reboot_artifact="/mnt/ssd2/tb321fu_image_backups/m9466_media_c2audio_reboot_recurrence_20260723_110906"
 m9467_media_c2audio_gate_artifact="/mnt/ssd2/tb321fu_image_backups/m9467_media_c2audio_recurrence_gate_20260723_111427"
+m9468_physical_progress_artifact="${m9457_physical_package}"
 
 boot_latency_helper="device/lenovo/kirby/tools/tb321fu_boot_latency_audit.sh"
 port1_trace_helper="device/lenovo/kirby/tools/tb321fu_usb_port1_runtime_trace.sh"
@@ -172,6 +174,7 @@ m9462_google_play_login_failure_doc=${m9462_doc}
 m9463_gms_bluetooth_permission_fix_doc=${m9463_doc}
 m9464_google_play_login_success_doc=${m9464_doc}
 m9467_media_c2audio_recurrence_gate_doc=${m9467_doc}
+m9468_physical_gate_camera_glimpse_port1_progress_doc=${m9468_doc}
 dmesg_todo_doc=${dmesg_todo_doc}
 m9422_flash_ready_artifact=${m9422_artifact}
 m9423_port1_static_artifact=${m9423_artifact}
@@ -217,6 +220,7 @@ m9464_gapps_login_success_artifact=${m9464_gapps_login_success_artifact}
 m9465_media_c2audio_current_artifact=${m9465_media_c2audio_current_artifact}
 m9466_media_c2audio_reboot_artifact=${m9466_media_c2audio_reboot_artifact}
 m9467_media_c2audio_gate_artifact=${m9467_media_c2audio_gate_artifact}
+m9468_physical_progress_artifact=${m9468_physical_progress_artifact}
 boot_latency_helper=${boot_latency_helper}
 port1_trace_helper=${port1_trace_helper}
 wifi_ipv6_ndp_recurrence_helper=${wifi_ipv6_helper}
@@ -229,8 +233,8 @@ EOF
 
 print_summary() {
   cat <<EOF
-current_queue_version=M9.467
-current_queue_classification=m9467_gapps_auth_media_c2audio_closed_physical_gate_remaining
+current_queue_version=M9.468
+current_queue_classification=m9468_physical_gate_camera_glimpse_port1_closed_folio_remaining
 closure_packet_classification=post_source_gki_hardening_closure_pass
 closure_packet_pending_count=0
 closure_packet_fail_count=0
@@ -240,13 +244,13 @@ build_001_status=M9.416_closed_runtime_pass
 power_001_status=M9.421_closed_stock_firmware_boundary
 power_002_status=M9.421_closed_stock_firmware_boundary
 prime_gate7_status=M9.255_closed_packet_gate7_final_closure_pass
-ui_001_status=M9.437_source_ready_physical_glimpse_visual_check_pending
-perf_001_status=M9.437_adb_boot_marker_snapshot_pass_visual_timestamps_pending
+ui_001_status=M9.468_closed_glimpse_portrait_landscape_nav_exit_pass
+perf_001_status=M9.468_visual_timestamps_and_boot_latency_snapshot_collected
 dmesg_001_status=M9.435_runtime_zero_health_ucsi_avc
 dmesg_002_status=M9.435_runtime_zero_init_functionfs_and_ffs_file_exists
-dmesg_003_status=M9.437_adb_fbe_snapshot_pass_physical_credential_cycle_pending
-dmesg_004_status=M9.437_core_component_sanity_pass_physical_component_smoke_pending
-dmesg_005_status=M9.438_camera_preflight_pass_m9424_monitor_no_prune_still_video_smoke_pending
+dmesg_003_status=M9.468_physical_unlock_user0_return_recorded
+dmesg_004_status=M9.468_touch_wifi_component_pass_folio_close_open_pending
+dmesg_005_status=M9.468_camera_still_video_pass_m9424_monitor_no_prune
 dmesg_006_status=monitor_until_repeated_service_pair_or_user_symptom
 dmesg_007_status=monitor_until_wifi_symptom_recurrence
 dmesg_008_status=M9.422_debug_helper_hygiene_done_no_production_shell_sysfs_access
@@ -255,7 +259,7 @@ dmesg_e2fsck_001_status=M9.436_closed_e2fsck_avc_zero
 dmesg_backup_drmserver_status=monitor_only_until_repeated_symptom_or_stock_policy_proof
 dmesg_adbd_fifo_status=monitor_only
 dmesg_mediacodec_prop_logdr_status=monitor_only
-usb_port1_status=M9.423_static_policy_review_done_runtime_physical_mapping_trace_pending
+usb_port1_status=M9.468_runtime_physical_event_mapped_connector2_no_final_partner
 usb_port1_trace_helper_status=M9.425_ready_readonly_before_final_collector
 wifi_ipv6_ndp_status=M9.422_recurrence_collector_ready_monitor_only_capture_before_reconnect_if_symptom_returns
 logo_visual_discrepancy_status=M9.459_closed_for_current_m9457_package
@@ -301,6 +305,7 @@ m9464_gapps_login_success_artifact=${m9464_gapps_login_success_artifact}
 m9465_media_c2audio_current_artifact=${m9465_media_c2audio_current_artifact}
 m9466_media_c2audio_reboot_artifact=${m9466_media_c2audio_reboot_artifact}
 m9467_media_c2audio_gate_artifact=${m9467_media_c2audio_gate_artifact}
+m9468_physical_progress_artifact=${m9468_physical_progress_artifact}
 m9436_host_classification=build_pass_phase3_bootchain_pass_patch_stack_pass
 m9436_runtime_classification=boot_completed_root_dmesg_begin_1_e2fsck_avc_0
 m9437_runtime_pregate_classification=adb_runtime_pregate_pass_physical_observation_pending
@@ -322,16 +327,16 @@ m9452_physical_package_check=superseded_by_m9453_logo_after_wake_snapshot_checke
 m9453_physical_package_check=superseded_by_m9455_logo_after_wake_timestamp_checker
 m9455_physical_package_check=superseded_by_m9456_logo_prewake_snapshot_checker
 m9456_physical_package_check=superseded_by_m9457_readme_concrete_path_package
-m9457_physical_package_check=before_snapshot_and_logo_branch_satisfied_fail_closed_remaining_physical_todos_failure_count_36
+m9457_physical_package_check=physical_camera_glimpse_port1_component_satisfied_fail_closed_folio_overall_remaining_failure_count_2
 failure_count_44_status=superseded_by_m9460_failure_count_36_after_before_snapshot_capture
-next_required_gate=physical_package_remaining_todos
+next_required_gate=folio_close_open_then_overall_result
 nonphysical_implementation_remaining=none
 EOF
 }
 
 print_queue() {
   cat <<EOF
-# TB321FU current hardening queue after M9.467
+# TB321FU current hardening queue after M9.468
 
 ## 1. Current live baseline
 
@@ -637,6 +642,14 @@ retry succeeded and closes GAPPS-AUTH-001.
 M9.467 adds the read-only c2audio recurrence gate and closes
 MEDIA-C2AUDIO-001 after a normal reboot and current-boot clean gate pass.
 
+M9.468 closes the M9.457 package rows for camera still/video, Glimpse portrait
+and landscape layout with three-button navigation, component sanity/gatecheck,
+and Port1 physical mapping. It also fixes three source-side helper false
+negatives found during the real run: rear-still capture best-effort media
+evidence, camera log-mask current-boot timeout handling, and component sanity
+folio/USB grep alternation. The package remains fail-closed only for
+folio close/open confirmation and `overall_result`.
+
 Artifact:
 ${m9457_physical_package}
 
@@ -650,15 +663,19 @@ ${m9462_doc}
 ${m9463_doc}
 ${m9464_doc}
 ${m9467_doc}
+${m9468_doc}
 
 ## 5. Non-physical implementation status
 
-No non-physical implementation items remain open after the M9.461-M9.467
-official-GApps work. The active remaining rows are physical/final-gate work
-from M9.460.
+No non-physical implementation items remain open after the M9.468 helper
+fixes. The active remaining rows are physical/final-gate work in the M9.457
+package.
 
-The active physical package remains M9.457 and its remaining rows are
-physical/final-gate work from M9.460.
+The active physical package remains M9.457. Its current checker state is
+failure_count 2:
+
+- `dmesg004_folio_close_open=pending`
+- `overall_result=pending`
 
 - DMESG-LATE-MOUNT-001: closed by M9.436.
 - DMESG-E2FSCK-001: closed by M9.436.
@@ -691,6 +708,9 @@ physical/final-gate work from M9.460.
   closed by M9.464.
 - Post-GApps QTI audio Codec2 \`default2\` first-boot crash-buffer item:
   closed by M9.467 with current-boot recurrence gate pass.
+- Camera still/video, Glimpse portrait/landscape/navigation, component
+  sanity/gatecheck, and Port1 physical mapping rows: closed by M9.468 for the
+  current M9.457 package.
 
 ## 6. Deferred physical/runtime gate
 
@@ -698,17 +718,12 @@ physical/final-gate work from M9.460.
   been superseded by M9.436; do not blindly reflash the older M9.422
   image set.
 - The reviewed post-GApps GMS auth and c2audio blockers are closed by
-  M9.464/M9.467; resume the remaining physical package rows.
+  M9.464/M9.467; camera/Glimpse/Port1/component rows are closed by M9.468.
 - Prefer the M9.457 package artifact for the next physical window:
   ${physical_gate_package_helper} --check --artifact-dir ${m9457_physical_package}
-- The M9.460 before-camera/Port1 read-only snapshot is already captured.
-- Verify UI-001 Glimpse in portrait and landscape with three-button navigation.
-- Add PERF-001 visual Lenovo-logo, bootanimation, and lockscreen timestamps.
-- Run the DMESG-003 physical credential lock/unlock cycle.
-- Verify DMESG-004 physical touch, camera, CVP/CDSP, and folio behavior.
-- Run camera still/video smoke; keep DMESG-005 monitor/no-prune unless the
-  M9.424 reopen conditions are met.
-- Run the Port1 physical attach trace before any USB role writes.
+- Confirm DMESG-004 folio close/open sleep-wake behavior.
+- After folio is confirmed, set `overall_result=yes`, rerun the package
+  checker, and close the physical package only on `result=pass`.
 - Capture Wi-Fi IPv6/NDP recurrence only if the stale-GUA symptom returns,
   before reconnecting Wi-Fi.
 - If the panel visually appears stuck at Lenovo logo while ADB still reports

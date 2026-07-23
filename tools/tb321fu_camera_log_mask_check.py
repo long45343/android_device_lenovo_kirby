@@ -49,14 +49,27 @@ OVERRIDE_VALUES = {
 
 
 def run(cmd: list[str], *, timeout: int = 60) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(
-        cmd,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-        text=True,
-        timeout=timeout,
-        check=False,
-    )
+    try:
+        return subprocess.run(
+            cmd,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            timeout=timeout,
+            check=False,
+        )
+    except subprocess.TimeoutExpired as exc:
+        output = exc.stdout or ""
+        if isinstance(output, bytes):
+            output = output.decode("utf-8", errors="replace")
+        stderr = exc.stderr or ""
+        if isinstance(stderr, bytes):
+            stderr = stderr.decode("utf-8", errors="replace")
+        combined = output + stderr
+        if combined and not combined.endswith("\n"):
+            combined += "\n"
+        combined += f"timeout_expired_after_seconds={timeout}\n"
+        return subprocess.CompletedProcess(cmd, 124, combined)
 
 
 def adb(serial: str, args: list[str], *, timeout: int = 60) -> subprocess.CompletedProcess[str]:
@@ -323,7 +336,10 @@ def readiness_hard_failures(failures: list[str]) -> list[str]:
 
 def strict_boot_log(serial: str) -> subprocess.CompletedProcess[str]:
     command = (
-        "logcat -d -b main,system,crash,events -v epoch 2>/dev/null | "
+        "now=$(date +%s); "
+        "up=$(cut -d' ' -f1 /proc/uptime | cut -d. -f1); "
+        "since=$((now - up)); "
+        "logcat -d -b main,system,crash,events -v epoch -T \"${since}.000\" 2>/dev/null | "
         "grep -Ei 'CANNOT LINK EXECUTABLE|linker.*camera.provider|"
         "Fatal signal.*(camera|provider)|vendor.camera-provider.*(SIGPIPE|has died|died|restart)|"
         "Service .vendor.camera-provider.*received SIGPIPE|"

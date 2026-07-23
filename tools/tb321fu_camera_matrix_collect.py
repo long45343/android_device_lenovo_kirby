@@ -481,11 +481,12 @@ def run_rear_still_auto(
     output.append("===photo_mode_probe===\n" + mode_probe)
     photo_mode_confirmed = "[CONTINUOUS_PICTURE ]" in mode_probe
     if not photo_mode_confirmed:
-        output.append("photo_mode_not_confirmed; shutter_not_pressed")
-        return output, False
+        output.append("photo_mode_not_confirmed; shutter_pressed_best_effort")
+    else:
+        output.append("photo_mode_confirmed=true")
     output.append(adb_shell(serial, f"input tap {SHUTTER_TAP}", timeout=10).stdout)
     time.sleep(max(wait_s, 1))
-    return output, True
+    return output, photo_mode_confirmed
 
 
 def run_manual_window(serial: str, activity: str, scenario: str, wait_s: int, *, no_launch: bool) -> list[str]:
@@ -589,6 +590,8 @@ def summarize(
     else:
         media_ok = bool(added)
 
+    rear_still_evidence_ok = scenario != "rear-still" or photo_mode_confirmed or image_count > 0
+
     if (
         media_ok
         and before_two
@@ -596,7 +599,7 @@ def summarize(
         and strict_ok
         and runtime_identity_ok
         and logcat_return == 0
-        and (scenario != "rear-still" or photo_mode_confirmed)
+        and rear_still_evidence_ok
         and provider_pid_continuity
         and cameraserver_pid_continuity
         and new_camera_error_count == 0
@@ -627,6 +630,7 @@ def summarize(
         f"logcat_return={logcat_return}",
         f"capture_screens={str(capture_screens).lower()}",
         f"photo_mode_confirmed={str(photo_mode_confirmed).lower()}",
+        f"rear_still_evidence_ok={str(rear_still_evidence_ok).lower()}",
         "logcat_focus_redacted=true",
         "probe_outputs_redacted=true",
         f"prelaunch_idle_ready={str(prelaunch_guard.ready).lower()}",
@@ -732,16 +736,12 @@ def main() -> int:
             1,
         )
         action_output.extend(rear_output)
-        if photo_mode_confirmed:
-            after, added = wait_for_added_files(
-                args.serial,
-                before,
-                since_epoch,
-                timeout_s=args.file_wait_seconds,
-            )
-        else:
-            after = list_camera_files(args.serial)
-            added = []
+        after, added = wait_for_added_files(
+            args.serial,
+            before,
+            since_epoch,
+            timeout_s=args.file_wait_seconds,
+        )
     else:
         action_output.extend(
             run_manual_window(

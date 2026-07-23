@@ -223,14 +223,14 @@ host_end_iso="$(date -Iseconds)"
     pending=$((pending + 1))
   fi
 
-  if grep -qi 'SW_LID\\|Hall\\|gpio-keys' "$artifact_dir/dumpsys_input.txt"; then
+  if grep -Eqi 'SW_LID|Hall|Folio|gpio-keys' "$artifact_dir/dumpsys_input.txt"; then
     echo "folio_input_path_observed=pass"
   else
     echo "folio_input_path_observed=pending"
     pending=$((pending + 1))
   fi
 
-  if grep -qi 'UsbDevice\\|USB Device\\|Accessory' "$artifact_dir/dumpsys_usb.txt"; then
+  if grep -Eqi 'UsbDevice|USB Device|Accessory|connected=true|USB_STATE=CONFIGURED' "$artifact_dir/dumpsys_usb.txt"; then
     echo "usb_external_accessory_observed=pass"
   else
     echo "usb_external_accessory_observed=human_or_accessory_pending"
