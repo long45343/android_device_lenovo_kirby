@@ -453,6 +453,42 @@ PERF visual boot timestamps, UI/Glimpse visual gate, credential lock/unlock,
 component smoke plus component sanity/gatecheck, camera still/video smoke,
 Port1 physical trace, and final overall result. Detailed record:
 `device/lenovo/kirby/documents/20260723_m9.460_physical_gate_before_snapshot_and_remaining_todos.md`.
+M9.461 installs GApps with the official upstream MindTheGapps package, not a
+TB321FU wrapper. The package
+`MindTheGapps-16.0.0-arm64-20260409_073023.zip` matches the GitHub release
+asset size 511284245 and sha256
+`a6ff8b8c31f7ccd0a9f2fd651fa4438a8e39a5f63b95be246ea1f98982af2c28`.
+Recovery sideload completed with host rc 0 / `Total xfer: 1.00x` and Recovery
+`Install from ADB complete (status: 0)`. The F2FS
+`/sys/fs/f2fs/features/linear_lookup` open warning is non-fatal because the
+installer returned status 0 and Android booted. Post-boot, GmsCore, Play
+Store, GSF, SetupWizard, PartnerSetup, and Velvet are present; setup is
+preserved at device_provisioned/user_setup_complete 1/1. The M9.411 read-only
+post-GApps gate passes continuity and package/setup checks but fails because
+the crash buffer contains a first-boot QTI audio Codec2 `default2` crash:
+`media.audio.qc.codec` SIGSEGV followed by `mediaserver` SIGABRT
+`Codec2 service "default2"does not have IConfigurable.` Current state has
+`default2` re-published and mediaserver/c2audio stable. New open ToDo:
+`MEDIA-C2AUDIO-001` for this post-GApps crash-buffer failure. Artifact:
+`/mnt/ssd2/tb321fu_image_backups/m9461_gapps_official_sideload_20260723_103349`.
+Detailed record:
+`device/lenovo/kirby/documents/20260723_m9.461_official_mindthegapps_install.md`.
+M9.462 records the user's Google Play login failure after password entry and
+other-device approval. Redacted logs show the flow reached GMS FIDO hybrid
+authentication, then `com.google.android.gms.ui` crashed in
+`HybridAuthenticateActivity` with `java.lang.SecurityException: Need
+android.permission.BLUETOOTH_SCAN permission` while using the
+`com.google.android.gms.fido` attribution tag. GMS requests
+`BLUETOOTH_SCAN`, `BLUETOOTH_CONNECT`, `BLUETOOTH_ADVERTISE`, and
+`NEARBY_WIFI_DEVICES`, but user 0 has them `granted=false` and appops
+`ignore`. Wi-Fi was the active validated network and GMS checkin / Play HTTP
+success signals exist, so this is classified as a GMS runtime permission
+defect, not a missing-GApps or primary network failure. New open ToDo:
+`GAPPS-AUTH-001` to add a TB321FU-scoped default-permission or data-preserving
+post-GApps migration path and then retest Google Play login. Artifact:
+`/mnt/ssd2/tb321fu_image_backups/m9462_google_play_login_failure_20260723_104410`.
+Detailed record:
+`device/lenovo/kirby/documents/20260723_m9.462_google_play_login_failure_gms_bluetooth_permission.md`.
 M9.416 closes `IDENTITY-001` and
 `BUILD-001`: M9.413 remains the host clean-build evidence, while M9.416 fixes
 the Qualcomm Codec2 first-boot seccomp blocker with the proven `uname` and
