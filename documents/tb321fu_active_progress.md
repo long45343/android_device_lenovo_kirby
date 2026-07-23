@@ -432,6 +432,17 @@ Wake/unlock the screen and keep it ON, then immediately rerun
 `/mnt/ssd2/tb321fu_image_backups/m9457_physical_runtime_gate_package_20260723_075225/collect_logo_visual_discrepancy_after_wake.sh`.
 The current physical package remains M9.457. Detailed record:
 `device/lenovo/kirby/documents/20260723_m9.458_logo_discrepancy_human_observation.md`.
+M9.459 completes that after-wake recollection after the user unlocked the
+screen. The collector captured
+`host_date=2026-07-23T10:23:43+09:00`, ADB `device`, shell uid 2000, slot A,
+`boot_completed=1`, `bootanim=stopped`, `wakefulness_or_interactive_rows=1`,
+`display_on_rows=3`, and no BootAnimation layer. The M9.457 package check now
+fails with failure_count 44, with no Lenovo-logo-specific fail rows remaining.
+The active remaining work is only the normal physical gate set: UI/Glimpse,
+PERF visual timestamps, credential cycle, component smoke, camera still/video,
+Port1 trace, before/after human-gate snapshots, and final overall result.
+Detailed record:
+`device/lenovo/kirby/documents/20260723_m9.459_logo_after_wake_machine_pass.md`.
 M9.416 closes `IDENTITY-001` and
 `BUILD-001`: M9.413 remains the host clean-build evidence, while M9.416 fixes
 the Qualcomm Codec2 first-boot seccomp blocker with the proven `uname` and
