@@ -561,6 +561,20 @@ node-detection smoke pass. A real 45-second watch with `--wake-before` resolved
 the M9.457 package remains failure_count 2 (`dmesg004_folio_close_open` and
 `overall_result`). Detailed record:
 `device/lenovo/kirby/documents/20260723_m9.469_folio_close_open_trace_helper.md`.
+M9.470 closes the M9.457 physical runtime package. During the final 60-second
+folio retry, ADB transport dropped; the user reported that port0 had to be
+unplugged to close the folio cover, which explains the transport loss. After
+ADB returned, PowerManager recorded `mLastSleepReason=lid_switch`,
+`mWakefulness=Awake`, and switch state `0000` open. The package human fields
+were set to `dmesg004_folio_close_open=yes` and `overall_result=yes`; the
+fail-closed package checker then passed with `failure_count=0`,
+`result=pass`, and
+`queue_impact=all_remaining_physical_gates_pass_ready`. No active
+implementation ToDos remain after this closure; remaining items are
+monitor/reopen-only recurrence classes. Artifact:
+`/mnt/ssd2/tb321fu_image_backups/m9457_physical_runtime_gate_package_20260723_075225`.
+Detailed record:
+`device/lenovo/kirby/documents/20260723_m9.470_physical_gate_final_closure.md`.
 M9.416 closes `IDENTITY-001` and
 `BUILD-001`: M9.413 remains the host clean-build evidence, while M9.416 fixes
 the Qualcomm Codec2 first-boot seccomp blocker with the proven `uname` and
