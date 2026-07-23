@@ -489,6 +489,31 @@ post-GApps migration path and then retest Google Play login. Artifact:
 `/mnt/ssd2/tb321fu_image_backups/m9462_google_play_login_failure_20260723_104410`.
 Detailed record:
 `device/lenovo/kirby/documents/20260723_m9.462_google_play_login_failure_gms_bluetooth_permission.md`.
+M9.463 implements `GAPPS-AUTH-001` source-side by adding
+`configs/default-permissions/default-permissions-tb321fu-gms.xml` and copying
+it to `/product/etc/default-permissions/default-permissions-tb321fu-gms.xml`.
+The supplement grants only GMS nearby-device runtime permissions:
+`BLUETOOTH_SCAN`, `BLUETOOTH_CONNECT`, `BLUETOOTH_ADVERTISE`, and
+`NEARBY_WIFI_DEVICES`; it deliberately does not grant location or other
+unproven permissions. The same data-preserving migration was applied to the
+current slot-A official-GApps runtime with `pm grant` plus appops `allow`.
+Afterward, all four target permissions are `granted=true` and appops are
+`allow`. Human Google Play login retest was pending at M9.463 and is closed by
+M9.464 below. Artifact:
+`/mnt/ssd2/tb321fu_image_backups/m9463_gms_bluetooth_permission_fix_20260723_105659`.
+Detailed record:
+`device/lenovo/kirby/documents/20260723_m9.463_gms_bluetooth_permission_fix.md`.
+M9.464 closes `GAPPS-AUTH-001`. The user retried Google Play login after the
+M9.463 source fix and current-runtime permission migration and reported that
+login succeeded. The M9.464 artifact records slot A, `boot_completed=1`,
+main user 0, all four GMS nearby-device permissions granted, all four appops
+`allow`, and in the post-migration log window zero AndroidRuntime fatal rows
+and zero repeat `Need android.permission.BLUETOOTH_SCAN permission` exceptions.
+The older M9.462 Bluetooth-scan fatal remains only in the broader retained
+logcat tail before the filtered post-migration window. Artifact:
+`/mnt/ssd2/tb321fu_image_backups/m9464_google_play_login_retest_success_20260723_110132`.
+Detailed record:
+`device/lenovo/kirby/documents/20260723_m9.464_google_play_login_success_gapps_auth_closed.md`.
 M9.416 closes `IDENTITY-001` and
 `BUILD-001`: M9.413 remains the host clean-build evidence, while M9.416 fixes
 the Qualcomm Codec2 first-boot seccomp blocker with the proven `uname` and

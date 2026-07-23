@@ -6,7 +6,7 @@ usage() {
 Usage:
   tb321fu_current_hardening_queue.sh [--summary|--queue|--commands|--paths]
 
-Print the current TB321FU hardening queue after M9.462.
+Print the current TB321FU hardening queue after M9.464.
 This helper is local/read-only. It does not use adb, fastboot, launch apps,
 run audits, reboot, flash, sideload, or mutate device state.
 USAGE
@@ -73,6 +73,8 @@ m9459_doc="device/lenovo/kirby/documents/20260723_m9.459_logo_after_wake_machine
 m9460_doc="device/lenovo/kirby/documents/20260723_m9.460_physical_gate_before_snapshot_and_remaining_todos.md"
 m9461_doc="device/lenovo/kirby/documents/20260723_m9.461_official_mindthegapps_install.md"
 m9462_doc="device/lenovo/kirby/documents/20260723_m9.462_google_play_login_failure_gms_bluetooth_permission.md"
+m9463_doc="device/lenovo/kirby/documents/20260723_m9.463_gms_bluetooth_permission_fix.md"
+m9464_doc="device/lenovo/kirby/documents/20260723_m9.464_google_play_login_success_gapps_auth_closed.md"
 dmesg_todo_doc="device/lenovo/kirby/documents/20260722_m9.418_dmesg_error_classification_todos.md"
 
 m9422_artifact="/mnt/ssd2/tb321fu_image_backups/m9422_ui_perf_dmesg_source_flash_ready_20260723_020453"
@@ -114,6 +116,8 @@ m9459_logo_after_wake_artifact="${m9457_physical_package}/logo_visual_discrepanc
 m9460_human_gate_before_artifact="${m9457_physical_package}/human_gate_before_camera_port1"
 m9461_gapps_artifact="/mnt/ssd2/tb321fu_image_backups/m9461_gapps_official_sideload_20260723_103349"
 m9462_gapps_auth_artifact="/mnt/ssd2/tb321fu_image_backups/m9462_google_play_login_failure_20260723_104410"
+m9463_gms_permission_artifact="/mnt/ssd2/tb321fu_image_backups/m9463_gms_bluetooth_permission_fix_20260723_105659"
+m9464_gapps_login_success_artifact="/mnt/ssd2/tb321fu_image_backups/m9464_google_play_login_retest_success_20260723_110132"
 
 boot_latency_helper="device/lenovo/kirby/tools/tb321fu_boot_latency_audit.sh"
 port1_trace_helper="device/lenovo/kirby/tools/tb321fu_usb_port1_runtime_trace.sh"
@@ -160,6 +164,8 @@ m9459_logo_after_wake_machine_pass_doc=${m9459_doc}
 m9460_physical_gate_before_snapshot_remaining_todos_doc=${m9460_doc}
 m9461_official_mindthegapps_install_doc=${m9461_doc}
 m9462_google_play_login_failure_doc=${m9462_doc}
+m9463_gms_bluetooth_permission_fix_doc=${m9463_doc}
+m9464_google_play_login_success_doc=${m9464_doc}
 dmesg_todo_doc=${dmesg_todo_doc}
 m9422_flash_ready_artifact=${m9422_artifact}
 m9423_port1_static_artifact=${m9423_artifact}
@@ -200,6 +206,8 @@ m9459_logo_after_wake_artifact=${m9459_logo_after_wake_artifact}
 m9460_human_gate_before_artifact=${m9460_human_gate_before_artifact}
 m9461_gapps_official_sideload_artifact=${m9461_gapps_artifact}
 m9462_gapps_auth_artifact=${m9462_gapps_auth_artifact}
+m9463_gms_permission_artifact=${m9463_gms_permission_artifact}
+m9464_gapps_login_success_artifact=${m9464_gapps_login_success_artifact}
 boot_latency_helper=${boot_latency_helper}
 port1_trace_helper=${port1_trace_helper}
 wifi_ipv6_ndp_recurrence_helper=${wifi_ipv6_helper}
@@ -211,8 +219,8 @@ EOF
 
 print_summary() {
   cat <<EOF
-current_queue_version=M9.462
-current_queue_classification=m9462_official_gapps_installed_google_play_auth_bluetooth_permission_todo_open
+current_queue_version=M9.464
+current_queue_classification=m9464_gapps_auth_closed_media_c2audio_open_physical_gate_remaining
 closure_packet_classification=post_source_gki_hardening_closure_pass
 closure_packet_pending_count=0
 closure_packet_fail_count=0
@@ -245,7 +253,7 @@ physical_gate_before_snapshot_status=M9.460_closed_readonly_human_gate_before_ca
 gapps_official_install_status=M9.461_installed_official_zip_package_present_setup_1_1
 post_gapps_runtime_gate_status=M9.461_fail_crash_buffer_nonempty_qti_c2audio_mediaserver
 media_c2audio_001_status=open_m9461_post_gapps_crash_buffer_nonempty_current_default2_republished
-gapps_auth_001_status=open_m9462_gms_fido_bluetooth_runtime_permission_missing
+gapps_auth_001_status=closed_m9464_google_play_login_success
 m9436_artifact=${m9436_artifact}
 m9437_artifact=${m9437_artifact}
 m9438_camera_artifact=${m9438_camera_artifact}
@@ -278,6 +286,8 @@ m9459_logo_after_wake_artifact=${m9459_logo_after_wake_artifact}
 m9460_human_gate_before_artifact=${m9460_human_gate_before_artifact}
 m9461_gapps_artifact=${m9461_gapps_artifact}
 m9462_gapps_auth_artifact=${m9462_gapps_auth_artifact}
+m9463_gms_permission_artifact=${m9463_gms_permission_artifact}
+m9464_gapps_login_success_artifact=${m9464_gapps_login_success_artifact}
 m9436_host_classification=build_pass_phase3_bootchain_pass_patch_stack_pass
 m9436_runtime_classification=boot_completed_root_dmesg_begin_1_e2fsck_avc_0
 m9437_runtime_pregate_classification=adb_runtime_pregate_pass_physical_observation_pending
@@ -301,14 +311,14 @@ m9455_physical_package_check=superseded_by_m9456_logo_prewake_snapshot_checker
 m9456_physical_package_check=superseded_by_m9457_readme_concrete_path_package
 m9457_physical_package_check=before_snapshot_and_logo_branch_satisfied_fail_closed_remaining_physical_todos_failure_count_36
 failure_count_44_status=superseded_by_m9460_failure_count_36_after_before_snapshot_capture
-next_required_gate=gapps_auth_001_nonphysical_permission_migration_before_google_play_login_retry
-nonphysical_implementation_remaining=gapps_auth_001_and_media_c2audio_001_open
+next_required_gate=media_c2audio_001_or_reviewed_physical_gate_isolation
+nonphysical_implementation_remaining=media_c2audio_001_open_gapps_auth_001_closed
 EOF
 }
 
 print_queue() {
   cat <<EOF
-# TB321FU current hardening queue after M9.462
+# TB321FU current hardening queue after M9.464
 
 ## 1. Current live baseline
 
@@ -425,9 +435,23 @@ permissions ungranted and appops \`ignore\`. Wi-Fi is validated and GMS/Play
 network success signals exist, so this is a GMS runtime-permission/default-
 permission migration defect, not a missing-GApps or primary network failure.
 
+M9.463 implements the source and current-runtime fix for that failure. It adds
+a TB321FU-local product default-permissions supplement for GmsCore and grants
+only \`BLUETOOTH_SCAN\`, \`BLUETOOTH_CONNECT\`, \`BLUETOOTH_ADVERTISE\`, and
+\`NEARBY_WIFI_DEVICES\`. The same data-preserving migration was applied on the
+current slot-A runtime with \`pm grant\` plus appops \`allow\`.
+
+M9.464 closes \`GAPPS-AUTH-001\`. The user retried Google Play login after
+M9.463 and reported success. The M9.464 artifact records slot A, boot complete,
+main user 0, all four GMS nearby-device permissions granted, all four appops
+\`allow\`, and zero repeat \`Need android.permission.BLUETOOTH_SCAN permission\`
+fatal rows in the post-migration log window.
+
 GApps artifacts:
 ${m9461_gapps_artifact}
 ${m9462_gapps_auth_artifact}
+${m9463_gms_permission_artifact}
+${m9464_gapps_login_success_artifact}
 
 Logo discrepancy artifact:
 ${m9451_logo_snapshot}
@@ -447,6 +471,8 @@ ${m9459_doc}
 ${m9460_doc}
 ${m9461_doc}
 ${m9462_doc}
+${m9463_doc}
+${m9464_doc}
 
 ## 3. Camera/component gate checker status
 
@@ -579,6 +605,10 @@ crash buffer.
 M9.462 adds GAPPS-AUTH-001 for the Play login FIDO / other-device approval
 crash caused by missing GMS nearby-device runtime permissions.
 
+M9.463 implements the TB321FU-scoped default-permissions supplement and current
+runtime grant/appops migration. M9.464 confirms the human Google Play login
+retry succeeded and closes GAPPS-AUTH-001.
+
 Artifact:
 ${m9457_physical_package}
 
@@ -589,15 +619,14 @@ ${m9459_doc}
 ${m9460_doc}
 ${m9461_doc}
 ${m9462_doc}
+${m9463_doc}
+${m9464_doc}
 
 ## 5. Non-physical implementation status
 
-Two non-physical implementation items are now open after the M9.461/M9.462
+One non-physical implementation item remains open after the M9.461-M9.464
 official-GApps work:
 
-- GAPPS-AUTH-001: Google Play login / GMS FIDO hybrid authentication crashes
-  because GMS lacks \`BLUETOOTH_SCAN\` and adjacent nearby-device runtime
-  permissions for user 0.
 - MEDIA-C2AUDIO-001: QTI audio Codec2/mediaserver first-boot crash-buffer
   failure after official GApps install.
 
@@ -631,13 +660,11 @@ physical/final-gate work from M9.460.
   the current M9.457 package.
 - Physical package before-camera/Port1 read-only snapshot: closed by M9.460.
 - Official upstream MindTheGapps install: closed by M9.461.
+- GMS FIDO / Google Play login Bluetooth runtime permission defect:
+  closed by M9.464.
 
 Open non-physical ToDo:
 
-- GAPPS-AUTH-001: GMS FIDO / other-device login Bluetooth runtime permission
-  defect. Add a TB321FU-scoped default-permissions or data-preserving migration
-  path, then verify GMS nearby-device permissions/appops and retry Google Play
-  login through password plus other-device approval.
 - MEDIA-C2AUDIO-001: post-GApps QTI audio Codec2 \`default2\` crash-buffer
   failure. Current runtime has \`default2\` re-published, but closure requires
   fixing, suppressing, or explicitly gating this first-boot crash with stronger
@@ -649,8 +676,8 @@ Open non-physical ToDo:
   been superseded by M9.436; do not blindly reflash the older M9.422
   image set.
 - Before resuming the remaining physical package rows, handle
-  GAPPS-AUTH-001 and MEDIA-C2AUDIO-001, or explicitly run reviewed post-GApps
-  gates that isolate them from the physical package.
+  MEDIA-C2AUDIO-001 or explicitly run a reviewed post-GApps gate that isolates
+  the first-boot crash-buffer item from the physical package.
 - Prefer the M9.457 package artifact for the next physical window:
   ${physical_gate_package_helper} --check --artifact-dir ${m9457_physical_package}
 - The M9.460 before-camera/Port1 read-only snapshot is already captured.

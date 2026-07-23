@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<exceptions>
+    <!--
+        TB321FU: Google Play login can enter the GMS FIDO hybrid authentication
+        path after password and other-device approval. GmsCore requests the
+        Android 12+ nearby-device runtime permissions, and the hybrid
+        authenticator crashes without BLUETOOTH_SCAN when installed by official
+        MindTheGapps into an already-provisioned userdata environment.
+
+        Keep this supplement narrow: grant only the GMS nearby-device
+        permissions evidenced by M9.462. Do not grant location permissions here;
+        they were not the fatal edge in the captured login failure.
+    -->
+    <exception package="com.google.android.gms">
+        <permission name="android.permission.BLUETOOTH_SCAN" fixed="false"/>
+        <permission name="android.permission.BLUETOOTH_CONNECT" fixed="false"/>
+        <permission name="android.permission.BLUETOOTH_ADVERTISE" fixed="false"/>
+        <permission name="android.permission.NEARBY_WIFI_DEVICES" fixed="false"/>
+    </exception>
+</exceptions>

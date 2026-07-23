@@ -226,6 +226,12 @@ PRODUCT_COPY_FILES += \
 PRODUCT_COPY_FILES += \
     frameworks/native/data/etc/android.software.app_widgets.xml:$(TARGET_COPY_OUT_PRODUCT)/etc/permissions/android.software.app_widgets.xml
 
+# Official MindTheGapps installs GmsCore into product, but its bundled default
+# permissions do not grant GMS the nearby-device runtime permissions needed by
+# FIDO hybrid authentication on data-preserving post-install login flows.
+PRODUCT_COPY_FILES += \
+    $(LOCAL_PATH)/configs/default-permissions/default-permissions-tb321fu-gms.xml:$(TARGET_COPY_OUT_PRODUCT)/etc/default-permissions/default-permissions-tb321fu-gms.xml
+
 # Vibrator — service binary comes from vendor blobs (Phase 2)
 # android.hardware.vibrator-service.lenovo
 
