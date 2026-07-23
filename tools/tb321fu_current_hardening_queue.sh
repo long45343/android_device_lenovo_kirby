@@ -6,7 +6,7 @@ usage() {
 Usage:
   tb321fu_current_hardening_queue.sh [--summary|--queue|--commands|--paths]
 
-Print the current TB321FU hardening queue after M9.468.
+Print the current TB321FU hardening queue after M9.469.
 This helper is local/read-only. It does not use adb, fastboot, launch apps,
 run audits, reboot, flash, sideload, or mutate device state.
 USAGE
@@ -77,6 +77,7 @@ m9463_doc="device/lenovo/kirby/documents/20260723_m9.463_gms_bluetooth_permissio
 m9464_doc="device/lenovo/kirby/documents/20260723_m9.464_google_play_login_success_gapps_auth_closed.md"
 m9467_doc="device/lenovo/kirby/documents/20260723_m9.467_media_c2audio_recurrence_gate_closure.md"
 m9468_doc="device/lenovo/kirby/documents/20260723_m9.468_physical_gate_camera_glimpse_port1_progress.md"
+m9469_doc="device/lenovo/kirby/documents/20260723_m9.469_folio_close_open_trace_helper.md"
 dmesg_todo_doc="device/lenovo/kirby/documents/20260722_m9.418_dmesg_error_classification_todos.md"
 
 m9422_artifact="/mnt/ssd2/tb321fu_image_backups/m9422_ui_perf_dmesg_source_flash_ready_20260723_020453"
@@ -124,11 +125,14 @@ m9465_media_c2audio_current_artifact="/mnt/ssd2/tb321fu_image_backups/m9465_medi
 m9466_media_c2audio_reboot_artifact="/mnt/ssd2/tb321fu_image_backups/m9466_media_c2audio_reboot_recurrence_20260723_110906"
 m9467_media_c2audio_gate_artifact="/mnt/ssd2/tb321fu_image_backups/m9467_media_c2audio_recurrence_gate_20260723_111427"
 m9468_physical_progress_artifact="${m9457_physical_package}"
+m9469_folio_helper_smoke_artifact="/mnt/ssd2/tb321fu_image_backups/m9469_folio_helper_smoke_20260723_115600"
+m9469_folio_trace_attempt_artifact="${m9457_physical_package}/folio_close_open_trace_m9469_20260723_115614"
 
 boot_latency_helper="device/lenovo/kirby/tools/tb321fu_boot_latency_audit.sh"
 port1_trace_helper="device/lenovo/kirby/tools/tb321fu_usb_port1_runtime_trace.sh"
 wifi_ipv6_helper="device/lenovo/kirby/tools/tb321fu_wifi_ipv6_ndp_recurrence_collect.sh"
 media_c2audio_gate_helper="device/lenovo/kirby/tools/tb321fu_media_c2audio_recurrence_gate.sh"
+folio_close_open_trace_helper="device/lenovo/kirby/tools/tb321fu_folio_close_open_trace.sh"
 physical_gate_package_helper="device/lenovo/kirby/tools/tb321fu_m9438_physical_runtime_gate_package.sh"
 source_patch_stack_helper="device/lenovo/kirby/tools/tb321fu_source_patch_stack.sh"
 slot_a_flash_helper="device/lenovo/kirby/tools/flash_tb321fu_slot_a_development.sh"
@@ -175,6 +179,7 @@ m9463_gms_bluetooth_permission_fix_doc=${m9463_doc}
 m9464_google_play_login_success_doc=${m9464_doc}
 m9467_media_c2audio_recurrence_gate_doc=${m9467_doc}
 m9468_physical_gate_camera_glimpse_port1_progress_doc=${m9468_doc}
+m9469_folio_close_open_trace_helper_doc=${m9469_doc}
 dmesg_todo_doc=${dmesg_todo_doc}
 m9422_flash_ready_artifact=${m9422_artifact}
 m9423_port1_static_artifact=${m9423_artifact}
@@ -221,10 +226,13 @@ m9465_media_c2audio_current_artifact=${m9465_media_c2audio_current_artifact}
 m9466_media_c2audio_reboot_artifact=${m9466_media_c2audio_reboot_artifact}
 m9467_media_c2audio_gate_artifact=${m9467_media_c2audio_gate_artifact}
 m9468_physical_progress_artifact=${m9468_physical_progress_artifact}
+m9469_folio_helper_smoke_artifact=${m9469_folio_helper_smoke_artifact}
+m9469_folio_trace_attempt_artifact=${m9469_folio_trace_attempt_artifact}
 boot_latency_helper=${boot_latency_helper}
 port1_trace_helper=${port1_trace_helper}
 wifi_ipv6_ndp_recurrence_helper=${wifi_ipv6_helper}
 media_c2audio_recurrence_gate_helper=${media_c2audio_gate_helper}
+folio_close_open_trace_helper=${folio_close_open_trace_helper}
 physical_gate_package_helper=${physical_gate_package_helper}
 source_patch_stack_helper=${source_patch_stack_helper}
 slot_a_flash_helper=${slot_a_flash_helper}
@@ -233,8 +241,8 @@ EOF
 
 print_summary() {
   cat <<EOF
-current_queue_version=M9.468
-current_queue_classification=m9468_physical_gate_camera_glimpse_port1_closed_folio_remaining
+current_queue_version=M9.469
+current_queue_classification=m9469_folio_dynamic_trace_helper_ready_physical_event_unobserved
 closure_packet_classification=post_source_gki_hardening_closure_pass
 closure_packet_pending_count=0
 closure_packet_fail_count=0
@@ -249,7 +257,7 @@ perf_001_status=M9.468_visual_timestamps_and_boot_latency_snapshot_collected
 dmesg_001_status=M9.435_runtime_zero_health_ucsi_avc
 dmesg_002_status=M9.435_runtime_zero_init_functionfs_and_ffs_file_exists
 dmesg_003_status=M9.468_physical_unlock_user0_return_recorded
-dmesg_004_status=M9.468_touch_wifi_component_pass_folio_close_open_pending
+dmesg_004_status=M9.469_touch_wifi_component_pass_folio_helper_ready_close_open_event_pending
 dmesg_005_status=M9.468_camera_still_video_pass_m9424_monitor_no_prune
 dmesg_006_status=monitor_until_repeated_service_pair_or_user_symptom
 dmesg_007_status=monitor_until_wifi_symptom_recurrence
@@ -306,6 +314,8 @@ m9465_media_c2audio_current_artifact=${m9465_media_c2audio_current_artifact}
 m9466_media_c2audio_reboot_artifact=${m9466_media_c2audio_reboot_artifact}
 m9467_media_c2audio_gate_artifact=${m9467_media_c2audio_gate_artifact}
 m9468_physical_progress_artifact=${m9468_physical_progress_artifact}
+m9469_folio_helper_smoke_artifact=${m9469_folio_helper_smoke_artifact}
+m9469_folio_trace_attempt_artifact=${m9469_folio_trace_attempt_artifact}
 m9436_host_classification=build_pass_phase3_bootchain_pass_patch_stack_pass
 m9436_runtime_classification=boot_completed_root_dmesg_begin_1_e2fsck_avc_0
 m9437_runtime_pregate_classification=adb_runtime_pregate_pass_physical_observation_pending
@@ -327,7 +337,7 @@ m9452_physical_package_check=superseded_by_m9453_logo_after_wake_snapshot_checke
 m9453_physical_package_check=superseded_by_m9455_logo_after_wake_timestamp_checker
 m9455_physical_package_check=superseded_by_m9456_logo_prewake_snapshot_checker
 m9456_physical_package_check=superseded_by_m9457_readme_concrete_path_package
-m9457_physical_package_check=physical_camera_glimpse_port1_component_satisfied_fail_closed_folio_overall_remaining_failure_count_2
+m9457_physical_package_check=physical_camera_glimpse_port1_component_satisfied_folio_trace_attempt_no_events_failure_count_2
 failure_count_44_status=superseded_by_m9460_failure_count_36_after_before_snapshot_capture
 next_required_gate=folio_close_open_then_overall_result
 nonphysical_implementation_remaining=none
@@ -336,7 +346,7 @@ EOF
 
 print_queue() {
   cat <<EOF
-# TB321FU current hardening queue after M9.468
+# TB321FU current hardening queue after M9.469
 
 ## 1. Current live baseline
 
@@ -650,6 +660,14 @@ evidence, camera log-mask current-boot timeout handling, and component sanity
 folio/USB grep alternation. The package remains fail-closed only for
 folio close/open confirmation and `overall_result`.
 
+M9.469 adds a focused dynamic folio trace helper for the last physical row. The
+helper resolves `TB321FU Folio Lid` from `getevent -lp`, records before/after
+power/display/window/switch state, and passes only when both `SW_LID` close and
+open events are captured. Syntax and node-detection smoke are valid. The first
+45-second real watch resolved `/dev/input/event10` and woke the tablet, but
+captured no `SW_LID` events, so it is an incomplete trace and the row remains
+pending.
+
 Artifact:
 ${m9457_physical_package}
 
@@ -664,10 +682,11 @@ ${m9463_doc}
 ${m9464_doc}
 ${m9467_doc}
 ${m9468_doc}
+${m9469_doc}
 
 ## 5. Non-physical implementation status
 
-No non-physical implementation items remain open after the M9.468 helper
+No non-physical implementation items remain open after the M9.469 helper
 fixes. The active remaining rows are physical/final-gate work in the M9.457
 package.
 
@@ -711,6 +730,8 @@ failure_count 2:
 - Camera still/video, Glimpse portrait/landscape/navigation, component
   sanity/gatecheck, and Port1 physical mapping rows: closed by M9.468 for the
   current M9.457 package.
+- Dynamic folio close/open trace helper: added by M9.469; the first real watch
+  captured zero SW_LID events and does not close the physical row.
 
 ## 6. Deferred physical/runtime gate
 
@@ -721,7 +742,9 @@ failure_count 2:
   M9.464/M9.467; camera/Glimpse/Port1/component rows are closed by M9.468.
 - Prefer the M9.457 package artifact for the next physical window:
   ${physical_gate_package_helper} --check --artifact-dir ${m9457_physical_package}
-- Confirm DMESG-004 folio close/open sleep-wake behavior.
+- Confirm DMESG-004 folio close/open sleep-wake behavior with either human
+  visible confirmation or a passing dynamic trace:
+  ${folio_close_open_trace_helper} --serial HA2C5K1V --wake-before --watch-seconds 45 --output-dir ${m9457_physical_package}/folio_close_open_trace_<timestamp>
 - After folio is confirmed, set `overall_result=yes`, rerun the package
   checker, and close the physical package only on `result=pass`.
 - Capture Wi-Fi IPv6/NDP recurrence only if the stale-GUA symptom returns,

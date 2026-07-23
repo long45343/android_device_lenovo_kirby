@@ -551,6 +551,16 @@ checker returns pass. Artifact:
 `/mnt/ssd2/tb321fu_image_backups/m9457_physical_runtime_gate_package_20260723_075225`.
 Detailed record:
 `device/lenovo/kirby/documents/20260723_m9.468_physical_gate_camera_glimpse_port1_progress.md`.
+M9.469 adds `tools/tb321fu_folio_close_open_trace.sh` for the final pending
+folio row. The helper dynamically resolves the `TB321FU Folio Lid` node from
+`getevent -lp`, captures before/after power/display/window/switch state, and
+passes only when both `SW_LID` close and open events are captured. Syntax and
+node-detection smoke pass. A real 45-second watch with `--wake-before` resolved
+`/dev/input/event10` and kept the tablet Awake, but captured
+`event_line_count=0`, `close_event_count=0`, and `open_event_count=0`; therefore
+the M9.457 package remains failure_count 2 (`dmesg004_folio_close_open` and
+`overall_result`). Detailed record:
+`device/lenovo/kirby/documents/20260723_m9.469_folio_close_open_trace_helper.md`.
 M9.416 closes `IDENTITY-001` and
 `BUILD-001`: M9.413 remains the host clean-build evidence, while M9.416 fixes
 the Qualcomm Codec2 first-boot seccomp blocker with the proven `uname` and
