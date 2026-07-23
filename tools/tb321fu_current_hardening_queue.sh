@@ -6,7 +6,7 @@ usage() {
 Usage:
   tb321fu_current_hardening_queue.sh [--summary|--queue|--commands|--paths]
 
-Print the current TB321FU hardening queue after M9.457.
+Print the current TB321FU hardening queue after M9.458.
 This helper is local/read-only. It does not use adb, fastboot, launch apps,
 run audits, reboot, flash, sideload, or mutate device state.
 USAGE
@@ -68,6 +68,7 @@ m9454_doc="device/lenovo/kirby/documents/20260723_m9.454_registered_todo_status_
 m9455_doc="device/lenovo/kirby/documents/20260723_m9.455_logo_after_wake_timestamp_hardening.md"
 m9456_doc="device/lenovo/kirby/documents/20260723_m9.456_logo_prewake_snapshot_hardening.md"
 m9457_doc="device/lenovo/kirby/documents/20260723_m9.457_physical_package_readme_concrete_path.md"
+m9458_doc="device/lenovo/kirby/documents/20260723_m9.458_logo_discrepancy_human_observation.md"
 dmesg_todo_doc="device/lenovo/kirby/documents/20260722_m9.418_dmesg_error_classification_todos.md"
 
 m9422_artifact="/mnt/ssd2/tb321fu_image_backups/m9422_ui_perf_dmesg_source_flash_ready_20260723_020453"
@@ -104,6 +105,7 @@ m9455_logo_timestamp_validation="/mnt/ssd2/tb321fu_image_backups/m9455_logo_afte
 m9456_physical_package="/mnt/ssd2/tb321fu_image_backups/m9456_physical_runtime_gate_package_20260723_074247"
 m9456_logo_prewake_validation="/mnt/ssd2/tb321fu_image_backups/m9456_logo_prewake_validation_20260723_074316"
 m9457_physical_package="/mnt/ssd2/tb321fu_image_backups/m9457_physical_runtime_gate_package_20260723_075225"
+m9458_logo_discrepancy_package="${m9457_physical_package}"
 
 boot_latency_helper="device/lenovo/kirby/tools/tb321fu_boot_latency_audit.sh"
 port1_trace_helper="device/lenovo/kirby/tools/tb321fu_usb_port1_runtime_trace.sh"
@@ -145,6 +147,7 @@ m9454_registered_todo_status_alignment_doc=${m9454_doc}
 m9455_logo_after_wake_timestamp_hardening_doc=${m9455_doc}
 m9456_logo_prewake_snapshot_hardening_doc=${m9456_doc}
 m9457_physical_package_readme_concrete_path_doc=${m9457_doc}
+m9458_logo_discrepancy_human_observation_doc=${m9458_doc}
 dmesg_todo_doc=${dmesg_todo_doc}
 m9422_flash_ready_artifact=${m9422_artifact}
 m9423_port1_static_artifact=${m9423_artifact}
@@ -180,6 +183,7 @@ m9455_logo_after_wake_timestamp_validation=${m9455_logo_timestamp_validation}
 m9456_physical_runtime_gate_package=${m9456_physical_package}
 m9456_logo_prewake_validation=${m9456_logo_prewake_validation}
 m9457_physical_runtime_gate_package=${m9457_physical_package}
+m9458_logo_discrepancy_package=${m9458_logo_discrepancy_package}
 boot_latency_helper=${boot_latency_helper}
 port1_trace_helper=${port1_trace_helper}
 wifi_ipv6_ndp_recurrence_helper=${wifi_ipv6_helper}
@@ -191,8 +195,8 @@ EOF
 
 print_summary() {
   cat <<EOF
-current_queue_version=M9.457
-current_queue_classification=m9457_physical_package_readme_concrete_path_current_live_path_ready
+current_queue_version=M9.458
+current_queue_classification=m9458_logo_human_observation_imported_afterwake_machine_recollect_pending
 closure_packet_classification=post_source_gki_hardening_closure_pass
 closure_packet_pending_count=0
 closure_packet_fail_count=0
@@ -220,7 +224,7 @@ dmesg_mediacodec_prop_logdr_status=monitor_only
 usb_port1_status=M9.423_static_policy_review_done_runtime_physical_mapping_trace_pending
 usb_port1_trace_helper_status=M9.425_ready_readonly_before_final_collector
 wifi_ipv6_ndp_status=M9.422_recurrence_collector_ready_monitor_only_capture_before_reconnect_if_symptom_returns
-logo_visual_discrepancy_status=M9.457_prewake_and_post_wake_snapshot_timestamp_checker_ready
+logo_visual_discrepancy_status=M9.458_human_lock_home_observation_imported_afterwake_machine_recollect_pending
 m9436_artifact=${m9436_artifact}
 m9437_artifact=${m9437_artifact}
 m9438_camera_artifact=${m9438_camera_artifact}
@@ -248,6 +252,7 @@ m9455_logo_timestamp_validation=${m9455_logo_timestamp_validation}
 m9456_physical_package=${m9456_physical_package}
 m9456_logo_prewake_validation=${m9456_logo_prewake_validation}
 m9457_physical_package=${m9457_physical_package}
+m9458_logo_discrepancy_package=${m9458_logo_discrepancy_package}
 m9436_host_classification=build_pass_phase3_bootchain_pass_patch_stack_pass
 m9436_runtime_classification=boot_completed_root_dmesg_begin_1_e2fsck_avc_0
 m9437_runtime_pregate_classification=adb_runtime_pregate_pass_physical_observation_pending
@@ -269,15 +274,15 @@ m9452_physical_package_check=superseded_by_m9453_logo_after_wake_snapshot_checke
 m9453_physical_package_check=superseded_by_m9455_logo_after_wake_timestamp_checker
 m9455_physical_package_check=superseded_by_m9456_logo_prewake_snapshot_checker
 m9456_physical_package_check=superseded_by_m9457_readme_concrete_path_package
-m9457_physical_package_check=fail_closed_until_logo_prewake_snapshot_if_seen_logo_after_wake_timestamp_if_seen_logo_after_wake_snapshot_if_seen_logo_visual_discrepancy_recorded_component_gatecheck_generated_at_lane_timestamp_chain_final_machine_snapshot_component_gatecheck_artifact_review_pass_port1_unroot_perf_summary_content_ordered_visual_timestamps_human_gate_focus_evidence_human_fields_component_pending_zero_port1_conclusion_camera_summaries_and_artifacts_filled
+m9457_physical_package_check=logo_human_fields_imported_fail_closed_afterwake_machine_recollect_and_remaining_physical_gates_pending
 next_required_gate=physical_visual_and_accessory_gates_per_m9425_runbook
-nonphysical_implementation_remaining=none_identified_after_m9457_physical_package_readme_concrete_path
+nonphysical_implementation_remaining=none_identified_after_m9458_logo_human_observation_import
 EOF
 }
 
 print_queue() {
   cat <<EOF
-# TB321FU current hardening queue after M9.457
+# TB321FU current hardening queue after M9.458
 
 ## 1. Current live baseline
 
@@ -354,6 +359,15 @@ logo collectors also record full \`id\` output as \`shell_id=...\` so
 M9.457 fixes the generated package README so the \`Run:\` command uses the
 concrete package path instead of the literal \`\${artifact_dir}\` placeholder.
 
+M9.458 imports the user's observation for that branch: the normal lock screen
+was visible, and after unlock the home screen was visible. This proves the
+state is not a boot-chain hang and should not be handled by fastboot by itself.
+The after-wake collector was run, but it captured after the display had already
+slept again, so the human yes/no fields are filled and the remaining
+Lenovo-logo-specific package failures are only display-awake/display-ON machine
+evidence. Wake/unlock the screen and keep it ON, then immediately rerun the
+M9.457 package's \`collect_logo_visual_discrepancy_after_wake.sh\`.
+
 Artifact:
 ${m9451_logo_snapshot}
 
@@ -361,10 +375,13 @@ Current physical package:
 ${m9457_physical_package}
 
 Validation:
-README concrete-path check plus M9.457 fail-closed package check.
+M9.457 README concrete-path check plus M9.458 human-observation import; package
+remains fail-closed until the after-wake display-ON snapshot and remaining
+physical gates are captured.
 
 Detailed record:
 ${m9457_doc}
+${m9458_doc}
 
 ## 3. Camera/component gate checker status
 
@@ -477,16 +494,21 @@ logo collectors so parsed \`uid\` is numeric.
 M9.457 supersedes M9.456 by generating a concrete README run command for the
 operator-facing physical package.
 
+M9.458 records the user's lock-screen/home-screen observation in the physical
+package. It does not close the full package because the after-wake machine
+snapshot was collected after the display slept again.
+
 Artifact:
 ${m9457_physical_package}
 
 Detailed record:
 ${m9457_doc}
+${m9458_doc}
 
 ## 5. Non-physical implementation status
 
-No non-physical implementation item remains identified after the M9.457
-physical package README concrete-path pass. The active physical package is
+No non-physical implementation item remains identified after the M9.458
+Lenovo-logo human observation import. The active physical package remains
 M9.457.
 
 - DMESG-LATE-MOUNT-001: closed by M9.436.
@@ -510,6 +532,8 @@ M9.457.
 - Lenovo-logo after-wake timestamp gap: closed by M9.455.
 - Lenovo-logo pre-wake package-local snapshot gap: closed by M9.456.
 - Physical package README literal path gap: closed by M9.457.
+- Lenovo-logo lock-screen/home-screen human observation import: recorded by
+  M9.458; after-wake display-ON machine recollection remains pending.
 
 ## 6. Deferred physical/runtime gate
 
@@ -531,7 +555,10 @@ M9.457.
   \`sys.boot_completed=1\`, first run the pre-wake collector, then short-press
   power and record whether the display wakes. Do not go to fastboot unless ADB
   is lost, boot completion is false, or a separate boot-chain failure appears.
-- If that branch is seen, run
+- For the already observed M9.458 branch, human lock/home fields are imported.
+  Re-wake/unlock and keep the display ON, then immediately run
+  \`${m9457_physical_package}/collect_logo_visual_discrepancy_after_wake.sh\`.
+- For a fresh recurrence of that branch, run
   \`${m9457_physical_package}/collect_logo_visual_discrepancy_prewake.sh\`
   before the power-button wake, then run
   \`${m9457_physical_package}/collect_logo_visual_discrepancy_after_wake.sh\`
