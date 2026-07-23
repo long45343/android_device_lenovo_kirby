@@ -514,6 +514,23 @@ logcat tail before the filtered post-migration window. Artifact:
 `/mnt/ssd2/tb321fu_image_backups/m9464_google_play_login_retest_success_20260723_110132`.
 Detailed record:
 `device/lenovo/kirby/documents/20260723_m9.464_google_play_login_success_gapps_auth_closed.md`.
+M9.467 closes `MEDIA-C2AUDIO-001` with a read-only recurrence gate instead of
+changing vendor Codec2 payloads. M9.465 confirmed the current post-GApps
+runtime already had `media.audio.qc.codec` and `mediaserver` running with
+`default2` published. M9.466 then rebooted slot A and found no post-reboot
+c2audio fatal and no repeat `Codec2 service "default2"does not have
+IConfigurable` mediaserver abort, while `default2` stayed visible in lshal and
+`dumpsys media.player`. M9.467 adds
+`tools/tb321fu_media_c2audio_recurrence_gate.sh`, a read-only current-boot
+gate, and it passes with 30 seconds of PID continuity, `default2_lshal_count=2`,
+`default2_media_player_owner_count=11`, and both current-boot fatal counters at
+0. Artifacts:
+`/mnt/ssd2/tb321fu_image_backups/m9465_media_c2audio_current_state_20260723_110809`,
+`/mnt/ssd2/tb321fu_image_backups/m9466_media_c2audio_reboot_recurrence_20260723_110906`,
+and
+`/mnt/ssd2/tb321fu_image_backups/m9467_media_c2audio_recurrence_gate_20260723_111427`.
+Detailed record:
+`device/lenovo/kirby/documents/20260723_m9.467_media_c2audio_recurrence_gate_closure.md`.
 M9.416 closes `IDENTITY-001` and
 `BUILD-001`: M9.413 remains the host clean-build evidence, while M9.416 fixes
 the Qualcomm Codec2 first-boot seccomp blocker with the proven `uname` and

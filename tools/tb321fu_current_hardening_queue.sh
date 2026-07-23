@@ -6,7 +6,7 @@ usage() {
 Usage:
   tb321fu_current_hardening_queue.sh [--summary|--queue|--commands|--paths]
 
-Print the current TB321FU hardening queue after M9.464.
+Print the current TB321FU hardening queue after M9.467.
 This helper is local/read-only. It does not use adb, fastboot, launch apps,
 run audits, reboot, flash, sideload, or mutate device state.
 USAGE
@@ -75,6 +75,7 @@ m9461_doc="device/lenovo/kirby/documents/20260723_m9.461_official_mindthegapps_i
 m9462_doc="device/lenovo/kirby/documents/20260723_m9.462_google_play_login_failure_gms_bluetooth_permission.md"
 m9463_doc="device/lenovo/kirby/documents/20260723_m9.463_gms_bluetooth_permission_fix.md"
 m9464_doc="device/lenovo/kirby/documents/20260723_m9.464_google_play_login_success_gapps_auth_closed.md"
+m9467_doc="device/lenovo/kirby/documents/20260723_m9.467_media_c2audio_recurrence_gate_closure.md"
 dmesg_todo_doc="device/lenovo/kirby/documents/20260722_m9.418_dmesg_error_classification_todos.md"
 
 m9422_artifact="/mnt/ssd2/tb321fu_image_backups/m9422_ui_perf_dmesg_source_flash_ready_20260723_020453"
@@ -118,10 +119,14 @@ m9461_gapps_artifact="/mnt/ssd2/tb321fu_image_backups/m9461_gapps_official_sidel
 m9462_gapps_auth_artifact="/mnt/ssd2/tb321fu_image_backups/m9462_google_play_login_failure_20260723_104410"
 m9463_gms_permission_artifact="/mnt/ssd2/tb321fu_image_backups/m9463_gms_bluetooth_permission_fix_20260723_105659"
 m9464_gapps_login_success_artifact="/mnt/ssd2/tb321fu_image_backups/m9464_google_play_login_retest_success_20260723_110132"
+m9465_media_c2audio_current_artifact="/mnt/ssd2/tb321fu_image_backups/m9465_media_c2audio_current_state_20260723_110809"
+m9466_media_c2audio_reboot_artifact="/mnt/ssd2/tb321fu_image_backups/m9466_media_c2audio_reboot_recurrence_20260723_110906"
+m9467_media_c2audio_gate_artifact="/mnt/ssd2/tb321fu_image_backups/m9467_media_c2audio_recurrence_gate_20260723_111427"
 
 boot_latency_helper="device/lenovo/kirby/tools/tb321fu_boot_latency_audit.sh"
 port1_trace_helper="device/lenovo/kirby/tools/tb321fu_usb_port1_runtime_trace.sh"
 wifi_ipv6_helper="device/lenovo/kirby/tools/tb321fu_wifi_ipv6_ndp_recurrence_collect.sh"
+media_c2audio_gate_helper="device/lenovo/kirby/tools/tb321fu_media_c2audio_recurrence_gate.sh"
 physical_gate_package_helper="device/lenovo/kirby/tools/tb321fu_m9438_physical_runtime_gate_package.sh"
 source_patch_stack_helper="device/lenovo/kirby/tools/tb321fu_source_patch_stack.sh"
 slot_a_flash_helper="device/lenovo/kirby/tools/flash_tb321fu_slot_a_development.sh"
@@ -166,6 +171,7 @@ m9461_official_mindthegapps_install_doc=${m9461_doc}
 m9462_google_play_login_failure_doc=${m9462_doc}
 m9463_gms_bluetooth_permission_fix_doc=${m9463_doc}
 m9464_google_play_login_success_doc=${m9464_doc}
+m9467_media_c2audio_recurrence_gate_doc=${m9467_doc}
 dmesg_todo_doc=${dmesg_todo_doc}
 m9422_flash_ready_artifact=${m9422_artifact}
 m9423_port1_static_artifact=${m9423_artifact}
@@ -208,9 +214,13 @@ m9461_gapps_official_sideload_artifact=${m9461_gapps_artifact}
 m9462_gapps_auth_artifact=${m9462_gapps_auth_artifact}
 m9463_gms_permission_artifact=${m9463_gms_permission_artifact}
 m9464_gapps_login_success_artifact=${m9464_gapps_login_success_artifact}
+m9465_media_c2audio_current_artifact=${m9465_media_c2audio_current_artifact}
+m9466_media_c2audio_reboot_artifact=${m9466_media_c2audio_reboot_artifact}
+m9467_media_c2audio_gate_artifact=${m9467_media_c2audio_gate_artifact}
 boot_latency_helper=${boot_latency_helper}
 port1_trace_helper=${port1_trace_helper}
 wifi_ipv6_ndp_recurrence_helper=${wifi_ipv6_helper}
+media_c2audio_recurrence_gate_helper=${media_c2audio_gate_helper}
 physical_gate_package_helper=${physical_gate_package_helper}
 source_patch_stack_helper=${source_patch_stack_helper}
 slot_a_flash_helper=${slot_a_flash_helper}
@@ -219,8 +229,8 @@ EOF
 
 print_summary() {
   cat <<EOF
-current_queue_version=M9.464
-current_queue_classification=m9464_gapps_auth_closed_media_c2audio_open_physical_gate_remaining
+current_queue_version=M9.467
+current_queue_classification=m9467_gapps_auth_media_c2audio_closed_physical_gate_remaining
 closure_packet_classification=post_source_gki_hardening_closure_pass
 closure_packet_pending_count=0
 closure_packet_fail_count=0
@@ -251,8 +261,8 @@ wifi_ipv6_ndp_status=M9.422_recurrence_collector_ready_monitor_only_capture_befo
 logo_visual_discrepancy_status=M9.459_closed_for_current_m9457_package
 physical_gate_before_snapshot_status=M9.460_closed_readonly_human_gate_before_camera_port1
 gapps_official_install_status=M9.461_installed_official_zip_package_present_setup_1_1
-post_gapps_runtime_gate_status=M9.461_fail_crash_buffer_nonempty_qti_c2audio_mediaserver
-media_c2audio_001_status=open_m9461_post_gapps_crash_buffer_nonempty_current_default2_republished
+post_gapps_runtime_gate_status=M9.467_reviewed_current_boot_c2audio_recurrence_gate_pass
+media_c2audio_001_status=closed_m9467_current_boot_clean_default2_stable
 gapps_auth_001_status=closed_m9464_google_play_login_success
 m9436_artifact=${m9436_artifact}
 m9437_artifact=${m9437_artifact}
@@ -288,6 +298,9 @@ m9461_gapps_artifact=${m9461_gapps_artifact}
 m9462_gapps_auth_artifact=${m9462_gapps_auth_artifact}
 m9463_gms_permission_artifact=${m9463_gms_permission_artifact}
 m9464_gapps_login_success_artifact=${m9464_gapps_login_success_artifact}
+m9465_media_c2audio_current_artifact=${m9465_media_c2audio_current_artifact}
+m9466_media_c2audio_reboot_artifact=${m9466_media_c2audio_reboot_artifact}
+m9467_media_c2audio_gate_artifact=${m9467_media_c2audio_gate_artifact}
 m9436_host_classification=build_pass_phase3_bootchain_pass_patch_stack_pass
 m9436_runtime_classification=boot_completed_root_dmesg_begin_1_e2fsck_avc_0
 m9437_runtime_pregate_classification=adb_runtime_pregate_pass_physical_observation_pending
@@ -311,14 +324,14 @@ m9455_physical_package_check=superseded_by_m9456_logo_prewake_snapshot_checker
 m9456_physical_package_check=superseded_by_m9457_readme_concrete_path_package
 m9457_physical_package_check=before_snapshot_and_logo_branch_satisfied_fail_closed_remaining_physical_todos_failure_count_36
 failure_count_44_status=superseded_by_m9460_failure_count_36_after_before_snapshot_capture
-next_required_gate=media_c2audio_001_or_reviewed_physical_gate_isolation
-nonphysical_implementation_remaining=media_c2audio_001_open_gapps_auth_001_closed
+next_required_gate=physical_package_remaining_todos
+nonphysical_implementation_remaining=none
 EOF
 }
 
 print_queue() {
   cat <<EOF
-# TB321FU current hardening queue after M9.464
+# TB321FU current hardening queue after M9.467
 
 ## 1. Current live baseline
 
@@ -447,11 +460,22 @@ main user 0, all four GMS nearby-device permissions granted, all four appops
 \`allow\`, and zero repeat \`Need android.permission.BLUETOOTH_SCAN permission\`
 fatal rows in the post-migration log window.
 
+M9.467 closes \`MEDIA-C2AUDIO-001\` with a reviewed current-boot recurrence
+gate. M9.465 confirmed the current runtime already had c2audio/mediaserver
+running and \`default2\` published. M9.466 rebooted slot A and found no
+post-reboot c2audio fatal/default2 abort recurrence. M9.467 adds and runs the
+read-only recurrence helper; it passes with 30 seconds of PID continuity,
+\`default2_lshal_count=2\`, \`default2_media_player_owner_count=11\`, and zero
+current-boot c2audio fatal/default2 abort counters.
+
 GApps artifacts:
 ${m9461_gapps_artifact}
 ${m9462_gapps_auth_artifact}
 ${m9463_gms_permission_artifact}
 ${m9464_gapps_login_success_artifact}
+${m9465_media_c2audio_current_artifact}
+${m9466_media_c2audio_reboot_artifact}
+${m9467_media_c2audio_gate_artifact}
 
 Logo discrepancy artifact:
 ${m9451_logo_snapshot}
@@ -473,6 +497,7 @@ ${m9461_doc}
 ${m9462_doc}
 ${m9463_doc}
 ${m9464_doc}
+${m9467_doc}
 
 ## 3. Camera/component gate checker status
 
@@ -609,6 +634,9 @@ M9.463 implements the TB321FU-scoped default-permissions supplement and current
 runtime grant/appops migration. M9.464 confirms the human Google Play login
 retry succeeded and closes GAPPS-AUTH-001.
 
+M9.467 adds the read-only c2audio recurrence gate and closes
+MEDIA-C2AUDIO-001 after a normal reboot and current-boot clean gate pass.
+
 Artifact:
 ${m9457_physical_package}
 
@@ -621,14 +649,13 @@ ${m9461_doc}
 ${m9462_doc}
 ${m9463_doc}
 ${m9464_doc}
+${m9467_doc}
 
 ## 5. Non-physical implementation status
 
-One non-physical implementation item remains open after the M9.461-M9.464
-official-GApps work:
-
-- MEDIA-C2AUDIO-001: QTI audio Codec2/mediaserver first-boot crash-buffer
-  failure after official GApps install.
+No non-physical implementation items remain open after the M9.461-M9.467
+official-GApps work. The active remaining rows are physical/final-gate work
+from M9.460.
 
 The active physical package remains M9.457 and its remaining rows are
 physical/final-gate work from M9.460.
@@ -662,22 +689,16 @@ physical/final-gate work from M9.460.
 - Official upstream MindTheGapps install: closed by M9.461.
 - GMS FIDO / Google Play login Bluetooth runtime permission defect:
   closed by M9.464.
-
-Open non-physical ToDo:
-
-- MEDIA-C2AUDIO-001: post-GApps QTI audio Codec2 \`default2\` crash-buffer
-  failure. Current runtime has \`default2\` re-published, but closure requires
-  fixing, suppressing, or explicitly gating this first-boot crash with stronger
-  evidence.
+- Post-GApps QTI audio Codec2 \`default2\` first-boot crash-buffer item:
+  closed by M9.467 with current-boot recurrence gate pass.
 
 ## 6. Deferred physical/runtime gate
 
 - Use the M9.425 runbook style for future runtime validation. M9.435 has
   been superseded by M9.436; do not blindly reflash the older M9.422
   image set.
-- Before resuming the remaining physical package rows, handle
-  MEDIA-C2AUDIO-001 or explicitly run a reviewed post-GApps gate that isolates
-  the first-boot crash-buffer item from the physical package.
+- The reviewed post-GApps GMS auth and c2audio blockers are closed by
+  M9.464/M9.467; resume the remaining physical package rows.
 - Prefer the M9.457 package artifact for the next physical window:
   ${physical_gate_package_helper} --check --artifact-dir ${m9457_physical_package}
 - The M9.460 before-camera/Port1 read-only snapshot is already captured.
