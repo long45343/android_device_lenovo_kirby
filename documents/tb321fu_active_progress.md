@@ -60,6 +60,35 @@ DLKM rebuild is needed, and no SPL bump may be claimed from a partial update.
 The vendor repository is unchanged. Detailed record:
 `device/lenovo/kirby/documents/20260726_m9.519_stock_184_host_analysis_ipv6_soak.md`.
 
+M9.520 separates development AVB coherence from truthful production
+certification. The Phase3 generator now has an explicit
+`--top-level-flags 0` host-candidate mode while retaining `flags=3` as the
+existing development/failback default. A saved M9.518 `flags=0` pair passes
+metadata, signature-chain, and every selected hash/hashtree payload check,
+including boot, Recovery, both vbmeta levels, logical partitions, DTBO,
+init_boot, vendor_boot, pvmfw, and retained Stock DLKM inputs. Nothing was
+flashed. The new user-build host gate defaults to a strict `production`
+profile: `flags=0`, non-public platform/AVB keys, expected key fingerprints,
+secure-ADB user properties, matching payloads, target-files, and a matching A/B
+OTA are required. The gate compares boot/recovery/system chain descriptors
+with the actual image keys, rejects known public AOSP keys independently,
+checks target-files APK/APEX signing metadata and APK signatures, requires the
+expected APEX payload-key manifest and OTA certificate in target-files, and
+verifies both whole-file and A/B payload OTA signatures. Original
+`apkcerts`/`apexkeys` path strings remain informational because standard
+post-signing retains input metadata; actual package certificates, signed
+framework-res, and embedded APEX payload public keys are authoritative. Public
+AOSP keys are rejected even when their fingerprints are supplied. An explicit
+`development` profile remains available
+for structural bring-up evidence without misclassifying test keys or `flags=3`
+as production. Its first real target-files/OTA positive run awaits the running
+`user` build. The current source still uses public AOSP signing material, so
+release-key custody, signed target-files/APEX/OTA generation, key migration,
+and guarded `flags=0` runtime validation remain release blockers. Detailed record:
+`device/lenovo/kirby/documents/20260726_m9.520_verified_avb_release_signing_boundary.md`.
+Artifact:
+`/mnt/ssd2/tb321fu_image_backups/m9520_verified_phase3_host_candidate_20260726_033600`.
+
 Current Prime closure evidence is M9.245/M9.254/M9.255. The M9.240 and M9.244
 black-video branches are diagnostic only and must not be transferred into the
 closure packet. M9.421 closes `POWER-001` and `POWER-002` for normal LineageOS

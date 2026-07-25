@@ -3,7 +3,7 @@ set -euo pipefail
 
 usage() {
   cat <<'EOF'
-Usage: generate_tb321fu_phase3_avb.sh [--product-out <dir>] [--stock-work-dir <dir>] [--output-dir <dir>] [--logical-source <current|stock>] [--init-boot-image <path>]
+Usage: generate_tb321fu_phase3_avb.sh [--product-out <dir>] [--stock-work-dir <dir>] [--output-dir <dir>] [--logical-source <current|stock>] [--init-boot-image <path>] [--top-level-flags <0|3>]
 
 Generate coherent Phase 3 AVB images for TB321FU slot-A development boots.
 The generated vbmeta images combine:
@@ -14,6 +14,10 @@ The generated vbmeta images combine:
 logical-source modes:
 - current: phase-3 development set (current logical images + stock-preserved pvmfw/system_dlkm/vendor_dlkm)
 - stock: static-chain-only split (stock logical images + stock-preserved pvmfw/system_dlkm/vendor_dlkm)
+
+top-level-flags modes:
+- 3: existing development/failback profile with verification and hashtree disabled (default)
+- 0: verification-enabled host candidate; requires separate guarded runtime validation
 
 Outputs:
 - <output-dir>/vbmeta.img
@@ -28,6 +32,7 @@ stock_work_dir="/tmp/tb321fu_stock_full_rom"
 output_dir=""
 logical_source="current"
 init_boot_image=""
+top_level_flags="3"
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -51,6 +56,10 @@ while [[ $# -gt 0 ]]; do
       init_boot_image="$2"
       shift 2
       ;;
+    --top-level-flags)
+      top_level_flags="$2"
+      shift 2
+      ;;
     -h|--help)
       usage
       exit 0
@@ -62,6 +71,11 @@ while [[ $# -gt 0 ]]; do
       ;;
   esac
 done
+
+if [[ "$top_level_flags" != "0" && "$top_level_flags" != "3" ]]; then
+  echo "Unsupported top-level AVB flags: $top_level_flags (expected 0 or 3)" >&2
+  exit 2
+fi
 
 product_out="$(cd "$product_out" && pwd)"
 stock_work_dir="$(cd "$stock_work_dir" && pwd)"
@@ -202,15 +216,17 @@ rm -f "$vbmeta_system_img" "$vbmeta_img"
   --flags 0 \
   $(printf -- '--include_descriptors_from_image %q ' "${vbmeta_system_descriptor_images[@]}")
 
-# Phase A1: top-level vbmeta uses --flags 3
+# Phase A1 defaults to top-level --flags 3
 # (HASHTREE_DISABLED | VERIFICATION_DISABLED), matching the TB321FU slot-A
-# development AVB chain validated for this bring-up.
+# development AVB chain validated for this bring-up. --top-level-flags 0 emits
+# a verification-enabled host candidate without changing the default/failback
+# profile; it still requires a separately guarded runtime validation.
 "$avbtool_bin" make_vbmeta_image \
   --output "$vbmeta_img" \
   --algorithm SHA256_RSA4096 \
   --key "$rsa4096_pem" \
   --padding_size 4096 \
-  --flags 3 \
+  --flags "$top_level_flags" \
   --chain_partition boot:3:"$rsa4096_pub" \
   --chain_partition recovery:1:"$rsa4096_pub" \
   --chain_partition vbmeta_system:2:"$rsa2048_pub" \
@@ -223,7 +239,7 @@ vbmeta_info="$("$avbtool_bin" info_image --image "$vbmeta_img")"
 vbmeta_system_info="$("$avbtool_bin" info_image --image "$vbmeta_system_img")"
 
 for token in \
-  "Flags:                    3" \
+  "Flags:                    $top_level_flags" \
   "Partition Name:          boot" \
   "Partition Name:          recovery" \
   "Partition Name:          vbmeta_system" \

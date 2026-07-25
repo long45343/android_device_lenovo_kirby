@@ -6,7 +6,7 @@ usage() {
 Usage:
     tb321fu_current_hardening_queue.sh [--summary|--queue|--commands|--paths]
 
-Print the current TB321FU hardening queue after M9.519.
+Print the current TB321FU hardening queue after M9.520.
 This helper is local/read-only. It does not use adb, fastboot, launch apps,
 run audits, reboot, flash, sideload, or mutate device state.
 USAGE
@@ -125,6 +125,7 @@ m9516_doc="device/lenovo/kirby/documents/20260725_m9.516_stock_battery_bypass_co
 m9517_doc="device/lenovo/kirby/documents/20260725_m9.517_zui_wifi_apf_v4_compat.md"
 m9518_doc="device/lenovo/kirby/documents/20260726_m9.518_google_product_policy_hardening.md"
 m9519_doc="device/lenovo/kirby/documents/20260726_m9.519_stock_184_host_analysis_ipv6_soak.md"
+m9520_doc="device/lenovo/kirby/documents/20260726_m9.520_verified_avb_release_signing_boundary.md"
 dmesg_todo_doc="device/lenovo/kirby/documents/20260722_m9.418_dmesg_error_classification_todos.md"
 
 m9422_artifact="/mnt/ssd2/tb321fu_image_backups/m9422_ui_perf_dmesg_source_flash_ready_20260723_020453"
@@ -227,6 +228,8 @@ m9518_artifact="/mnt/ssd2/tb321fu_image_backups/m9518_google_product_policy_hard
 m9519_stock_delta_artifact="${m9518_artifact}/stock_zux_1.5.10.184_delta"
 m9519_ipv6_soak_artifact="${m9518_artifact}/postflash_ipv6_ndp_screenoff_24h"
 m9519_user_build_log="${m9518_artifact}/user_build.log"
+m9520_verified_avb_artifact="/mnt/ssd2/tb321fu_image_backups/m9520_verified_phase3_host_candidate_20260726_033600"
+m9520_user_build_host_gate_helper="device/lenovo/kirby/tools/tb321fu_user_build_host_gate.sh"
 
 boot_latency_helper="device/lenovo/kirby/tools/tb321fu_boot_latency_audit.sh"
 port1_trace_helper="device/lenovo/kirby/tools/tb321fu_usb_port1_runtime_trace.sh"
@@ -338,6 +341,7 @@ m9516_stock_battery_bypass_contract_doc=${m9516_doc}
 m9517_zui_wifi_apf_v4_compat_doc=${m9517_doc}
 m9518_google_product_policy_hardening_doc=${m9518_doc}
 m9519_stock_184_host_analysis_ipv6_soak_doc=${m9519_doc}
+m9520_verified_avb_release_signing_boundary_doc=${m9520_doc}
 dmesg_todo_doc=${dmesg_todo_doc}
 m9422_flash_ready_artifact=${m9422_artifact}
 m9423_port1_static_artifact=${m9423_artifact}
@@ -439,6 +443,8 @@ m9518_google_product_policy_artifact=${m9518_artifact}
 m9519_stock_184_delta_artifact=${m9519_stock_delta_artifact}
 m9519_ipv6_ndp_soak_artifact=${m9519_ipv6_soak_artifact}
 m9519_user_build_log=${m9519_user_build_log}
+m9520_verified_avb_artifact=${m9520_verified_avb_artifact}
+m9520_user_build_host_gate_helper=${m9520_user_build_host_gate_helper}
 boot_latency_helper=${boot_latency_helper}
 port1_trace_helper=${port1_trace_helper}
 wifi_ipv6_ndp_recurrence_helper=${wifi_ipv6_helper}
@@ -463,8 +469,8 @@ EOF
 
 print_summary() {
   cat <<EOF
-current_queue_version=M9.519
-current_queue_classification=m9519_stock_184_host_analysis_ipv6_screenoff_soak_running
+current_queue_version=M9.520
+current_queue_classification=m9520_verified_avb_host_pass_release_signing_and_runtime_pending
 closure_packet_classification=post_source_gki_hardening_closure_pass
 closure_packet_pending_count=0
 closure_packet_fail_count=0
@@ -513,7 +519,10 @@ stock_firmware_hash_001_status=M9.511_closed_package_scope_38_physical_hashes_28
 stock_package_vm_001_status=M9.512_guarded_fail_closed_rc10_complete_payloads_still_required_before_full_stock_restore
 stock_184_host_analysis_status=M9.519_official_delta_pass_minimal_camera_qcom_only_candidate_host_plausible_runtime_unproven
 stock_184_spl_status=no_bump_partial_blob_update_cannot_claim_2026_02_05
-production_user_build_status=M9.519_running_host_only_no_runtime_flash_while_operator_unavailable
+production_user_build_status=M9.520_running_host_only_no_runtime_flash_while_operator_unavailable
+avb_verify_001_status=M9.520_flags0_full_payload_host_pass_guarded_runtime_pending
+signing_001_status=M9.520_public_aosp_platform_and_avb_keys_rejected_release_owner_keys_pending
+release_ota_001_status=M9.520_signed_target_files_apex_ota_and_key_migration_pending
 battery_bypass_001_status=M9.516_closed_stock_calls_identified_vendor_hal_getters_unimplemented_setters_noop_no_lineage_ui
 rawdump_recovery_001_status=closed_m9482_normal_recovery_adb_pstore_rawdump_collected_no_fresh_panic_proof
 gapps_restore_002_status=closed_m9498_official_gapps_installed_post_sideload_system_vendor_sequence_boot_pass
@@ -599,9 +608,9 @@ m9455_physical_package_check=superseded_by_m9456_logo_prewake_snapshot_checker
 m9456_physical_package_check=superseded_by_m9457_readme_concrete_path_package
 m9457_physical_package_check=pass_failure_count_0_all_remaining_physical_gates_pass_ready
 failure_count_44_status=superseded_by_m9470_failure_count_0_final_package_pass
-next_required_gate=M9.519_user_build_host_validation_and_24h_ipv6_ndp_completion
-nonphysical_implementation_remaining=user_build_host_validation,ipv6_ndp_24h_completion,stock_184_camera_qcom_one_file_candidate_build
-active_implementation_remaining=M9.519_host_only_work_running
+next_required_gate=M9.520_user_build_host_validation_and_24h_ipv6_ndp_completion
+nonphysical_implementation_remaining=user_build_host_validation,ipv6_ndp_24h_completion,release_key_custody_and_signed_target_files,stock_184_camera_qcom_one_file_candidate_build
+active_implementation_remaining=M9.520_host_only_work_running
 stock_trace_followup_remaining=optional_battery_bypass_challenge_evidence_only_if_another_stock_build_implements_the_aidl_contract
 stock_physical_promotion_followup_remaining=power_charging_port_matrix,camera_flash_led_folio_policy,live_partition_readback_optional,game_perf_overlay_retest_after_refresh_rate_validation
 stock_fallback_preflight_remaining=STOCK-PACKAGE-VM-001_guard_installed_source_or_prove_skip_for_vm-bootsys_and_vm-persist_before_full_stock_restore
@@ -610,11 +619,11 @@ EOF
 
 print_queue() {
   cat <<EOF
-# TB321FU current hardening queue after M9.519
+# TB321FU current hardening queue after M9.520
 
 ## 1. Current live baseline
 
-M9.519 is the current host-only queue frontier. M9.518 restores the three
+M9.520 is the current host-only queue frontier. M9.518 restores the three
 device-owned Google product policy files lost during the Kirby migration,
 flashes only slot-A product and matching AVB metadata, restores the official
 MindTheGapps package without a wrapper, and passes fresh-boot 30-minute Google
@@ -629,6 +638,17 @@ cannot claim the \`.184\` vendor SPL.
 A production \`user\` build is also running on the host. No reboot, root
 transition, flash, app launch, or physical operation is authorized while the
 operator is unavailable.
+
+M9.520 proves that the current mixed current/Stock Phase3 payload graph can be
+generated and fully verified with top-level \`flags=0\` on the host. The
+existing \`flags=3\` default remains available only as the development/failback
+profile. The user-build host gate now defaults to a truthful production
+profile and rejects verification-disabled AVB plus public AOSP platform/AVB
+keys even when their fingerprints are supplied. The present source therefore
+remains development-signed: private release-key custody, signed target-files
+with APK/APEX re-signing, signed OTA generation, key migration, and guarded
+\`flags=0\` runtime validation remain explicit release blockers. No private
+key was generated and no device state changed.
 
 M9.517 remains the Wi-Fi framework runtime baseline beneath M9.518. M9.513
 completed both M9.510 Fresh Setup
@@ -1876,6 +1896,19 @@ python3 tools/tb321fu/check_boot_chain.py \
 device/lenovo/kirby/tools/tb321fu_source_patch_stack.sh status
 device/lenovo/kirby/tools/tb321fu_source_patch_stack.sh check
 device/lenovo/kirby/tools/tb321fu_source_patch_stack.sh reverse-check
+
+# After the current user build completes, first generate a flags=0 Phase3 pair
+# and identify its matching target-files/OTA. Run development first to emit the
+# observed APEX payload-key manifest. Production additionally requires the
+# release owner's pre-attested APEX manifest and private release key digests.
+device/lenovo/kirby/tools/tb321fu_user_build_host_gate.sh \
+  --profile development \
+  --product-out out/target/product/kirby \
+  --phase3-dir <matching_flags0_phase3_dir> \
+  --target-files-zip <matching_target_files_zip> \
+  --ota-zip <matching_ota_zip> \
+  --ota-certificate build/make/target/product/security/testkey.x509.pem \
+  --output-dir /mnt/ssd2/tb321fu_image_backups/m9520_user_build_host_gate_<timestamp>
 
 # Current-live read-only identity check after M9.499 setup completion.
 adb -s HA2C5K1V wait-for-device

@@ -1,0 +1,1111 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+usage() {
+  cat <<'EOF'
+Usage: tb321fu_user_build_host_gate.sh --output-dir DIR [options]
+
+Options:
+  --profile PROFILE    production or development (default: production).
+  --product-out DIR   Product output (default: out/target/product/kirby).
+  --phase3-dir DIR    Matching generated Phase3 AVB directory (required).
+  --stock-work-dir DIR
+                      Extracted Stock AVB inputs (default: /tmp/tb321fu_stock_full_rom).
+  --target-files-zip FILE
+                      Matching target-files zip (required).
+  --ota-zip FILE      Generated A/B OTA zip (required).
+  --ota-certificate FILE
+                      Public certificate expected to sign the whole OTA and
+                      A/B payload (required).
+  --expected-apex-payload-key-manifest FILE
+                      Expected `sha256  apex-basename` manifest for embedded
+                      APEX payload public keys. Required in production.
+  --expected-vendor-spl DATE
+                      Expected vendor SPL. Defaults to BoardConfig.mk.
+  --expected-avb-key-sha1 HEX
+                      Optional attested top-level AVB public-key SHA-1.
+  --expected-avb-system-key-sha1 HEX
+                      Optional attested vbmeta_system public-key SHA-1.
+  --expected-platform-cert-sha256 HEX
+                      Optional expected framework platform certificate SHA-256.
+  --output-dir DIR    Host evidence directory (required).
+  -h, --help          Show this help.
+
+Read-only user-profile host gate. It never invokes adb or fastboot and
+does not build, flash, reboot, sideload, or modify the source/product output.
+It checks a completed Kirby user image set, secure-ADB build properties,
+TB321FU's no-USB boot path, matching Phase3 AVB, and matching OTA identity.
+EOF
+}
+
+product_out="out/target/product/kirby"
+profile="production"
+phase3_dir=""
+stock_work_dir="/tmp/tb321fu_stock_full_rom"
+target_files_zip=""
+ota_zip=""
+ota_certificate=""
+expected_apex_payload_key_manifest=""
+expected_vendor_spl=""
+expected_avb_key_sha1=""
+expected_avb_system_key_sha1=""
+expected_platform_cert_sha256=""
+output_dir=""
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --profile) profile="${2:?missing --profile value}"; shift 2 ;;
+    --product-out) product_out="${2:?missing --product-out value}"; shift 2 ;;
+    --phase3-dir) phase3_dir="${2:?missing --phase3-dir value}"; shift 2 ;;
+    --stock-work-dir) stock_work_dir="${2:?missing --stock-work-dir value}"; shift 2 ;;
+    --target-files-zip) target_files_zip="${2:?missing --target-files-zip value}"; shift 2 ;;
+    --ota-zip) ota_zip="${2:?missing --ota-zip value}"; shift 2 ;;
+    --ota-certificate) ota_certificate="${2:?missing --ota-certificate value}"; shift 2 ;;
+    --expected-apex-payload-key-manifest)
+      expected_apex_payload_key_manifest="${2:?missing --expected-apex-payload-key-manifest value}"
+      shift 2
+      ;;
+    --expected-vendor-spl) expected_vendor_spl="${2:?missing --expected-vendor-spl value}"; shift 2 ;;
+    --expected-avb-key-sha1) expected_avb_key_sha1="${2:?missing --expected-avb-key-sha1 value}"; shift 2 ;;
+    --expected-avb-system-key-sha1) expected_avb_system_key_sha1="${2:?missing --expected-avb-system-key-sha1 value}"; shift 2 ;;
+    --expected-platform-cert-sha256) expected_platform_cert_sha256="${2:?missing --expected-platform-cert-sha256 value}"; shift 2 ;;
+    --output-dir) output_dir="${2:?missing --output-dir value}"; shift 2 ;;
+    -h|--help) usage; exit 0 ;;
+    *) echo "Unknown argument: $1" >&2; usage >&2; exit 2 ;;
+  esac
+done
+
+if [[ "$profile" != "production" && "$profile" != "development" ]]; then
+  echo "--profile must be production or development" >&2
+  exit 2
+fi
+if [[ -z "$output_dir" || -z "$phase3_dir" || -z "$target_files_zip" ||
+      -z "$ota_zip" || -z "$ota_certificate" ]]; then
+  echo "--output-dir, --phase3-dir, --target-files-zip, --ota-zip, and --ota-certificate are required" >&2
+  exit 2
+fi
+if [[ -n "$expected_vendor_spl" && ! "$expected_vendor_spl" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]]; then
+  echo "--expected-vendor-spl must be YYYY-MM-DD" >&2
+  exit 2
+fi
+if [[ -n "$expected_avb_key_sha1" && ! "$expected_avb_key_sha1" =~ ^[0-9a-fA-F]{40}$ ]]; then
+  echo "--expected-avb-key-sha1 must be 40 hexadecimal characters" >&2
+  exit 2
+fi
+if [[ -n "$expected_avb_system_key_sha1" &&
+      ! "$expected_avb_system_key_sha1" =~ ^[0-9a-fA-F]{40}$ ]]; then
+  echo "--expected-avb-system-key-sha1 must be 40 hexadecimal characters" >&2
+  exit 2
+fi
+if [[ -n "$expected_platform_cert_sha256" &&
+      ! "$expected_platform_cert_sha256" =~ ^[0-9a-fA-F]{64}$ ]]; then
+  echo "--expected-platform-cert-sha256 must be 64 hexadecimal characters" >&2
+  exit 2
+fi
+expected_avb_key_sha1="${expected_avb_key_sha1,,}"
+expected_avb_system_key_sha1="${expected_avb_system_key_sha1,,}"
+expected_platform_cert_sha256="${expected_platform_cert_sha256,,}"
+
+script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+repo_root="$(cd "$script_dir/../../../.." && pwd)"
+if [[ "$product_out" != /* ]]; then
+  product_out="$repo_root/$product_out"
+fi
+if [[ -n "$phase3_dir" && "$phase3_dir" != /* ]]; then
+  phase3_dir="$repo_root/$phase3_dir"
+fi
+if [[ "$stock_work_dir" != /* ]]; then
+  stock_work_dir="$repo_root/$stock_work_dir"
+fi
+if [[ "$target_files_zip" != /* ]]; then
+  target_files_zip="$repo_root/$target_files_zip"
+fi
+if [[ -n "$ota_zip" && "$ota_zip" != /* ]]; then
+  ota_zip="$repo_root/$ota_zip"
+fi
+if [[ "$ota_certificate" != /* ]]; then
+  ota_certificate="$repo_root/$ota_certificate"
+fi
+if [[ -n "$expected_apex_payload_key_manifest" &&
+      "$expected_apex_payload_key_manifest" != /* ]]; then
+  expected_apex_payload_key_manifest="$repo_root/$expected_apex_payload_key_manifest"
+fi
+
+product_out="$(realpath -m "$product_out")"
+phase3_dir="$(realpath -m "$phase3_dir")"
+stock_work_dir="$(realpath -m "$stock_work_dir")"
+target_files_zip="$(realpath -m "$target_files_zip")"
+ota_zip="$(realpath -m "$ota_zip")"
+ota_certificate="$(realpath -m "$ota_certificate")"
+if [[ -n "$expected_apex_payload_key_manifest" ]]; then
+  expected_apex_payload_key_manifest="$(
+    realpath -m "$expected_apex_payload_key_manifest"
+  )"
+fi
+output_dir="$(realpath -m "$output_dir")"
+case "$output_dir/" in
+  "$repo_root/"*|"$product_out/"*)
+    echo "--output-dir must be outside the source tree and product output" >&2
+    exit 2
+    ;;
+esac
+if [[ -d "$output_dir" ]] &&
+   [[ -n "$(find "$output_dir" -mindepth 1 -maxdepth 1 -print -quit 2>/dev/null)" ]]; then
+  echo "--output-dir must be new or empty: $output_dir" >&2
+  exit 2
+fi
+mkdir -p "$output_dir"
+failures=()
+warnings=()
+checks_passed=0
+checks_run=0
+
+record_check() {
+  local name="$1"
+  local result="$2"
+  local detail="$3"
+  checks_run=$((checks_run + 1))
+  if [[ "$result" == "pass" ]]; then
+    checks_passed=$((checks_passed + 1))
+  fi
+  printf '%s|%s|%s\n' "$name" "$result" "$detail" >> "$output_dir/checks.psv"
+}
+
+fail_check() {
+  local name="$1"
+  local detail="$2"
+  failures+=("${name}_${detail}")
+  record_check "$name" "fail" "$detail"
+}
+
+warn_check() {
+  local name="$1"
+  local detail="$2"
+  warnings+=("${name}_${detail}")
+  record_check "$name" "warning" "$detail"
+}
+
+require_file() {
+  local name="$1"
+  local file="$2"
+  if [[ -f "$file" ]]; then
+    record_check "$name" "pass" "$file"
+  else
+    fail_check "$name" "missing"
+  fi
+}
+
+certificate_sha256() {
+  local certificate="$1"
+  local fingerprint=""
+  fingerprint="$(
+    openssl x509 -in "$certificate" -noout -fingerprint -sha256 2>/dev/null |
+      awk -F= '{gsub(/:/, "", $2); print tolower($2); exit}' || true
+  )"
+  if [[ ! "$fingerprint" =~ ^[0-9a-f]{64}$ ]]; then
+    fingerprint="$(
+      openssl x509 -inform DER -in "$certificate" \
+        -noout -fingerprint -sha256 2>/dev/null |
+        awk -F= '{gsub(/:/, "", $2); print tolower($2); exit}' || true
+    )"
+  fi
+  printf '%s\n' "$fingerprint"
+}
+
+printf 'check|result|detail\n' > "$output_dir/checks.psv"
+
+if [[ "$profile" == "production" ]]; then
+  if [[ -z "$expected_platform_cert_sha256" ]]; then
+    fail_check "production_platform_certificate_attestation" \
+      "expected_platform_cert_sha256_required"
+  fi
+  if [[ -z "$expected_avb_key_sha1" ]]; then
+    fail_check "production_avb_top_key_attestation" \
+      "expected_avb_key_sha1_required"
+  fi
+  if [[ -z "$expected_avb_system_key_sha1" ]]; then
+    fail_check "production_avb_system_key_attestation" \
+      "expected_avb_system_key_sha1_required"
+  fi
+  if [[ -z "$expected_apex_payload_key_manifest" ]]; then
+    fail_check "production_apex_payload_key_attestation" \
+      "expected_apex_payload_key_manifest_required"
+  elif [[ ! -f "$expected_apex_payload_key_manifest" ]]; then
+    fail_check "production_apex_payload_key_attestation" \
+      "expected_apex_payload_key_manifest_missing"
+  fi
+fi
+
+if [[ ! -d "$product_out" ]]; then
+  fail_check "product_out" "missing"
+else
+  record_check "product_out" "pass" "$product_out"
+fi
+
+expected_images=(
+  boot.img
+  recovery.img
+  init_boot.img
+  vendor_boot.img
+  dtbo.img
+  system.img
+  system_ext.img
+  product.img
+  vendor.img
+  odm.img
+  vbmeta.img
+  vbmeta_system.img
+)
+for image in "${expected_images[@]}"; do
+  require_file "image_${image%.img}" "$product_out/$image"
+done
+
+existing_property_files=()
+for partition_root in system system_ext product vendor odm root vendor_ramdisk; do
+  if [[ -d "$product_out/$partition_root" ]]; then
+    while IFS= read -r -d '' file; do
+      existing_property_files+=("$file")
+    done < <(
+      find "$product_out/$partition_root" -maxdepth 5 -type f \
+        \( -name build.prop -o -name prop.default -o -name default.prop \) \
+        -print0 | sort -z
+    )
+  fi
+done
+if (( ${#existing_property_files[@]} == 0 )); then
+  fail_check "installed_build_properties" "none_found"
+else
+  record_check "installed_build_properties" "pass" "${#existing_property_files[@]}"
+fi
+
+get_property_values() {
+  local key="$1"
+  if (( ${#existing_property_files[@]} == 0 )); then
+    return 0
+  fi
+  awk -F= -v wanted="$key" '
+    $1 == wanted {
+      sub(/^[^=]*=/, "")
+      print
+    }
+  ' "${existing_property_files[@]}" 2>/dev/null | sort -u
+}
+
+require_property() {
+  local key="$1"
+  local expected="$2"
+  local name="$3"
+  local values
+  values="$(get_property_values "$key")"
+  printf '%s=%s\n' "$key" "${values//$'\n'/,}" >> "$output_dir/build_properties.env"
+  if [[ "$values" == "$expected" ]]; then
+    record_check "$name" "pass" "$expected"
+  elif [[ -z "$values" ]]; then
+    fail_check "$name" "missing"
+  else
+    fail_check "$name" "expected_${expected}_got_${values//$'\n'/_}"
+  fi
+}
+
+: > "$output_dir/build_properties.env"
+require_property "ro.build.type" "user" "build_type_user"
+require_property "ro.debuggable" "0" "ro_debuggable_zero"
+require_property "ro.adb.secure" "1" "ro_adb_secure_one"
+require_property "ro.secure" "1" "ro_secure_one"
+require_property "ro.product.device" "kirby" "product_device_kirby"
+require_property "ro.build.product" "kirby" "build_product_kirby"
+
+build_fingerprint="$(get_property_values ro.build.fingerprint)"
+build_tags="$(get_property_values ro.build.tags)"
+vendor_spl="$(get_property_values ro.vendor.build.security_patch)"
+printf 'ro.build.fingerprint=%s\n' "${build_fingerprint//$'\n'/,}" >> "$output_dir/build_properties.env"
+printf 'ro.build.tags=%s\n' "${build_tags//$'\n'/,}" >> "$output_dir/build_properties.env"
+printf 'ro.vendor.build.security_patch=%s\n' "${vendor_spl//$'\n'/,}" >> "$output_dir/build_properties.env"
+
+if [[ "$build_fingerprint" == *"/user/"* ]]; then
+  record_check "fingerprint_user_variant" "pass" "$build_fingerprint"
+else
+  fail_check "fingerprint_user_variant" "not_user"
+fi
+if [[ "$build_tags" == "release-keys" ]]; then
+  record_check "app_visible_build_tags" "pass" "release-keys"
+elif [[ "$profile" == "production" ]]; then
+  fail_check "app_visible_build_tags" "not_release_keys_${build_tags:-missing}"
+else
+  warn_check "app_visible_build_tags" "not_release_keys_${build_tags:-missing}"
+fi
+
+ota_certificate_sha256="missing"
+if [[ ! -f "$ota_certificate" ]]; then
+  fail_check "ota_certificate" "missing"
+else
+  ota_certificate_sha256="$(certificate_sha256 "$ota_certificate")"
+  if [[ "$ota_certificate_sha256" =~ ^[0-9a-f]{64}$ ]]; then
+    record_check "ota_certificate" "pass" "$ota_certificate_sha256"
+    if [[ "$ota_certificate_sha256" == "a40da80a59d170caa950cf15c18c454d47a39b26989d8b640ecd745ba71bf5dc" ]]; then
+      if [[ "$profile" == "production" ]]; then
+        fail_check "ota_signing_profile" \
+          "public_aosp_testkey_certificate_not_commercial_release_signing"
+      else
+        warn_check "ota_signing_profile" \
+          "public_aosp_testkey_certificate_not_commercial_release_signing"
+      fi
+    else
+      record_check "ota_signing_profile" "pass" \
+        "not_public_aosp_testkey_certificate"
+    fi
+  else
+    fail_check "ota_certificate" "invalid_x509"
+  fi
+fi
+
+target_files_status="missing"
+target_files_public_signing_ref_count="missing"
+target_files_actual_public_certificate_count="missing"
+target_files_otacert_status="missing"
+target_files_framework_apk=""
+if [[ ! -f "$target_files_zip" ]]; then
+  fail_check "target_files_zip" "missing"
+else
+  target_files_status="present"
+  record_check "target_files_zip" "pass" "$target_files_zip"
+  sha256sum "$target_files_zip" > "$output_dir/target_files.sha256"
+  unzip -Z1 "$target_files_zip" > "$output_dir/target_files_contents.txt" 2>&1 || true
+  target_files_metadata_ok=yes
+  for metadata in apkcerts apexkeys misc_info otakeys; do
+    if unzip -p "$target_files_zip" "META/$metadata.txt" \
+        > "$output_dir/target_files_${metadata}.txt" 2>/dev/null; then
+      record_check "target_files_${metadata}" "pass" "META/${metadata}.txt"
+    else
+      target_files_metadata_ok=no
+      fail_check "target_files_${metadata}" "missing"
+    fi
+  done
+
+  : > "$output_dir/target_files_public_signing_refs.txt"
+  rg -n -i \
+    'build/(make/)?target/product/security/(testkey|devkey|platform|shared|media|networkstack|sdk_sandbox|bluetooth)' \
+    "$output_dir/target_files_apkcerts.txt" \
+    "$output_dir/target_files_apexkeys.txt" \
+    "$output_dir/target_files_misc_info.txt" \
+    "$output_dir/target_files_otakeys.txt" \
+    > "$output_dir/target_files_public_signing_refs.txt" 2>/dev/null || true
+  target_files_public_signing_ref_count="$(
+    awk 'END {print NR + 0}' "$output_dir/target_files_public_signing_refs.txt"
+  )"
+  record_check "target_files_input_signing_metadata" "pass" \
+    "informational_public_source_references_${target_files_public_signing_ref_count}"
+
+  target_files_signature_checker="$repo_root/out/host/linux-x86/bin/check_target_files_signatures"
+  if [[ ! -x "$target_files_signature_checker" ]]; then
+    fail_check "target_files_apk_signature_check" "checker_missing"
+  elif (
+    cd "$repo_root"
+    PATH="$repo_root/out/host/linux-x86/bin:$PATH" \
+      "$target_files_signature_checker" "$target_files_zip"
+  ) > "$output_dir/target_files_signature_check.txt" 2>&1; then
+    record_check "target_files_apk_signature_check" "pass" "checker_rc_0"
+    target_files_actual_public_certificate_count="$(
+      rg -c \
+        '^build/(make/)?target/product/security/(testkey|devkey|platform|shared|media|networkstack|sdk_sandbox|bluetooth)(,|:)' \
+        "$output_dir/target_files_signature_check.txt" 2>/dev/null || true
+    )"
+    target_files_actual_public_certificate_count="${target_files_actual_public_certificate_count:-0}"
+    if (( target_files_actual_public_certificate_count > 0 )); then
+      if [[ "$profile" == "production" ]]; then
+        fail_check "target_files_actual_signing_profile" \
+          "public_aosp_certificates_${target_files_actual_public_certificate_count}"
+      else
+        warn_check "target_files_actual_signing_profile" \
+          "public_aosp_certificates_${target_files_actual_public_certificate_count}"
+      fi
+    else
+      record_check "target_files_actual_signing_profile" "pass" \
+        "no_actual_public_aosp_certificates"
+    fi
+  else
+    fail_check "target_files_apk_signature_check" "checker_nonzero"
+  fi
+
+  : > "$output_dir/target_files_apex_payload_keys.sha256"
+  : > "$output_dir/target_files_apex_payload_key_errors.txt"
+  while IFS= read -r apex_entry; do
+    [[ -n "$apex_entry" ]] || continue
+    apex_basename="${apex_entry##*/}"
+    if ! unzip -p "$target_files_zip" "$apex_entry" \
+        > "$output_dir/target_files_current.apex" 2>/dev/null; then
+      printf '%s|target_files_extract_failed\n' "$apex_entry" \
+        >> "$output_dir/target_files_apex_payload_key_errors.txt"
+      continue
+    fi
+    if ! unzip -p "$output_dir/target_files_current.apex" apex_pubkey \
+        > "$output_dir/target_files_current.apex_pubkey" 2>/dev/null; then
+      printf '%s|apex_pubkey_missing\n' "$apex_entry" \
+        >> "$output_dir/target_files_apex_payload_key_errors.txt"
+      continue
+    fi
+    apex_pubkey_sha256="$(
+      sha256sum "$output_dir/target_files_current.apex_pubkey" |
+        awk '{print $1}'
+    )"
+    printf '%s  %s\n' "$apex_pubkey_sha256" "$apex_basename" \
+      >> "$output_dir/target_files_apex_payload_keys.sha256"
+  done < <(
+    awk '/\.apex$/ {print}' "$output_dir/target_files_contents.txt" |
+      LC_ALL=C sort -u
+  )
+  LC_ALL=C sort -k2,2 -o "$output_dir/target_files_apex_payload_keys.sha256" \
+    "$output_dir/target_files_apex_payload_keys.sha256"
+  rm -f \
+    "$output_dir/target_files_current.apex" \
+    "$output_dir/target_files_current.apex_pubkey"
+  if [[ -s "$output_dir/target_files_apex_payload_key_errors.txt" ]]; then
+    fail_check "target_files_apex_payload_keys" "extraction_error"
+  elif [[ ! -s "$output_dir/target_files_apex_payload_keys.sha256" ]]; then
+    fail_check "target_files_apex_payload_keys" "none_found"
+  elif [[ -n "$expected_apex_payload_key_manifest" ]]; then
+    if [[ ! -f "$expected_apex_payload_key_manifest" ]]; then
+      fail_check "target_files_apex_payload_keys" \
+        "expected_manifest_missing"
+    elif ! awk '
+        NF != 2 || length($1) != 64 || $1 ~ /[^0-9a-fA-F]/ ||
+        $2 !~ /\.apex$/ {
+          exit 1
+        }
+      ' "$expected_apex_payload_key_manifest"; then
+      fail_check "target_files_apex_payload_keys" \
+        "expected_manifest_invalid"
+    else
+      awk '{print tolower($1) "  " $2}' \
+        "$expected_apex_payload_key_manifest" |
+        LC_ALL=C sort -k2,2 \
+          > "$output_dir/expected_apex_payload_keys.sorted"
+      if cmp -s \
+        "$output_dir/expected_apex_payload_keys.sorted" \
+        "$output_dir/target_files_apex_payload_keys.sha256"; then
+        record_check "target_files_apex_payload_keys" "pass" \
+          "expected_manifest_exact_match"
+      else
+        fail_check "target_files_apex_payload_keys" \
+          "expected_manifest_mismatch"
+      fi
+    fi
+  elif [[ "$profile" == "production" ]]; then
+    fail_check "target_files_apex_payload_keys" \
+      "expected_manifest_required"
+  else
+    warn_check "target_files_apex_payload_keys" \
+      "observed_manifest_unattested"
+  fi
+
+  target_framework_entry="$(
+    awk '
+      $0 == "SYSTEM/framework/framework-res.apk" ||
+      $0 == "SYSTEM/system/framework/framework-res.apk" {
+        print
+        exit
+      }
+    ' "$output_dir/target_files_contents.txt"
+  )"
+  if [[ -n "$target_framework_entry" ]] &&
+     unzip -p "$target_files_zip" "$target_framework_entry" \
+       > "$output_dir/target_files_framework-res.apk" 2>/dev/null; then
+    target_files_framework_apk="$output_dir/target_files_framework-res.apk"
+    record_check "target_files_framework_res" "pass" "$target_framework_entry"
+  else
+    fail_check "target_files_framework_res" "missing"
+  fi
+
+  mapfile -t target_otacerts_entries < <(
+    awk '/\/etc\/security\/otacerts\.zip$/ {print}' \
+      "$output_dir/target_files_contents.txt" | sort -u
+  )
+  if (( ${#target_otacerts_entries[@]} == 0 )); then
+    target_files_otacert_status="fail"
+    fail_check "target_files_otacerts" "missing"
+  else
+    : > "$output_dir/target_files_otacert_fingerprints.txt"
+    : > "$output_dir/target_files_otacert_errors.txt"
+    target_otacerts_index=0
+    for target_otacerts_entry in "${target_otacerts_entries[@]}"; do
+      target_otacerts_index=$((target_otacerts_index + 1))
+      nested_otacerts_zip="$output_dir/target_files_otacerts_${target_otacerts_index}.zip"
+      if ! unzip -p "$target_files_zip" "$target_otacerts_entry" \
+          > "$nested_otacerts_zip" 2>/dev/null; then
+        printf '%s|extract_failed\n' "$target_otacerts_entry" \
+          >> "$output_dir/target_files_otacert_errors.txt"
+        continue
+      fi
+      target_otacerts_match=no
+      while IFS= read -r embedded_cert_entry; do
+        [[ -n "$embedded_cert_entry" ]] || continue
+        if unzip -p "$nested_otacerts_zip" "$embedded_cert_entry" \
+            > "$output_dir/target_files_embedded_otacert" 2>/dev/null; then
+          embedded_cert_sha256="$(
+            certificate_sha256 "$output_dir/target_files_embedded_otacert"
+          )"
+          if [[ "$embedded_cert_sha256" =~ ^[0-9a-f]{64}$ ]]; then
+            printf '%s|%s|%s\n' \
+              "$target_otacerts_entry" \
+              "$embedded_cert_entry" \
+              "$embedded_cert_sha256" \
+              >> "$output_dir/target_files_otacert_fingerprints.txt"
+            if [[ "$embedded_cert_sha256" == "$ota_certificate_sha256" ]]; then
+              target_otacerts_match=yes
+            fi
+          else
+            printf '%s|%s|invalid_x509\n' \
+              "$target_otacerts_entry" "$embedded_cert_entry" \
+              >> "$output_dir/target_files_otacert_errors.txt"
+          fi
+        fi
+      done < <(unzip -Z1 "$nested_otacerts_zip" 2>/dev/null || true)
+      if [[ "$target_otacerts_match" != yes ]]; then
+        printf '%s|expected_ota_certificate_not_embedded\n' \
+          "$target_otacerts_entry" \
+          >> "$output_dir/target_files_otacert_errors.txt"
+      fi
+    done
+    rm -f "$output_dir/target_files_embedded_otacert"
+    if [[ "$ota_certificate_sha256" =~ ^[0-9a-f]{64}$ ]] &&
+       [[ ! -s "$output_dir/target_files_otacert_errors.txt" ]]; then
+      target_files_otacert_status="pass"
+      record_check "target_files_otacerts" "pass" \
+        "expected_ota_certificate_embedded_in_all_${#target_otacerts_entries[@]}"
+    else
+      target_files_otacert_status="fail"
+      fail_check "target_files_otacerts" \
+        "missing_invalid_or_mismatched_entry"
+    fi
+  fi
+
+  if [[ "$target_files_metadata_ok" != yes ]] ||
+     rg -q '^target_files_[^|]*\|fail\|' "$output_dir/checks.psv"; then
+    target_files_status="fail"
+  else
+    target_files_status="pass"
+  fi
+fi
+
+platform_cert_sha256="missing"
+platform_apk=""
+for candidate in "$target_files_framework_apk" \
+  "$product_out/system/system/framework/framework-res.apk" \
+  "$product_out/system/framework/framework-res.apk"; do
+  if [[ -f "$candidate" ]]; then
+    platform_apk="$candidate"
+    break
+  fi
+done
+apksigner="$repo_root/prebuilts/sdk/tools/linux/bin/apksigner"
+if [[ -z "$platform_apk" ]]; then
+  fail_check "platform_certificate" "framework_res_missing"
+elif [[ ! -x "$apksigner" ]]; then
+  fail_check "platform_certificate" "apksigner_missing"
+elif "$apksigner" verify --print-certs "$platform_apk" \
+    > "$output_dir/platform_apk_certs.txt" 2>&1; then
+  platform_cert_sha256="$(
+    awk -F': ' '
+      /^Signer #1 certificate SHA-256 digest:/ {
+        print tolower($2)
+        exit
+      }
+    ' "$output_dir/platform_apk_certs.txt"
+  )"
+  if [[ ! "$platform_cert_sha256" =~ ^[0-9a-f]{64}$ ]]; then
+    fail_check "platform_certificate" "sha256_missing"
+  elif [[ -n "$expected_platform_cert_sha256" ]]; then
+    if [[ "$platform_cert_sha256" == "$expected_platform_cert_sha256" ]]; then
+      record_check "platform_certificate" "pass" "$platform_cert_sha256"
+    else
+      fail_check "platform_certificate" \
+        "expected_${expected_platform_cert_sha256}_got_${platform_cert_sha256}"
+    fi
+  else
+    if [[ "$profile" == "production" ]]; then
+      fail_check "platform_certificate" \
+        "expected_certificate_not_supplied_actual_${platform_cert_sha256}"
+    else
+      warn_check "platform_certificate" \
+        "expected_certificate_not_supplied_actual_${platform_cert_sha256}"
+    fi
+  fi
+
+  aosp_platform_cert_sha256="$(
+    openssl x509 \
+      -in "$repo_root/build/make/target/product/security/platform.x509.pem" \
+      -noout -fingerprint -sha256 2>/dev/null |
+      awk -F= '{gsub(/:/, "", $2); print tolower($2); exit}'
+  )"
+  if [[ -n "$aosp_platform_cert_sha256" &&
+        "$platform_cert_sha256" == "$aosp_platform_cert_sha256" ]]; then
+    if [[ "$profile" == "production" ]]; then
+      fail_check "platform_signing_profile" \
+        "public_aosp_platform_key_not_commercial_release_signing"
+    else
+      warn_check "platform_signing_profile" \
+        "public_aosp_platform_key_not_commercial_release_signing"
+    fi
+  else
+    record_check "platform_signing_profile" "pass" \
+      "not_public_aosp_platform_key"
+  fi
+else
+  fail_check "platform_certificate" "apksigner_verification_failed"
+fi
+
+if [[ -z "$expected_vendor_spl" ]]; then
+  expected_vendor_spl="$(
+    awk -F':=' '
+      /^[[:space:]]*VENDOR_SECURITY_PATCH[[:space:]]*:=/ {
+        gsub(/[[:space:]]/, "", $2)
+        print $2
+        exit
+      }
+    ' "$repo_root/device/lenovo/kirby/BoardConfig.mk"
+  )"
+fi
+if [[ -z "$expected_vendor_spl" ]]; then
+  fail_check "vendor_spl_source" "missing"
+elif [[ "$vendor_spl" == "$expected_vendor_spl" ]]; then
+  record_check "vendor_spl_truthful" "pass" "$vendor_spl"
+else
+  fail_check "vendor_spl_truthful" "expected_${expected_vendor_spl}_got_${vendor_spl:-missing}"
+fi
+
+device_mk="$repo_root/device/lenovo/kirby/device.mk"
+if [[ "$(rg -c '^[[:space:]]*WITH_ADB_INSECURE[[:space:]]*:=[[:space:]]*true[[:space:]]*$' "$device_mk" || true)" == "1" ]] &&
+   awk '
+     /^[[:space:]]*ifneq[[:space:]]*\([[:space:]]*\$\(TARGET_BUILD_VARIANT\)[[:space:]]*,[[:space:]]*user[[:space:]]*\)[[:space:]]*$/ {
+       guarded=1
+       next
+     }
+     guarded && /^[[:space:]]*WITH_ADB_INSECURE[[:space:]]*:=[[:space:]]*true[[:space:]]*$/ {
+       found=1
+       next
+     }
+     guarded && /^[[:space:]]*endif[[:space:]]*$/ { guarded=0 }
+     END { exit(found ? 0 : 1) }
+   ' "$device_mk"; then
+  record_check "source_adb_insecure_user_guard" "pass" "non_user_only"
+else
+  fail_check "source_adb_insecure_user_guard" "missing_or_ambiguous"
+fi
+
+source_system_init="$repo_root/system/core/rootdir/init.rc"
+source_vendor_init="$repo_root/device/lenovo/kirby/init/init.target.rc"
+usb_all_variants_block_present() {
+  local file="$1"
+  awk '
+    function finish_block() {
+      if (in_post_fs_data && saw_config && saw_adbd) {
+        found=1
+      }
+    }
+    /^[[:space:]]*on[[:space:]]+/ {
+      finish_block()
+      in_post_fs_data = ($0 ~ /^[[:space:]]*on[[:space:]]+post-fs-data[[:space:]]*$/)
+      saw_config=0
+      saw_adbd=0
+      next
+    }
+    in_post_fs_data && /^[[:space:]]*setprop[[:space:]]+sys\.usb\.config[[:space:]]+adb[[:space:]]*$/ {
+      saw_config=1
+    }
+    in_post_fs_data && /^[[:space:]]*start[[:space:]]+adbd[[:space:]]*$/ {
+      saw_adbd=1
+    }
+    END {
+      finish_block()
+      exit(found ? 0 : 1)
+    }
+  ' "$file"
+}
+if rg -q 'TB321FU_DEFERRED_LATE_MOUNT_TIMEOUT_NO_USB_TRIGGER' "$source_system_init" &&
+   rg -q 'trigger tb321fu-deferred-late-mount' "$source_system_init"; then
+  record_check "source_no_usb_deferred_mount" "pass" "present"
+else
+  fail_check "source_no_usb_deferred_mount" "missing"
+fi
+if usb_all_variants_block_present "$source_vendor_init"; then
+  record_check "source_normal_usb_all_variants" "pass" "present"
+else
+  fail_check "source_normal_usb_all_variants" "missing"
+fi
+
+installed_system_init="$product_out/system/etc/init/hw/init.rc"
+installed_vendor_init="$product_out/vendor/etc/init/hw/init.target.rc"
+require_file "installed_system_init" "$installed_system_init"
+require_file "installed_vendor_init" "$installed_vendor_init"
+if [[ -f "$installed_system_init" ]] &&
+   rg -q 'TB321FU_DEFERRED_LATE_MOUNT_TIMEOUT_NO_USB_TRIGGER' "$installed_system_init" &&
+   rg -q 'trigger tb321fu-deferred-late-mount' "$installed_system_init"; then
+  record_check "installed_no_usb_deferred_mount" "pass" "present"
+else
+  fail_check "installed_no_usb_deferred_mount" "missing"
+fi
+if [[ -f "$installed_vendor_init" ]] &&
+   usb_all_variants_block_present "$installed_vendor_init"; then
+  record_check "installed_normal_usb_all_variants" "pass" "present"
+else
+  fail_check "installed_normal_usb_all_variants" "missing"
+fi
+
+if [[ -d "$product_out" ]]; then
+  image_paths=()
+  for image in "${expected_images[@]}"; do
+    [[ -f "$product_out/$image" ]] && image_paths+=("$product_out/$image")
+  done
+  if (( ${#image_paths[@]} > 0 )); then
+    sha256sum "${image_paths[@]}" > "$output_dir/images.sha256"
+  else
+    : > "$output_dir/images.sha256"
+  fi
+fi
+
+phase3_status="missing"
+phase3_payload_status="missing"
+avb_public_key_sha1="missing"
+avb_system_public_key_sha1="missing"
+avb_boot_public_key_sha1="missing"
+avb_recovery_public_key_sha1="missing"
+avb_vbmeta_flags="missing"
+checker="$repo_root/tools/tb321fu/check_boot_chain.py"
+if [[ ! -f "$phase3_dir/vbmeta.img" || ! -f "$phase3_dir/vbmeta_system.img" ]]; then
+  fail_check "phase3_images" "missing"
+elif python3 "$checker" --product-out "$product_out" --avb-dir "$phase3_dir" --checks all \
+    > "$output_dir/check_boot_chain_phase3.txt" 2>&1 &&
+    rg -q 'SUMMARY failures=0 warnings=0' "$output_dir/check_boot_chain_phase3.txt"; then
+  phase3_status="pass"
+  record_check "phase3_boot_chain" "pass" "failures_0_warnings_0"
+  sha256sum "$phase3_dir/vbmeta.img" "$phase3_dir/vbmeta_system.img" \
+    > "$output_dir/phase3_avb.sha256"
+
+  avbtool="$repo_root/out/host/linux-x86/bin/avbtool"
+  if [[ ! -x "$avbtool" ]]; then
+    avbtool="$repo_root/prebuilts/kernel-build-tools/linux-x86/bin/avbtool"
+  fi
+  if [[ -x "$avbtool" ]]; then
+    declare -A avb_info_images=(
+      [vbmeta]="$phase3_dir/vbmeta.img"
+      [vbmeta_system]="$phase3_dir/vbmeta_system.img"
+      [boot]="$product_out/boot.img"
+      [recovery]="$product_out/recovery.img"
+    )
+    for avb_info_name in vbmeta vbmeta_system boot recovery; do
+      avb_info_image="${avb_info_images[$avb_info_name]}"
+      if [[ ! -f "$avb_info_image" ]]; then
+        : > "$output_dir/${avb_info_name}_info.txt"
+        fail_check "phase3_avb_info_${avb_info_name}" "image_missing"
+      elif ! "$avbtool" info_image --image "$avb_info_image" \
+          > "$output_dir/${avb_info_name}_info.txt" 2>&1; then
+        fail_check "phase3_avb_info_${avb_info_name}" \
+          "avbtool_info_image_failed"
+      else
+        record_check "phase3_avb_info_${avb_info_name}" "pass" \
+          "$avb_info_image"
+      fi
+    done
+    vbmeta_key_sha1="$(awk '/Public key \(sha1\):/{print $4; exit}' "$output_dir/vbmeta_info.txt")"
+    vbmeta_system_key_sha1="$(awk '/Public key \(sha1\):/{print $4; exit}' "$output_dir/vbmeta_system_info.txt")"
+    boot_image_key_sha1="$(awk '/Public key \(sha1\):/{print $4; exit}' "$output_dir/boot_info.txt")"
+    recovery_image_key_sha1="$(awk '/Public key \(sha1\):/{print $4; exit}' "$output_dir/recovery_info.txt")"
+    vbmeta_boot_chain_key_sha1="$(
+      awk '
+        /Chain Partition descriptor:/ { partition="" }
+        /Partition Name:/ { partition=$3 }
+        /Public key \(sha1\):/ && partition == "boot" { print $4; exit }
+      ' "$output_dir/vbmeta_info.txt"
+    )"
+    vbmeta_recovery_chain_key_sha1="$(
+      awk '
+        /Chain Partition descriptor:/ { partition="" }
+        /Partition Name:/ { partition=$3 }
+        /Public key \(sha1\):/ && partition == "recovery" { print $4; exit }
+      ' "$output_dir/vbmeta_info.txt"
+    )"
+    vbmeta_system_chain_key_sha1="$(
+      awk '
+        /Chain Partition descriptor:/ { partition="" }
+        /Partition Name:/ { partition=$3 }
+        /Public key \(sha1\):/ && partition == "vbmeta_system" { print $4; exit }
+      ' "$output_dir/vbmeta_info.txt"
+    )"
+    avb_vbmeta_flags="$(awk '$1 == "Flags:" {print $2; exit}' "$output_dir/vbmeta_info.txt")"
+    if [[ "$vbmeta_key_sha1" =~ ^[0-9a-f]{40}$ &&
+          "$vbmeta_system_key_sha1" =~ ^[0-9a-f]{40}$ &&
+          "$boot_image_key_sha1" =~ ^[0-9a-f]{40}$ &&
+          "$recovery_image_key_sha1" =~ ^[0-9a-f]{40}$ &&
+          "$vbmeta_boot_chain_key_sha1" == "$boot_image_key_sha1" &&
+          "$vbmeta_recovery_chain_key_sha1" == "$recovery_image_key_sha1" &&
+          "$vbmeta_system_chain_key_sha1" == "$vbmeta_system_key_sha1" ]]; then
+      avb_public_key_sha1="$vbmeta_key_sha1"
+      avb_system_public_key_sha1="$vbmeta_system_key_sha1"
+      avb_boot_public_key_sha1="$boot_image_key_sha1"
+      avb_recovery_public_key_sha1="$recovery_image_key_sha1"
+      record_check "phase3_avb_key_coherence" "pass" \
+        "top_${avb_public_key_sha1}_system_${avb_system_public_key_sha1}_boot_${avb_boot_public_key_sha1}_recovery_${avb_recovery_public_key_sha1}"
+      public_avb_key_count=0
+      for candidate_key_sha1 in \
+        "$avb_public_key_sha1" \
+        "$avb_system_public_key_sha1" \
+        "$avb_boot_public_key_sha1" \
+        "$avb_recovery_public_key_sha1"; do
+        case "$candidate_key_sha1" in
+          2597c218aae470a130f61162feaae70afd97f011|cdbb77177f731920bbe0a0f94f84d9038ae0617d)
+            public_avb_key_count=$((public_avb_key_count + 1))
+            ;;
+        esac
+      done
+      if (( public_avb_key_count > 0 )); then
+        if [[ "$profile" == "production" ]]; then
+          fail_check "phase3_avb_signing_profile" \
+            "public_aosp_avb_test_key_uses_${public_avb_key_count}_not_commercial_release_signing"
+        else
+          warn_check "phase3_avb_signing_profile" \
+            "public_aosp_avb_test_key_uses_${public_avb_key_count}_not_commercial_release_signing"
+        fi
+      else
+        record_check "phase3_avb_signing_profile" "pass" \
+          "not_known_public_aosp_avb_test_key_pair"
+      fi
+      if [[ -n "$expected_avb_key_sha1" ]]; then
+        if [[ "$avb_public_key_sha1" == "$expected_avb_key_sha1" ]]; then
+          record_check "phase3_avb_top_key_attestation" "pass" "$avb_public_key_sha1"
+        else
+          fail_check "phase3_avb_top_key_attestation" "expected_${expected_avb_key_sha1}_got_${avb_public_key_sha1}"
+        fi
+      else
+        if [[ "$profile" == "production" ]]; then
+          fail_check "phase3_avb_top_key_attestation" \
+            "expected_key_not_supplied_actual_${avb_public_key_sha1}"
+        else
+          warn_check "phase3_avb_top_key_attestation" \
+            "expected_key_not_supplied_actual_${avb_public_key_sha1}"
+        fi
+      fi
+      if [[ -n "$expected_avb_system_key_sha1" ]]; then
+        if [[ "$avb_system_public_key_sha1" == "$expected_avb_system_key_sha1" ]]; then
+          record_check "phase3_avb_system_key_attestation" "pass" "$avb_system_public_key_sha1"
+        else
+          fail_check "phase3_avb_system_key_attestation" \
+            "expected_${expected_avb_system_key_sha1}_got_${avb_system_public_key_sha1}"
+        fi
+      else
+        if [[ "$profile" == "production" ]]; then
+          fail_check "phase3_avb_system_key_attestation" \
+            "expected_key_not_supplied_actual_${avb_system_public_key_sha1}"
+        else
+          warn_check "phase3_avb_system_key_attestation" \
+            "expected_key_not_supplied_actual_${avb_system_public_key_sha1}"
+        fi
+      fi
+    else
+      fail_check "phase3_avb_key_coherence" "missing_or_mismatch"
+    fi
+    if [[ "$avb_vbmeta_flags" == "0" ]]; then
+      record_check "phase3_avb_verification_state" "pass" "flags_0"
+    elif [[ "$avb_vbmeta_flags" =~ ^[0-9]+$ ]]; then
+      if [[ "$profile" == "production" ]]; then
+        fail_check "phase3_avb_verification_state" \
+          "verification_or_hashtree_disabled_flags_${avb_vbmeta_flags}"
+      else
+        warn_check "phase3_avb_verification_state" \
+          "verification_or_hashtree_disabled_flags_${avb_vbmeta_flags}"
+      fi
+    else
+      fail_check "phase3_avb_verification_state" "flags_missing"
+    fi
+
+    payload_verify_dir="$output_dir/phase3_payload_verify_inputs"
+    payload_missing=()
+    payload_names=(
+      vbmeta
+      vbmeta_system
+      boot
+      recovery
+      dtbo
+      init_boot
+      vendor_boot
+      odm
+      vendor
+      product
+      system
+      system_ext
+      pvmfw
+      system_dlkm
+      vendor_dlkm
+    )
+    for name in "${payload_names[@]}"; do
+      case "$name" in
+        vbmeta|vbmeta_system)
+          source_image="$phase3_dir/$name.img"
+          ;;
+        pvmfw)
+          source_image="$stock_work_dir/pvmfw.img"
+          ;;
+        system_dlkm)
+          source_image="$stock_work_dir/super_5.img"
+          ;;
+        vendor_dlkm)
+          source_image="$stock_work_dir/super_8.img"
+          ;;
+        *)
+          source_image="$product_out/$name.img"
+          ;;
+      esac
+      if [[ ! -f "$source_image" ]]; then
+        payload_missing+=("$name")
+      fi
+    done
+    if (( ${#payload_missing[@]} > 0 )); then
+      phase3_payload_status="fail"
+      fail_check "phase3_payload_verification" \
+        "missing_$(IFS=_; printf '%s' "${payload_missing[*]}")"
+    else
+      mkdir -p "$payload_verify_dir"
+      for name in "${payload_names[@]}"; do
+        case "$name" in
+          vbmeta|vbmeta_system)
+            source_image="$phase3_dir/$name.img"
+            ;;
+          pvmfw)
+            source_image="$stock_work_dir/pvmfw.img"
+            ;;
+          system_dlkm)
+            source_image="$stock_work_dir/super_5.img"
+            ;;
+          vendor_dlkm)
+            source_image="$stock_work_dir/super_8.img"
+            ;;
+          *)
+            source_image="$product_out/$name.img"
+            ;;
+        esac
+        ln -s "$source_image" "$payload_verify_dir/$name.img"
+      done
+      if "$avbtool" verify_image \
+          --image "$payload_verify_dir/vbmeta.img" \
+          --follow_chain_partitions \
+          > "$output_dir/phase3_payload_verify.txt" 2>&1; then
+        phase3_payload_status="pass"
+        record_check "phase3_payload_verification" "pass" \
+          "signature_chain_hash_hashtree"
+      else
+        phase3_payload_status="fail"
+        fail_check "phase3_payload_verification" "avbtool_verify_failed"
+      fi
+    fi
+  else
+    fail_check "phase3_avbtool" "missing"
+  fi
+else
+  phase3_status="fail"
+  fail_check "phase3_boot_chain" "not_zero"
+fi
+
+ota_status="missing"
+if [[ ! -f "$ota_zip" ]]; then
+  fail_check "ota_zip" "missing"
+else
+  ota_status="present"
+  sha256sum "$ota_zip" > "$output_dir/ota.sha256"
+  unzip -p "$ota_zip" META-INF/com/android/metadata \
+    > "$output_dir/ota_metadata.txt" 2>/dev/null || true
+  unzip -l "$ota_zip" > "$output_dir/ota_contents.txt" 2>&1 || true
+  ota_post_build="$(awk -F= '$1 == "post-build" {sub(/^[^=]*=/, ""); print; exit}' "$output_dir/ota_metadata.txt")"
+  if rg -q '^ota-type=AB$' "$output_dir/ota_metadata.txt" &&
+     rg -q '^pre-device=kirby$' "$output_dir/ota_metadata.txt" &&
+     rg -q '^post-build=.*/user/' "$output_dir/ota_metadata.txt" &&
+     rg -q '[[:space:]]payload\.bin$' "$output_dir/ota_contents.txt" &&
+     rg -q '[[:space:]]payload_properties\.txt$' "$output_dir/ota_contents.txt"; then
+    ota_status="pass"
+    record_check "ota_identity" "pass" "kirby_user_ab"
+    if [[ -n "$build_fingerprint" && "$ota_post_build" == "$build_fingerprint" ]]; then
+      record_check "ota_product_fingerprint_coherence" "pass" "$ota_post_build"
+    else
+      fail_check "ota_product_fingerprint_coherence" "ota_${ota_post_build:-missing}_product_${build_fingerprint:-missing}"
+    fi
+  else
+    ota_status="fail"
+    fail_check "ota_identity" "metadata_or_payload_mismatch"
+  fi
+  ota_signature_checker="$repo_root/out/host/linux-x86/bin/check_ota_package_signature"
+  if [[ ! -f "$ota_certificate" ]]; then
+    fail_check "ota_whole_and_payload_signature" "certificate_missing"
+  elif [[ ! -x "$ota_signature_checker" ]]; then
+    fail_check "ota_whole_and_payload_signature" "checker_missing"
+  elif PATH="$repo_root/out/host/linux-x86/bin:$PATH" \
+      "$ota_signature_checker" "$ota_certificate" "$ota_zip" \
+      > "$output_dir/ota_signature_check.txt" 2>&1; then
+    record_check "ota_whole_and_payload_signature" "pass" \
+      "whole_file_and_ab_payload_verified"
+  else
+    fail_check "ota_whole_and_payload_signature" "checker_nonzero"
+  fi
+fi
+
+failure_count="${#failures[@]}"
+warning_count="${#warnings[@]}"
+failure_csv="none"
+warning_csv="none"
+if (( failure_count > 0 )); then
+  failure_csv="$(IFS=,; printf '%s' "${failures[*]}")"
+fi
+if (( warning_count > 0 )); then
+  warning_csv="$(IFS=,; printf '%s' "${warnings[*]}")"
+fi
+
+status="pass"
+if [[ "$profile" == "production" ]]; then
+  classification="tb321fu_user_build_host_gate_production_pass"
+else
+  classification="tb321fu_user_build_host_gate_development_pass"
+fi
+if (( failure_count > 0 )); then
+  status="fail"
+  classification="tb321fu_user_build_host_gate_${profile}_fail"
+elif (( warning_count > 0 )); then
+  classification="tb321fu_user_build_host_gate_${profile}_pass_with_warnings"
+fi
+
+{
+  printf 'status=%s\n' "$status"
+  printf 'classification=%s\n' "$classification"
+  printf 'failure_count=%s\n' "$failure_count"
+  printf 'failures=%s\n' "$failure_csv"
+  printf 'warning_count=%s\n' "$warning_count"
+  printf 'warnings=%s\n' "$warning_csv"
+  printf 'checks_run=%s\n' "$checks_run"
+  printf 'checks_passed=%s\n' "$checks_passed"
+  printf 'profile=%s\n' "$profile"
+  printf 'product_out=%s\n' "$product_out"
+  printf 'expected_vendor_spl=%s\n' "${expected_vendor_spl:-missing}"
+  printf 'platform_cert_sha256=%s\n' "$platform_cert_sha256"
+  printf 'platform_cert_attestation_required=%s\n' "$([[ -n "$expected_platform_cert_sha256" ]] && echo yes || echo no)"
+  printf 'target_files_zip=%s\n' "$target_files_zip"
+  printf 'target_files_status=%s\n' "$target_files_status"
+  printf 'target_files_public_signing_ref_count=%s\n' "$target_files_public_signing_ref_count"
+  printf 'target_files_actual_public_certificate_count=%s\n' "$target_files_actual_public_certificate_count"
+  printf 'expected_apex_payload_key_manifest=%s\n' "${expected_apex_payload_key_manifest:-missing}"
+  printf 'target_files_otacert_status=%s\n' "$target_files_otacert_status"
+  printf 'phase3_status=%s\n' "$phase3_status"
+  printf 'phase3_payload_status=%s\n' "$phase3_payload_status"
+  printf 'avb_public_key_sha1=%s\n' "$avb_public_key_sha1"
+  printf 'avb_system_public_key_sha1=%s\n' "$avb_system_public_key_sha1"
+  printf 'avb_boot_public_key_sha1=%s\n' "$avb_boot_public_key_sha1"
+  printf 'avb_recovery_public_key_sha1=%s\n' "$avb_recovery_public_key_sha1"
+  printf 'avb_vbmeta_flags=%s\n' "$avb_vbmeta_flags"
+  printf 'avb_top_key_attestation_required=%s\n' "$([[ -n "$expected_avb_key_sha1" ]] && echo yes || echo no)"
+  printf 'avb_system_key_attestation_required=%s\n' "$([[ -n "$expected_avb_system_key_sha1" ]] && echo yes || echo no)"
+  printf 'ota_status=%s\n' "$ota_status"
+  printf 'ota_certificate=%s\n' "$ota_certificate"
+  printf 'ota_certificate_sha256=%s\n' "$ota_certificate_sha256"
+  printf 'source_mutation=none\n'
+  printf 'product_output_mutation=none\n'
+  printf 'device_mutation=none\n'
+  printf 'physical_operations=none\n'
+} > "$output_dir/summary.env"
+
+cat "$output_dir/summary.env"
+(( failure_count == 0 ))
