@@ -215,8 +215,10 @@ BOARD_MOVE_GSI_AVB_KEYS_TO_VENDOR_BOOT := true
 # Release owners may define the TB321FU_AVB_* variables below in this
 # untracked/private include. Public AOSP keys remain the development fallback;
 # their use is rejected by the production release gate.
--include vendor/lineage-priv/keys/kirby-avb.mk
+TB321FU_AVB_PRIVATE_CONFIG := vendor/lineage-priv/keys/kirby-avb.mk
+-include $(TB321FU_AVB_PRIVATE_CONFIG)
 
+TB321FU_AVB_SIGNING_PROFILE ?= development
 TB321FU_AVB_TOP_LEVEL_KEY_PATH ?= external/avb/test/data/testkey_rsa4096.pem
 TB321FU_AVB_TOP_LEVEL_ALGORITHM ?= SHA256_RSA4096
 TB321FU_AVB_BOOT_KEY_PATH ?= external/avb/test/data/testkey_rsa4096.pem
@@ -225,6 +227,54 @@ TB321FU_AVB_RECOVERY_KEY_PATH ?= external/avb/test/data/testkey_rsa4096.pem
 TB321FU_AVB_RECOVERY_ALGORITHM ?= SHA256_RSA4096
 TB321FU_AVB_SYSTEM_KEY_PATH ?= external/avb/test/data/testkey_rsa4096.pem
 TB321FU_AVB_SYSTEM_ALGORITHM ?= SHA256_RSA4096
+
+ifneq ($(TB321FU_AVB_SIGNING_PROFILE),development)
+ifneq ($(TB321FU_AVB_SIGNING_PROFILE),production)
+$(error Unsupported TB321FU_AVB_SIGNING_PROFILE "$(TB321FU_AVB_SIGNING_PROFILE)"; expected development or production)
+endif
+endif
+
+ifeq ($(TB321FU_AVB_SIGNING_PROFILE),production)
+ifneq ($(TB321FU_AVB_PRIVATE_CONFIG_LOADED),true)
+$(error TB321FU production AVB signing requires $(TB321FU_AVB_PRIVATE_CONFIG) with TB321FU_AVB_PRIVATE_CONFIG_LOADED := true)
+endif
+ifeq ($(wildcard $(TB321FU_AVB_PRIVATE_CONFIG)),)
+$(error TB321FU production AVB signing configuration is missing: $(TB321FU_AVB_PRIVATE_CONFIG))
+endif
+
+TB321FU_AVB_PRODUCTION_KEY_PATHS := \
+    $(TB321FU_AVB_TOP_LEVEL_KEY_PATH) \
+    $(TB321FU_AVB_BOOT_KEY_PATH) \
+    $(TB321FU_AVB_RECOVERY_KEY_PATH) \
+    $(TB321FU_AVB_SYSTEM_KEY_PATH)
+ifneq ($(words $(TB321FU_AVB_PRODUCTION_KEY_PATHS)),4)
+$(error TB321FU production AVB signing requires four nonempty key paths)
+endif
+
+TB321FU_AVB_PUBLIC_TEST_KEY_PATHS := \
+    external/avb/test/data/testkey_rsa2048.pem \
+    external/avb/test/data/testkey_rsa4096.pem
+ifneq ($(filter $(TB321FU_AVB_PUBLIC_TEST_KEY_PATHS),$(TB321FU_AVB_PRODUCTION_KEY_PATHS)),)
+$(error TB321FU production AVB signing rejects public AOSP test-key paths)
+endif
+
+TB321FU_AVB_MISSING_PRODUCTION_KEYS := $(foreach key,$(TB321FU_AVB_PRODUCTION_KEY_PATHS),$(if $(wildcard $(key)),,$(key)))
+ifneq ($(strip $(TB321FU_AVB_MISSING_PRODUCTION_KEYS)),)
+$(error TB321FU production AVB key file(s) missing: $(TB321FU_AVB_MISSING_PRODUCTION_KEYS))
+endif
+
+TB321FU_AVB_PRODUCTION_ALGORITHMS := \
+    $(TB321FU_AVB_TOP_LEVEL_ALGORITHM) \
+    $(TB321FU_AVB_BOOT_ALGORITHM) \
+    $(TB321FU_AVB_RECOVERY_ALGORITHM) \
+    $(TB321FU_AVB_SYSTEM_ALGORITHM)
+ifneq ($(words $(TB321FU_AVB_PRODUCTION_ALGORITHMS)),4)
+$(error TB321FU production AVB signing requires four nonempty algorithms)
+endif
+ifneq ($(strip $(filter-out SHA256_RSA2048 SHA256_RSA4096,$(TB321FU_AVB_PRODUCTION_ALGORITHMS))),)
+$(error TB321FU production AVB signing allows only SHA256_RSA2048 or SHA256_RSA4096)
+endif
+endif
 
 BOARD_AVB_KEY_PATH := $(TB321FU_AVB_TOP_LEVEL_KEY_PATH)
 BOARD_AVB_ALGORITHM := $(TB321FU_AVB_TOP_LEVEL_ALGORITHM)

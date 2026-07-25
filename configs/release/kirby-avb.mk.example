@@ -2,6 +2,9 @@
 # path with the release owner's long-lived private key. Do not commit the
 # private file or any key material to the device repository.
 
+TB321FU_AVB_SIGNING_PROFILE := production
+TB321FU_AVB_PRIVATE_CONFIG_LOADED := true
+
 TB321FU_AVB_TOP_LEVEL_KEY_PATH := vendor/lineage-priv/keys/avb/kirby-vbmeta.pem
 TB321FU_AVB_TOP_LEVEL_ALGORITHM := SHA256_RSA4096
 

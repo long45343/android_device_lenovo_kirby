@@ -140,6 +140,20 @@ screen-off IPv6/NDP soak remains active. Detailed record:
 Artifact:
 `/mnt/ssd2/tb321fu_image_backups/m9523_user_release_finalization_20260726_052311`.
 
+M9.524 closes the remaining M9.523 review LOW for silent production AVB
+fallback. `BoardConfig.mk` now keeps development as an explicit compatible
+default but makes an explicit production profile fail during make parsing
+unless the private include marker/file, four nonempty existing non-public key
+paths, and four approved RSA algorithms are present. Seven negative cases
+reject with rc 2, the development configuration and structural production
+parse pass, and the read-only review is `PATCH-READY` with no HIGH/MEDIUM
+finding. Key content remains independently enforced by avbtool and the
+production digest gate. No device or physical operation occurred; the M9.518
+same-boot IPv6/NDP soak continues. Detailed record:
+`device/lenovo/kirby/documents/20260726_m9.524_production_avb_prebuild_guard.md`.
+Artifact:
+`/mnt/ssd2/tb321fu_image_backups/m9524_production_avb_prebuild_guard_20260726_063700`.
+
 Current Prime closure evidence is M9.245/M9.254/M9.255. The M9.240 and M9.244
 black-video branches are diagnostic only and must not be transferred into the
 closure packet. M9.421 closes `POWER-001` and `POWER-002` for normal LineageOS

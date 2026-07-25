@@ -6,7 +6,7 @@ usage() {
 Usage:
     tb321fu_current_hardening_queue.sh [--summary|--queue|--commands|--paths]
 
-Print the current TB321FU hardening queue after M9.523.
+Print the current TB321FU hardening queue after M9.524.
 This helper is local/read-only. It does not use adb, fastboot, launch apps,
 run audits, reboot, flash, sideload, or mutate device state.
 USAGE
@@ -129,6 +129,7 @@ m9520_doc="device/lenovo/kirby/documents/20260726_m9.520_verified_avb_release_si
 m9521_doc="device/lenovo/kirby/documents/20260726_m9.521_host_preflight_fail_closed_followup.md"
 m9522_doc="device/lenovo/kirby/documents/20260726_m9.522_user_release_ota_coherence_tooling.md"
 m9523_doc="device/lenovo/kirby/documents/20260726_m9.523_user_release_host_positive_stock184_camera_build.md"
+m9524_doc="device/lenovo/kirby/documents/20260726_m9.524_production_avb_prebuild_guard.md"
 dmesg_todo_doc="device/lenovo/kirby/documents/20260722_m9.418_dmesg_error_classification_todos.md"
 
 m9422_artifact="/mnt/ssd2/tb321fu_image_backups/m9422_ui_perf_dmesg_source_flash_ready_20260723_020453"
@@ -237,6 +238,7 @@ m9521_stock_zux_preflight_reject_artifact="/mnt/ssd2/tb321fu_image_backups/m9521
 m9521_stock_zux_inventory_compat_artifact="/mnt/ssd2/tb321fu_image_backups/m9521_stock_zux_sendxml_inventory_compat_20260726_042225"
 m9522_user_release_coherence_artifact="/mnt/ssd2/tb321fu_image_backups/m9522_user_build_host_validation_20260726_043540"
 m9523_user_release_artifact="/mnt/ssd2/tb321fu_image_backups/m9523_user_release_finalization_20260726_052311"
+m9524_production_avb_guard_artifact="/mnt/ssd2/tb321fu_image_backups/m9524_production_avb_prebuild_guard_20260726_063700"
 
 boot_latency_helper="device/lenovo/kirby/tools/tb321fu_boot_latency_audit.sh"
 port1_trace_helper="device/lenovo/kirby/tools/tb321fu_usb_port1_runtime_trace.sh"
@@ -352,6 +354,7 @@ m9520_verified_avb_release_signing_boundary_doc=${m9520_doc}
 m9521_host_preflight_fail_closed_followup_doc=${m9521_doc}
 m9522_user_release_ota_coherence_tooling_doc=${m9522_doc}
 m9523_user_release_host_positive_stock184_camera_build_doc=${m9523_doc}
+m9524_production_avb_prebuild_guard_doc=${m9524_doc}
 dmesg_todo_doc=${dmesg_todo_doc}
 m9422_flash_ready_artifact=${m9422_artifact}
 m9423_port1_static_artifact=${m9423_artifact}
@@ -459,6 +462,7 @@ m9521_stock_zux_preflight_reject_artifact=${m9521_stock_zux_preflight_reject_art
 m9521_stock_zux_inventory_compat_artifact=${m9521_stock_zux_inventory_compat_artifact}
 m9522_user_release_coherence_artifact=${m9522_user_release_coherence_artifact}
 m9523_user_release_artifact=${m9523_user_release_artifact}
+m9524_production_avb_guard_artifact=${m9524_production_avb_guard_artifact}
 boot_latency_helper=${boot_latency_helper}
 port1_trace_helper=${port1_trace_helper}
 wifi_ipv6_ndp_recurrence_helper=${wifi_ipv6_helper}
@@ -483,8 +487,8 @@ EOF
 
 print_summary() {
   cat <<EOF
-current_queue_version=M9.523
-current_queue_classification=m9523_user_release_development_host_pass_production_private_signing_and_physical_runtime_pending
+current_queue_version=M9.524
+current_queue_classification=m9524_production_avb_prebuild_guard_pass_release_owner_keys_soak_and_physical_runtime_pending
 closure_packet_classification=post_source_gki_hardening_closure_pass
 closure_packet_pending_count=0
 closure_packet_fail_count=0
@@ -535,7 +539,8 @@ stock_184_host_analysis_status=M9.523_camera_qcom_one_file_vendor_image_host_pas
 stock_184_spl_status=no_bump_partial_blob_update_cannot_claim_2026_02_05
 production_user_build_status=M9.523_full_user_build_and_development_release_gate_host_pass_not_flashed
 avb_verify_001_status=M9.520_flags0_full_payload_host_pass_guarded_runtime_pending
-signing_001_status=M9.523_private_avb_injection_hook_ready_release_owner_package_apex_ota_avb_keys_and_attestation_pending
+production_avb_prebuild_guard_status=M9.524_pass_seven_negative_branches_development_compatibility_and_android_make_graph
+signing_001_status=M9.524_production_prebuild_private_config_key_path_algorithm_guard_pass_release_owner_keys_and_attestation_pending
 release_ota_001_status=M9.523_exact_12_of_12_development_ota_pass_production_exact_four_public_key_blockers
 battery_bypass_001_status=M9.516_closed_stock_calls_identified_vendor_hal_getters_unimplemented_setters_noop_no_lineage_ui
 rawdump_recovery_001_status=closed_m9482_normal_recovery_adb_pstore_rawdump_collected_no_fresh_panic_proof
@@ -633,11 +638,11 @@ EOF
 
 print_queue() {
   cat <<EOF
-# TB321FU current hardening queue after M9.523
+# TB321FU current hardening queue after M9.524
 
 ## 1. Current live baseline
 
-M9.523 is the current host-only queue frontier. M9.518 restores the three
+M9.524 is the current host-only queue frontier. M9.518 restores the three
 device-owned Google product policy files lost during the Kirby migration,
 flashes only slot-A product and matching AVB metadata, restores the official
 MindTheGapps package without a wrapper, and passes fresh-boot 30-minute Google
@@ -704,6 +709,24 @@ ${m9523_user_release_artifact}
 
 Detailed record:
 ${m9523_doc}
+
+M9.524 closes the remaining release-signing review LOW. Development AVB
+signing remains the explicit compatible default. An explicit production
+profile now fails during make parsing unless the private include marker and
+file, exactly four nonempty existing non-public key paths, and exactly four
+approved RSA algorithms are present. Missing configuration, an invalid
+profile, both known public AOSP test-key paths, an empty key path, missing key
+files, and an invalid algorithm all reject with rc 2. The real Android
+development build variables and a structural production parse pass. Key
+content is still independently verified by avbtool and the post-build
+production digest gate. Final read-only review is \`PATCH-READY\` with no
+HIGH/MEDIUM finding. No device operation occurred.
+
+Artifact:
+${m9524_production_avb_guard_artifact}
+
+Detailed record:
+${m9524_doc}
 
 M9.517 remains the Wi-Fi framework runtime baseline beneath M9.518. M9.513
 completed both M9.510 Fresh Setup
@@ -1982,6 +2005,15 @@ sed -n '1,200p' \
 # later Stock .184 camera candidate and must not be mixed with this image set.
 sed -n '1,200p' \
   /mnt/ssd2/tb321fu_image_backups/m9523_user_release_finalization_20260726_052311/check_boot_chain_flags0_phase3.txt
+
+# Read the M9.524 production pre-build guard proof. Real private keys are still
+# release-owner input; do not generate disposable keys.
+sed -n '1,160p' \
+  /mnt/ssd2/tb321fu_image_backups/m9524_production_avb_prebuild_guard_20260726_063700/summary.env
+(
+  cd /mnt/ssd2/tb321fu_image_backups/m9524_production_avb_prebuild_guard_20260726_063700
+  sha256sum -c files.sha256
+)
 
 # M9.508 Recovery A and M9.513 Fresh Setup are already closed. Read their
 # frozen proofs only; no Recovery flash and no userdata/metadata erase.
