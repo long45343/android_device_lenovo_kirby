@@ -1,6 +1,6 @@
 # TB321FU Active Progress
 
-Last updated: 2026-07-25 JST
+Last updated: 2026-07-26 JST
 
 This is the short handoff log for new sessions. Read `AGENTS.md` first, then
 this file, then the referenced milestone documents and artifact directories.
@@ -26,6 +26,39 @@ pending_count=0
 fail_count=0
 first_blocking_item=none
 ```
+
+M9.518 closes the machine-verifiable Google product-policy regression found by
+the commercial-readiness review. The Kirby migration had retained three
+device-owned Google policy XML sources but lost their product packaging
+entries. They are now present under `/product` with exact source hashes.
+`product_a` plus matching AVB metadata were written to slot A, official
+MindTheGapps was restored directly with Recovery status 0, and Android booted
+slot A non-root. Fresh-boot 30-minute Google and c2audio gates both pass:
+GMS/c2audio/mediaserver/boot identity remains fixed, effective Play/GMS/
+SetupWizard privileged grants are present, and all Play/GMS/SetupWizard crash
+or ANR counts plus all current-boot c2audio fatal/default2 abort counts are
+zero. Human Play install/update is intentionally still pending. A screen-off
+24-hour IPv6/NDP monitor and a production `user` build are running as
+non-physical follow-up work. Artifact:
+`/mnt/ssd2/tb321fu_image_backups/m9518_google_product_policy_hardening_20260726_014455`.
+Detailed record:
+`device/lenovo/kirby/documents/20260726_m9.518_google_product_policy_hardening.md`.
+
+M9.519 starts the read-only 24-hour screen-off IPv6/NDP recurrence monitor on
+the same M9.518 boot and authenticates/extracts the official Lenovo CN
+`1.5.10.106` to `1.5.10.184` delta OTA on the host. Whole-file and A/B payload
+signatures plus payload hashes pass. The Stock delta changes nine vendor paths
+and `vendor_dlkm` `camera.ko`, while its `system_dlkm` belongs to a different
+6.1.124 generation. Full CN DLKM replacement remains forbidden because M9.480
+proved the retained ROW ZUI 16.1.11.187 Wi-Fi module/config pairing. ELF and
+byte-level comparison then narrows the only functional camera delta to
+`camera.qcom.so`: the CHI selector and camera module differ only in build
+identity/date, while CAMERA_ICP and EVA executable payloads are identical
+behind new signature certificates. A one-file `.184` camera HAL candidate is
+host-plausible but runtime-unproven; GPU/video files are excluded, no hybrid
+DLKM rebuild is needed, and no SPL bump may be claimed from a partial update.
+The vendor repository is unchanged. Detailed record:
+`device/lenovo/kirby/documents/20260726_m9.519_stock_184_host_analysis_ipv6_soak.md`.
 
 Current Prime closure evidence is M9.245/M9.254/M9.255. The M9.240 and M9.244
 black-video branches are diagnostic only and must not be transferred into the

@@ -108,7 +108,7 @@ has_nonempty_match() {
   grep -Eq "$pattern" "$file" 2>/dev/null
 }
 
-run_host adb_devices.txt adb devices
+run_host adb_state.txt "${adb_cmd[@]}" get-state
 run_host adb_wait.txt "${adb_cmd[@]}" wait-for-device
 
 run_device device_state.txt '
@@ -118,6 +118,10 @@ printf "slot=%s\n" "$(getprop ro.boot.slot_suffix)"
 printf "boot_id=%s\n" "$(cat /proc/sys/kernel/random/boot_id 2>/dev/null)"
 printf "wifi_on=%s\n" "$(settings get global wifi_on 2>/dev/null)"
 printf "airplane_mode_on=%s\n" "$(settings get global airplane_mode_on 2>/dev/null)"
+printf "power_interactive=%s\n" "$(dumpsys power 2>/dev/null | sed -n "s/^[[:space:]]*mInteractive=//p" | head -1)"
+printf "power_wakefulness=%s\n" "$(dumpsys power 2>/dev/null | sed -n "s/^[[:space:]]*mWakefulness=//p" | head -1)"
+printf "deviceidle_deep=%s\n" "$(cmd deviceidle get deep 2>/dev/null)"
+printf "deviceidle_light=%s\n" "$(cmd deviceidle get light 2>/dev/null)"
 printf "wifi_status_begin\n"
 cmd wifi status 2>/dev/null | head -80
 printf "wifi_status_end\n"
@@ -205,6 +209,8 @@ if (( tb_gua_present == 0 )); then
   classification="wifi_ipv6_ndp_no_global_ipv6_on_tb321fu"
 elif (( tb_default_route_present == 0 )); then
   classification="wifi_ipv6_ndp_no_default_route_on_tb321fu"
+elif [[ "$host_ipv6_status" != "pass" ]]; then
+  classification="wifi_ipv6_ndp_host_ipv6_unavailable"
 elif [[ "$host_ipv6_status" == "pass" &&
         ( "$device_ping6_status" != "pass" || "$device_curl6_status" != "pass" ||
           "$host_ping6_tb_status" != "pass" || "$host_neighbor_state" == "FAILED" ) ]]; then
@@ -234,6 +240,11 @@ host_neighbor_state=$host_neighbor_state
 device_boot_completed=$(kv boot_completed "$output_dir/device_state.txt")
 device_slot=$(kv slot "$output_dir/device_state.txt")
 device_uid=$(kv uid "$output_dir/device_state.txt")
+device_boot_id=$(kv boot_id "$output_dir/device_state.txt")
+device_power_interactive=$(kv power_interactive "$output_dir/device_state.txt")
+device_power_wakefulness=$(kv power_wakefulness "$output_dir/device_state.txt")
+deviceidle_deep=$(kv deviceidle_deep "$output_dir/device_state.txt")
+deviceidle_light=$(kv deviceidle_light "$output_dir/device_state.txt")
 EOF
 
 printf '%s\n' "$output_dir"

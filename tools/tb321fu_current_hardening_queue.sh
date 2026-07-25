@@ -6,7 +6,7 @@ usage() {
 Usage:
     tb321fu_current_hardening_queue.sh [--summary|--queue|--commands|--paths]
 
-Print the current TB321FU hardening queue after M9.517.
+Print the current TB321FU hardening queue after M9.519.
 This helper is local/read-only. It does not use adb, fastboot, launch apps,
 run audits, reboot, flash, sideload, or mutate device state.
 USAGE
@@ -123,6 +123,8 @@ m9514_doc="device/lenovo/kirby/documents/20260725_m9.514_wifi_bpf_driver_pairing
 m9515_doc="device/lenovo/kirby/documents/20260725_m9.515_zui_wcnss_exact_pair_ipv6_runtime.md"
 m9516_doc="device/lenovo/kirby/documents/20260725_m9.516_stock_battery_bypass_contract.md"
 m9517_doc="device/lenovo/kirby/documents/20260725_m9.517_zui_wifi_apf_v4_compat.md"
+m9518_doc="device/lenovo/kirby/documents/20260726_m9.518_google_product_policy_hardening.md"
+m9519_doc="device/lenovo/kirby/documents/20260726_m9.519_stock_184_host_analysis_ipv6_soak.md"
 dmesg_todo_doc="device/lenovo/kirby/documents/20260722_m9.418_dmesg_error_classification_todos.md"
 
 m9422_artifact="/mnt/ssd2/tb321fu_image_backups/m9422_ui_perf_dmesg_source_flash_ready_20260723_020453"
@@ -221,12 +223,18 @@ m9514_wifi_pairing_diagnostic_artifact="/mnt/ssd2/tb321fu_image_backups/m9514_wi
 m9515_zui_wcnss_exact_artifact="/mnt/ssd2/tb321fu_image_backups/m9515_zui_wcnss_exact_pair_20260725_204558"
 m9516_stock_battery_bypass_artifact="/mnt/ssd2/tb321fu_image_backups/m9516_stock_battery_bypass_static_contract_20260725_213100"
 m9517_zui_wifi_apf_v4_artifact="/mnt/ssd2/tb321fu_image_backups/m9517_zui_wifi_apf_v4_compat_20260725_220900"
+m9518_artifact="/mnt/ssd2/tb321fu_image_backups/m9518_google_product_policy_hardening_20260726_014455"
+m9519_stock_delta_artifact="${m9518_artifact}/stock_zux_1.5.10.184_delta"
+m9519_ipv6_soak_artifact="${m9518_artifact}/postflash_ipv6_ndp_screenoff_24h"
+m9519_user_build_log="${m9518_artifact}/user_build.log"
 
 boot_latency_helper="device/lenovo/kirby/tools/tb321fu_boot_latency_audit.sh"
 port1_trace_helper="device/lenovo/kirby/tools/tb321fu_usb_port1_runtime_trace.sh"
 wifi_ipv6_helper="device/lenovo/kirby/tools/tb321fu_wifi_ipv6_ndp_recurrence_collect.sh"
+wifi_ipv6_soak_helper="device/lenovo/kirby/tools/tb321fu_wifi_ipv6_ndp_soak.sh"
 wifi_pairing_helper="device/lenovo/kirby/tools/tb321fu_wifi_driver_config_pairing_check.sh"
 media_c2audio_gate_helper="device/lenovo/kirby/tools/tb321fu_media_c2audio_recurrence_gate.sh"
+google_product_policy_gate_helper="device/lenovo/kirby/tools/tb321fu_google_product_policy_gate.sh"
 folio_close_open_trace_helper="device/lenovo/kirby/tools/tb321fu_folio_close_open_trace.sh"
 physical_gate_package_helper="device/lenovo/kirby/tools/tb321fu_m9438_physical_runtime_gate_package.sh"
 source_patch_stack_helper="device/lenovo/kirby/tools/tb321fu_source_patch_stack.sh"
@@ -328,6 +336,8 @@ m9514_wifi_bpf_driver_pairing_diagnostic_doc=${m9514_doc}
 m9515_zui_wcnss_exact_pair_ipv6_runtime_doc=${m9515_doc}
 m9516_stock_battery_bypass_contract_doc=${m9516_doc}
 m9517_zui_wifi_apf_v4_compat_doc=${m9517_doc}
+m9518_google_product_policy_hardening_doc=${m9518_doc}
+m9519_stock_184_host_analysis_ipv6_soak_doc=${m9519_doc}
 dmesg_todo_doc=${dmesg_todo_doc}
 m9422_flash_ready_artifact=${m9422_artifact}
 m9423_port1_static_artifact=${m9423_artifact}
@@ -425,11 +435,17 @@ m9514_wifi_pairing_diagnostic_artifact=${m9514_wifi_pairing_diagnostic_artifact}
 m9515_zui_wcnss_exact_artifact=${m9515_zui_wcnss_exact_artifact}
 m9516_stock_battery_bypass_artifact=${m9516_stock_battery_bypass_artifact}
 m9517_zui_wifi_apf_v4_artifact=${m9517_zui_wifi_apf_v4_artifact}
+m9518_google_product_policy_artifact=${m9518_artifact}
+m9519_stock_184_delta_artifact=${m9519_stock_delta_artifact}
+m9519_ipv6_ndp_soak_artifact=${m9519_ipv6_soak_artifact}
+m9519_user_build_log=${m9519_user_build_log}
 boot_latency_helper=${boot_latency_helper}
 port1_trace_helper=${port1_trace_helper}
 wifi_ipv6_ndp_recurrence_helper=${wifi_ipv6_helper}
+wifi_ipv6_ndp_soak_helper=${wifi_ipv6_soak_helper}
 wifi_driver_config_pairing_helper=${wifi_pairing_helper}
 media_c2audio_recurrence_gate_helper=${media_c2audio_gate_helper}
+google_product_policy_gate_helper=${google_product_policy_gate_helper}
 folio_close_open_trace_helper=${folio_close_open_trace_helper}
 physical_gate_package_helper=${physical_gate_package_helper}
 source_patch_stack_helper=${source_patch_stack_helper}
@@ -447,12 +463,12 @@ EOF
 
 print_summary() {
   cat <<EOF
-current_queue_version=M9.517
-current_queue_classification=m9517_zui_pair_apf_v4_software_pno_runtime_pass
+current_queue_version=M9.519
+current_queue_classification=m9519_stock_184_host_analysis_ipv6_screenoff_soak_running
 closure_packet_classification=post_source_gki_hardening_closure_pass
 closure_packet_pending_count=0
 closure_packet_fail_count=0
-live_slot_a_status=M9.517_android_boot_complete_slot_a_zui_wcnss_exact_apf_v4_software_pno_recovery_a_m9506_preserved
+live_slot_a_status=M9.518_android_boot_complete_slot_a_google_product_policy_gapps_nonroot_recovery_a_m9506_preserved
 identity_001_status=M9.416_closed_runtime_pass
 build_001_status=M9.416_closed_runtime_pass
 power_001_status=M9.421_closed_stock_firmware_boundary
@@ -475,12 +491,14 @@ dmesg_adbd_fifo_status=monitor_only
 dmesg_mediacodec_prop_logdr_status=monitor_only
 usb_port1_status=M9.470_closed_runtime_physical_event_mapped_connector2_no_final_partner
 usb_port1_trace_helper_status=M9.425_ready_readonly_before_final_collector
-wifi_ipv6_ndp_status=M9.517_closed_zui_exact_pair_apf_v4_active_software_pno_screenoff_reconnect_pass
+wifi_ipv6_ndp_status=M9.519_24h_screenoff_monitor_running_on_m9518_boot
 logo_visual_discrepancy_status=M9.459_closed_for_current_m9457_package
 physical_gate_before_snapshot_status=M9.460_closed_readonly_human_gate_before_camera_port1
 gapps_official_install_status=M9.498_official_zip_sideload_complete_package_paths_present_no_wrapper
-post_gapps_runtime_gate_status=M9.467_reviewed_current_boot_c2audio_recurrence_gate_pass
-media_c2audio_001_status=closed_m9467_current_boot_clean_default2_stable
+post_gapps_runtime_gate_status=M9.518_google_and_c2audio_30min_machine_gates_pass
+google_product_policy_status=M9.518_packaging_effective_grants_and_30min_continuity_pass
+google_play_human_install_update_status=pending_physical_operator_window
+media_c2audio_001_status=M9.518_strict_current_boot_clean_30min_default2_stable
 gapps_auth_001_status=closed_m9464_google_play_login_success
 charging_led_rgb_status=M9.471_closed_pm8550_rgb_controllable_but_not_externally_visible
 rear_camera_flash_led_status=M9.472_flash0_flash3_visible_strobe_not_notification_led
@@ -493,6 +511,9 @@ display_refresh_001_status=M9.499_closed_runtime_gate_pass_modes_60_90_120_144_1
 stock_report_followup_001_status=M9.511_package_firmware_hash_inventory_complete_live_readback_optional
 stock_firmware_hash_001_status=M9.511_closed_package_scope_38_physical_hashes_28_build_ids_104_size_matches
 stock_package_vm_001_status=M9.512_guarded_fail_closed_rc10_complete_payloads_still_required_before_full_stock_restore
+stock_184_host_analysis_status=M9.519_official_delta_pass_minimal_camera_qcom_only_candidate_host_plausible_runtime_unproven
+stock_184_spl_status=no_bump_partial_blob_update_cannot_claim_2026_02_05
+production_user_build_status=M9.519_running_host_only_no_runtime_flash_while_operator_unavailable
 battery_bypass_001_status=M9.516_closed_stock_calls_identified_vendor_hal_getters_unimplemented_setters_noop_no_lineage_ui
 rawdump_recovery_001_status=closed_m9482_normal_recovery_adb_pstore_rawdump_collected_no_fresh_panic_proof
 gapps_restore_002_status=closed_m9498_official_gapps_installed_post_sideload_system_vendor_sequence_boot_pass
@@ -578,9 +599,9 @@ m9455_physical_package_check=superseded_by_m9456_logo_prewake_snapshot_checker
 m9456_physical_package_check=superseded_by_m9457_readme_concrete_path_package
 m9457_physical_package_check=pass_failure_count_0_all_remaining_physical_gates_pass_ready
 failure_count_44_status=superseded_by_m9470_failure_count_0_final_package_pass
-next_required_gate=none_current_implementation_queue_closed
-nonphysical_implementation_remaining=none_identified_after_m9517_zui_wifi_framework_compat_runtime
-active_implementation_remaining=none
+next_required_gate=M9.519_user_build_host_validation_and_24h_ipv6_ndp_completion
+nonphysical_implementation_remaining=user_build_host_validation,ipv6_ndp_24h_completion,stock_184_camera_qcom_one_file_candidate_build
+active_implementation_remaining=M9.519_host_only_work_running
 stock_trace_followup_remaining=optional_battery_bypass_challenge_evidence_only_if_another_stock_build_implements_the_aidl_contract
 stock_physical_promotion_followup_remaining=power_charging_port_matrix,camera_flash_led_folio_policy,live_partition_readback_optional,game_perf_overlay_retest_after_refresh_rate_validation
 stock_fallback_preflight_remaining=STOCK-PACKAGE-VM-001_guard_installed_source_or_prove_skip_for_vm-bootsys_and_vm-persist_before_full_stock_restore
@@ -589,11 +610,28 @@ EOF
 
 print_queue() {
   cat <<EOF
-# TB321FU current hardening queue after M9.517
+# TB321FU current hardening queue after M9.519
 
 ## 1. Current live baseline
 
-M9.517 is the current queue frontier. M9.513 completed both M9.510 Fresh Setup
+M9.519 is the current host-only queue frontier. M9.518 restores the three
+device-owned Google product policy files lost during the Kirby migration,
+flashes only slot-A product and matching AVB metadata, restores the official
+MindTheGapps package without a wrapper, and passes fresh-boot 30-minute Google
+product-policy and strict c2audio recurrence gates. Human Play Store
+install/update remains pending. M9.519 starts a fail-closed 24-hour screen-off
+IPv6/NDP monitor and authenticates/extracts Lenovo's official CN \`.184\` delta
+OTA. Full CN DLKM replacement remains forbidden. Byte/ELF comparison narrows
+the only functional camera delta to \`camera.qcom.so\`; firmware, CHI selector,
+and camera module differences are signature/build-identity churn. This one-file
+candidate is host-plausible but runtime-unproven, and a partial blob update
+cannot claim the \`.184\` vendor SPL.
+A production \`user\` build is also running on the host. No reboot, root
+transition, flash, app launch, or physical operation is authorized while the
+operator is unavailable.
+
+M9.517 remains the Wi-Fi framework runtime baseline beneath M9.518. M9.513
+completed both M9.510 Fresh Setup
 cycles and consumed the two authorized userdata/metadata erasures:
 Lineage-first then official GApps, and official-GApps-first then SetupWizard.
 Both strict flow gates pass, including same-userdata provenance for Cycle A and
