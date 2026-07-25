@@ -1072,7 +1072,7 @@ index 4cf2b3862..a1aaa034f 100644
      return {};
  }
 diff --git a/init/first_stage_init.cpp b/init/first_stage_init.cpp
-index 3070fae19..da59174e5 100644
+index 3070fae19..2cabc0da4 100644
 --- a/init/first_stage_init.cpp
 +++ b/init/first_stage_init.cpp
 @@ -16,12 +16,15 @@
@@ -1099,13 +1099,11 @@ index 3070fae19..da59174e5 100644
  #include <string>
  #include <thread>
  #include <vector>
-@@ -58,9 +62,156 @@ using namespace std::literals;
+@@ -58,9 +62,154 @@ using namespace std::literals;
  
  namespace fs = std::filesystem;
  
 +namespace {
-+
-+constexpr char kTb321fuEarlyInitMarker[] = "TB321FU_INIT_EARLY_MARKER_7F2C9A41";
 +
 +#if defined(__aarch64__)
 +static __attribute__((always_inline)) long tb321fu_syscall1(long nr, long a0) {
@@ -1256,7 +1254,7 @@ index 3070fae19..da59174e5 100644
  namespace {
  
  enum class BootMode {
-@@ -331,6 +482,7 @@ static std::unique_ptr<FirstStageMount> CreateFirstStageMount(const std::string&
+@@ -331,6 +480,7 @@ static std::unique_ptr<FirstStageMount> CreateFirstStageMount(const std::string&
  }
  
  int FirstStageMain(int argc, char** argv) {
@@ -1264,7 +1262,7 @@ index 3070fae19..da59174e5 100644
      if (REBOOT_BOOTLOADER_ON_PANIC) {
          InstallRebootSignalHandlers();
      }
-@@ -349,6 +501,7 @@ int FirstStageMain(int argc, char** argv) {
+@@ -349,6 +499,7 @@ int FirstStageMain(int argc, char** argv) {
      // Get the basic filesystem setup we need put together in the initramdisk
      // on / and then we'll let the rc file figure out the rest.
      CHECKCALL(mount("tmpfs", "/dev", "tmpfs", MS_NOSUID, "mode=0755"));
@@ -1272,7 +1270,7 @@ index 3070fae19..da59174e5 100644
      CHECKCALL(mkdir("/dev/pts", 0755));
      CHECKCALL(mkdir("/dev/socket", 0755));
      CHECKCALL(mkdir("/dev/dm-user", 0755));
-@@ -368,6 +521,7 @@ int FirstStageMain(int argc, char** argv) {
+@@ -368,6 +519,7 @@ int FirstStageMain(int argc, char** argv) {
      CHECKCALL(mount("selinuxfs", "/sys/fs/selinux", "selinuxfs", 0, NULL));
  
      CHECKCALL(mknod("/dev/kmsg", S_IFCHR | 0600, makedev(1, 11)));
@@ -1280,7 +1278,7 @@ index 3070fae19..da59174e5 100644
  
      if constexpr (WORLD_WRITABLE_KMSG) {
          CHECKCALL(mknod("/dev/kmsg_debug", S_IFCHR | 0622, makedev(1, 11)));
-@@ -410,9 +564,11 @@ int FirstStageMain(int argc, char** argv) {
+@@ -410,9 +562,11 @@ int FirstStageMain(int argc, char** argv) {
  #undef CHECKCALL
  
      SetStdioToDevNull(argv);
@@ -1292,7 +1290,7 @@ index 3070fae19..da59174e5 100644
  
      if (!errors.empty()) {
          for (const auto& [error_string, error_errno] : errors) {
-@@ -437,18 +593,20 @@ int FirstStageMain(int argc, char** argv) {
+@@ -437,18 +591,20 @@ int FirstStageMain(int argc, char** argv) {
      auto want_console = ALLOW_FIRST_STAGE_CONSOLE ? FirstStageConsole(cmdline, bootconfig) : 0;
      auto want_parallel =
              bootconfig.find("androidboot.load_modules_parallel = \"true\"") != std::string::npos;
@@ -1315,7 +1313,7 @@ index 3070fae19..da59174e5 100644
      if (module_count > 0) {
          auto module_elapse_time = std::chrono::duration_cast<std::chrono::milliseconds>(
                  boot_clock::now() - module_start_time);
-@@ -458,6 +616,7 @@ int FirstStageMain(int argc, char** argv) {
+@@ -458,6 +614,7 @@ int FirstStageMain(int argc, char** argv) {
      }
  
      MaybeResumeFromHibernation(bootconfig);
@@ -1323,7 +1321,7 @@ index 3070fae19..da59174e5 100644
  
      std::unique_ptr<FirstStageMount> fsm;
  
-@@ -475,6 +634,7 @@ int FirstStageMain(int argc, char** argv) {
+@@ -475,6 +632,7 @@ int FirstStageMain(int argc, char** argv) {
          StartConsole(cmdline);
      }
  
@@ -1331,7 +1329,7 @@ index 3070fae19..da59174e5 100644
      if (access(kBootImageRamdiskProp, F_OK) == 0) {
          std::string dest = GetRamdiskPropForSecondStage();
          std::string dir = android::base::Dirname(dest);
-@@ -510,6 +670,7 @@ int FirstStageMain(int argc, char** argv) {
+@@ -510,6 +668,7 @@ int FirstStageMain(int argc, char** argv) {
      }
  
      if (ForceNormalBoot(cmdline, bootconfig)) {
@@ -1339,7 +1337,7 @@ index 3070fae19..da59174e5 100644
          mkdir("/first_stage_ramdisk", 0755);
          PrepareSwitchRoot();
          // SwitchRoot() must be called with a mount point as the target, so we bind mount the
-@@ -520,7 +681,10 @@ int FirstStageMain(int argc, char** argv) {
+@@ -520,7 +679,10 @@ int FirstStageMain(int argc, char** argv) {
          SwitchRoot("/first_stage_ramdisk");
      }
  
@@ -1351,7 +1349,7 @@ index 3070fae19..da59174e5 100644
          LOG(INFO) << "First stage mount skipped (recovery mode)";
      } else {
          if (!fsm) {
-@@ -530,14 +694,29 @@ int FirstStageMain(int argc, char** argv) {
+@@ -530,14 +692,29 @@ int FirstStageMain(int argc, char** argv) {
              LOG(FATAL) << "FirstStageMount not available";
          }
  
@@ -1384,7 +1382,7 @@ index 3070fae19..da59174e5 100644
  
      struct stat new_root_info {};
      if (stat("/", &new_root_info) != 0) {
-@@ -553,9 +732,14 @@ int FirstStageMain(int argc, char** argv) {
+@@ -553,9 +730,14 @@ int FirstStageMain(int argc, char** argv) {
  
      setenv(kEnvFirstStageStartedAt, std::to_string(start_time.time_since_epoch().count()).c_str(),
             1);
@@ -1399,7 +1397,7 @@ index 3070fae19..da59174e5 100644
      auto fd = open("/dev/kmsg", O_WRONLY | O_CLOEXEC);
      dup2(fd, STDOUT_FILENO);
      dup2(fd, STDERR_FILENO);
-@@ -574,10 +758,8 @@ int FirstStageMain(int argc, char** argv) {
+@@ -574,10 +756,8 @@ int FirstStageMain(int argc, char** argv) {
  #endif
      execv(path, const_cast<char**>(args));
  

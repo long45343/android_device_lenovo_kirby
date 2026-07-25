@@ -14,7 +14,9 @@ Options:
   --top-level-flags 0|3
   --signing-profile development|production
   --top-level-key FILE
+  --top-level-algorithm SHA256_RSA2048|SHA256_RSA4096
   --vbmeta-system-key FILE
+  --vbmeta-system-algorithm SHA256_RSA2048|SHA256_RSA4096
   --boot-key FILE
   --recovery-key FILE
 
@@ -56,7 +58,9 @@ init_boot_image=""
 top_level_flags="3"
 signing_profile="development"
 top_level_key="$repo_root/external/avb/test/data/testkey_rsa4096.pem"
+top_level_algorithm="SHA256_RSA4096"
 vbmeta_system_key="$repo_root/external/avb/test/data/testkey_rsa2048.pem"
+vbmeta_system_algorithm="SHA256_RSA2048"
 boot_key="$repo_root/external/avb/test/data/testkey_rsa4096.pem"
 recovery_key="$repo_root/external/avb/test/data/testkey_rsa4096.pem"
 top_level_key_explicit=0
@@ -99,9 +103,17 @@ while [[ $# -gt 0 ]]; do
       top_level_key_explicit=1
       shift 2
       ;;
+    --top-level-algorithm)
+      top_level_algorithm="${2:?missing --top-level-algorithm value}"
+      shift 2
+      ;;
     --vbmeta-system-key)
       vbmeta_system_key="$2"
       vbmeta_system_key_explicit=1
+      shift 2
+      ;;
+    --vbmeta-system-algorithm)
+      vbmeta_system_algorithm="${2:?missing --vbmeta-system-algorithm value}"
       shift 2
       ;;
     --boot-key)
@@ -135,6 +147,16 @@ if [[ "$signing_profile" != "development" &&
   echo "Unsupported signing profile: $signing_profile" >&2
   exit 2
 fi
+for algorithm in "$top_level_algorithm" "$vbmeta_system_algorithm"; do
+  case "$algorithm" in
+    SHA256_RSA2048|SHA256_RSA4096)
+      ;;
+    *)
+      echo "Unsupported AVB algorithm: $algorithm" >&2
+      exit 2
+      ;;
+  esac
+done
 if [[ "$signing_profile" == "production" ]]; then
   if [[ "$top_level_flags" != "0" ]]; then
     echo "Production signing requires --top-level-flags 0" >&2
@@ -358,7 +380,7 @@ rm -f "$vbmeta_system_img" "$vbmeta_img"
 
 "$avbtool_bin" make_vbmeta_image \
   --output "$vbmeta_system_img" \
-  --algorithm SHA256_RSA2048 \
+  --algorithm "$vbmeta_system_algorithm" \
   --key "$vbmeta_system_key" \
   --padding_size 4096 \
   --rollback_index 1762300800 \
@@ -372,7 +394,7 @@ rm -f "$vbmeta_system_img" "$vbmeta_img"
 # profile; it still requires a separately guarded runtime validation.
 "$avbtool_bin" make_vbmeta_image \
   --output "$vbmeta_img" \
-  --algorithm SHA256_RSA4096 \
+  --algorithm "$top_level_algorithm" \
   --key "$top_level_key" \
   --padding_size 4096 \
   --flags "$top_level_flags" \
@@ -388,6 +410,7 @@ vbmeta_info="$("$avbtool_bin" info_image --image "$vbmeta_img")"
 vbmeta_system_info="$("$avbtool_bin" info_image --image "$vbmeta_system_img")"
 
 for token in \
+  "Algorithm:                $top_level_algorithm" \
   "Flags:                    $top_level_flags" \
   "Partition Name:          boot" \
   "Partition Name:          recovery" \
@@ -406,7 +429,7 @@ for token in \
 done
 
 for token in \
-  "Algorithm:                SHA256_RSA2048" \
+  "Algorithm:                $vbmeta_system_algorithm" \
   "Public key (sha1):        $vbmeta_system_key_sha1" \
   "Rollback Index Location:  0" \
   "Flags:                    0" \
@@ -439,8 +462,8 @@ fi
 {
   printf 'signing_profile=%s\n' "$signing_profile"
   printf 'top_level_flags=%s\n' "$top_level_flags"
-  printf 'top_level_algorithm=SHA256_RSA4096\n'
-  printf 'vbmeta_system_algorithm=SHA256_RSA2048\n'
+  printf 'top_level_algorithm=%s\n' "$top_level_algorithm"
+  printf 'vbmeta_system_algorithm=%s\n' "$vbmeta_system_algorithm"
   printf 'top_level_key_sha1=%s\n' "$top_level_key_sha1"
   printf 'vbmeta_system_key_sha1=%s\n' "$vbmeta_system_key_sha1"
   printf 'boot_key_sha1=%s\n' "$boot_key_sha1"

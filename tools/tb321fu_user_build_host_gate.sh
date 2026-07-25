@@ -339,26 +339,55 @@ require_property "ro.build.type" "user" "build_type_user"
 require_property "ro.debuggable" "0" "ro_debuggable_zero"
 require_property "ro.adb.secure" "1" "ro_adb_secure_one"
 require_property "ro.secure" "1" "ro_secure_one"
-require_property "ro.product.device" "kirby" "product_device_kirby"
-require_property "ro.build.product" "kirby" "build_product_kirby"
-require_property "ro.product.model" "TB321FU" "product_model_tb321fu"
-require_property "ro.product.manufacturer" "Lenovo" \
-  "product_manufacturer_lenovo"
-require_property "ro.product.brand" "Lenovo" "product_brand_lenovo"
+for identity_partition in system system_ext product vendor odm; do
+  require_property \
+    "ro.product.${identity_partition}.device" \
+    "kirby" \
+    "product_${identity_partition}_device_kirby"
+  require_property \
+    "ro.product.${identity_partition}.model" \
+    "TB321FU" \
+    "product_${identity_partition}_model_tb321fu"
+  require_property \
+    "ro.product.${identity_partition}.manufacturer" \
+    "Lenovo" \
+    "product_${identity_partition}_manufacturer_lenovo"
+  require_property \
+    "ro.product.${identity_partition}.brand" \
+    "Lenovo" \
+    "product_${identity_partition}_brand_lenovo"
+done
+require_property "ro.product.system.name" "lineage_kirby" \
+  "product_system_name_lineage_kirby"
+for identity_partition in system_ext product vendor odm; do
+  require_property \
+    "ro.product.${identity_partition}.name" \
+    "kirby" \
+    "product_${identity_partition}_name_kirby"
+done
+require_property "ro.lineage.device" "kirby" "lineage_device_kirby"
+require_property "ro.build.flavor" "lineage_kirby-user" \
+  "build_flavor_lineage_kirby_user"
 require_property "apexd.config.compressed_apex" "false" \
   "compressed_apex_disabled"
 
 build_fingerprint="$(get_property_values ro.build.fingerprint)"
 build_tags="$(get_property_values ro.build.tags)"
 vendor_spl="$(get_property_values ro.vendor.build.security_patch)"
+build_fingerprint_line_count="$(
+  awk 'NF {count++} END {print count + 0}' <<<"$build_fingerprint"
+)"
 printf 'ro.build.fingerprint=%s\n' "${build_fingerprint//$'\n'/,}" >> "$output_dir/build_properties.env"
 printf 'ro.build.tags=%s\n' "${build_tags//$'\n'/,}" >> "$output_dir/build_properties.env"
 printf 'ro.vendor.build.security_patch=%s\n' "${vendor_spl//$'\n'/,}" >> "$output_dir/build_properties.env"
 
-if [[ "$build_fingerprint" == *"/user/"* ]]; then
+if [[ -n "$build_fingerprint" &&
+      "$build_fingerprint_line_count" == "1" &&
+      "$build_fingerprint" == *":user/release-keys" ]]; then
   record_check "fingerprint_user_variant" "pass" "$build_fingerprint"
 else
-  fail_check "fingerprint_user_variant" "not_user"
+  fail_check "fingerprint_user_variant" \
+    "not_single_user_release_keys_fingerprint"
 fi
 if [[ "$build_tags" == "release-keys" ]]; then
   record_check "app_visible_build_tags" "pass" "release-keys"
@@ -398,6 +427,11 @@ target_files_actual_public_certificate_count="missing"
 target_files_otacert_status="missing"
 target_files_framework_apk=""
 target_files_build_fingerprint="missing"
+target_files_vbmeta_digest="missing"
+target_files_vbmeta_algorithm="missing"
+target_files_vbmeta_system_algorithm="missing"
+target_files_boot_algorithm="missing"
+target_files_recovery_algorithm="missing"
 if [[ ! -f "$target_files_zip" ]]; then
   fail_check "target_files_zip" "missing"
 else
@@ -489,11 +523,14 @@ else
       $0 == "SYSTEM/etc/prop.default" ||
       $0 == "SYSTEM/system/etc/prop.default" ||
       $0 == "SYSTEM_EXT/build.prop" ||
+      $0 == "SYSTEM_EXT/etc/build.prop" ||
       $0 == "PRODUCT/build.prop" ||
+      $0 == "PRODUCT/etc/build.prop" ||
       $0 == "VENDOR/build.prop" ||
       $0 == "VENDOR/default.prop" ||
       $0 == "VENDOR/etc/prop.default" ||
       $0 == "ODM/build.prop" ||
+      $0 == "ODM/etc/build.prop" ||
       $0 == "ODM/default.prop" ||
       $0 == "ODM/etc/prop.default" ||
       $0 == "ROOT/default.prop" ||
@@ -551,16 +588,22 @@ else
     ro.debuggable
     ro.adb.secure
     ro.secure
-    ro.product.device
-    ro.build.product
-    ro.product.model
-    ro.product.manufacturer
-    ro.product.brand
     ro.build.fingerprint
     ro.build.tags
     ro.vendor.build.security_patch
     apexd.config.compressed_apex
+    ro.lineage.device
+    ro.build.flavor
   )
+  for identity_partition in system system_ext product vendor odm; do
+    target_property_keys+=(
+      "ro.product.${identity_partition}.device"
+      "ro.product.${identity_partition}.model"
+      "ro.product.${identity_partition}.manufacturer"
+      "ro.product.${identity_partition}.brand"
+      "ro.product.${identity_partition}.name"
+    )
+  done
   for target_property_key in "${target_property_keys[@]}"; do
     source_property_values="$(get_property_values "$target_property_key")"
     target_property_values="$(get_target_property_values "$target_property_key")"
@@ -588,6 +631,48 @@ else
       fail_check "target_files_${metadata}" "missing"
     fi
   done
+  if unzip -p "$target_files_zip" META/vbmeta_digest.txt \
+      > "$output_dir/target_files_vbmeta_digest.txt" 2>/dev/null; then
+    target_files_vbmeta_digest="$(
+      tr -d '\r\n' < "$output_dir/target_files_vbmeta_digest.txt"
+    )"
+    if [[ "$target_files_vbmeta_digest" =~ ^[0-9a-f]{64}$ ]]; then
+      record_check "target_files_vbmeta_digest" "pass" \
+        "$target_files_vbmeta_digest"
+    else
+      fail_check "target_files_vbmeta_digest" "invalid"
+    fi
+  else
+    fail_check "target_files_vbmeta_digest" "missing"
+  fi
+  target_files_vbmeta_algorithm="$(
+    awk -F= '$1 == "avb_vbmeta_algorithm" {
+      sub(/^[^=]*=/, "")
+      print
+      exit
+    }' "$output_dir/target_files_misc_info.txt"
+  )"
+  target_files_vbmeta_system_algorithm="$(
+    awk -F= '$1 == "avb_vbmeta_system_algorithm" {
+      sub(/^[^=]*=/, "")
+      print
+      exit
+    }' "$output_dir/target_files_misc_info.txt"
+  )"
+  target_files_boot_algorithm="$(
+    awk -F= '$1 == "avb_boot_algorithm" {
+      sub(/^[^=]*=/, "")
+      print
+      exit
+    }' "$output_dir/target_files_misc_info.txt"
+  )"
+  target_files_recovery_algorithm="$(
+    awk -F= '$1 == "avb_recovery_algorithm" {
+      sub(/^[^=]*=/, "")
+      print
+      exit
+    }' "$output_dir/target_files_misc_info.txt"
+  )"
 
   : > "$output_dir/target_files_public_signing_refs.txt"
   rg -n -i \
@@ -826,7 +911,10 @@ for candidate in "$target_files_framework_apk" \
     break
   fi
 done
-apksigner="$repo_root/prebuilts/sdk/tools/linux/bin/apksigner"
+apksigner="$repo_root/out/host/linux-x86/bin/apksigner"
+if [[ ! -x "$apksigner" ]]; then
+  apksigner="$repo_root/prebuilts/sdk/tools/linux/bin/apksigner"
+fi
 if [[ -z "$platform_apk" ]]; then
   fail_check "platform_certificate" "framework_res_missing"
 elif [[ ! -x "$apksigner" ]]; then
@@ -1012,6 +1100,11 @@ avb_system_public_key_sha1="missing"
 avb_boot_public_key_sha1="missing"
 avb_recovery_public_key_sha1="missing"
 avb_vbmeta_flags="missing"
+avb_vbmeta_algorithm="missing"
+avb_vbmeta_system_algorithm="missing"
+avb_boot_algorithm="missing"
+avb_recovery_algorithm="missing"
+phase3_vbmeta_digest="missing"
 checker="$repo_root/tools/tb321fu/check_boot_chain.py"
 if [[ ! -f "$phase3_dir/vbmeta.img" || ! -f "$phase3_dir/vbmeta_system.img" ]]; then
   fail_check "phase3_images" "missing"
@@ -1052,6 +1145,34 @@ elif python3 "$checker" --product-out "$phase3_product_images_dir" --avb-dir "$p
     vbmeta_system_key_sha1="$(awk '/Public key \(sha1\):/{print $4; exit}' "$output_dir/vbmeta_system_info.txt")"
     boot_image_key_sha1="$(awk '/Public key \(sha1\):/{print $4; exit}' "$output_dir/boot_info.txt")"
     recovery_image_key_sha1="$(awk '/Public key \(sha1\):/{print $4; exit}' "$output_dir/recovery_info.txt")"
+    avb_vbmeta_algorithm="$(
+      awk -F: '/^[[:space:]]*Algorithm:/ {
+        sub(/^[^:]*:[[:space:]]*/, "")
+        print
+        exit
+      }' "$output_dir/vbmeta_info.txt"
+    )"
+    avb_vbmeta_system_algorithm="$(
+      awk -F: '/^[[:space:]]*Algorithm:/ {
+        sub(/^[^:]*:[[:space:]]*/, "")
+        print
+        exit
+      }' "$output_dir/vbmeta_system_info.txt"
+    )"
+    avb_boot_algorithm="$(
+      awk -F: '/^[[:space:]]*Algorithm:/ {
+        sub(/^[^:]*:[[:space:]]*/, "")
+        print
+        exit
+      }' "$output_dir/boot_info.txt"
+    )"
+    avb_recovery_algorithm="$(
+      awk -F: '/^[[:space:]]*Algorithm:/ {
+        sub(/^[^:]*:[[:space:]]*/, "")
+        print
+        exit
+      }' "$output_dir/recovery_info.txt"
+    )"
     vbmeta_boot_chain_key_sha1="$(
       awk '
         /Chain Partition descriptor:/ { partition="" }
@@ -1145,6 +1266,33 @@ elif python3 "$checker" --product-out "$phase3_product_images_dir" --avb-dir "$p
     else
       fail_check "phase3_avb_key_coherence" "missing_or_mismatch"
     fi
+    if [[ -n "$target_files_vbmeta_algorithm" &&
+          "$target_files_vbmeta_algorithm" != "missing" &&
+          -n "$target_files_vbmeta_system_algorithm" &&
+          "$target_files_vbmeta_system_algorithm" != "missing" &&
+          -n "$target_files_boot_algorithm" &&
+          "$target_files_boot_algorithm" != "missing" &&
+          -n "$target_files_recovery_algorithm" &&
+          "$target_files_recovery_algorithm" != "missing" &&
+          -n "$avb_vbmeta_algorithm" &&
+          "$avb_vbmeta_algorithm" != "missing" &&
+          -n "$avb_vbmeta_system_algorithm" &&
+          "$avb_vbmeta_system_algorithm" != "missing" &&
+          -n "$avb_boot_algorithm" &&
+          "$avb_boot_algorithm" != "missing" &&
+          -n "$avb_recovery_algorithm" &&
+          "$avb_recovery_algorithm" != "missing" &&
+          "$target_files_vbmeta_algorithm" == "$avb_vbmeta_algorithm" &&
+          "$target_files_vbmeta_system_algorithm" == \
+            "$avb_vbmeta_system_algorithm" &&
+          "$target_files_boot_algorithm" == "$avb_boot_algorithm" &&
+          "$target_files_recovery_algorithm" == "$avb_recovery_algorithm" ]]; then
+      record_check "target_files_phase3_avb_algorithms" "pass" \
+        "top_${avb_vbmeta_algorithm}_system_${avb_vbmeta_system_algorithm}_boot_${avb_boot_algorithm}_recovery_${avb_recovery_algorithm}"
+    else
+      fail_check "target_files_phase3_avb_algorithms" \
+        "misc_top_${target_files_vbmeta_algorithm}_system_${target_files_vbmeta_system_algorithm}_boot_${target_files_boot_algorithm}_recovery_${target_files_recovery_algorithm}_image_top_${avb_vbmeta_algorithm}_system_${avb_vbmeta_system_algorithm}_boot_${avb_boot_algorithm}_recovery_${avb_recovery_algorithm}"
+    fi
     if [[ "$avb_vbmeta_flags" == "0" ]]; then
       record_check "phase3_avb_verification_state" "pass" "flags_0"
     elif [[ "$avb_vbmeta_flags" =~ ^[0-9]+$ ]]; then
@@ -1237,6 +1385,23 @@ elif python3 "$checker" --product-out "$phase3_product_images_dir" --avb-dir "$p
         phase3_payload_status="fail"
         fail_check "phase3_payload_verification" "avbtool_verify_failed"
       fi
+      if phase3_vbmeta_digest="$(
+        "$avbtool" calculate_vbmeta_digest \
+          --image "$payload_verify_dir/vbmeta.img" 2>/dev/null
+      )" &&
+         [[ "$phase3_vbmeta_digest" =~ ^[0-9a-f]{64}$ ]]; then
+        if [[ "$target_files_vbmeta_digest" == "$phase3_vbmeta_digest" ]]; then
+          record_check "target_files_phase3_vbmeta_digest" "pass" \
+            "$phase3_vbmeta_digest"
+        else
+          fail_check "target_files_phase3_vbmeta_digest" \
+            "target_${target_files_vbmeta_digest}_phase3_${phase3_vbmeta_digest}"
+        fi
+      else
+        phase3_vbmeta_digest="invalid"
+        fail_check "target_files_phase3_vbmeta_digest" \
+          "calculation_failed"
+      fi
     fi
   else
     fail_check "phase3_avbtool" "missing"
@@ -1259,7 +1424,8 @@ else
   ota_post_build="$(awk -F= '$1 == "post-build" {sub(/^[^=]*=/, ""); print; exit}' "$output_dir/ota_metadata.txt")"
   if rg -q '^ota-type=AB$' "$output_dir/ota_metadata.txt" &&
      rg -q '^pre-device=kirby$' "$output_dir/ota_metadata.txt" &&
-     rg -q '^post-build=.*/user/' "$output_dir/ota_metadata.txt" &&
+     rg -q '^post-build=.*:user/release-keys$' \
+       "$output_dir/ota_metadata.txt" &&
      rg -q '[[:space:]]payload\.bin$' "$output_dir/ota_contents.txt" &&
      rg -q '[[:space:]]payload_properties\.txt$' "$output_dir/ota_contents.txt"; then
     ota_status="pass"
@@ -1363,6 +1529,15 @@ fi
   printf 'target_files_otacert_status=%s\n' "$target_files_otacert_status"
   printf 'target_files_build_fingerprint=%s\n' \
     "$target_files_build_fingerprint"
+  printf 'target_files_vbmeta_digest=%s\n' "$target_files_vbmeta_digest"
+  printf 'target_files_vbmeta_algorithm=%s\n' \
+    "$target_files_vbmeta_algorithm"
+  printf 'target_files_vbmeta_system_algorithm=%s\n' \
+    "$target_files_vbmeta_system_algorithm"
+  printf 'target_files_boot_algorithm=%s\n' \
+    "$target_files_boot_algorithm"
+  printf 'target_files_recovery_algorithm=%s\n' \
+    "$target_files_recovery_algorithm"
   printf 'phase3_status=%s\n' "$phase3_status"
   printf 'phase3_payload_status=%s\n' "$phase3_payload_status"
   printf 'avb_public_key_sha1=%s\n' "$avb_public_key_sha1"
@@ -1370,6 +1545,12 @@ fi
   printf 'avb_boot_public_key_sha1=%s\n' "$avb_boot_public_key_sha1"
   printf 'avb_recovery_public_key_sha1=%s\n' "$avb_recovery_public_key_sha1"
   printf 'avb_vbmeta_flags=%s\n' "$avb_vbmeta_flags"
+  printf 'avb_vbmeta_algorithm=%s\n' "$avb_vbmeta_algorithm"
+  printf 'avb_vbmeta_system_algorithm=%s\n' \
+    "$avb_vbmeta_system_algorithm"
+  printf 'avb_boot_algorithm=%s\n' "$avb_boot_algorithm"
+  printf 'avb_recovery_algorithm=%s\n' "$avb_recovery_algorithm"
+  printf 'phase3_vbmeta_digest=%s\n' "$phase3_vbmeta_digest"
   printf 'avb_top_key_attestation_required=%s\n' "$([[ -n "$expected_avb_key_sha1" ]] && echo yes || echo no)"
   printf 'avb_system_key_attestation_required=%s\n' "$([[ -n "$expected_avb_system_key_sha1" ]] && echo yes || echo no)"
   printf 'ota_status=%s\n' "$ota_status"

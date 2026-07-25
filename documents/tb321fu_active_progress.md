@@ -119,6 +119,27 @@ record:
 Artifact:
 `/mnt/ssd2/tb321fu_image_backups/m9522_user_build_host_validation_20260726_043540`.
 
+M9.523 completes the first real host-side `user` release lane. The full
+`lineage_kirby-bp4a-user` build passed, its original images/OTA were frozen,
+and the separately rebuilt target-files image set was kept isolated rather
+than mixed with the first set. A new fail-closed finalizer generated an exact
+flags-zero target-files ZIP; boot-chain validation has failures 0 / warnings
+0, and an OTA generated from that ZIP matches all twelve expanded payload
+partition sizes and hashes. The development release gate passes with failures
+0 and eight explicit public-key/attestation warnings. With every observed
+digest supplied, the production gate passes 136/140 and fails only the four
+public AOSP package/APEX/OTA/AVB signing classes. A private
+`vendor/lineage-priv/keys/kirby-avb.mk` injection hook and non-secret example
+are present, but no private or disposable release key was generated. The
+unused first-stage marker warning was removed and source-patch status plus
+reverse-check pass. The one-file Stock `.184` `camera.qcom.so` candidate also
+builds into vendor.img and its extracted image hash is exact; physical camera
+promotion remains pending. The live device was not modified and its same-boot
+screen-off IPv6/NDP soak remains active. Detailed record:
+`device/lenovo/kirby/documents/20260726_m9.523_user_release_host_positive_stock184_camera_build.md`.
+Artifact:
+`/mnt/ssd2/tb321fu_image_backups/m9523_user_release_finalization_20260726_052311`.
+
 Current Prime closure evidence is M9.245/M9.254/M9.255. The M9.240 and M9.244
 black-video branches are diagnostic only and must not be transferred into the
 closure packet. M9.421 closes `POWER-001` and `POWER-002` for normal LineageOS

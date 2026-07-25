@@ -6,7 +6,7 @@ usage() {
 Usage:
     tb321fu_current_hardening_queue.sh [--summary|--queue|--commands|--paths]
 
-Print the current TB321FU hardening queue after M9.522.
+Print the current TB321FU hardening queue after M9.523.
 This helper is local/read-only. It does not use adb, fastboot, launch apps,
 run audits, reboot, flash, sideload, or mutate device state.
 USAGE
@@ -128,6 +128,7 @@ m9519_doc="device/lenovo/kirby/documents/20260726_m9.519_stock_184_host_analysis
 m9520_doc="device/lenovo/kirby/documents/20260726_m9.520_verified_avb_release_signing_boundary.md"
 m9521_doc="device/lenovo/kirby/documents/20260726_m9.521_host_preflight_fail_closed_followup.md"
 m9522_doc="device/lenovo/kirby/documents/20260726_m9.522_user_release_ota_coherence_tooling.md"
+m9523_doc="device/lenovo/kirby/documents/20260726_m9.523_user_release_host_positive_stock184_camera_build.md"
 dmesg_todo_doc="device/lenovo/kirby/documents/20260722_m9.418_dmesg_error_classification_todos.md"
 
 m9422_artifact="/mnt/ssd2/tb321fu_image_backups/m9422_ui_perf_dmesg_source_flash_ready_20260723_020453"
@@ -235,6 +236,7 @@ m9520_user_build_host_gate_helper="device/lenovo/kirby/tools/tb321fu_user_build_
 m9521_stock_zux_preflight_reject_artifact="/mnt/ssd2/tb321fu_image_backups/m9521_stock_zux_full_flash_sendxml_preflight_reject_20260726_042225"
 m9521_stock_zux_inventory_compat_artifact="/mnt/ssd2/tb321fu_image_backups/m9521_stock_zux_sendxml_inventory_compat_20260726_042225"
 m9522_user_release_coherence_artifact="/mnt/ssd2/tb321fu_image_backups/m9522_user_build_host_validation_20260726_043540"
+m9523_user_release_artifact="/mnt/ssd2/tb321fu_image_backups/m9523_user_release_finalization_20260726_052311"
 
 boot_latency_helper="device/lenovo/kirby/tools/tb321fu_boot_latency_audit.sh"
 port1_trace_helper="device/lenovo/kirby/tools/tb321fu_usb_port1_runtime_trace.sh"
@@ -349,6 +351,7 @@ m9519_stock_184_host_analysis_ipv6_soak_doc=${m9519_doc}
 m9520_verified_avb_release_signing_boundary_doc=${m9520_doc}
 m9521_host_preflight_fail_closed_followup_doc=${m9521_doc}
 m9522_user_release_ota_coherence_tooling_doc=${m9522_doc}
+m9523_user_release_host_positive_stock184_camera_build_doc=${m9523_doc}
 dmesg_todo_doc=${dmesg_todo_doc}
 m9422_flash_ready_artifact=${m9422_artifact}
 m9423_port1_static_artifact=${m9423_artifact}
@@ -455,6 +458,7 @@ m9520_user_build_host_gate_helper=${m9520_user_build_host_gate_helper}
 m9521_stock_zux_preflight_reject_artifact=${m9521_stock_zux_preflight_reject_artifact}
 m9521_stock_zux_inventory_compat_artifact=${m9521_stock_zux_inventory_compat_artifact}
 m9522_user_release_coherence_artifact=${m9522_user_release_coherence_artifact}
+m9523_user_release_artifact=${m9523_user_release_artifact}
 boot_latency_helper=${boot_latency_helper}
 port1_trace_helper=${port1_trace_helper}
 wifi_ipv6_ndp_recurrence_helper=${wifi_ipv6_helper}
@@ -479,8 +483,8 @@ EOF
 
 print_summary() {
   cat <<EOF
-current_queue_version=M9.522
-current_queue_classification=m9522_user_release_ota_coherence_patch_ready_real_user_build_and_signing_pending
+current_queue_version=M9.523
+current_queue_classification=m9523_user_release_development_host_pass_production_private_signing_and_physical_runtime_pending
 closure_packet_classification=post_source_gki_hardening_closure_pass
 closure_packet_pending_count=0
 closure_packet_fail_count=0
@@ -527,12 +531,12 @@ display_refresh_001_status=M9.499_closed_runtime_gate_pass_modes_60_90_120_144_1
 stock_report_followup_001_status=M9.511_package_firmware_hash_inventory_complete_live_readback_optional
 stock_firmware_hash_001_status=M9.511_closed_package_scope_38_physical_hashes_28_build_ids_104_size_matches
 stock_package_vm_001_status=M9.521_guarded_fail_closed_rc10_missing_fhloadererase_and_two_vm_payloads
-stock_184_host_analysis_status=M9.519_official_delta_pass_minimal_camera_qcom_only_candidate_host_plausible_runtime_unproven
+stock_184_host_analysis_status=M9.523_camera_qcom_one_file_vendor_image_host_pass_runtime_pending
 stock_184_spl_status=no_bump_partial_blob_update_cannot_claim_2026_02_05
-production_user_build_status=M9.522_running_host_only_no_runtime_flash_while_operator_unavailable
+production_user_build_status=M9.523_full_user_build_and_development_release_gate_host_pass_not_flashed
 avb_verify_001_status=M9.520_flags0_full_payload_host_pass_guarded_runtime_pending
-signing_001_status=M9.520_public_aosp_platform_and_avb_keys_rejected_release_owner_keys_pending
-release_ota_001_status=M9.522_exact_target_files_phase3_ota_payload_gate_patch_ready_real_user_artifact_pending
+signing_001_status=M9.523_private_avb_injection_hook_ready_release_owner_package_apex_ota_avb_keys_and_attestation_pending
+release_ota_001_status=M9.523_exact_12_of_12_development_ota_pass_production_exact_four_public_key_blockers
 battery_bypass_001_status=M9.516_closed_stock_calls_identified_vendor_hal_getters_unimplemented_setters_noop_no_lineage_ui
 rawdump_recovery_001_status=closed_m9482_normal_recovery_adb_pstore_rawdump_collected_no_fresh_panic_proof
 gapps_restore_002_status=closed_m9498_official_gapps_installed_post_sideload_system_vendor_sequence_boot_pass
@@ -618,9 +622,9 @@ m9455_physical_package_check=superseded_by_m9456_logo_prewake_snapshot_checker
 m9456_physical_package_check=superseded_by_m9457_readme_concrete_path_package
 m9457_physical_package_check=pass_failure_count_0_all_remaining_physical_gates_pass_ready
 failure_count_44_status=superseded_by_m9470_failure_count_0_final_package_pass
-next_required_gate=M9.523_real_user_build_freeze_target_files_phase3_ota_validation_and_24h_ipv6_ndp_completion
-nonphysical_implementation_remaining=user_build_host_validation,ipv6_ndp_24h_completion,release_key_custody_and_signed_target_files,stock_184_camera_qcom_one_file_candidate_build
-active_implementation_remaining=M9.523_host_only_work_running
+next_required_gate=M9.518_same_boot_24h_ipv6_ndp_soak_completion_then_release_owner_private_signed_target_files_and_physical_user_flags0_camera_validation
+nonphysical_implementation_remaining=ipv6_ndp_24h_completion,release_owner_private_package_apex_ota_avb_keys_and_signed_target_files
+active_implementation_remaining=M9.518_same_boot_ipv6_ndp_soak_running_physical_validation_deferred_until_operator_available
 stock_trace_followup_remaining=optional_battery_bypass_challenge_evidence_only_if_another_stock_build_implements_the_aidl_contract
 stock_physical_promotion_followup_remaining=power_charging_port_matrix,camera_flash_led_folio_policy,live_partition_readback_optional,game_perf_overlay_retest_after_refresh_rate_validation
 stock_fallback_preflight_remaining=M9.521_guard_active_supply_trusted_FHLoaderErase_vm-bootsys_vm-persist_or_independently_prove_exact_loader_skip_before_full_stock_restore
@@ -629,11 +633,11 @@ EOF
 
 print_queue() {
   cat <<EOF
-# TB321FU current hardening queue after M9.522
+# TB321FU current hardening queue after M9.523
 
 ## 1. Current live baseline
 
-M9.522 is the current host-only queue frontier. M9.518 restores the three
+M9.523 is the current host-only queue frontier. M9.518 restores the three
 device-owned Google product policy files lost during the Kirby migration,
 flashes only slot-A product and matching AVB metadata, restores the official
 MindTheGapps package without a wrapper, and passes fresh-boot 30-minute Google
@@ -645,9 +649,9 @@ the only functional camera delta to \`camera.qcom.so\`; firmware, CHI selector,
 and camera module differences are signature/build-identity churn. This one-file
 candidate is host-plausible but runtime-unproven, and a partial blob update
 cannot claim the \`.184\` vendor SPL.
-A production \`user\` build is also running on the host. No reboot, root
-transition, flash, app launch, or physical operation is authorized while the
-operator is unavailable.
+The same-boot 24-hour IPv6/NDP soak remains active. No reboot, root transition,
+flash, app launch, or physical operation is authorized while the operator is
+unavailable.
 
 M9.520 proves that the current mixed current/Stock Phase3 payload graph can be
 generated and fully verified with top-level \`flags=0\` on the host. The
@@ -669,14 +673,37 @@ including \`prop.default\`, with product-out. The signed OTA payload must contai
 exactly the twelve Kirby full-OTA partitions, and every sparse-normalized raw
 size/SHA-256 must match final signed target-files. Partial, incremental,
 duplicate, corrupt, missing, and mismatched inputs fail closed. Final read-only
-review is \`PATCH-READY\`; the real running \`user\` build and private signing
-positive remain pending.
+review is \`PATCH-READY\`.
 
 Artifact:
 ${m9522_user_release_coherence_artifact}
 
 Detailed record:
 ${m9522_doc}
+
+M9.523 completes the real clean-output \`lineage_kirby-bp4a-user\` build and
+freezes its first full-bacon outputs separately from the later target-files
+packaging outputs. The finalizer replaces only \`vbmeta\`, \`vbmeta_system\`,
+and the matching digest metadata in an immutable copy. The exact flags-zero
+target-files, generated OTA, and twelve payload partitions are coherent:
+12 pass / 0 fail. The development gate passes with zero failures; a production
+run passes 136 of 140 checks and stops on exactly the four intended public
+AOSP package/APEX/OTA/AVB key blockers. The optional private AVB include and
+checked-in example establish the injection boundary without creating
+disposable keys. The release owner must still provide long-lived private keys,
+custody/backup policy, and attested public digests.
+
+M9.523 also builds the single-file Stock \`.184\` \`camera.qcom.so\` candidate
+into a \`user\` vendor image and verifies the extracted image contains the
+exact candidate hash. This is host evidence only; coherent flags-zero
+\`user\` runtime and camera physical validation are deferred until the
+operator is available.
+
+Artifact:
+${m9523_user_release_artifact}
+
+Detailed record:
+${m9523_doc}
 
 M9.517 remains the Wi-Fi framework runtime baseline beneath M9.518. M9.513
 completed both M9.510 Fresh Setup
@@ -1933,90 +1960,45 @@ EOF
 
 print_commands() {
   cat <<'EOF'
-# Host-only preflight before any device mutation
+# Current host-only checks. Do not access or mutate the device while the
+# same-boot 24-hour IPv6/NDP soak is active and the operator is unavailable.
 cd /mnt/ssd2/lineage-23-TB321FU
-sha256sum -c /mnt/ssd2/tb321fu_image_backups/m9436_deferred_late_mount_action_guard_20260723_051935/images.sha256
-python3 tools/tb321fu/check_boot_chain.py \
-  --product-out out/target/product/kirby \
-  --avb-dir /mnt/ssd2/tb321fu_image_backups/m9436_deferred_late_mount_action_guard_20260723_051935/phase3_avb \
-  --checks all
 device/lenovo/kirby/tools/tb321fu_source_patch_stack.sh status
 device/lenovo/kirby/tools/tb321fu_source_patch_stack.sh check
 device/lenovo/kirby/tools/tb321fu_source_patch_stack.sh reverse-check
 
-# After the current user build completes, first generate a flags=0 Phase3 pair
-# and identify its matching target-files/OTA. Run development first to emit the
-# observed APEX payload-key manifest. Production additionally requires the
-# release owner's pre-attested APEX manifest and private release key digests.
-device/lenovo/kirby/tools/tb321fu_user_build_host_gate.sh \
-  --profile development \
-  --product-out out/target/product/kirby \
-  --phase3-dir <matching_flags0_phase3_dir> \
-  --target-files-zip <matching_target_files_zip> \
-  --ota-zip <matching_ota_zip> \
-  --ota-certificate build/make/target/product/security/testkey.x509.pem \
-  --output-dir /mnt/ssd2/tb321fu_image_backups/m9520_user_build_host_gate_<timestamp>
+# Read the frozen M9.523 release results; do not regenerate or mix the first
+# full-bacon images with the later target-files packaging image set.
+sed -n '1,160p' \
+  /mnt/ssd2/tb321fu_image_backups/m9523_user_release_finalization_20260726_052311/final_target_files/summary.env
+sed -n '1,160p' \
+  /mnt/ssd2/tb321fu_image_backups/m9523_user_release_finalization_20260726_052311/ota_target_files_coherence/summary.env
+sed -n '1,200p' \
+  /mnt/ssd2/tb321fu_image_backups/m9523_user_release_finalization_20260726_052311/user_build_host_gate_development_retry1/summary.env
+sed -n '1,200p' \
+  /mnt/ssd2/tb321fu_image_backups/m9523_user_release_finalization_20260726_052311/user_build_host_gate_production_blocker/summary.env
 
-# Current-live read-only identity check after M9.499 setup completion.
-adb -s HA2C5K1V wait-for-device
-adb -s HA2C5K1V shell 'getprop ro.boot.slot_suffix; getprop sys.boot_completed; getprop ro.lineage.version; id; cmd wifi status; cmd wifi list-networks; dumpsys package com.google.android.setupwizard | grep -E "ACCESS_FINE_LOCATION|granted=true|granted=false" | head -80; for p in com.google.android.gms com.android.vending com.google.android.gsf com.google.android.setupwizard org.lineageos.setupwizard; do echo "--- $p"; pm path "$p"; done'
+# Read the frozen flags-zero AVB proof. The current product-out contains the
+# later Stock .184 camera candidate and must not be mixed with this image set.
+sed -n '1,200p' \
+  /mnt/ssd2/tb321fu_image_backups/m9523_user_release_finalization_20260726_052311/check_boot_chain_flags0_phase3.txt
 
-# Closed package proof from M9.470.
-device/lenovo/kirby/tools/tb321fu_m9438_physical_runtime_gate_package.sh \
-  --check \
-  --serial HA2C5K1V \
-  --artifact-dir /mnt/ssd2/tb321fu_image_backups/m9457_physical_runtime_gate_package_20260723_075225
-
-# Current exact ZUI driver/config pairing proof (root adbd required).
-adb -s HA2C5K1V root
-adb -s HA2C5K1V wait-for-device
-device/lenovo/kirby/tools/tb321fu_wifi_driver_config_pairing_check.sh \
-  --serial HA2C5K1V \
-  --output-dir /mnt/ssd2/tb321fu_image_backups/m9517_wifi_pairing_recheck_<timestamp>
-adb -s HA2C5K1V unroot
-adb -s HA2C5K1V wait-for-device
-
-# Recurrence-only; run before Wi-Fi reconnect if stale IPv6/GUA symptoms return.
-device/lenovo/kirby/tools/tb321fu_wifi_ipv6_ndp_recurrence_collect.sh \
-  --serial HA2C5K1V \
-  --output-dir /mnt/ssd2/tb321fu_image_backups/m9517_wifi_ipv6_ndp_recurrence_<timestamp>
-
-# Optional challenge evidence only for a different Stock build/variant that may
-# implement the currently no-op battery AIDL contract. Do not run on current
-# Lineage Android and do not treat it as a prerequisite for a Lineage UI.
-device/lenovo/kirby/tools/tb321fu_stock_battery_bypass_trace.sh \
-  --phase before \
-  --serial HA2C5K1V \
-  --output-dir /mnt/ssd2/tb321fu_image_backups/m9492_stock_battery_bypass_trace_<timestamp>
-# Human: toggle the Stock Settings/game-assistant battery-bypass UI.
-device/lenovo/kirby/tools/tb321fu_stock_battery_bypass_trace.sh \
-  --phase after \
-  --serial HA2C5K1V \
-  --output-dir /mnt/ssd2/tb321fu_image_backups/m9492_stock_battery_bypass_trace_<timestamp>
-device/lenovo/kirby/tools/tb321fu_stock_battery_bypass_trace.sh \
-  --compare \
-  --output-dir /mnt/ssd2/tb321fu_image_backups/m9492_stock_battery_bypass_trace_<timestamp>
-
-# Current GApps-first setup gate, display-refresh gate, APK install write-path,
-# vendor_modprobe root-dmesg proof, and Recovery-A runtime gate are closed.
-# M9.508 leaves the passing M9.506 a2430fa... image in recovery_a after three
-# consecutive Recovery ADB passes. Read the frozen proof; do not reflash it
-# unless a later Recovery/init change creates a new regression target.
+# M9.508 Recovery A and M9.513 Fresh Setup are already closed. Read their
+# frozen proofs only; no Recovery flash and no userdata/metadata erase.
 sed -n '1,120p' \
   /mnt/ssd2/tb321fu_image_backups/m9506_recovery_a_runtime_retest_execute_20260725_173047/runtime_repeat_summary.env
-
-# Current Android read-only state:
-adb -s HA2C5K1V wait-for-device
-adb -s HA2C5K1V shell getprop sys.boot_completed
-adb -s HA2C5K1V shell getprop ro.boot.slot_suffix
-
-# Fresh Setup two-cycle proof is closed by M9.513. Both authorized wipes have
-# been consumed. Read the saved strict gates; do not rerun destructive setup
-# cycles without new authorization.
 sed -n '1,120p' \
   /mnt/ssd2/tb321fu_image_backups/m9513_setupwizard_two_cycle_runtime_20260725_192354/cycle_a/summary.env
 sed -n '1,120p' \
   /mnt/ssd2/tb321fu_image_backups/m9513_setupwizard_two_cycle_runtime_20260725_192354/cycle_b/gapps_first/final_gate/summary.env
+
+# Pending release-owner lane (not executable until long-lived private keys,
+# custody/backup policy, and attested public digests are supplied): rebuild
+# private-signed target-files/OTA and require production gate 140/140.
+#
+# Pending operator lane after the current soak finishes: coherent user/flags0
+# slot-A validation and Stock .184 camera physical validation. Preserve slot-B
+# Recovery and userdata/metadata.
 EOF
 }
 
