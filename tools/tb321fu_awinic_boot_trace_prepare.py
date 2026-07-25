@@ -11,10 +11,10 @@ import textwrap
 from pathlib import Path
 
 
-VENDOR_RC = Path("vendor/lenovo/TB321FU/proprietary/vendor/etc/init/hw/init.qti.kernel.rc")
-VENDOR_BP = Path("vendor/lenovo/TB321FU/Android.bp")
-VENDOR_MK = Path("vendor/lenovo/TB321FU/TB321FU-vendor.mk")
-VENDOR_QTI_INIT_SHELL_TE = Path("device/lenovo/TB321FU/sepolicy/vendor/vendor_qti_init_shell.te")
+VENDOR_RC = Path("vendor/lenovo/kirby/proprietary/vendor/etc/init/hw/init.qti.kernel.rc")
+VENDOR_BP = Path("vendor/lenovo/kirby/Android.bp")
+VENDOR_MK = Path("vendor/lenovo/kirby/kirby-vendor.mk")
+VENDOR_QTI_INIT_SHELL_TE = Path("device/lenovo/kirby/sepolicy/vendor/vendor_qti_init_shell.te")
 SCRIPT_REL = Path("proprietary/vendor/bin/tb321fu_awinic_boot_trace.sh")
 
 

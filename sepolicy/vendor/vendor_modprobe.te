@@ -1,0 +1,6 @@
+# TB321FU vendor.modprobe runs Qualcomm's vendor_modprobe.sh early during boot.
+# After the M9.480 DLKM realign the modules load successfully, but modprobe
+# still asks for CAP_SYS_NICE while resolving/loading the vendor module set.
+# Keep this scoped to the existing vendor_modprobe domain rather than broadening
+# init or vendor shell domains.
+allow vendor_modprobe self:global_capability_class_set sys_nice;

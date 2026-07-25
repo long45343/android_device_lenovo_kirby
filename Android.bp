@@ -28,3 +28,19 @@ sh_binary {
     name: "tb321fu_keymint_ready_gate.sh",
     src: "debug/tb321fu_keymint_ready_gate.sh",
 }
+
+cc_binary {
+    name: "tb321fu_dolby_store_probe",
+    vendor: true,
+    srcs: ["tools/tb321fu_dolby_store_probe.cpp"],
+    shared_libs: [
+        "android.hardware.media.c2@1.0",
+        "libhidlbase",
+        "liblog",
+        "libutils",
+    ],
+    cflags: [
+        "-Wall",
+        "-Werror",
+    ],
+}

@@ -83,7 +83,7 @@ else
 fi
 
 if [[ -z "$product_out" ]]; then
-  product_out="$repo_root/out/target/product/TB321FU"
+  product_out="$repo_root/out/target/product/kirby"
 fi
 product_out="$(cd "$product_out" && pwd)"
 if [[ -n "$vendor_boot_override" ]]; then
@@ -188,39 +188,63 @@ if [[ "$skip_preflight" -eq 0 ]]; then
 fi
 
 wait_fastboot() {
-  for _ in $(seq 1 30); do
-    if "$fastboot_bin" devices | awk -v serial="$serial" '$1 == serial { print $2 }' | grep -Fxq 'fastboot'; then
+  local output
+  for _ in $(seq 1 20); do
+    if output="$(timeout 2 "$fastboot_bin" -s "$serial" getvar is-userspace 2>&1)" &&
+       grep -Fq 'is-userspace: no' <<<"$output"; then
       return 0
     fi
-    sleep 2
+    sleep 1
   done
   echo "Timed out waiting for bootloader fastboot on $serial" >&2
   return 1
 }
 
 wait_fastbootd() {
-  for _ in $(seq 1 30); do
-    if "$fastboot_bin" devices | awk -v serial="$serial" '$1 == serial { print $2 }' | grep -Fxq 'fastbootd'; then
+  local output
+  for _ in $(seq 1 20); do
+    if output="$(timeout 2 "$fastboot_bin" -s "$serial" getvar is-userspace 2>&1)" &&
+       grep -Fq 'is-userspace: yes' <<<"$output"; then
       return 0
     fi
-    sleep 2
+    sleep 1
   done
   echo "Timed out waiting for fastbootd on $serial" >&2
   return 1
 }
 
+adb_state_ready() {
+  case "$1" in
+    device|recovery|sideload) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
 wait_adb() {
-  for _ in $(seq 1 30); do
-    if "$adb_bin" devices | awk -v serial="$serial" 'NR > 1 && $1 == serial { found=1 } END { exit(found ? 0 : 1) }'; then
+  local state
+  for _ in $(seq 1 20); do
+    if state="$(timeout 2 "$adb_bin" -s "$serial" get-state 2>/dev/null)" &&
+       adb_state_ready "$state"; then
       return 0
     fi
-    sleep 2
+    sleep 1
   done
   echo "Timed out waiting for adb on $serial" >&2
   return 1
 }
 
-transport="$("$fastboot_bin" devices | awk -v serial="$serial" '$1 == serial { print $2 }' | head -n1)"
+transport=""
+fastboot_userspace="$(timeout 2 "$fastboot_bin" -s "$serial" getvar is-userspace 2>&1 || true)"
+if grep -Fq 'is-userspace: yes' <<<"$fastboot_userspace"; then
+  transport="fastbootd"
+elif grep -Fq 'is-userspace: no' <<<"$fastboot_userspace"; then
+  transport="fastboot"
+else
+  adb_state="$(timeout 2 "$adb_bin" -s "$serial" get-state 2>/dev/null || true)"
+  if adb_state_ready "$adb_state"; then
+    transport="adb"
+  fi
+fi
 
 if [[ "$transport" == "fastbootd" ]]; then
   "$fastboot_bin" -s "$serial" reboot bootloader
@@ -228,10 +252,16 @@ if [[ "$transport" == "fastbootd" ]]; then
 elif [[ "$transport" == "fastboot" ]]; then
   :
 else
-  wait_adb
-  if "$adb_bin" devices | awk -v serial="$serial" 'NR > 1 && $1 == serial { found=1 } END { exit(found ? 0 : 1) }'; then
-  "$adb_bin" -s "$serial" reboot bootloader
-  wait_fastboot
+  if [[ "$transport" != "adb" ]]; then
+    wait_adb || {
+      echo "Device $serial is not visible in adb or bootloader fastboot" >&2
+      exit 1
+    }
+  fi
+  adb_state="$(timeout 2 "$adb_bin" -s "$serial" get-state 2>/dev/null || true)"
+  if adb_state_ready "$adb_state"; then
+    "$adb_bin" -s "$serial" reboot bootloader
+    wait_fastboot
   else
     echo "Device $serial is not visible in adb or bootloader fastboot" >&2
     exit 1

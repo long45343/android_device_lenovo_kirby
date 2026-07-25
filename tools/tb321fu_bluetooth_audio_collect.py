@@ -20,6 +20,7 @@ def run(cmd: list[str], *, timeout: int = 30) -> subprocess.CompletedProcess[str
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True,
+        errors="replace",
         timeout=timeout,
         check=False,
     )

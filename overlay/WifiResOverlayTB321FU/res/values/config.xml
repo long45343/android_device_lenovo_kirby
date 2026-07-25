@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     Copyright (C) 2026 The LineageOS Project
+
+     SPDX-License-Identifier: Apache-2.0
+-->
+<resources>
+    <!--
+      ZUI 16's Android 14 NetworkStack treats the vendor-reported value 6000
+      using legacy APF bytecode semantics. Clamp LineageOS 23 to APF v4 so the
+      same 5.2.1.90/6.1.68 vendor HAL does not receive APF v6 programs.
+    -->
+    <integer name="config_wifiApfVersionOverride">4</integer>
+
+    <!-- The vendor scan offload rejects PNO requests; use framework PNO. -->
+    <bool name="config_wifiSwPnoEnabled">true</bool>
+</resources>

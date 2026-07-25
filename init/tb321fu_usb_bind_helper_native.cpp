@@ -255,6 +255,55 @@ void LogInterestingModules(const char* marker) {
     LogKmsg("<0>TB321FU_BOOTMARK:%s %s\n", marker, loaded.c_str());
 }
 
+bool CurrentTokenIs(const std::string& value, const char* token) {
+    std::string trimmed = value;
+    while (!trimmed.empty() &&
+           (trimmed.back() == '\n' || trimmed.back() == '\r' || trimmed.back() == ' ' ||
+            trimmed.back() == '\t')) {
+        trimmed.pop_back();
+    }
+    if (trimmed == token) {
+        return true;
+    }
+    std::string bracketed = "[";
+    bracketed += token;
+    bracketed += "]";
+    return trimmed.find(bracketed) != std::string::npos;
+}
+
+bool TypecPortLooksLikeActiveHost(const char* port_path, std::string* detail) {
+    std::string partner_path = std::string(port_path) + "-partner";
+    struct stat partner_stat {};
+    if (TEMP_FAILURE_RETRY(stat(partner_path.c_str(), &partner_stat)) != 0) {
+        return false;
+    }
+
+    std::string data_role_path = std::string(port_path) + "/data_role";
+    std::string data_role = ReadTrimmed(data_role_path.c_str());
+    if (!CurrentTokenIs(data_role, "host")) {
+        return false;
+    }
+
+    std::string power_role_path = std::string(port_path) + "/power_role";
+    std::string power_role = ReadTrimmed(power_role_path.c_str());
+    if (power_role.empty()) {
+        power_role = "<empty-or-read-fail>";
+    }
+
+    *detail = std::string(port_path) + " data_role=" + data_role + " power_role=" + power_role;
+    return true;
+}
+
+bool ShouldPreserveUsbHostRole(std::string* detail) {
+    constexpr const char* kTypecPorts[] = {"/sys/class/typec/port0", "/sys/class/typec/port1"};
+    for (const char* port_path : kTypecPorts) {
+        if (TypecPortLooksLikeActiveHost(port_path, detail)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -279,6 +328,14 @@ int main(int argc, char** argv) {
     LogPathPresence("USB_BIND_HELPER_DRV_DWC3_MSM_CURRENT", kPlatformDwc3DriverPath);
     LogDirEnumeration("USB_BIND_HELPER_TYPEC_ENUM_CURRENT", "/sys/class/typec");
     LogDirEnumeration("USB_BIND_HELPER_USB_ROLE_ENUM_CURRENT", "/sys/class/usb_role");
+
+    std::string host_detail;
+    if (ShouldPreserveUsbHostRole(&host_detail)) {
+        EmitPersistentMarker("USB_BIND_HELPER_MODE_PERIPHERAL_SKIP_HOST");
+        LogKmsg("<0>TB321FU_BOOTMARK:USB_BIND_HELPER_MODE_PERIPHERAL_SKIP_HOST %s\n",
+                host_detail.c_str());
+        return 0;
+    }
 
     std::string current_udc = ReadTrimmed(kUsbGadgetUdcPath);
     if (current_udc.empty()) {

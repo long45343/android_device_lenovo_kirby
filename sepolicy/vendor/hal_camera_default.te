@@ -1,0 +1,2 @@
+# The stock camera provider publishes OTP and module serial probe results at boot.
+set_prop(hal_camera_default, vendor_tb321fu_camera_prop)

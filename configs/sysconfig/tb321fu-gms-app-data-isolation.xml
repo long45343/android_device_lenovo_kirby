@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<config>
+    <!--
+        TB321FU practical Google compatibility.
+
+        Some current GMS Dynamite module clients, such as DRM Info via the
+        AdsFdrDynamite path, ask Play services to create a module context
+        backed by a GMS Chimera APK under /data/user_de/0/com.google.android.gms.
+        Android app data isolation hides other packages' data directories from
+        normal app processes unless the package is listed here. Keep the
+        exception scoped to GMS rather than weakening app data isolation
+        globally.
+    -->
+    <app-data-isolation-whitelisted-app package="com.google.android.gms"/>
+</config>

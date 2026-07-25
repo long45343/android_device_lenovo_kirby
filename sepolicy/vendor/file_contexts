@@ -1,6 +1,9 @@
 /vendor/bin/tb321fu_usb_bind_helper_native                  u:object_r:vendor_qti_init_shell_exec:s0
 /vendor/bin/hw/android\.hardware\.audio\.service_64         u:object_r:hal_audio_default_exec:s0
+/vendor/bin/hw/vendor\.lenovo\.hardware\.battery-service    u:object_r:hal_lenovobattery_default_exec:s0
 /vendor/bin/hw/vendor\.lenovo\.hardware\.display-service    u:object_r:hal_graphics_composer_default_exec:s0
+/vendor/bin/hw/vendor\.dolby\.media\.c2@1\.0-service        u:object_r:mediacodec_exec:s0
+/vendor/bin/hw/vendor\.dolby\.media\.c2@1\.0-service-vision u:object_r:mediacodec_exec:s0
 
 # TB321FU is UFS (1d84000.ufshc), not eMMC (7c4000.sdhci). The QTI base
 # sepolicy only labels the SDHCI rawdump path, leaving /dev/block/sda14 with

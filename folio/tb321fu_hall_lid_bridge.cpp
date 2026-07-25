@@ -29,6 +29,7 @@ namespace {
 constexpr int kHallSensorType = 33171002;
 constexpr int kSensorIdent = 1;
 constexpr float kDefaultThreshold = 0.5f;
+constexpr int kSensorPollTimeoutMs = 1000;
 constexpr useconds_t kUinputRegistrationDelayUs = 300000;
 constexpr useconds_t kSensorRetryDelayUs = 5000000;
 
@@ -83,7 +84,7 @@ const ASensor* FindHallSensor(ASensorManager* manager) {
 
 ASensorManager* WaitForSensorManager() {
     while (!gStop) {
-        ASensorManager* manager = ASensorManager_getInstanceForPackage("android");
+        ASensorManager* manager = ASensorManager_getInstanceForPackage("");
         if (manager != nullptr) {
             return manager;
         }
@@ -225,65 +226,85 @@ int RunBridge(const Config& config) {
         return 1;
     }
 
-    ASensorEventQueue* queue =
-            ASensorManager_createEventQueue(manager, looper, kSensorIdent, nullptr, nullptr);
-    if (queue == nullptr) {
-        __android_log_print(ANDROID_LOG_ERROR, LOG_TAG, "createEventQueue failed");
-        return 1;
-    }
-
-    if (ASensorEventQueue_registerSensor(queue, hallSensor, 0, 0) < 0) {
-        __android_log_print(ANDROID_LOG_ERROR, LOG_TAG, "registerSensor failed");
-        ASensorManager_destroyEventQueue(manager, queue);
-        return 1;
-    }
-
-    __android_log_print(ANDROID_LOG_INFO, LOG_TAG,
-                        "started threshold=%0.2f invert=%d sensor=%s wakeup=%d",
-                        config.threshold, config.invert, ASensor_getName(hallSensor),
-                        ASensor_isWakeUpSensor(hallSensor));
-
-    bool haveState = false;
-    bool lastClosed = false;
-
     while (!gStop) {
-        int pollResult = ALooper_pollOnce(-1, nullptr, nullptr, nullptr);
-        if (pollResult != kSensorIdent && pollResult != ALOOPER_POLL_WAKE) {
+        ASensorEventQueue* queue =
+                ASensorManager_createEventQueue(manager, looper, kSensorIdent, nullptr, nullptr);
+        if (queue == nullptr) {
+            __android_log_print(ANDROID_LOG_WARN, LOG_TAG,
+                                "createEventQueue failed; retrying");
+            usleep(kSensorRetryDelayUs);
             continue;
         }
 
-        ASensorEvent events[16];
-        ssize_t count = 0;
-        while ((count = ASensorEventQueue_getEvents(queue, events, 16)) > 0) {
-            for (ssize_t i = 0; i < count; ++i) {
-                float value = events[i].data[0];
-                bool closed = value <= config.threshold;
-                if (config.invert) {
-                    closed = !closed;
-                }
+        if (ASensorEventQueue_registerSensor(queue, hallSensor, 0, 0) < 0) {
+            __android_log_print(ANDROID_LOG_WARN, LOG_TAG,
+                                "registerSensor failed; retrying");
+            ASensorManager_destroyEventQueue(manager, queue);
+            usleep(kSensorRetryDelayUs);
+            continue;
+        }
 
-                if (!haveState || closed != lastClosed) {
-                    if (!uinput.Send(closed)) {
-                        ASensorManager_destroyEventQueue(manager, queue);
-                        return 1;
+        __android_log_print(ANDROID_LOG_INFO, LOG_TAG,
+                            "started threshold=%0.2f invert=%d sensor=%s wakeup=%d",
+                            config.threshold, config.invert, ASensor_getName(hallSensor),
+                            ASensor_isWakeUpSensor(hallSensor));
+
+        bool haveState = false;
+        bool lastClosed = false;
+        bool recreateQueue = false;
+
+        while (!gStop && !recreateQueue) {
+            int pollResult = ALooper_pollOnce(kSensorPollTimeoutMs, nullptr, nullptr, nullptr);
+            if (pollResult == ALOOPER_POLL_ERROR) {
+                __android_log_print(ANDROID_LOG_WARN, LOG_TAG,
+                                    "ALooper_pollOnce failed; recreating sensor queue");
+                recreateQueue = true;
+                break;
+            }
+
+            ASensorEvent events[16];
+            ssize_t count = 0;
+            while ((count = ASensorEventQueue_getEvents(queue, events, 16)) > 0) {
+                for (ssize_t i = 0; i < count; ++i) {
+                    float value = events[i].data[0];
+                    bool closed = value <= config.threshold;
+                    if (config.invert) {
+                        closed = !closed;
                     }
-                    __android_log_print(ANDROID_LOG_INFO, LOG_TAG,
-                                        "hall=%0.3f -> SW_LID=%d", value, closed ? 1 : 0);
-                    haveState = true;
-                    lastClosed = closed;
+
+                    if (!haveState || closed != lastClosed) {
+                        if (!uinput.Send(closed)) {
+                            ASensorEventQueue_disableSensor(queue, hallSensor);
+                            ASensorManager_destroyEventQueue(manager, queue);
+                            return 1;
+                        }
+                        __android_log_print(ANDROID_LOG_INFO, LOG_TAG,
+                                            "hall=%0.3f -> SW_LID=%d", value,
+                                            closed ? 1 : 0);
+                        haveState = true;
+                        lastClosed = closed;
+                    } else {
+                        __android_log_print(ANDROID_LOG_DEBUG, LOG_TAG,
+                                            "hall=%0.3f unchanged SW_LID=%d", value,
+                                            closed ? 1 : 0);
+                    }
                 }
+            }
+
+            if (count < 0) {
+                __android_log_print(ANDROID_LOG_WARN, LOG_TAG,
+                                    "sensor event read failed: %zd; recreating sensor queue",
+                                    count);
+                recreateQueue = true;
             }
         }
 
-        if (count < 0) {
-            __android_log_print(ANDROID_LOG_ERROR, LOG_TAG, "sensor event read failed: %zd", count);
-            ASensorManager_destroyEventQueue(manager, queue);
-            return 1;
+        ASensorEventQueue_disableSensor(queue, hallSensor);
+        ASensorManager_destroyEventQueue(manager, queue);
+        if (!gStop) {
+            usleep(kSensorRetryDelayUs);
         }
     }
-
-    ASensorEventQueue_disableSensor(queue, hallSensor);
-    ASensorManager_destroyEventQueue(manager, queue);
     return 0;
 }
 

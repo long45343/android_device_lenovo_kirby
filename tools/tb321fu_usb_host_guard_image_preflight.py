@@ -121,7 +121,7 @@ def non_doc_tool_dirty(status: str) -> list[str]:
 
 
 def protected_topology_hits(root: Path) -> list[str]:
-    device_root = root / "device/lenovo/TB321FU"
+    device_root = root / "device/lenovo/kirby"
     hits: list[str] = []
     for rel_path, markers in PROTECTED_TOPOLOGY_TEXT_MARKERS.items():
         path = device_root / rel_path
@@ -246,8 +246,8 @@ def main() -> int:
     parser.add_argument("--root", type=Path, default=Path.cwd())
     parser.add_argument("--artifact-dir", type=Path, required=True)
     parser.add_argument("--serial", default=DEFAULT_SERIAL)
-    parser.add_argument("--system-image", type=Path, default=Path("out/target/product/TB321FU/system.img"))
-    parser.add_argument("--built-init", type=Path, default=Path("out/target/product/TB321FU/system/bin/init"))
+    parser.add_argument("--system-image", type=Path, default=Path("out/target/product/kirby/system.img"))
+    parser.add_argument("--built-init", type=Path, default=Path("out/target/product/kirby/system/bin/init"))
     parser.add_argument("--required-marker", default=DEFAULT_MARKER)
     parser.add_argument(
         "--required-system-core-commit",
@@ -282,7 +282,7 @@ def main() -> int:
     )
 
     system_core_head, system_core_status = git_info(root, "system/core", out_dir)
-    device_head, device_status = git_info(root, "device/lenovo/TB321FU", out_dir)
+    device_head, device_status = git_info(root, "device/lenovo/kirby", out_dir)
     required_ok, required_detail = git_commit_is_ancestor(
         root, "system/core", args.required_system_core_commit
     )

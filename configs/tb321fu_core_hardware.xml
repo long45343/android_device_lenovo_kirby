@@ -10,9 +10,10 @@
     Keep this as the non-Telecom tablet/core subset.  Hardware features below
     are backed by current runtime evidence: AudioPolicy exposes built-in input
     mics, SensorService exposes accelerometer/magnetometer/gyroscope/light/
-    proximity sensors, and GMS location services are active.  Optional/untested
-    features such as GPS, telephony, and low-latency audio stay out until
-    validated separately.
+    proximity sensors, and GMS location services are active.  Stock-declared
+    step/head-tracker sensor features are included for catalog parity and remain
+    tracked for runtime validation.  Optional/untested features such as GPS,
+    telephony, and low-latency audio stay out until validated separately.
 -->
 <permissions>
     <feature name="android.hardware.audio.output" />
@@ -26,6 +27,9 @@
     <feature name="android.hardware.sensor.gyroscope" />
     <feature name="android.hardware.sensor.light" />
     <feature name="android.hardware.sensor.proximity" />
+    <feature name="android.hardware.sensor.stepcounter" />
+    <feature name="android.hardware.sensor.stepdetector" />
+    <feature name="android.hardware.sensor.dynamic.head_tracker" />
 
     <feature name="android.software.activities_on_secondary_displays" />
     <feature name="android.software.autofill" />
@@ -36,7 +40,9 @@
     <feature name="android.software.device_admin" />
     <feature name="android.software.home_screen" />
     <feature name="android.software.input_methods" />
+    <feature name="android.software.managed_users" />
     <feature name="android.software.picture_in_picture" />
     <feature name="android.software.print" />
     <feature name="android.software.secure_lock_screen" />
+    <feature name="android.software.window_magnification" />
 </permissions>

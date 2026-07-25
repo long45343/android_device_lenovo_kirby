@@ -1,6 +1,6 @@
 # TB321FU Active Progress
 
-Last updated: 2026-07-23 JST
+Last updated: 2026-07-25 JST
 
 This is the short handoff log for new sessions. Read `AGENTS.md` first, then
 this file, then the referenced milestone documents and artifact directories.
@@ -575,6 +575,815 @@ monitor/reopen-only recurrence classes. Artifact:
 `/mnt/ssd2/tb321fu_image_backups/m9457_physical_runtime_gate_package_20260723_075225`.
 Detailed record:
 `device/lenovo/kirby/documents/20260723_m9.470_physical_gate_final_closure.md`.
+M9.471 closes the narrow charging-indicator LED investigation as a visibility
+boundary, not an OS write defect. Runtime showed `battery/status=Charging`,
+`usb/online=1`, but `red/green/blue` were all `trigger=[none]` and
+`brightness=0`; the kernel trigger candidate is therefore insufficient. A
+temporary vendor guard candidate was built and run from `/data/local/tmp`,
+reporting `powered=1 green=255 online_mask=0x5 readable_mask=0xf
+battery_status=Charging apply_rc=0`, and sysfs read back
+`green_brightness=255` with red/blue at 0. Kernel logs showed no PM8550/tri-led
+driver failure, but prior human observation of direct red/green/blue/white
+activation still found no externally visible LED. Stock ZUX/ZUI/ROW use the
+same Qualcomm generic lights HAL hash as the current build, Stock text contains
+no explicit charger-to-green LED policy, and live DT marks red/green/blue as
+generic `qcom,tri-led` channels with `linux,default-trigger=timer`, not a
+charging indicator policy. The guard candidate is therefore not retained in
+source: it would only drive a non-visible PM8550 channel. The practical visible
+charging-state path remains the existing screen/keyguard battery UI fallback
+on charger attach/detach. No partition was flashed for M9.471.
+Detailed record:
+`device/lenovo/kirby/documents/20260723_m9.471_charging_led_guard_source_runtime.md`.
+M9.472 expands the LED investigation beyond PM8550 RGB to the visible flash
+block. Runtime has `led:flash_0..3`, `led:torch_0..3`, and `led:switch_0..2`
+under `/sys/class/leds`; the back camera advertises a flash unit while the front
+camera does not. A controlled low-brightness identification run wrote
+`torch_0`, `torch_3`, `switch_0`, `switch_1`, `switch_2`, then strobed
+`flash_0` and `flash_3`. The operator observed exactly two rear camera-side LED
+flashes and no other visible light, mapping the visible path to
+`led:flash_0`/`led:flash_3`. All nodes were restored off, expected flash/torch
+triggers were restored, and ADB was returned to non-root. Classification:
+TB321FU has a visible rear camera flash strobe path, but not a normal
+front/user-facing notification or charging LED. `LED-FLASH-001` is recorded as
+an optional product decision only: a low-duty rear-camera flash pulse while
+Android is alive and external power is online could be implemented later, but
+it is not enabled by default and is not a commercial-quality blocker because it
+has UX, brightness, power, and camera-ownership tradeoffs. Artifact:
+`/mnt/ssd2/tb321fu_image_backups/m9472_rear_flash_led_visibility_20260723_131609`.
+Detailed record:
+`device/lenovo/kirby/documents/20260723_m9.472_rear_camera_flash_led_visibility.md`.
+M9.473 replaces the live slot-A Stock ROM with the current LineageOS 23.2
+Kirby baseline using the Stock-to-LineageOS return lane. The selected image set
+is the current M9.436 coherent runtime baseline; hash validation, boot-chain
+validation, and source patch-stack status/check/reverse-check all passed before
+device writes. Slot-B LineageOS Recovery was restored first using only
+serial-scoped fastboot commands, then slot-A physical/logical LineageOS images
+were flashed. From slot-B Recovery, userdata was recreated and only
+`/metadata/vold/metadata_encryption` was removed to clear stale Stock FBE key
+state; full metadata was not wiped. Slot A booted LineageOS with
+`sys.boot_completed=1`, `ro.product.device=kirby`,
+`ro.lineage.version=23.2-20260722-UNOFFICIAL-kirby`, FBE
+`encrypted`/`file`, and non-root shell. The first-boot diagnosis classified
+`normal-system`, and one normal reboot returned to slot-A LineageOS. Artifact:
+`/mnt/ssd2/tb321fu_image_backups/m9473_stock_to_lineage_restore_20260723_221834`.
+Detailed record:
+`device/lenovo/kirby/documents/20260723_m9.473_stock_to_lineage_restore.md`.
+M9.474 installs GApps on the M9.473 slot-A LineageOS runtime. Direct sideload of
+the official MindTheGapps zip from slot-A Recovery was blocked because that UI
+was Stock Recovery and the user reported no install-anyway choice after
+verification failure. Flashing current `out/target/product/kirby/recovery.img`
+to `recovery_a` with Phase3 `vbmeta_a` also did not expose Recovery ADB within
+120 seconds, so the successful path used the known-good slot-B LineageOS
+Recovery safe path plus the existing TB321FU slot-A wrapper zip. The wrapper
+forces the inner MindTheGapps installer target to `_a`, resizes slot-A
+`system_a`/`product_a`/`system_ext_a`, and Recovery log reports
+`Install from ADB complete (status: 0)`. After returning to slot A, Android
+booted with GmsCore, Play Store, GSF, Google SetupWizard, PartnerSetup, and
+Velvet package paths present. Setup remains fresh (`device_provisioned=0`,
+`user_setup_complete=0`) because userdata was recreated during M9.473. Artifact:
+`/mnt/ssd2/tb321fu_image_backups/m9474_stock_gapps_official_sideload_20260723_223004`.
+Detailed record:
+`device/lenovo/kirby/documents/20260723_m9.474_stock_gapps_lineage_recovery_install.md`.
+M9.475 diagnoses the post-reinstall Google SetupWizard Wi-Fi search stall as a
+WLAN driver stack bring-up blocker, not a SetupWizard UI defect. The live
+runtime is LineageOS 23.2 + GApps fresh setup (`device_provisioned=0`,
+`user_setup_complete=0`), and `wifi_on=1`, but `cmd wifi status` remains
+`Wifi is disabled`; `svc wifi enable` reproduces `Failed to access driver state
+control param`, `Failed to load WiFi driver`, `Wifi HAL start failed`, and
+`Failed to create ClientInterface`. The DT/platform device
+`b0000000.qcom,cnss-kiwi` exists, but `/dev/wlan`, `/sys/kernel/cnss`,
+`/sys/module/cnss2`, `/sys/module/qca_cld3_kiwi_v2`, and
+`/sys/bus/platform/drivers/*cnss*` are absent. Required module files and
+`toolbox modprobe -D` dependency resolution are present, while non-root shell
+cannot run the real module load or read dmesg. A normal reboot completed in 73
+samples and reproduced the same state plus the same HAL driver-load failure.
+`WIFI-SETUP-001` is now an active implementation ToDo: fix vendor DLKM/init
+bring-up so `cnss2` and `qca_cld3_kiwi_v2` load, `/dev/wlan` exists before
+SetupWizard Wi-Fi scan, `svc wifi enable` no longer logs `Failed to load WiFi
+driver`, and the result survives a normal reboot. Artifact:
+`/mnt/ssd2/tb321fu_image_backups/stock_setup_wifi_stuck_20260723_225516`.
+Detailed record:
+`device/lenovo/kirby/documents/20260723_m9.475_setup_wifi_driver_not_loaded_after_reinstall.md`.
+M9.476 diagnoses the later LineageOS setup "アプリとデータを復元" skip loop as a
+dual-wizard-manager resolver conflict, separate from M9.475 Wi-Fi. The pulled
+screenshots show the LineageOS/Seedvault restore intro page with an Android
+Resolver sheet asking to complete the action with SetupWizard and offering
+another visible candidate labelled `Android の設定`. ActivityManager shows the
+focused activity is `android/com.android.internal.app.ResolverActivity`, launched
+from `org.lineageos.setupwizard` with `act=com.android.wizard.NEXT` and
+`resultTo=org.lineageos.setupwizard/.backup.RestoreIntroActivity`. The underlying
+task confirms this Lineage restore activity was inserted into the Google
+SetupWizard flow. PackageManager confirms the direct collision:
+`com.android.wizard.NEXT` and `com.android.wizard.LOAD` each resolve to both
+`com.google.android.setupwizard/.WizardManagerActivity` and
+`org.lineageos.setupwizard/.wizardmanager.WizardManager`. Therefore Lineage's
+`BaseSetupWizardActivity.nextAction()` uses an implicit wizard NEXT intent that
+becomes ambiguous on a GApps runtime. `SETUPWIZARD-RESTORE-001` is now an active
+implementation ToDo: make Lineage SetupWizard next/load dispatch deterministic
+by explicitly targeting/scoping Lineage's own `WizardManager`, without relying
+on ResolverActivity user preference. Artifact:
+`/mnt/ssd2/tb321fu_image_backups/setup_restore_skip_loop_20260723_231423`.
+Detailed record:
+`device/lenovo/kirby/documents/20260723_m9.476_setupwizard_restore_skip_resolver_loop.md`.
+M9.477 implements source-side fixes for both active fresh-setup blockers, but
+does not close them until runtime flashing and fresh setup validation. For
+`SETUPWIZARD-RESTORE-001`, `packages/apps/SetupWizard` now explicitly targets
+Lineage's own `WizardManager` after `WizardManagerHelper.getNextIntent()` so
+the generic `com.android.wizard.NEXT` action no longer falls into
+`ResolverActivity` when Google SetupWizard is also installed. The change is
+recorded in the source patch stack as
+`106-packages_apps_SetupWizard.patch`; source patch stack `status`, `check`,
+and `reverse-check` pass, and `m LineageSetupWizard` completed successfully in
+1m35s. For `WIFI-SETUP-001`, the stock-derived vendor
+`init.qti.kernel.rc` now starts `gki.modprobe` and `vendor.modprobe`
+unconditionally from `on early-init`, because the failing live runtime had
+`ro.vendor.qti.load_dlkm.service` empty, no `/vendor/bin/load_dlkm`, no
+`init.svc.vendor.modprobe`, and no `vendor.all.modules.ready`; the old
+property-gated empty-string trigger did not start the vendor DLKM module load.
+`m vendorimage systemextimage` completed successfully in 1m45s. Runtime remains
+pending, but Phase3 AVB generation and boot-chain checker passed with failures
+0 / warnings 0; image hashes and generated AVB are in
+`/mnt/ssd2/tb321fu_image_backups/m9477_setup_wifi_setupwizard_source_fixes_20260723_233937`.
+Next flash the rebuilt `vendor.img`/`system_ext.img` with matching AVB,
+reinstall official GApps if logical flashing removes the payload, then prove
+`cnss2`/`qca_cld3_kiwi_v2`, `/dev/wlan`, SetupWizard Wi-Fi scan, and restore
+skip no-Resolver behavior. Detailed record:
+`device/lenovo/kirby/documents/20260723_m9.477_setup_wifi_setupwizard_source_fixes.md`.
+M9.478 attempted to start M9.477 runtime validation but did not reach any
+partition write. The host saw bootloader fastboot, set slot A active, then
+issued `fastboot -s HA2C5K1V reboot fastboot`; userspace fastbootd never
+appeared, and repeated `adb`, `fastboot`, and `lsusb` checks showed no TB321FU
+device. Therefore no `vendor_a`, `system_ext_a`, `vbmeta_a`, or
+`vbmeta_system_a` write occurred. Treat this as a physical transport recovery
+blocker before image mutation, not as a failed flashed candidate. Artifact:
+`/mnt/ssd2/tb321fu_image_backups/m9478_vendor_modprobe_runtime_20260723_234407`.
+Next after physical recovery: resume at the first not-reached write step,
+preferably flash only `vendor_a` plus matching `vbmeta_a` first, boot and prove
+Wi-Fi driver/module bring-up, then flash/test `system_ext_a` for SetupWizard.
+Detailed record:
+`device/lenovo/kirby/documents/20260723_m9.478_fastbootd_transport_loss_before_m9477_flash.md`.
+M9.479 reproduced the same direct bootloader-fastboot to userspace-fastbootd
+transport loss after the user physically returned the tablet to bootloader
+fastboot. The recovered state was `is-userspace: no`, `current-slot: a`, and
+`HA2C5K1V fastboot`; after another `fastboot -s HA2C5K1V reboot fastboot`, ADB,
+fastboot, and `lsusb` again showed no TB321FU. No partition write was reached.
+Treat this as a reproducible direct-transition transport blocker. After the
+next physical recovery, avoid repeating direct bootloader
+`fastboot reboot fastboot`; prefer Android ADB `adb reboot fastboot` if Android
+returns, or the existing slot-B Lineage Recovery bridge path if only bootloader
+fastboot returns. Artifact:
+`/mnt/ssd2/tb321fu_image_backups/m9479_vendor_modprobe_runtime_20260724_053146`.
+Detailed record:
+`device/lenovo/kirby/documents/20260724_m9.479_fastbootd_transport_loss_reproduced.md`.
+M9.480 uses the slot-B LineageOS Recovery bridge to collect pstore/rawdump and
+finish the M9.477 runtime work without repeating the direct bootloader-fastbootd
+path. Recovery ADB was root, pstore was empty, rawdump was nonzero but did not
+provide fresh kernel-panic proof, and Recovery-to-fastbootd worked. Flashing
+M9.477 `vendor_a` proved the init change was present but Wi-Fi still failed;
+the real blocker was module ABI mismatch after the Stock-return lane preserved
+ZUX 1.5.10.106 / 6.1.78 `vendor_dlkm_a` while Lineage `vendor_boot` still
+loaded 6.1.68 first-stage modules such as `qmi_helpers`. Re-aligning
+`system_dlkm_a` and `vendor_dlkm_a` to ZUI 16.1.11.187 / 6.1.68 closed the
+driver blocker: `qca_cld3_kiwi_v2`, `cnss2`, `icnss2`, `ipam`, and
+`qmi_helpers` load, `/dev/wlan` and `/sys/kernel/cnss` exist, `cmd wifi status`
+is enabled, scan results are present, and the post-realign symbol-mismatch
+count is zero. M9.477 `system_ext_a` and `vbmeta_system_a` were then flashed,
+and slot A booted with Lineage SetupWizard present and setup still fresh
+(`device_provisioned=0`, `user_setup_complete=0`). Flashing `system_ext_a`
+removed part of the GApps payload: GmsCore/Play/PartnerSetup/Velvet remain, but
+`com.google.android.setupwizard` and `com.google.android.gsf` are missing.
+The official MindTheGapps reinstall was started with the upstream zip, no
+wrapper, but `adb reboot sideload` did not expose sideload/recovery transport;
+the last check showed no TB321FU in adb, fastboot, or lsusb. Current next gate:
+physically enter Recovery `Apply update` -> `Apply from ADB`, sideload the
+official zip, boot slot A, verify GSF/Google SetupWizard package paths, then
+human-test the "アプリとデータを復元" skip path for no `ResolverActivity`. A
+non-blocking `vendor_modprobe` `sys_nice` AVC remains open for later narrow
+sepolicy cleanup. Artifact:
+`/mnt/ssd2/tb321fu_image_backups/m9480_recovery_rawdump_transport_triage_20260724_061628`.
+Detailed record:
+`device/lenovo/kirby/documents/20260724_m9.480_recovery_rawdump_dlkm_realign_setup_fix.md`.
+M9.481 resumed after the user physically returned to bootloader fastboot:
+`is-userspace: no`, `current-slot: a`, product `kirby`, and rawdump partition
+size `0x10000000`. The M9.480 safe path was attempted again by activating
+slot B and rebooting Recovery, but Recovery enumerated as ADB `sideload`, not
+normal Recovery ADB. That is consistent with the previous `adb reboot sideload`
+state still directing Recovery into sideload mode. In sideload transport,
+`adb shell` returns `error: closed`, so pstore/rawdump cannot be collected.
+Attempting `adb reboot recovery` from sideload did not restore normal Recovery
+ADB; the device disappeared from adb, fastboot, and lsusb. No partition write,
+sideload, wipe, userdata/metadata mutation, or rawdump read was completed in
+M9.481. Current next gate: physically cancel/back out of Recovery sideload to
+the normal Recovery menu, obtain `adb get-state=recovery`, then collect
+pstore/rawdump. Only after that, restore official MindTheGapps to slot A and
+run the SetupWizard restore-skip no-Resolver retest. Artifact:
+`/mnt/ssd2/tb321fu_image_backups/m9481_recovery_rawdump_gapps_transport_retry_20260724_070331`.
+Detailed record:
+`device/lenovo/kirby/documents/20260724_m9.481_recovery_sideload_bcb_rawdump_blocker.md`.
+M9.482 resumes after the stale sideload state is physically cleared to a normal
+Recovery menu. Normal slot-B Recovery ADB collected pstore plus the nonzero
+256 MiB rawdump; pstore/rawdump contain reboot/fastboot/recovery/adbd/USB
+markers but no fresh kernel-panic proof, so `RAWDUMP-RECOVERY-001` is
+machine-closed for collection while the earlier transport losses remain a
+bootloader-fastbootd/recovery-transition class. The direct official GApps path
+then required slot-A Recovery because the upstream MindTheGapps installer
+targets `getprop ro.boot.slot_suffix`; `_b` Recovery was deliberately not used
+for sideload. `fastboot boot` of the current `kirby` recovery was rejected with
+`Bad Buffer Size`; current `kirby` `recovery_a` plus full product-out
+`vbmeta_a` also returned to bootloader, and the full `vbmeta_a` was restored to
+the M9.477 phase3 AVB that matches the live logical set. Repeated failed
+Recovery boots marked slot A unbootable, cleared by `fastboot set_active a`.
+The working temporary path flashed the older M9.413 TB321FU-identity Lineage
+Recovery to `recovery_a`, booted slot-A Recovery with `ro.boot.slot_suffix=_a`,
+entered sideload via `adb reboot sideload`, and installed the official
+MindTheGapps zip directly with no wrapper:
+`MindTheGapps-16.0.0-arm64-20260409_073023.zip`,
+SHA-256 `a6ff8b8c31f7ccd0a9f2fd651fa4438a8e39a5f63b95be246ea1f98982af2c28`,
+host rc 0 and total xfer 1.00x. Recovery log still contains the known signature
+verification failure followed by human install-anyway, plus internal
+`Command 0 finished with 1` / symlink-copy noise, so the result was verified by
+read-only mounting slot-A `product_a` and `system_ext_a`: GmsCore, Phonesky,
+Google SetupWizard, and GoogleServicesFramework APKs are present. Slot A then
+booted Android with `sys.boot_completed=1`,
+`ro.lineage.version=23.2-20260722-UNOFFICIAL-kirby`, fresh setup
+`device_provisioned=0` / `user_setup_complete=0`, Wi-Fi enabled with scan
+results, and PackageManager paths for GmsCore, Play, GSF, Google SetupWizard,
+PartnerSetup, Velvet, and Lineage SetupWizard. `GAPPS-RESTORE-002` is now
+machine-closed. `SETUPWIZARD-RESTORE-001` remains human-validation-pending:
+continue setup, skip "アプリとデータを復元", and confirm there is no Android
+`ResolverActivity`. New `RECOVERY-A-001` remains open because current-identity
+`kirby` slot-A Recovery is not proven bootable; `recovery_a` currently contains
+the temporary M9.413 TB321FU-identity Recovery while slot-B Recovery remains
+untouched. Artifact:
+`/mnt/ssd2/tb321fu_image_backups/m9482_normal_recovery_rawdump_after_sideload_escape_20260724_072240`.
+Detailed record:
+`device/lenovo/kirby/documents/20260724_m9.482_normal_recovery_rawdump_official_gapps_restore.md`.
+M9.483 diagnoses the next fresh Google SetupWizard Wi-Fi failure. SSIDs were
+visible and Settings' password dialog opened, but correct-password attempts
+returned to the setup Wi-Fi page without connecting. Runtime evidence showed
+Wi-Fi enabled and scanning, but no saved networks and no supplicant
+association/auth/DHCP attempt during the failed dialog closes. Each failed
+dialog close logged Settings' `snet_event_log` no-permission marker for Google
+SetupWizard UID, and source inspection showed `WifiDialogActivity` returns Wi-Fi
+configuration result data only when the calling package has
+`ACCESS_FINE_LOCATION`. The installed Google SetupWizard requested that
+permission but did not have it runtime-granted. A targeted current-runtime
+`pm grant com.google.android.setupwizard android.permission.ACCESS_FINE_LOCATION`
+made the same human setup Wi-Fi flow connect successfully, with machine
+verification showing Wi-Fi connected, supplicant `COMPLETED`, an IPv4 address,
+and a saved network. The source fix adds a TB321FU product
+default-permissions XML for only Google SetupWizard `ACCESS_FINE_LOCATION`,
+included from `device.mk`. New `SETUPWIZARD-WIFI-PERM-001` remains open until
+a clean build/flash or fresh setup run proves the default grant is packaged and
+manual `pm grant` is no longer needed. The driver-side `WIFI-SETUP-001`
+remains closed by M9.480. Artifact:
+`/mnt/ssd2/tb321fu_image_backups/m9483_setupwizard_wifi_connect_failure_20260724_080637`.
+Detailed record:
+`device/lenovo/kirby/documents/20260724_m9.483_setupwizard_wifi_permission_default_grant.md`.
+M9.484 implements the SetupWizard restore dual-flow fix after the user correctly
+identified the setup-order boundary: LineageOS setup completed before GApps and
+GApps installed before first setup exercise different wizard owners. Runtime
+evidence showed Google SetupWizard launching Lineage
+`RestoreIntroActivity` as an OEM page, then skip caused the M9.477 explicit
+Lineage `WizardManager` dispatch to crash because the Google-owned wizard
+bundle lacked Lineage `scriptUri` / `actionId`; the concrete crash was
+`NullPointerException: uriString` in `WizardScript.loadFromUri()`. Source now
+distinguishes Lineage-managed internal pages from external OEM pages: internal
+pages still explicitly target Lineage `WizardManager`, while external pages
+return `setResult()` and `finish()` to the caller. `SubBaseActivity` and
+`WizardManager` gained null/missing-bundle guards, and `finishAffinity()` is
+kept only for the Lineage-managed internal flow so Google SetupWizard can
+continue its own stack. `m LineageSetupWizard` passed in 02:57, and the
+`106-packages_apps_SetupWizard.patch` reverse-check/diff-check path passes.
+The built APK is
+`out/target/product/kirby/system_ext/priv-app/LineageSetupWizard/LineageSetupWizard.apk`
+with SHA-256
+`770879e7628d04170c9eb2a8887246c8174257a87a764bb10ebeda2b7936a7b8`.
+`m productimage systemextimage` also passed in 01:22, producing
+`out/target/product/kirby/product.img` SHA-256
+`5d684ba187f29ea3abcf8e7f02c4c2d83952d9ac52a14f2496994df976e290bf`
+and `out/target/product/kirby/system_ext.img` SHA-256
+`114356b3d4d85d2fe5f9dc2b719a23776fd224bf19308e2e893fca62069888cc`;
+the product output includes
+`out/target/product/kirby/product/etc/default-permissions/default-permissions-tb321fu-google-setupwizard.xml`
+SHA-256 `8824791d4ca697d2d8eb88af7f5e46377ff2e24d75bb90e04d40dd89bb4dea04`.
+Current runtime hotpatch was not applied: `adb root` is disabled by Developer
+options, and `adb install -r -d` failed because `/data/app` is absent
+(`ENOENT` creating `/data/app/vmdl...tmp`). This opens `DATA-APP-DIR-001` as a
+separate setup/data-state blocker because PackageInstaller and Google Play app
+installs likely cannot work until `/data/app` exists with correct label.
+`SETUPWIZARD-RESTORE-001` is source-fixed but remains runtime-open until a
+system_ext image containing M9.484 and product image containing the M9.483
+default-permission XML are flashed, then both setup orders pass:
+Lineage-first-then-GApps, and GApps-first Google SetupWizard with restore-skip
+no Resolver/no crash and no manual Wi-Fi permission grant. Artifacts:
+`/mnt/ssd2/tb321fu_image_backups/m9484_setupwizard_restore_failure_20260724_082303`
+and
+`/mnt/ssd2/tb321fu_image_backups/m9484_setupwizard_dual_flow_runtime_apk_20260724_083422`.
+Detailed record:
+`device/lenovo/kirby/documents/20260724_m9.484_setupwizard_dual_flow_restore_fix.md`.
+M9.485 moves the M9.484/M9.483 SetupWizard fixes onto slot A. Phase3 AVB was
+regenerated against the current `product.img` and `system_ext.img`, and
+`tools/tb321fu/check_boot_chain.py --checks all` passed with
+failures 0 / warnings 0. The runtime update used the stable Recovery bridge
+instead of direct bootloader-fastbootd: Android slot A -> bootloader,
+`set_active b`, slot-B Recovery -> fastbootd, flash `product_a` and
+`system_ext_a`, return to bootloader, flash matching `vbmeta_system_a`,
+`set_active a`, then boot slot-A Recovery. Only `product_a`, `system_ext_a`,
+and `vbmeta_system_a` were written; userdata/metadata, slot-B Recovery,
+`vendor_a`, and physical boot-chain partitions were not touched. Flash summary:
+`product_a=m9483_default_permission_packaged`,
+`system_ext_a=m9484_setupwizard_dual_flow`,
+`vbmeta_system_a=m9485_phase3`, `slot_b_recovery_preserved=yes`, and
+`userdata_metadata_touched=no`. Slot-A Recovery came up with
+`ro.boot.slot_suffix=_a`. Because flashing `product_a`/`system_ext_a` requires
+restoring the official GApps payload again before GApps-first validation,
+the upstream `MindTheGapps-16.0.0-arm64-20260409_073023.zip` was sent directly
+with no wrapper from slot-A Recovery. The host sideload reached the expected
+Recovery signature-confirmation boundary at about 47% and is currently pending
+human `Yes / Install anyway` approval. Current ADB state is `sideload` and
+fastboot is not visible. `SETUPWIZARD-RESTORE-001` and
+`SETUPWIZARD-WIFI-PERM-001` are now image-flashed but runtime-open until the
+official GApps sideload completes, slot A boots, and GApps-first plus
+Lineage-first setup-order validation passes. Artifact:
+`/mnt/ssd2/tb321fu_image_backups/m9485_setupwizard_dual_flow_flash_prep_20260724_084540`.
+Detailed record:
+`device/lenovo/kirby/documents/20260724_m9.485_setupwizard_dual_flow_flash_gapps_sideload_pending.md`.
+M9.486 handles `SELINUX-VENDOR-MODPROBE-001` while the M9.485 GApps sideload
+gate is waiting for physical signature approval. The M9.480 evidence already
+proved the Wi-Fi driver path functional after the DLKM realign, with modules
+loaded, `/dev/wlan` and `/sys/kernel/cnss` present, Wi-Fi enabled, and scans
+present; the remaining issue was three non-blocking
+`vendor_modprobe` `sys_nice` AVCs. Source now adds a device-local vendor
+sepolicy rule in `device/lenovo/kirby/sepolicy/vendor/vendor_modprobe.te`:
+`allow vendor_modprobe self:global_capability_class_set sys_nice;`. This keeps
+the permission scoped to Qualcomm's existing `vendor_modprobe` domain instead
+of broadening init or vendor shell. `m vendor_sepolicy.cil` passed in 02:42,
+`m vendorimage` passed in 01:50, and generated
+`out/target/product/kirby/vendor/etc/selinux/vendor_sepolicy.cil` contains the
+expected CIL expansion for both `capability (sys_nice)` and
+`cap_userns (sys_nice)`. New `vendor.img` SHA-256 is
+`ab67827fbf75c9802e451f48e9042f63588f1e6f86451467a25382dc71272c40`.
+Phase3 AVB was then regenerated for the current product-out state and
+`tools/tb321fu/check_boot_chain.py --checks all` passed with failures 0 /
+warnings 0; the flash-ready `vbmeta.img` SHA-256 is
+`dd73fc2f43490d574b4c8ecd247e7179b1dd61604698dda32d473b8b655201f1`.
+`SELINUX-VENDOR-MODPROBE-001` is source-fixed and build-packaged, but remains
+runtime-open until a later vendor flash proves Wi-Fi still loads and the
+`vendor_modprobe` `sys_nice` AVC no longer recurs. Artifact:
+`/mnt/ssd2/tb321fu_image_backups/m9486_vendor_modprobe_sys_nice_sepolicy_20260724_091002`.
+Detailed record:
+`device/lenovo/kirby/documents/20260724_m9.486_vendor_modprobe_sys_nice_sepolicy.md`.
+M9.487 performs a host-only `RECOVERY-A-001` comparison without touching the
+device while the M9.485 GApps sideload remains blocked at the physical
+signature-confirmation prompt. Current
+`out/target/product/kirby/recovery.img` SHA-256 is
+`258325f515fba7b02b69d82d28fe5543f8f967986517ba85f67f6e00962b2c39`;
+the known-working temporary M9.413 TB321FU-identity Recovery image is
+`/mnt/ssd2/tb321fu_image_backups/m9413_kirby_identity_clean_full_build_20260721_145716/out_pre_identity_TB321FU/target/product/TB321FU/recovery.img`
+with SHA-256
+`1f88643565991021780400be745b100e9a5a673c9cd035c9f92a349538ad5c29`.
+Both images are header-version 4 ramdisk-only recovery images with
+`kernel_size=0`, identical OS version/patch level, and no boot command-line
+delta. AVB footer differences are limited to digest/salt and the expected
+recovery fingerprint shift from `lineage_TB321FU/TB321FU` to
+`lineage_kirby/kirby`; `init.recovery.qcom.rc` and
+`system/etc/recovery.fstab` have no diff. `prop.default` carries the expected
+post-identity-migration `kirby` values. This narrows the problem but does not
+justify a source fix yet. The next safe runtime test, after the current
+GApps/setup gate is complete, is to flash only current `recovery.img` to
+`recovery_a` without broad full-product `vbmeta_a`, require slot-A Recovery ADB,
+and restore the M9.413 image if it returns to bootloader. Artifact:
+`/mnt/ssd2/tb321fu_image_backups/m9487_recovery_a_host_diff_20260724_091632`.
+Detailed record:
+`device/lenovo/kirby/documents/20260724_m9.487_recovery_a_host_diff.md`.
+M9.488 adds
+`device/lenovo/kirby/tools/tb321fu_setupwizard_dual_flow_runtime_gate.sh`, a
+read-only post-setup gate for both setup orders: GApps-first Google SetupWizard
+with Lineage OEM pages, and Lineage-first followed by official GApps. The gate
+requires slot-A boot completion, GApps and Lineage SetupWizard package paths,
+`device_provisioned=1`, `user_setup_complete=1`, no current/logged
+`ResolverActivity`, no Lineage `WizardManager` / `uriString` crash signature,
+no setup-wizard foreground re-entry after completion, and `/data/app` labelled
+`u:object_r:apk_data_file:s0`. For the GApps-first flow it also requires
+Google SetupWizard `ACCESS_FINE_LOCATION=granted`, proving the M9.483 packaged
+default permission path. The helper does not attempt package installation, so
+`DATA-APP-DIR-001` still needs a separate authorized install-path proof.
+Current runtime remains `adb_state=sideload` waiting for the M9.485 official
+MindTheGapps signature approval; M9.488 is host/tooling complete but
+runtime-pending. Its not-ready branch was validated with rc 10 in
+`/mnt/ssd2/tb321fu_image_backups/m9488_setupwizard_dual_flow_gate_not_ready_20260724_093113`.
+Detailed record:
+`device/lenovo/kirby/documents/20260724_m9.488_setupwizard_dual_flow_runtime_gate.md`.
+M9.489 source-fixes `DATA-APP-DIR-001` by reintroducing a TB321FU
+`sys.boot_completed=1` safety guard in `device/lenovo/kirby/init/init.target.rc`
+that recreates and relabels the platform-standard `/data/app*` install
+directory set. This is the same failure class as M8.11 and directly addresses
+the current PackageInstaller `ENOENT` for `/data/app/vmdl...tmp`. Single-file
+`host_init_verifier` passed, `m vendorimage` passed in 01:30, the packaged
+`vendor/etc/init/hw/init.target.rc` contains the guard, and Phase3 AVB was
+regenerated with boot-chain failures 0 / warnings 0. New `vendor.img` SHA-256
+is `af42a4e34c8e93154826985c387771d332fb844341bb946aa63ef0b49ebc4e60`;
+matching root `vbmeta.img` SHA-256 is
+`ef4de39c655d90cc6e8bbbc64ee0d1736f01956c5242ea7fc52fbc9c747bcd38` under
+`/mnt/ssd2/tb321fu_image_backups/m9489_data_app_dir_guard_vendor_20260724_093736/phase3_avb`.
+This vendor image also carries the M9.486 `vendor_modprobe` `sys_nice` SELinux
+fix, so M9.489 supersedes the M9.486 vendor flash artifact. Runtime remains
+pending while the device is still in official MindTheGapps sideload; after
+that sideload succeeds, flash M9.489 `vendor_a` plus matching `vbmeta_a` before
+GApps-first setup validation. Detailed record:
+`device/lenovo/kirby/documents/20260724_m9.489_data_app_dir_guard_vendor.md`.
+M9.490 applies the Stock ROM refresh-rate hardening from
+`20260723_stock_rom_report.md` without requiring a `system_ext_a` reflash.
+FrameworksResOverlayTB321FU now sets both `config_defaultPeakRefreshRate` and
+`config_defaultRefreshRate` to 120, matching Stock's ordinary 120 Hz user/default
+surface while preserving the 165 Hz panel mode for explicit selection.
+New vendor RRO `SettingsResOverlayTB321FU` enables Lineage Settings' peak/min
+refresh-rate list controls, so supported same-resolution modes can be selected
+through Android's normal settings path without hard-coding HWC mode IDs.
+`m SettingsResOverlayTB321FU FrameworksResOverlayTB321FU` passed in 02:41,
+`m vendorimage` passed in 03:06, the overlays package under `/vendor/overlay`,
+and `aapt2 dump resources` confirms both Settings booleans true and both
+Framework refresh defaults 120. New `vendor.img` SHA-256 is
+`a496b65714da21b0578e25f74902ae3b9e6107451b18bbeeb089a66dfedcbc08`; matching
+root `vbmeta.img` SHA-256 is
+`988cc3820c0c48a37905b13e3dad09dd287a68fd6a91151807d14eef146db99b` under
+`/mnt/ssd2/tb321fu_image_backups/m9490_stock_refresh_rate_vendor_overlay_20260724_095147/phase3_avb`.
+Boot-chain check passed with failures 0 / warnings 0. M9.490 also includes the
+M9.486 `vendor_modprobe` fix and M9.489 `/data/app*` guard, so it supersedes
+M9.489 as the next vendor flash candidate. Runtime remains pending while the
+device is still in official MindTheGapps sideload. Detailed record:
+`device/lenovo/kirby/documents/20260724_m9.490_stock_refresh_rate_vendor_overlay.md`.
+M9.491 aligns the rest of `20260723_stock_rom_report.md` with the active queue
+without changing runtime behavior. Stock report follow-up is now separated into:
+runtime validations already represented by M9.483/M9.484/M9.489/M9.490,
+physical/promotion evidence rows, and `BATTERY-BYPASS-001` as a Stock-trace-
+required item. No Lineage bypass-charging UI should be shipped from Stock APK
+strings alone; it requires a controlled Stock UI toggle trace that identifies
+the actual sysfs/vendor-binder/property/HAL contract. GNSS remains no-change
+because Stock does not expose ordinary GPS, Widevine remains no-change because
+the report shows no Stock-vs-Lineage quality gap, and LED flash remains optional
+product behavior only. The active runtime frontier is unchanged: approve the
+official MindTheGapps signature prompt, then flash M9.490 `vendor_a`/`vbmeta_a`
+and run the GApps-first setup/runtime gates. Detailed record:
+`device/lenovo/kirby/documents/20260724_m9.491_stock_report_followup_queue_alignment.md`.
+M9.492 adds the future Stock-only, read-only
+`device/lenovo/kirby/tools/tb321fu_stock_battery_bypass_trace.sh` helper for
+`BATTERY-BYPASS-001`. The intended flow is Stock Android `--phase before`,
+human toggles the Stock Settings/game-assistant bypass UI, Stock Android
+`--phase after`, then host `--compare`. It captures targeted settings,
+properties, dumpsys battery/power/thermal, readable power-supply/qcom-battery
+sysfs state, package/service presence, and filtered logcat signals. It does not
+request root, write settings/sysfs, launch UI, reboot, flash, sideload, clear
+logs, or modify device storage. This makes the Stock-trace requirement
+actionable while still deferring any Lineage battery-bypass UI until the
+low-level contract is proven. Runtime is now superseded by the M9.498 slot-A
+Android state.
+Detailed record:
+`device/lenovo/kirby/documents/20260724_m9.492_stock_battery_bypass_trace_helper.md`.
+M9.493 adds the read-only
+`device/lenovo/kirby/tools/tb321fu_display_refresh_runtime_gate.sh` helper for
+`DISPLAY-REFRESH-001`. After the current GApps-first setup reaches the launcher,
+this helper checks slot-A Android boot,
+FrameworksResOverlayTB321FU and SettingsResOverlayTB321FU package/overlay
+presence, `Settings.System` peak/min refresh-rate values, `cmd display`,
+focused `dumpsys display` / SurfaceFlinger mode signals, and same-resolution
+1600 x 2560 availability for 60/90/120/144/165 Hz. It does not request root,
+write settings, set display modes, launch Settings, clear logs, reboot, flash,
+sideload, or modify device storage. Host syntax and current sideload not-ready
+branches pass. Detailed record:
+`device/lenovo/kirby/documents/20260724_m9.493_display_refresh_runtime_gate_helper.md`.
+M9.494 adds
+`device/lenovo/kirby/tools/tb321fu_m9490_vendor_runtime_gate.sh` for the M9.490
+vendor-side runtime payload. After official GApps sideload completes, M9.490
+`vendor_a`/`vbmeta_a` is flashed, and slot A boots Android, this helper checks
+the standard `/data/app*` directories, `/data/app` SELinux label, Wi-Fi/module
+state, and `vendor_modprobe` `sys_nice` AVC recurrence. Strict
+`SELINUX-VENDOR-MODPROBE-001` closure requires `--adb-root`; root is restored
+by default. Full `DATA-APP-DIR-001` closure still requires an explicit
+`--install-apk` write-path proof. Host syntax and current sideload not-ready
+branches pass. Detailed record:
+`device/lenovo/kirby/documents/20260724_m9.494_m9490_vendor_runtime_gate_helper.md`.
+M9.495 refreshes `RECOVERY-A-001` host comparison against the latest generated
+`out/target/product/kirby/recovery.img` after later builds changed the current
+image SHA-256 to
+`7e9ca3f3e1c495b1cc1dc1a1f67e04f94696ebbcad961dc6007edf09f7132e04`.
+The refreshed artifact
+`/mnt/ssd2/tb321fu_image_backups/m9495_recovery_a_current_host_diff_refresh_retry_20260724_102611`
+shows current and known-working M9.413 recovery images are both 104857600-byte,
+header-v4, ramdisk-only, LZ4-ramdisk images. `init.recovery.qcom.rc`,
+`system/etc/recovery.fstab`, and the ramdisk file list have zero diff lines;
+`prop.default` differs only in expected identity/build-date values, and AVB
+structure remains aligned with expected salt/digest/fingerprint differences.
+No source fix is justified from the refreshed host diff. `RECOVERY-A-001`
+remains open for a narrow runtime retest only after the current GApps/setup gate
+is no longer in progress. Detailed record:
+`device/lenovo/kirby/documents/20260724_m9.495_recovery_a_current_host_diff_refresh.md`.
+M9.496 adds the guarded
+`device/lenovo/kirby/tools/tb321fu_recovery_a_runtime_retest.sh` helper for the
+future `RECOVERY-A-001` narrow runtime retest. Default mode is plan-only and
+records scoped commands plus current/fallback recovery SHA-256 values with
+`device_mutation=none`. Execute mode requires both `--execute` and
+`--i-understand-recovery-a-flash`, refuses to run while ADB state is `sideload`,
+flashes only `recovery_a`, does not flash broad `vbmeta_a` or logical
+partitions, and restores the known-working M9.413 `recovery_a` on failure when
+fastboot is visible. Host syntax, plan-only mode, and current sideload execute
+refusal all pass. No recovery flash was executed. Detailed record:
+`device/lenovo/kirby/documents/20260724_m9.496_recovery_a_runtime_retest_helper.md`.
+M9.497 adds
+`device/lenovo/kirby/tools/tb321fu_post_gapps_m9490_runtime_sequence.sh`, a
+guarded post-GApps sequence helper for applying the M9.490 vendor-side payload
+after the current official MindTheGapps sideload succeeds. Default mode is
+plan-only; execute mode requires `--execute` plus
+`--i-understand-m9490-vendor-vbmeta-flash`, refuses while ADB state is
+`sideload`, verifies the expected M9.490 `vendor.img` and root `vbmeta.img`
+SHA-256 values, flashes only `vendor_a` in fastbootd and `vbmeta_a` in
+bootloader fastboot, does not flash product/system/system_ext/odm/recovery or
+touch userdata/metadata, sets slot A active, reboots Android, and then hands
+off to the GApps-first SetupWizard, display-refresh, and M9.490 vendor runtime
+gates. Host syntax, plan-only mode, and the current sideload execute-refusal
+branch pass. After the human approved the official Recovery signature prompt,
+the execute path also completed and booted slot A Android with the M9.490
+vendor/vbmeta pair before M9.498 superseded the vendor-side `/data/app*` guard.
+Detailed record:
+`device/lenovo/kirby/documents/20260724_m9.497_post_gapps_m9490_runtime_sequence_helper.md`.
+M9.498 supersedes the M9.489/M9.490 vendor-side `/data/app*` guard. Runtime
+proved `vendor_init` cannot create platform `/data/app*` directories because of
+SELinux neverallow boundaries, so the replay moved to the platform init
+TB321FU post-real-data action in `system/core/rootdir/init.rc`. The invalid
+vendor rc guard was removed, row 120 was refreshed, `m systemimage vendorimage`
+passed, Phase3 boot-chain passed with failures 0 / warnings 0, and source patch
+stack status/check/reverse-check all pass. After official GApps sideload
+completed, M9.498 flashed only `system_a`, `vendor_a`, and root `vbmeta_a`
+through the slot-B Recovery bridge; `product_a`, `system_ext_a`,
+`vbmeta_system_a`, userdata, metadata, Recovery, and slot B were not written.
+Slot A booted with GApps package paths preserved, Wi-Fi connected, Google
+SetupWizard foreground, and `/data/app` present as
+`u:object_r:apk_data_file:s0`. The pre-setup GApps-first gate now has zero
+Resolver/Lineage crash/PackageInstaller ENOENT signals and fails only because
+`device_provisioned=0` and `user_setup_complete=0`. Detailed record:
+`device/lenovo/kirby/documents/20260724_m9.498_data_app_platform_init_fix.md`.
+M9.499 closes the current GApps-first SetupWizard restore/more-settings loop.
+Runtime proved M9.484's result-only return from Google-owned OEM pages avoided
+Resolver/crash but let Google `SuggestedActionsActivity` re-enter Lineage
+`RestoreIntroActivity`. `BaseSetupWizardActivity` now explicitly launches
+`com.google.android.setupwizard/.WizardManagerActivity` for Google-owned OEM
+pages, while still explicitly targeting Lineage `WizardManager` only when
+Lineage script/action metadata is present. The current runtime was hotpatched
+with `adb install -r -d LineageSetupWizard.apk` so GApps stayed intact; the user
+flow advanced from "さらに設定を進めますか" to Lineage restore skip, Lineage
+settings/theme/navigation/finish, and the Launcher. Final state is
+`device_provisioned=1`, `user_setup_complete=1`, foreground Launcher. The
+GApps-first SetupWizard runtime gate passes with zero Resolver, Lineage crash,
+or PackageInstaller ENOENT signals; the display-refresh runtime gate also
+passes for 60/90/120/144/165 Hz same-resolution modes; and a non-root
+`--install-apk` vendor/data-app gate proves the package write path. The
+`LineageSetupWizard` and `systemextimage` builds, row-106 reverse check, and
+full patch stack status/check/reverse-check pass. At the M9.499 boundary,
+remaining non-physical implementation work was limited to a separate
+Lineage-first-then-GApps fresh-cycle validation, fresh no-manual-grant Wi-Fi
+permission proof if a new clean cycle is performed, root dmesg proof for
+`SELINUX-VENDOR-MODPROBE-001`, and the guarded `RECOVERY-A-001` runtime retest;
+M9.500 below closes the root dmesg item. Detailed record:
+`device/lenovo/kirby/documents/20260724_m9.499_setupwizard_google_next_bridge_runtime_pass.md`.
+M9.500 closes `SELINUX-VENDOR-MODPROBE-001` on the current flashed slot-A
+runtime. Developer options root debugging was enabled through Settings only to
+permit root dmesg collection; the strict M9.494 vendor runtime gate then passed
+with failures 0, `final_service_adb_root=0`, Wi-Fi connected, `/dev/wlan`
+labelled as `vendor_wlan_device`, and `cnss2` plus `qca_cld3_kiwi_v2` loaded.
+A direct root dmesg check reports `vendor_modprobe_sys_nice_avc_count=0` and
+`vendor_modprobe_any_avc_count=0`; the remaining current AVCs are validation
+method or monitor-only classes, not new implementation blockers. The running
+ADB service is restored to non-root, but the persistent root-debug switch may
+remain enabled until the locked device is unlocked and the UI switch is turned
+off. Remaining active work is now limited to the separate Lineage-first-
+then-GApps clean-cycle validation, fresh no-manual-grant Wi-Fi proof if a new
+clean setup cycle is performed, the guarded `RECOVERY-A-001` runtime retest,
+and Stock-only follow-up traces such as `BATTERY-BYPASS-001`. Detailed record:
+`device/lenovo/kirby/documents/20260725_m9.500_adbroot_vendor_modprobe_runtime_closure.md`.
+M9.501 executes the guarded `RECOVERY-A-001` current-runtime retest and turns
+it into a concrete failure. The plan-only preflight passed, then the helper
+flashed only `recovery_a` with the current generated Kirby recovery image
+`cafc09e96d1cc781be6e4f1ee117d31e5e1e68f3ff05fa88da63e927a9a88e02`, set slot
+A active, and `fastboot reboot recovery` succeeded. Recovery ADB did not
+appear, fastboot did not reappear, and a 30-second follow-up poll showed no USB
+transport for `HA2C5K1V`. The helper was interrupted while waiting on a
+post-failure fastboot query, so the automatic known-working recovery restore
+could not run. Immediate next action is physical bootloader entry and restore
+of the known-working M9.413 `recovery_a`, then Android boot verification.
+Do not retry the current Kirby recovery image until a source-level Recovery fix
+candidate exists. Detailed record:
+`device/lenovo/kirby/documents/20260725_m9.501_recovery_a_current_runtime_fail_no_transport.md`.
+M9.502 identifies the likely Recovery USB deadlock and prepares a host-built
+fix candidate without additional device mutation. The failing M9.501 recovery
+and known-working M9.413 recovery have identical ramdisk file lists,
+`init.recovery.qcom.rc`, `system/etc/recovery.fstab`, common Recovery
+`system/etc/init/hw/init.rc`, and recovery executable. The difference relevant
+to USB is that the known-working `adbd`/`minadbd` contains
+`sys.usb.ffs.tb321fu.marker` plus `ADBD_USB_FFS_READY_SET`, while the failing
+current recovery did not. `packages/modules/adb/daemon/usb_ffs.cpp` now keeps
+the normal Android late-ready path but, only when
+`sys.tb321fu.recovery_usb_boot=1`, sets `sys.usb.ffs.tb321fu.marker` and
+`sys.usb.ffs.ready=1` immediately after FunctionFS descriptors/strings are
+written. `m adbd.recovery recoveryimage` passes and the fixed recovery image is
+`184c166f4d4e72b908278eca10c9bf177ab1762058204e8b39c0706794946d16`; its
+ramdisk contains the marker strings in both `adbd` and `minadbd`. Patch-stack
+`status/check/reverse-check` pass. Runtime remains pending until physical
+fastboot restore/Android boot recovery, then a guarded fixed-Recovery retest.
+Detailed record:
+`device/lenovo/kirby/documents/20260725_m9.502_recovery_adbd_ffs_ready_fix_candidate.md`.
+M9.503 restores the device from the M9.501 no-transport state after the user
+returns it to fastboot. Fastboot reports `product=kirby`, slot A active, and
+`slot-successful:a=no`; flashing the known-working M9.413 Recovery image
+`1f88643565991021780400be745b100e9a5a673c9cd035c9f92a349538ad5c29` back to
+`recovery_a` succeeds. The first reboot enters Recovery because the stale BCB
+still says `boot-recovery`; the known-working Recovery exposes ADB, reports
+slot `_a` and `sys.usb.state=adb`, and logs `I:Clearing BCB`. After `adb
+reboot`, Android boots slot A with `sys.boot_completed=1`,
+`ro.lineage.version=23.2-20260723-UNOFFICIAL-kirby`, and non-root shell. M9.504
+then retests the M9.502 fixed Recovery image
+`184c166f4d4e72b908278eca10c9bf177ab1762058204e8b39c0706794946d16`; the helper
+again flashes only `recovery_a`, sets slot A active, and `fastboot reboot
+recovery` succeeds, but ADB, fastboot, and host USB enumeration all disappear.
+The M9.502 adbd/FunctionFS-ready source candidate is rejected as insufficient.
+Current device state after M9.504 is no USB transport with `recovery_a`
+containing the rejected fixed image. Immediate next action is physical fastboot
+entry and known-working M9.413 `recovery_a` restore; after Android is back,
+continue Recovery USB source analysis instead of retesting `184c166f...` as-is.
+Detailed record:
+`device/lenovo/kirby/documents/20260725_m9.503_m9.504_recovery_restore_fixed_retest.md`.
+M9.505 cleans up the rejected M9.502 adbd/FunctionFS-ready hunk so future
+builds do not retain a failed Recovery candidate. The hunk is removed from both
+`packages/modules/adb/daemon/usb_ffs.cpp` and patch-stack row 110, then
+`m adbd.recovery recoveryimage` passes in 01:20. The rebuilt source-clean
+`out/target/product/kirby/recovery.img` is
+`ac373d0425adf037205c7023c3c882015ae72342b87cd4e7cbd8ef69dc77f07c`; it no
+longer contains the M9.502 `sys.tb321fu.recovery_usb_boot` or
+`ADBD_USB_FFS_READY_SET` strings in adbd/minadbd. Patch-stack
+`status/check/reverse-check` pass. This is not a new passing Recovery
+candidate: it returns source to the known-failing current Recovery baseline.
+Do not retest it unchanged. The current device is still off USB with the M9.504
+rejected image in `recovery_a`; first restore known-working M9.413 Recovery
+from physical fastboot, then continue Recovery USB source redesign. Detailed
+record:
+`device/lenovo/kirby/documents/20260725_m9.505_recovery_adbd_rejected_hunk_cleanup.md`.
+M9.506 builds the next Recovery USB source candidate without flashing it. The
+new hypothesis is that TB321FU's custom init-side USB rebind/rescue path can
+race with standard Recovery `configfs` USB triggers after `sys.usb.ffs.ready=1`;
+therefore Recovery builds now record `INIT_USB_RECOVERY_STANDARD_RC_ONLY` and
+return from `MaybeHandleTb321fuEarlyUsbBindFromMarker()` without running the
+custom UDC/configfs rebind path. Normal Android keeps the existing late USB and
+deferred-mount behavior. `m init recoveryimage` passes, the M9.506 recovery
+image hash is
+`a2430fa931796c18c4d553d4dce8ee60776dbd4224f5b8f54a3ef2ac7cf4d186`, and
+patch-stack `status/check/reverse-check` pass after row 120 refresh. Runtime
+retest is pending because the host still sees no ADB, fastboot, or `lsusb`
+enumeration after the user reported fastboot; first restore known-working
+M9.413 `recovery_a`, boot Android, then run a guarded M9.506 `recovery_a`
+retest. Detailed record:
+`device/lenovo/kirby/documents/20260725_m9.506_recovery_standard_rc_only_candidate.md`.
+M9.507 audits the remaining queue against `20260723_stock_rom_report.md` and
+confirms the same physical transport blocker is still present: ADB has no
+`HA2C5K1V`, `fastboot devices` is empty, and `lsusb` shows no Android/Lenovo/
+Google/Qualcomm match. No device mutation was performed. The remaining explicit
+items are all runtime/physical or Stock-operation gates: `RECOVERY-A-001`
+requires host-visible fastboot, known-working M9.413 `recovery_a` restore,
+Android boot proof, and guarded M9.506 retest; `SETUPWIZARD-RESTORE-001`
+requires a fresh Lineage-first-then-official-GApps cycle;
+`SETUPWIZARD-WIFI-PERM-001` requires a fresh no-manual-`pm grant` Wi-Fi setup
+cycle; `BATTERY-BYPASS-001` requires a Stock ROM bypass-toggle trace before any
+Lineage UI. No additional host-only implementation work was identified.
+Detailed record:
+`device/lenovo/kirby/documents/20260725_m9.507_transport_blocker_remaining_queue_audit.md`.
+M9.508 closes `RECOVERY-A-001` after the user restores host-visible fastboot.
+Fastboot confirms `product=kirby` and slot A, then only the known-working
+M9.413 image is written to `recovery_a`. Its stale-BCB Recovery boot exposes
+ADB, clears `boot-recovery`, and Android returns with
+`sys.boot_completed=1`. The guarded M9.506 candidate
+`a2430fa931796c18c4d553d4dce8ee60776dbd4224f5b8f54a3ef2ac7cf4d186`
+is then written only to `recovery_a`. It exposes slot-A Recovery ADB on three
+consecutive boots with Recovery/adbd running and USB state/config `adb`.
+Each saved dmesg contains `INIT_USB_RECOVERY_STANDARD_RC_ONLY` and no custom
+UDC rebind or USB-disconnect signal. Android returns after the third cycle on
+slot A with boot complete and non-root shell. The passing M9.506 candidate
+remains in live `recovery_a`; no fallback restore, logical-partition write,
+broad vbmeta write, userdata write, or metadata write was needed. Detailed
+record:
+`device/lenovo/kirby/documents/20260725_m9.508_recovery_standard_rc_only_runtime_closure.md`.
+M9.509 hardens the remaining SetupWizard runtime validator against flow-label
+false positives. `lineage-first-pre-gapps` now requires setup complete with all
+four Google package paths absent and records only a SHA-256 hash of Android ID.
+`lineage-first-post-gapps` requires a passing pre-GApps artifact and matching
+pre/post Android-ID hash, Lineage version, slot, and timestamp order. Post-GApps
+flows require Google SetupWizard `ACCESS_FINE_LOCATION` to be granted with
+`GRANTED_BY_DEFAULT` and without `USER_SET`/`USER_FIXED`. Read-only current
+GApps-first positive, missing-provenance, GApps-present pre-gate, and
+nonpassing-pre-evidence branches all return the expected results. Detailed
+record:
+`device/lenovo/kirby/documents/20260725_m9.509_setupwizard_flow_provenance_hardening.md`.
+M9.510 prepares the exact host bundle for the two still-required Fresh Setup
+cycles without mutating the device. Current-source GApps-free `odm`, `product`,
+`system`, `system_ext`, and `vendor` images rebuild successfully in 01:37,
+matching Phase3 AVB generation passes, and boot-chain validation reports
+failures 0 / warnings 0. Frozen product/system_ext inspection finds zero GApps
+path hits, the Google SetupWizard default-permission XML with
+`ACCESS_FINE_LOCATION fixed=false`, and the M9.499 LineageSetupWizard APK with
+the Google WizardManager bridge. The plan-only helper verifies the frozen image
+manifest and official GApps SHA-256, then defines Cycle A
+Lineage-first/post-GApps provenance and Cycle B clean GApps-first Wi-Fi proof.
+Execution is not authorized: it requires two userdata+metadata wipes. Live
+Android and the M9.508-passing Recovery remain unchanged. Detailed record:
+`device/lenovo/kirby/documents/20260725_m9.510_fresh_setup_two_cycle_build_plan.md`.
+M9.511 completes the package-side firmware/hash follow-up from the Stock report
+without flashing Stock or touching the running LineageOS device. A new
+inventory helper reads the shipping batch's operational rawprogram list, hashes
+all 38 available physical payloads, extracts 28 component build IDs from
+`contents.xml`, and compares 104 rawprogram partition sizes against the saved
+Stock fastboot capture with 104 matches and zero mismatches. An independent
+`sha256sum` pass verifies all 47 recorded source/package hashes. The shipping
+batch still references `vm-bootsys.img` and `vm-persist.img`, but both are
+absent from the source ZIP; this is recorded as the fallback-only
+`STOCK-PACKAGE-VM-001` preflight gap, not a Lineage runtime blocker. Live
+partition readback hashes remain optional and were not conflated with package
+payload hashes. Detailed record:
+`device/lenovo/kirby/documents/20260725_m9.511_stock_zux_firmware_hash_inventory.md`.
+M9.512 makes the Stock fallback package gap fail closed without touching the
+device. `tb321fu_stock_zux_firmware_inventory.py --require-self-contained`
+now treats any payload named by the shipping rawprogram set but absent from the
+package as a full-flash preflight failure. The saved ZUX package is rejected
+with rc 10 because `vm-bootsys.img` and `vm-persist.img` are absent from both
+the extracted image directory and source ZIP. The default inventory-only mode
+still returns rc 0 with the M9.511 reference-gap classification, so inspection
+and flash eligibility cannot be confused. The tool remains read-only and never
+authorizes a flash. Detailed record:
+`device/lenovo/kirby/documents/20260725_m9.512_stock_fallback_fail_closed_preflight.md`.
+M9.513 completes both M9.510 Fresh Setup flows and consumes the two explicitly
+authorized userdata/metadata erasures. Cycle A passes Lineage-first setup,
+official upstream MindTheGapps sideload without a wrapper, and same-userdata
+post-GApps provenance. Cycle B passes official-GApps-first SetupWizard,
+Google's default-granted location permission contract, Google account presence,
+Launcher3 HOME, and zero SetupWizard/resolver failures. An initial Cycle-B
+two-factor authentication attempt failed while IPv4 worked but external IPv6
+did not; Wi-Fi reconnect restored IPv6 and login/setup completed. This closes
+`SETUPWIZARD-RESTORE-001` and `SETUPWIZARD-WIFI-PERM-001`, while reopening the
+separate stale IPv6 association item. Detailed record:
+`device/lenovo/kirby/documents/20260725_m9.513_setupwizard_two_cycle_runtime_closure.md`.
+M9.514 establishes that the active ZUI 16.1.11.187 WLAN module
+(`5.2.1.90`, 6.1.68 vermagic) had been paired with the later ZUX
+1.5.10.106 WCNSS configuration, including explicit firmware BPF and keepalive
+overrides. A partial BPF-only removal candidate and subsequent old-vendor
+failback both showed association-dependent IPv6/NDP behavior, so the branch is
+diagnostic only and does not prove BPF alone causal. Detailed record:
+`device/lenovo/kirby/documents/20260725_m9.514_wifi_bpf_driver_pairing_diagnostic.md`.
+M9.515 implements the user's whole-generation pairing proposal. Both packaged
+WCNSS lookup paths are byte-identical to ZUI 16.1.11.187 Stock
+(`b277f3ee...`) and are paired with the byte-identical ZUI WLAN module
+(`a7310da...`). Build and Phase3/boot-chain checks pass with failures 0 /
+warnings 0. Only slot-A `vendor_a` and matching `vbmeta_a` were flashed;
+userdata, metadata, Recovery, slot B, and physical boot partitions were
+untouched. The exact driver/config gate and unassisted IPv6 gate pass on the
+post-flash boot and two normal reboots: each has a GUA/default route, working
+device ping6/curl6, host-to-TB ping6, and REACHABLE NDP without Wi-Fi
+reconnection. The post-reboot SetupWizard/GApps gate also passes. Promote
+M9.515 as the current slot-A vendor baseline; retain long suspend/uptime
+recurrence monitoring. Detailed record:
+`device/lenovo/kirby/documents/20260725_m9.515_zui_wcnss_exact_pair_ipv6_runtime.md`.
+M9.516 closes `BATTERY-BYPASS-001` as a no-Lineage-UI result for the currently
+available Stock implementation. Static Stock framework inspection identifies
+the `zuibattery` service, Lenovo battery AIDL service, Settings
+`setBypassLevel(105020/0)` calls, and game-bypass
+`setUsbSupplyDisabled(false)` plus `setBatteryChargeDisabled(true)` calls. The
+live vendor getters are unimplemented and the setters return true without
+changing `charging_enable`; a guarded direct node write proves ordinary
+charge-disable only, not battery isolation/direct-load supply. The packaged
+HAL is retained in a dedicated `hal_lenovobattery_default` SELinux domain, but
+no Lineage UI/client is added. Only slot-A odm/vendor and matching AVB were
+updated; final safe state is USB online 1, input suspend 0, charging enable 1,
+status Charging. Detailed record:
+`device/lenovo/kirby/documents/20260725_m9.516_stock_battery_bypass_contract.md`.
+M9.517 supersedes M9.515 as the current Wi-Fi compatibility frontier. A real
+stale-GUA/default-route recurrence after M9.516 proved that exact WCNSS/driver
+generation pairing alone was insufficient. The old vendor HAL reports APF
+capability 6000; ZUI's older NetworkStack used legacy generator semantics,
+whereas LineageOS 23 emitted real APF-v6 programs. M9.517 keeps the exact ZUI
+pair, adds a TB321FU overlay that clamps the report to APF v4, and opts into
+software PNO. A first PNO attempt showed that the global DeviceConfig
+experiment was still a second gate; the final source treats the false-by-
+default device overlay as the explicit opt-in. Module/system and
+`FrameworksWifiTests` builds, Phase3 with failures 0/warnings 0, and the
+27-row patch-stack forward/reverse checks pass. Only slot-A system/product and
+matching AVB were updated; data, Recovery A, slot B, vendor/odm, and physical
+boot partitions remain preserved. Runtime has APF v4/max 2048 with the
+temporary APF DeviceConfig absent, exact ZUI pairing pass, SetupWizard/GApps
+pass, two separate 21/21 screen-off IPv6/NDP monitors with zero failures
+(including one after a normal reboot), and screen-off software-PNO reconnect
+in two seconds after that reboot. Root dmesg has no Wi-Fi/battery AVC or kernel
+fatal; the 12 AVCs are the already-classified adbd-fifo, mediacodec-property,
+backup, and drmserver monitor-only classes. Recovery A remains
+`a2430fa931796c18c4d553d4dce8ee60776dbd4224f5b8f54a3ef2ac7cf4d186`.
+Final Android state is connected and non-root with APF DeviceConfig `null`.
+Detailed record:
+`device/lenovo/kirby/documents/20260725_m9.517_zui_wifi_apf_v4_compat.md`.
 M9.416 closes `IDENTITY-001` and
 `BUILD-001`: M9.413 remains the host clean-build evidence, while M9.416 fixes
 the Qualcomm Codec2 first-boot seccomp blocker with the proven `uname` and

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<exceptions>
+    <!--
+        TB321FU: when official MindTheGapps provides Google SetupWizard, the
+        setup Wi-Fi page delegates password entry to Settings'
+        WifiDialogActivity. Settings suppresses result Wi-Fi configuration data
+        unless the calling package has ACCESS_FINE_LOCATION; without the result
+        data, Google SetupWizard returns to the Wi-Fi page without saving or
+        connecting the selected network. Grant only the permission proven
+        necessary by M9.483.
+    -->
+    <exception package="com.google.android.setupwizard">
+        <permission name="android.permission.ACCESS_FINE_LOCATION" fixed="false"/>
+    </exception>
+</exceptions>

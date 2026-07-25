@@ -24,7 +24,9 @@ repo sync -c -d --no-tags --no-clone-bundle \
   hardware/qcom-caf/sm8650/audio/pal \
   hardware/qcom-caf/sm8650/audio/primary-hal \
   hardware/qcom-caf/sm8650/display packages/apps/Aperture \
-  packages/modules/adb packages/modules/Bluetooth system/core system/vold vendor/lineage \
+  packages/apps/SetupWizard \
+  packages/modules/Wifi packages/modules/adb packages/modules/Bluetooth \
+  system/core system/vold vendor/lineage \
   vendor/qcom/opensource/libvmmem \
   vendor/qcom/opensource/commonsys-intf/display \
   system/tools/hidl \

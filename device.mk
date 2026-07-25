@@ -17,8 +17,12 @@ $(call inherit-product, $(SRC_TARGET_DIR)/product/updatable_apex.mk)
 # APEXes directly mountable from /system/apex for the bring-up fixed point.
 PRODUCT_COMPRESSED_APEX := false
 
-# Development: disable ADB authentication for recovery/testing
+# Development: disable ADB authentication for recovery/testing on bring-up
+# builds only. Keep production-profile/user builds on the platform default so
+# app-level DRM/streaming policy is not handed an avoidable insecure-ADB signal.
+ifneq ($(TARGET_BUILD_VARIANT),user)
 WITH_ADB_INSECURE := true
+endif
 
 PRODUCT_PACKAGES += \
     adbd_system_api
@@ -78,12 +82,23 @@ PRODUCT_PACKAGES += \
     sound_trigger.primary.pineapple
 
 PRODUCT_COPY_FILES += \
+    frameworks/native/data/etc/android.hardware.audio.low_latency.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.audio.low_latency.xml \
     frameworks/native/data/etc/android.hardware.bluetooth.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.bluetooth.xml \
     frameworks/native/data/etc/android.hardware.bluetooth_le.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.bluetooth_le.xml \
-    frameworks/av/services/audiopolicy/config/default_volume_tables.xml:$(TARGET_COPY_OUT_VENDOR)/etc/default_volume_tables.xml \
-    frameworks/av/services/audiopolicy/config/r_submix_audio_policy_configuration.xml:$(TARGET_COPY_OUT_VENDOR)/etc/r_submix_audio_policy_configuration.xml \
-    hardware/qcom-caf/sm8650/audio/primary-hal/configs/common/bluetooth_qti_audio_policy_configuration.xml:$(TARGET_COPY_OUT_VENDOR)/etc/bluetooth_qti_audio_policy_configuration.xml \
-    hardware/qcom-caf/sm8650/audio/primary-hal/configs/common/bluetooth_qti_hearing_aid_audio_policy_configuration.xml:$(TARGET_COPY_OUT_VENDOR)/etc/bluetooth_qti_hearing_aid_audio_policy_configuration.xml
+frameworks/av/services/audiopolicy/config/default_volume_tables.xml:$(TARGET_COPY_OUT_VENDOR)/etc/default_volume_tables.xml \
+frameworks/av/services/audiopolicy/config/a2dp_audio_policy_configuration.xml:$(TARGET_COPY_OUT_VENDOR)/etc/a2dp_audio_policy_configuration.xml \
+frameworks/av/services/audiopolicy/config/r_submix_audio_policy_configuration.xml:$(TARGET_COPY_OUT_VENDOR)/etc/r_submix_audio_policy_configuration.xml \
+frameworks/av/services/audiopolicy/config/usb_audio_policy_configuration.xml:$(TARGET_COPY_OUT_VENDOR)/etc/usb_audio_policy_configuration.xml \
+hardware/qcom-caf/sm8650/audio/primary-hal/configs/common/bluetooth_qti_audio_policy_configuration.xml:$(TARGET_COPY_OUT_VENDOR)/etc/bluetooth_qti_audio_policy_configuration.xml \
+hardware/qcom-caf/sm8650/audio/primary-hal/configs/common/bluetooth_qti_hearing_aid_audio_policy_configuration.xml:$(TARGET_COPY_OUT_VENDOR)/etc/bluetooth_qti_hearing_aid_audio_policy_configuration.xml
+
+# Media codec software fallbacks
+PRODUCT_COPY_FILES += \
+frameworks/av/media/libstagefright/data/media_codecs_google_c2.xml:$(TARGET_COPY_OUT_VENDOR)/etc/media_codecs_google_c2.xml \
+frameworks/av/media/libstagefright/data/media_codecs_google_c2_video.xml:$(TARGET_COPY_OUT_VENDOR)/etc/media_codecs_google_c2_video.xml \
+frameworks/av/media/libstagefright/data/media_codecs_google_telephony.xml:$(TARGET_COPY_OUT_VENDOR)/etc/media_codecs_google_telephony.xml \
+frameworks/av/media/libstagefright/data/media_codecs_google_video.xml:$(TARGET_COPY_OUT_VENDOR)/etc/media_codecs_google_video.xml \
+frameworks/av/media/libstagefright/data/media_codecs_google_video_le.xml:$(TARGET_COPY_OUT_VENDOR)/etc/media_codecs_google_video_le.xml
 
 # Dynamic partitions
 PRODUCT_USE_DYNAMIC_PARTITIONS := true
@@ -109,6 +124,7 @@ PRODUCT_PACKAGES += \
     tb321fu_vendor_firmware_mnt_placeholder \
     fstab.qcom \
     init.target.rc \
+    libtb321fu_camera_sigpipe_guard \
     tb321fu_bluetooth_init.rc \
     tb321fu_folio_init.rc \
     tb321fu_power_init.rc \
@@ -154,18 +170,19 @@ DEVICE_PACKAGE_OVERLAYS += \
     $(LOCAL_PATH)/overlay
 
 PRODUCT_PACKAGES += \
-    FrameworksResOverlayTB321FU
+    FrameworksResOverlayTB321FU \
+    SettingsResOverlayTB321FU \
+    WifiResOverlayTB321FU
 
 PRODUCT_ENFORCE_RRO_TARGETS := *
 
 # Partitions (required for build system)
 PRODUCT_BUILD_ODM_IMAGE := true
 PRODUCT_BUILD_SUPER_PARTITION := false
-# Build a pvmfw image target only so vbmeta_system carries the descriptor for
-# the preserved slot-A pvmfw partition. Normal development flashes leave pvmfw
-# untouched.
-PRODUCT_BUILD_PVMFW_IMAGE := true
-PRODUCT_PVMFW_IMAGE_PREBUILT := tb321fu_slot_a_zux_pvmfw_img
+# Preserve the stock pvmfw partition. Normal development images do not flash
+# pvmfw, and building a raw prebuilt pvmfw.img causes root vbmeta generation to
+# fail when avbtool tries to include descriptors from the unsigned raw image.
+PRODUCT_BUILD_PVMFW_IMAGE := false
 # system_dlkm and vendor_dlkm: keep stock partitions (tied to prebuilt GKI kernel, Phase 3)
 PRODUCT_BUILD_SYSTEM_DLKM_IMAGE := false
 PRODUCT_BUILD_VENDOR_DLKM_IMAGE := false
@@ -216,6 +233,11 @@ PRODUCT_COPY_FILES += \
 PRODUCT_COPY_FILES += \
     frameworks/native/data/etc/android.software.verified_boot.xml:$(TARGET_COPY_OUT_PRODUCT)/etc/permissions/android.software.verified_boot.xml
 
+# Stock-compatible software feature declarations
+PRODUCT_COPY_FILES += \
+    frameworks/native/data/etc/android.software.ipsec_tunnels.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.software.ipsec_tunnels.xml \
+    frameworks/native/data/etc/android.software.midi.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.software.midi.xml
+
 # Core hardware feature baseline.  Do not copy full handheld_core_hardware.xml:
 # it declares android.software.telecom and currently watchdogs system_server
 # through Telecom -> AudioSystem.listAudioPorts() during boot.
@@ -231,6 +253,14 @@ PRODUCT_COPY_FILES += \
 # FIDO hybrid authentication on data-preserving post-install login flows.
 PRODUCT_COPY_FILES += \
     $(LOCAL_PATH)/configs/default-permissions/default-permissions-tb321fu-gms.xml:$(TARGET_COPY_OUT_PRODUCT)/etc/default-permissions/default-permissions-tb321fu-gms.xml
+
+# Official MindTheGapps installs Google SetupWizard into system_ext. On an
+# unprovisioned first-boot flow, Settings' exported Wi-Fi dialog returns the
+# selected Wi-Fi configuration to its caller only when that caller has
+# ACCESS_FINE_LOCATION. Grant that one runtime permission up front so the
+# "Connect to Wi-Fi" page can save/connect the network during setup.
+PRODUCT_COPY_FILES += \
+    $(LOCAL_PATH)/configs/default-permissions/default-permissions-tb321fu-google-setupwizard.xml:$(TARGET_COPY_OUT_PRODUCT)/etc/default-permissions/default-permissions-tb321fu-google-setupwizard.xml
 
 # Vibrator — service binary comes from vendor blobs (Phase 2)
 # android.hardware.vibrator-service.lenovo
@@ -255,6 +285,9 @@ PRODUCT_COPY_FILES += \
     $(LOCAL_PATH)/configs/wifi/WCNSS_qcom_cfg.ini:$(TARGET_COPY_OUT_VENDOR)/etc/wifi/WCNSS_qcom_cfg.ini \
     $(LOCAL_PATH)/configs/wifi/wpa_supplicant_overlay.conf:$(TARGET_COPY_OUT_VENDOR)/etc/wifi/wpa_supplicant_overlay.conf
 
+# Preserve the M8.909 playback payload set while the secure-exit target guard is validated.
+TB321FU_PRIME_M8909_REPLAY := true
+
 # Inherit vendor blobs (populated in PHASE 2)
-$(call inherit-product, vendor/lenovo/TB321FU/TB321FU-vendor.mk)
-$(call inherit-product, vendor/lenovo/TB321FU/audio/audio-vendor.mk)
+$(call inherit-product, vendor/lenovo/kirby/kirby-vendor.mk)
+$(call inherit-product, vendor/lenovo/kirby/audio/audio-vendor.mk)

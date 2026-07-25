@@ -1,0 +1,27 @@
+# Lenovo's Stock battery service is already shipped as a proprietary AIDL HAL.
+# Keep it in a dedicated HAL domain and expose only its declared service types.
+hal_attribute(lenovobattery)
+
+type hal_lenovobattery_service, hal_service_type, protected_service, service_manager_type;
+type hal_lenovobattery_hwservice, hwservice_manager_type, protected_hwservice;
+
+binder_call(hal_lenovobattery_client, hal_lenovobattery_server)
+hal_attribute_service(hal_lenovobattery, hal_lenovobattery_service)
+hal_attribute_hwservice(hal_lenovobattery, hal_lenovobattery_hwservice)
+
+type hal_lenovobattery_default, domain;
+hal_server_domain(hal_lenovobattery_default, hal_lenovobattery)
+binder_use(hal_lenovobattery_default)
+
+type hal_lenovobattery_default_exec, exec_type, vendor_file_type, file_type;
+init_daemon_domain(hal_lenovobattery_default)
+
+# The implementation reads battery telemetry and writes only the two
+# power-supply classes used by the Stock charging controls.
+r_dir_file(hal_lenovobattery_default, sysfs_batteryinfo)
+allow hal_lenovobattery_default vendor_sysfs_usb_supply:dir search;
+allow hal_lenovobattery_default vendor_sysfs_usb_supply:file rw_file_perms;
+allow hal_lenovobattery_default vendor_sysfs_battery_supply:dir search;
+allow hal_lenovobattery_default vendor_sysfs_battery_supply:file rw_file_perms;
+
+allow dumpstate hal_lenovobattery_default:binder call;

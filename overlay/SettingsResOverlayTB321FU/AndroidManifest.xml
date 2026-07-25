@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.lenovo.overlay.settings.res.tb321fu"
+    android:versionCode="1"
+    android:versionName="1.0">
+
+    <application
+        android:hasCode="false"
+        android:label="TB321FU Settings Overlay" />
+
+    <overlay
+        android:targetPackage="com.android.settings"
+        android:priority="350"
+        android:isStatic="true" />
+</manifest>

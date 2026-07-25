@@ -1919,7 +1919,7 @@ index 0148a5a29..c854cfb4d 100644
      return true;
  }
 diff --git a/init/init.cpp b/init/init.cpp
-index 7de53f999..9f8247d48 100644
+index 7de53f999..269e6b361 100644
 --- a/init/init.cpp
 +++ b/init/init.cpp
 @@ -16,6 +16,7 @@
@@ -1998,7 +1998,7 @@ index 7de53f999..9f8247d48 100644
          }
          if (!parser.ParseConfig("/odm/etc/init")) {
              late_import_paths.emplace_back("/odm/etc/init");
-@@ -363,6 +388,1442 @@ static void LoadBootScripts(ActionManager& action_manager, ServiceList& service_
+@@ -363,6 +388,1462 @@ static void LoadBootScripts(ActionManager& action_manager, ServiceList& service_
      }
  }
  
@@ -2377,7 +2377,7 @@ index 7de53f999..9f8247d48 100644
 +    return false;
 +}
 +
-+static bool Tb321fuEnsureEarlyUsbTopology() {
++[[maybe_unused]] static bool Tb321fuEnsureEarlyUsbTopology() {
 +    WriteBootMarker("INIT_USB_TOPOLOGY_PREP_START");
 +    if (!Tb321fuEnsureDir("/config/usb_gadget", 0770, AID_SYSTEM, AID_USB,
 +                          "INIT_USB_TOPOLOGY_FAIL_GADGET_ROOT")) {
@@ -2455,7 +2455,7 @@ index 7de53f999..9f8247d48 100644
 +    return true;
 +}
 +
-+static bool Tb321fuValidateEarlyUsbFunctionFs() {
++[[maybe_unused]] static bool Tb321fuValidateEarlyUsbFunctionFs() {
 +    constexpr char kUsbGadgetAdbFunction[] = "/config/usb_gadget/g1/functions/ffs.adb";
 +    constexpr char kUsbFfsAdbDir[] = "/dev/usb-ffs/adb";
 +    constexpr char kUsbFfsAdbEp0[] = "/dev/usb-ffs/adb/ep0";
@@ -2710,7 +2710,7 @@ index 7de53f999..9f8247d48 100644
 +    return false;
 +}
 +
-+static Tb321fuUsbPeripheralModeResult Tb321fuTrySetUsbPeripheralMode(
++[[maybe_unused]] static Tb321fuUsbPeripheralModeResult Tb321fuTrySetUsbPeripheralMode(
 +        const std::string& controller, off_t detail_offset, bool preserve_host_role) {
 +    if (preserve_host_role) {
 +        if (android::base::GetProperty("sys.boot_completed", "") == "1") {
@@ -2998,8 +2998,8 @@ index 7de53f999..9f8247d48 100644
 +#endif
 +}
 +
-+static void Tb321fuEmitUsbDirectState(const char* marker, off_t offset,
-+                                      const std::string& controller) {
++[[maybe_unused]] static void Tb321fuEmitUsbDirectState(const char* marker, off_t offset,
++                                                       const std::string& controller) {
 +    const std::string mode_path = Tb321fuUsbModePathForController(controller);
 +    WriteRawdumpProbeAtOffset(
 +            StringPrintf("%s udc=%s ctrl=%s state=%s config=%s ready=%s f1=%s mode_path=%s mode=%s",
@@ -3015,7 +3015,8 @@ index 7de53f999..9f8247d48 100644
 +            offset);
 +}
 +
-+static void Tb321fuEmitUdcOwnerProbe(const char* stage, const std::string& controller) {
++[[maybe_unused]] static void Tb321fuEmitUdcOwnerProbe(const char* stage,
++                                                      const std::string& controller) {
 +    const std::string udc_dir = "/sys/class/udc/" + controller;
 +    const std::string g1_udc = Tb321fuReadTrimmedFileForProbe("/config/usb_gadget/g1/UDC");
 +    WriteRawdumpProbeAtOffset(
@@ -3045,6 +3046,24 @@ index 7de53f999..9f8247d48 100644
 +void MaybeHandleTb321fuEarlyUsbBindFromMarker(const std::string& value) {
 +    const bool direct_ffs_ready =
 +            value == "TB321FU_DIRECT_FFS_READY" || value == "ADBD_USB_FFS_READY_SET";
++#ifdef RECOVERY
++    if (value == "ADBD_USB_EVENT_BIND_TIMEOUT" || value == "ADBD_MAIN_USB_ACCESS_FAIL" ||
++        direct_ffs_ready) {
++        WriteBootMarker("INIT_USB_RECOVERY_STANDARD_RC_ONLY");
++        WriteRawdumpProbeAtOffset(
++                StringPrintf("INIT_USB_RECOVERY_STANDARD_RC_ONLY value=%s state=%s config=%s "
++                             "ready=%s udc=%s f1=%s",
++                             value.c_str(), GetProperty("sys.usb.state", "").c_str(),
++                             GetProperty("sys.usb.config", "").c_str(),
++                             GetProperty("sys.usb.ffs.ready", "").c_str(),
++                             Tb321fuReadTrimmedFileForProbe("/config/usb_gadget/g1/UDC").c_str(),
++                             Tb321fuReadlinkForProbe("/config/usb_gadget/g1/configs/b.1/f1")
++                                     .c_str())
++                        .c_str(),
++                0xa3180);
++    }
++    return;
++#else
 +    const bool recovery_mode = GetProperty("ro.bootmode", "") == "recovery" ||
 +                               GetProperty("ro.boot.mode", "") == "recovery" ||
 +                               GetProperty("sys.tb321fu.recovery_usb_boot", "") == "1" ||
@@ -3436,12 +3455,13 @@ index 7de53f999..9f8247d48 100644
 +    WriteBootMarker("INIT_USB_CFGFS_UDC_BIND_FAIL");
 +    WriteRawdumpProbeAtOffset("INIT_USB_CFGFS_UDC_BIND_FAIL errno=16(Device or resource busy)",
 +                              0x9ab80);
++#endif
 +}
 +
  void PropertyChanged(const std::string& name, const std::string& value) {
      // If the property is sys.powerctl, we bypass the event queue and immediately handle it.
      // This is to ensure that init will always and immediately shutdown/reboot, regardless of
-@@ -371,6 +1832,9 @@ void PropertyChanged(const std::string& name, const std::string& value) {
+@@ -371,6 +1852,9 @@ void PropertyChanged(const std::string& name, const std::string& value) {
      // In non-thermal-shutdown case, 'shutdown' trigger will be fired to let device specific
      // commands to be executed.
      if (name == "sys.powerctl") {
@@ -3451,7 +3471,7 @@ index 7de53f999..9f8247d48 100644
          trigger_shutdown(value);
      } else if (name == "sys.shutdown.requested") {
          // Higher layers send "sys.shutdown.requested" before they're ready to ask the init
-@@ -380,6 +1844,80 @@ void PropertyChanged(const std::string& name, const std::string& value) {
+@@ -380,6 +1864,80 @@ void PropertyChanged(const std::string& name, const std::string& value) {
          HandleShutdownRequestedMessage(value);
      }
  
@@ -3532,7 +3552,7 @@ index 7de53f999..9f8247d48 100644
      if (property_triggers_enabled) {
          ActionManager::GetInstance().QueuePropertyChange(name, value);
          WakeMainInitThread();
-@@ -1047,6 +2585,7 @@ static void StartSecondStageBootMonitor(int timeout_sec) {
+@@ -1047,6 +2605,7 @@ static void StartSecondStageBootMonitor(int timeout_sec) {
  }
  
  int SecondStageMain(int argc, char** argv) {
@@ -3540,7 +3560,7 @@ index 7de53f999..9f8247d48 100644
      if (REBOOT_BOOTLOADER_ON_PANIC) {
          InstallRebootSignalHandlers();
      }
-@@ -1060,16 +2599,20 @@ int SecondStageMain(int argc, char** argv) {
+@@ -1060,16 +2619,20 @@ int SecondStageMain(int argc, char** argv) {
      trigger_shutdown = [](const std::string& command) { shutdown_state.TriggerShutdown(command); };
  
      SetStdioToDevNull(argv);
@@ -3561,7 +3581,7 @@ index 7de53f999..9f8247d48 100644
  
      // Init should not crash because of a dependence on any other process, therefore we ignore
      // SIGPIPE and handle EPIPE at the call site directly.  Note that setting a signal to SIG_IGN
-@@ -1093,6 +2636,7 @@ int SecondStageMain(int argc, char** argv) {
+@@ -1093,6 +2656,7 @@ int SecondStageMain(int argc, char** argv) {
      // will hold things like FBE encryption keys. No process should override
      // its session keyring.
      keyctl_get_keyring_ID(KEY_SPEC_SESSION_KEYRING, 1);
@@ -3569,7 +3589,7 @@ index 7de53f999..9f8247d48 100644
  
      // Indicate that booting is in progress to background fw loaders, etc.
      close(open("/dev/.booting", O_WRONLY | O_CREAT | O_CLOEXEC, 0000));
-@@ -1110,11 +2654,52 @@ int SecondStageMain(int argc, char** argv) {
+@@ -1110,11 +2674,52 @@ int SecondStageMain(int argc, char** argv) {
      if (!load_debug_prop) {
          UmountDebugRamdisk();
      }
@@ -3622,7 +3642,7 @@ index 7de53f999..9f8247d48 100644
  
      // Umount the debug ramdisk after property service has read the .prop files when it means to.
      if (load_debug_prop) {
-@@ -1123,10 +2708,13 @@ int SecondStageMain(int argc, char** argv) {
+@@ -1123,10 +2728,13 @@ int SecondStageMain(int argc, char** argv) {
  
      // Mount extra filesystems required during second stage init
      MountExtraFilesystems();
@@ -3636,7 +3656,7 @@ index 7de53f999..9f8247d48 100644
  
      Epoll epoll;
      if (auto result = epoll.Open(); !result.ok()) {
-@@ -1141,11 +2729,13 @@ int SecondStageMain(int argc, char** argv) {
+@@ -1141,11 +2749,13 @@ int SecondStageMain(int argc, char** argv) {
      InstallSignalFdHandler(&epoll);
      InstallInitNotifier(&epoll);
      StartPropertyService(&property_fd);
@@ -3650,7 +3670,7 @@ index 7de53f999..9f8247d48 100644
  
      // If boot_timeout property has been set in a debug build, start the boot monitor
      if (GetBoolProperty("ro.debuggable", false)) {
-@@ -1169,20 +2759,91 @@ int SecondStageMain(int argc, char** argv) {
+@@ -1169,20 +2779,91 @@ int SecondStageMain(int argc, char** argv) {
      MountHandler mount_handler(&epoll);
      SetUsbController();
      SetKernelVersion();
@@ -3742,7 +3762,7 @@ index 7de53f999..9f8247d48 100644
  
      // Turning this on and letting the INFO logging be discarded adds 0.2s to
      // Nexus 9 boot time, so it's disabled by default.
-@@ -1207,6 +2868,10 @@ int SecondStageMain(int argc, char** argv) {
+@@ -1207,6 +2888,10 @@ int SecondStageMain(int argc, char** argv) {
      // open file description) will then be remembered by the kernel for the rest
      // of its lifetime, even after we raise the kptr_restrict.
      Service::OpenAndSaveStaticKallsymsFd();
@@ -3753,7 +3773,7 @@ index 7de53f999..9f8247d48 100644
  
      am.QueueBuiltinAction(SetupCgroupsAction, "SetupCgroups");
      am.QueueBuiltinAction(TestPerfEventSelinuxAction, "TestPerfEventSelinux");
-@@ -1234,6 +2899,62 @@ int SecondStageMain(int argc, char** argv) {
+@@ -1234,6 +2919,62 @@ int SecondStageMain(int argc, char** argv) {
      // Trigger all the boot actions to get us started.
      am.QueueEventTrigger("init");
  
@@ -3816,7 +3836,7 @@ index 7de53f999..9f8247d48 100644
      // Copy logs captures from pstore. Flush the logs when boot completes
      am.QueueBuiltinAction(SetCopyRollbackLogsAction, "CopyRollbackLogs");
      // Don't mount filesystems or start core system services in charger mode.
-@@ -1246,6 +2967,21 @@ int SecondStageMain(int argc, char** argv) {
+@@ -1246,6 +2987,21 @@ int SecondStageMain(int argc, char** argv) {
  
      // Run all property triggers based on current state of the properties.
      am.QueueBuiltinAction(queue_property_triggers_action, "queue_property_triggers");
@@ -3838,7 +3858,7 @@ index 7de53f999..9f8247d48 100644
  
      // Restore prio before main loop
      setpriority(PRIO_PROCESS, 0, 0);
-@@ -1281,6 +3017,230 @@ int SecondStageMain(int argc, char** argv) {
+@@ -1281,6 +3037,230 @@ int SecondStageMain(int argc, char** argv) {
                  next_action_time = std::min(next_action_time, *next_process_action_time);
              }
          }
@@ -9874,7 +9894,7 @@ index e41b804b4..19e6e1847 100644
  Result<uid_t> DecodeUid(const std::string& name);
  
 diff --git a/rootdir/init.rc b/rootdir/init.rc
-index 92dcdd013..b6ec711c8 100644
+index 92dcdd013..0049640c6 100644
 --- a/rootdir/init.rc
 +++ b/rootdir/init.rc
 @@ -13,6 +13,17 @@ import /system/etc/init/hw/init.${ro.zygote}.rc
@@ -9925,7 +9945,7 @@ index 92dcdd013..b6ec711c8 100644
  on init
      sysclktz 0
  
-@@ -543,6 +559,344 @@ service boringssl_self_test_apex64 /apex/com.android.conscrypt/bin/boringssl_sel
+@@ -543,6 +559,355 @@ service boringssl_self_test_apex64 /apex/com.android.conscrypt/bin/boringssl_sel
      capabilities
      user nobody
  
@@ -10084,6 +10104,17 @@ index 92dcdd013..b6ec711c8 100644
 +    mkdir /data/misc/apexdata 0711 root root
 +    mkdir /data/misc/apexdata/com.android.tethering 0771 system system
 +    mkdir /data/misc/apexdata/com.android.tethering/netstats 0770 system system
++    # Standard post-fs-data can run before TB321FU's deferred real /data mount.
++    # Recreate the app install directory set here under the platform init
++    # context so PackageInstaller/Play can create /data/app/vmdl*.tmp during
++    # fresh GApps-first setup.
++    mkdir /data/app-private 0771 system system encryption=Require
++    mkdir /data/app-ephemeral 0771 system system encryption=Require
++    mkdir /data/app-asec 0700 root root encryption=Require
++    mkdir /data/app-lib 0771 system system encryption=Require
++    mkdir /data/app 0771 system system encryption=Require
++    mkdir /data/app-metadata 0700 system system encryption=Require
++    restorecon /data/app-private /data/app-ephemeral /data/app-asec /data/app-lib /data/app /data/app-metadata
 +    # Standard post-fs-data ran before the deferred userdata mount. Recreate
 +    # the development paths on the real filesystem as well. ADBRootService
 +    # owns the persisted enabled value; init only provides its FBE directory.
@@ -10270,7 +10301,7 @@ index 92dcdd013..b6ec711c8 100644
  # Healthd can trigger a full boot from charger mode by signaling this
  # property when the power button is held.
  on property:sys.boot_from_charger_mode=1
-@@ -573,6 +927,7 @@ on late-init
+@@ -573,6 +938,7 @@ on late-init
  
      # Now we can mount /data. File encryption requires keymaster to decrypt
      # /data, which in turn can only be loaded when system properties are present.
@@ -10278,7 +10309,7 @@ index 92dcdd013..b6ec711c8 100644
      trigger post-fs-data
  
      # Should be before netd, but after apex, properties and logging is available.
-@@ -658,6 +1013,37 @@ on post-fs
+@@ -658,6 +1024,37 @@ on post-fs
      mkdir /metadata/watchdog 0770 root system
      mkdir /metadata/tradeinmode 0770 root system
      mkdir /metadata/prefetch 0770 root system
@@ -10316,7 +10347,7 @@ index 92dcdd013..b6ec711c8 100644
  
      mkdir /metadata/apex 0700 root system
      mkdir /metadata/apex/sessions 0700 root system
-@@ -679,6 +1065,26 @@ on late-fs
+@@ -679,6 +1076,26 @@ on late-fs
      chmod 0755 /sys/kernel/debug/tracing
  
      # HALs required before storage encryption can get unlocked (FBE)
@@ -10343,7 +10374,7 @@ index 92dcdd013..b6ec711c8 100644
      class_start early_hal
  
  # Only enable the bootreceiver tracing instance for kernels 5.10 and above.
-@@ -705,6 +1111,7 @@ on property:ro.product.cpu.abilist64=* && property:bootreceiver.enable=1
+@@ -705,6 +1122,7 @@ on property:ro.product.cpu.abilist64=* && property:bootreceiver.enable=1
      write /sys/kernel/tracing/instances/bootreceiver/events/error_report/error_report_end/enable 1
  
  on post-fs-data
@@ -10351,7 +10382,7 @@ index 92dcdd013..b6ec711c8 100644
  
      # Start checkpoint before we touch data
      exec - system system -- /system/bin/vdc checkpoint prepareCheckpoint
-@@ -738,6 +1145,7 @@ on post-fs-data
+@@ -738,6 +1156,7 @@ on post-fs-data
  
      # Make sure that apexd is started in the default namespace
      enter_default_mount_ns
@@ -10359,7 +10390,7 @@ index 92dcdd013..b6ec711c8 100644
  
      # set up keystore directory structure first so that we can end early boot
      # and start apexd
-@@ -756,14 +1164,20 @@ on post-fs-data
+@@ -756,14 +1175,20 @@ on post-fs-data
      # we can tell keystore to stop allowing use of early-boot keys,
      # and access its database for the first time to support creation and
      # use of MAX_BOOT_LEVEL keys.
@@ -10380,7 +10411,7 @@ index 92dcdd013..b6ec711c8 100644
  
      start logd-reinit
  
-@@ -772,6 +1186,7 @@ on post-fs-data
+@@ -772,6 +1197,7 @@ on post-fs-data
      # so continue triggering this action here even though props are already loaded
      # by the 'load_persist_props' call above.
      trigger load_persist_props_action
@@ -10388,7 +10419,7 @@ index 92dcdd013..b6ec711c8 100644
  
      # /data/apex is now available. Start apexd to scan and activate APEXes.
      #
-@@ -791,8 +1206,12 @@ on post-fs-data
+@@ -791,8 +1217,12 @@ on post-fs-data
      mkdir /data/apex/images 0755 root system
      mkdir /data/app-staging 0751 system system encryption=DeleteIfNecessary
      mkdir /data/apex/ota_reserved 0700 root system encryption=Require
@@ -10401,7 +10432,7 @@ index 92dcdd013..b6ec711c8 100644
  
      # create rest of basic filesystem structure
      mkdir /data/misc/recovery 0770 system log
-@@ -877,6 +1296,7 @@ on post-fs-data
+@@ -877,6 +1307,7 @@ on post-fs-data
      mkdir /data/misc/odsign/metrics 0770 root system
      # directory used for connectivity blob store.
      mkdir /data/misc/connectivityblobdb 0770 system system
@@ -10409,7 +10440,7 @@ index 92dcdd013..b6ec711c8 100644
  
      # Setup SurfaceFlinger shader caching
      mkdir /data/misc/surfaceflinger 0700 system system
-@@ -1020,6 +1440,7 @@ on post-fs-data
+@@ -1020,6 +1451,7 @@ on post-fs-data
      mkdir /data_mirror/data_de/null 0700 root root
      mkdir /data_mirror/misc_ce/null 0700 root root
      mkdir /data_mirror/misc_de/null 0700 root root
@@ -10417,7 +10448,7 @@ index 92dcdd013..b6ec711c8 100644
  
      # Bind mount CE and DE data directory to mirror's default volume directory.
      # Note that because the /data mount has the "shared" propagation type, the
-@@ -1060,56 +1481,62 @@ on post-fs-data
+@@ -1060,56 +1492,62 @@ on post-fs-data
      mkdir /data/misc/stats-metadata/ 0770 statsd system
      mkdir /data/misc/stats-service/ 0770 statsd system
      mkdir /data/misc/train-info/ 0770 statsd system
@@ -10495,7 +10526,7 @@ index 92dcdd013..b6ec711c8 100644
  
      # Set fscklog permission
      chown root system /dev/fscklogs/log
-@@ -1120,6 +1547,8 @@ on post-fs-data
+@@ -1120,6 +1558,8 @@ on post-fs-data
  
      # Update dm-verity state and set partition.*.verified properties.
      verity_update_state
@@ -10504,7 +10535,7 @@ index 92dcdd013..b6ec711c8 100644
  
  on property:vold.checkpoint_committed=1
      trigger post-fs-data-checkpointed
-@@ -1151,7 +1580,7 @@ on bpf-progs-loaded
+@@ -1151,7 +1591,7 @@ on bpf-progs-loaded
  
  # It is recommended to put unnecessary data/ initialization from post-fs-data
  # to start-zygote in device's init.rc to unblock zygote start.
@@ -10513,7 +10544,7 @@ index 92dcdd013..b6ec711c8 100644
      wait_for_prop odsign.verification.done 1
      start statsd
      start zygote
-@@ -1280,11 +1709,6 @@ on boot
+@@ -1280,11 +1720,6 @@ on boot
      # Define default initial receive window size in segments.
      setprop net.tcp_def_init_rwnd 60
  

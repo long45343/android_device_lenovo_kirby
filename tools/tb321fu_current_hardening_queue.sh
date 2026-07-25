@@ -4,9 +4,9 @@ set -euo pipefail
 usage() {
   cat <<'USAGE'
 Usage:
-  tb321fu_current_hardening_queue.sh [--summary|--queue|--commands|--paths]
+    tb321fu_current_hardening_queue.sh [--summary|--queue|--commands|--paths]
 
-Print the current TB321FU hardening queue after M9.470.
+Print the current TB321FU hardening queue after M9.517.
 This helper is local/read-only. It does not use adb, fastboot, launch apps,
 run audits, reboot, flash, sideload, or mutate device state.
 USAGE
@@ -79,6 +79,50 @@ m9467_doc="device/lenovo/kirby/documents/20260723_m9.467_media_c2audio_recurrenc
 m9468_doc="device/lenovo/kirby/documents/20260723_m9.468_physical_gate_camera_glimpse_port1_progress.md"
 m9469_doc="device/lenovo/kirby/documents/20260723_m9.469_folio_close_open_trace_helper.md"
 m9470_doc="device/lenovo/kirby/documents/20260723_m9.470_physical_gate_final_closure.md"
+m9471_doc="device/lenovo/kirby/documents/20260723_m9.471_charging_led_guard_source_runtime.md"
+m9472_doc="device/lenovo/kirby/documents/20260723_m9.472_rear_camera_flash_led_visibility.md"
+m9475_doc="device/lenovo/kirby/documents/20260723_m9.475_setup_wifi_driver_not_loaded_after_reinstall.md"
+m9476_doc="device/lenovo/kirby/documents/20260723_m9.476_setupwizard_restore_skip_resolver_loop.md"
+m9477_doc="device/lenovo/kirby/documents/20260723_m9.477_setup_wifi_setupwizard_source_fixes.md"
+m9478_doc="device/lenovo/kirby/documents/20260723_m9.478_fastbootd_transport_loss_before_m9477_flash.md"
+m9479_doc="device/lenovo/kirby/documents/20260724_m9.479_fastbootd_transport_loss_reproduced.md"
+m9480_doc="device/lenovo/kirby/documents/20260724_m9.480_recovery_rawdump_dlkm_realign_setup_fix.md"
+m9481_doc="device/lenovo/kirby/documents/20260724_m9.481_recovery_sideload_bcb_rawdump_blocker.md"
+m9482_doc="device/lenovo/kirby/documents/20260724_m9.482_normal_recovery_rawdump_official_gapps_restore.md"
+m9483_doc="device/lenovo/kirby/documents/20260724_m9.483_setupwizard_wifi_permission_default_grant.md"
+m9484_doc="device/lenovo/kirby/documents/20260724_m9.484_setupwizard_dual_flow_restore_fix.md"
+m9485_doc="device/lenovo/kirby/documents/20260724_m9.485_setupwizard_dual_flow_flash_gapps_sideload_pending.md"
+m9486_doc="device/lenovo/kirby/documents/20260724_m9.486_vendor_modprobe_sys_nice_sepolicy.md"
+m9487_doc="device/lenovo/kirby/documents/20260724_m9.487_recovery_a_host_diff.md"
+m9488_doc="device/lenovo/kirby/documents/20260724_m9.488_setupwizard_dual_flow_runtime_gate.md"
+m9489_doc="device/lenovo/kirby/documents/20260724_m9.489_data_app_dir_guard_vendor.md"
+m9490_doc="device/lenovo/kirby/documents/20260724_m9.490_stock_refresh_rate_vendor_overlay.md"
+m9491_doc="device/lenovo/kirby/documents/20260724_m9.491_stock_report_followup_queue_alignment.md"
+m9492_doc="device/lenovo/kirby/documents/20260724_m9.492_stock_battery_bypass_trace_helper.md"
+m9493_doc="device/lenovo/kirby/documents/20260724_m9.493_display_refresh_runtime_gate_helper.md"
+m9494_doc="device/lenovo/kirby/documents/20260724_m9.494_m9490_vendor_runtime_gate_helper.md"
+m9495_doc="device/lenovo/kirby/documents/20260724_m9.495_recovery_a_current_host_diff_refresh.md"
+m9496_doc="device/lenovo/kirby/documents/20260724_m9.496_recovery_a_runtime_retest_helper.md"
+m9497_doc="device/lenovo/kirby/documents/20260724_m9.497_post_gapps_m9490_runtime_sequence_helper.md"
+m9498_doc="device/lenovo/kirby/documents/20260724_m9.498_data_app_platform_init_fix.md"
+m9499_doc="device/lenovo/kirby/documents/20260724_m9.499_setupwizard_google_next_bridge_runtime_pass.md"
+m9500_doc="device/lenovo/kirby/documents/20260725_m9.500_adbroot_vendor_modprobe_runtime_closure.md"
+m9501_doc="device/lenovo/kirby/documents/20260725_m9.501_recovery_a_current_runtime_fail_no_transport.md"
+m9502_doc="device/lenovo/kirby/documents/20260725_m9.502_recovery_adbd_ffs_ready_fix_candidate.md"
+m9503_m9504_doc="device/lenovo/kirby/documents/20260725_m9.503_m9.504_recovery_restore_fixed_retest.md"
+m9505_doc="device/lenovo/kirby/documents/20260725_m9.505_recovery_adbd_rejected_hunk_cleanup.md"
+m9506_doc="device/lenovo/kirby/documents/20260725_m9.506_recovery_standard_rc_only_candidate.md"
+m9507_doc="device/lenovo/kirby/documents/20260725_m9.507_transport_blocker_remaining_queue_audit.md"
+m9508_doc="device/lenovo/kirby/documents/20260725_m9.508_recovery_standard_rc_only_runtime_closure.md"
+m9509_doc="device/lenovo/kirby/documents/20260725_m9.509_setupwizard_flow_provenance_hardening.md"
+m9510_doc="device/lenovo/kirby/documents/20260725_m9.510_fresh_setup_two_cycle_build_plan.md"
+m9511_doc="device/lenovo/kirby/documents/20260725_m9.511_stock_zux_firmware_hash_inventory.md"
+m9512_doc="device/lenovo/kirby/documents/20260725_m9.512_stock_fallback_fail_closed_preflight.md"
+m9513_doc="device/lenovo/kirby/documents/20260725_m9.513_setupwizard_two_cycle_runtime_closure.md"
+m9514_doc="device/lenovo/kirby/documents/20260725_m9.514_wifi_bpf_driver_pairing_diagnostic.md"
+m9515_doc="device/lenovo/kirby/documents/20260725_m9.515_zui_wcnss_exact_pair_ipv6_runtime.md"
+m9516_doc="device/lenovo/kirby/documents/20260725_m9.516_stock_battery_bypass_contract.md"
+m9517_doc="device/lenovo/kirby/documents/20260725_m9.517_zui_wifi_apf_v4_compat.md"
 dmesg_todo_doc="device/lenovo/kirby/documents/20260722_m9.418_dmesg_error_classification_todos.md"
 
 m9422_artifact="/mnt/ssd2/tb321fu_image_backups/m9422_ui_perf_dmesg_source_flash_ready_20260723_020453"
@@ -130,14 +174,70 @@ m9469_folio_helper_smoke_artifact="/mnt/ssd2/tb321fu_image_backups/m9469_folio_h
 m9469_folio_trace_attempt_artifact="${m9457_physical_package}/folio_close_open_trace_m9469_20260723_115614"
 m9470_folio_trace_retry_artifact="${m9457_physical_package}/folio_close_open_trace_m9469_retry_20260723_120116"
 m9470_physical_gate_check_summary="${m9457_physical_package}/m9457_physical_gate_check_summary.env"
+m9472_rear_flash_led_artifact="/mnt/ssd2/tb321fu_image_backups/m9472_rear_flash_led_visibility_20260723_131609"
+m9475_setup_wifi_artifact="/mnt/ssd2/tb321fu_image_backups/stock_setup_wifi_stuck_20260723_225516"
+m9476_setupwizard_restore_artifact="/mnt/ssd2/tb321fu_image_backups/setup_restore_skip_loop_20260723_231423"
+m9477_source_fix_artifact="/mnt/ssd2/tb321fu_image_backups/m9477_setup_wifi_setupwizard_source_fixes_20260723_233937"
+m9478_transport_loss_artifact="/mnt/ssd2/tb321fu_image_backups/m9478_vendor_modprobe_runtime_20260723_234407"
+m9479_transport_loss_artifact="/mnt/ssd2/tb321fu_image_backups/m9479_vendor_modprobe_runtime_20260724_053146"
+m9480_recovery_rawdump_artifact="/mnt/ssd2/tb321fu_image_backups/m9480_recovery_rawdump_transport_triage_20260724_061628"
+m9481_recovery_sideload_artifact="/mnt/ssd2/tb321fu_image_backups/m9481_recovery_rawdump_gapps_transport_retry_20260724_070331"
+m9482_recovery_gapps_artifact="/mnt/ssd2/tb321fu_image_backups/m9482_normal_recovery_rawdump_after_sideload_escape_20260724_072240"
+m9483_setupwizard_wifi_artifact="/mnt/ssd2/tb321fu_image_backups/m9483_setupwizard_wifi_connect_failure_20260724_080637"
+m9484_setupwizard_restore_artifact="/mnt/ssd2/tb321fu_image_backups/m9484_setupwizard_restore_failure_20260724_082303"
+m9484_runtime_apk_artifact="/mnt/ssd2/tb321fu_image_backups/m9484_setupwizard_dual_flow_runtime_apk_20260724_083422"
+m9485_flash_artifact="/mnt/ssd2/tb321fu_image_backups/m9485_setupwizard_dual_flow_flash_prep_20260724_084540"
+m9486_vendor_modprobe_artifact="/mnt/ssd2/tb321fu_image_backups/m9486_vendor_modprobe_sys_nice_sepolicy_20260724_091002"
+m9487_recovery_host_diff_artifact="/mnt/ssd2/tb321fu_image_backups/m9487_recovery_a_host_diff_20260724_091632"
+m9495_recovery_host_diff_artifact="/mnt/ssd2/tb321fu_image_backups/m9495_recovery_a_current_host_diff_refresh_retry_20260724_102611"
+m9489_data_app_dir_guard_artifact="/mnt/ssd2/tb321fu_image_backups/m9489_data_app_dir_guard_vendor_20260724_093736"
+m9490_stock_refresh_rate_artifact="/mnt/ssd2/tb321fu_image_backups/m9490_stock_refresh_rate_vendor_overlay_20260724_095147"
+m9497_post_gapps_m9490_plan_artifact="/mnt/ssd2/tb321fu_image_backups/m9497_post_gapps_m9490_runtime_sequence_plan_20260724_1050"
+m9497_post_gapps_m9490_sideload_refusal_artifact="/mnt/ssd2/tb321fu_image_backups/m9497_post_gapps_m9490_runtime_sequence_refused_sideload_20260724_1050"
+m9497_post_gapps_m9490_execute_artifact="/mnt/ssd2/tb321fu_image_backups/m9497_post_gapps_m9490_runtime_sequence_execute_20260724_222101"
+m9498_data_app_platform_init_artifact="/mnt/ssd2/tb321fu_image_backups/m9498_data_app_platform_init_fix_20260724_223824"
+m9498_setupwizard_pre_setup_gate_artifact="/mnt/ssd2/tb321fu_image_backups/m9498_setupwizard_gate_pre_setup_after_data_app_fix_20260724_224305"
+m9499_setupwizard_google_next_artifact="/mnt/ssd2/tb321fu_image_backups/m9499_setupwizard_restore_more_settings_loop_20260724_233928"
+m9500_adbroot_vendor_modprobe_artifact="/mnt/ssd2/tb321fu_image_backups/m9500_adbroot_boundary_probe_20260725_075823"
+m9501_recovery_a_runtime_fail_artifact="/mnt/ssd2/tb321fu_image_backups/m9501_recovery_a_runtime_retest_20260725_080949"
+m9502_recovery_adbd_ffs_fix_artifact="/mnt/ssd2/tb321fu_image_backups/m9502_recovery_a_host_diff_after_runtime_fail_20260725_081918"
+m9503_recovery_restore_artifact="/mnt/ssd2/tb321fu_image_backups/m9503_recovery_a_restore_after_m9501_20260725_090620"
+m9504_fixed_recovery_retest_artifact="/mnt/ssd2/tb321fu_image_backups/m9504_fixed_recovery_a_runtime_retest_execute_20260725_091000"
+m9505_recovery_usb_analysis_artifact="/mnt/ssd2/tb321fu_image_backups/m9505_recovery_usb_source_redesign_analysis_20260725_092210"
+m9506_recovery_standard_rc_only_artifact="/mnt/ssd2/tb321fu_image_backups/m9506_recovery_standard_rc_only_candidate_20260725_093940"
+m9506_recovery_a_runtime_retest_plan_artifact="/mnt/ssd2/tb321fu_image_backups/m9506_recovery_a_runtime_retest_plan_20260725_094500"
+m9507_transport_blocker_audit_artifact="/mnt/ssd2/tb321fu_image_backups/m9507_transport_blocker_remaining_queue_audit_20260725_094833"
+m9508_recovery_restore_artifact="/mnt/ssd2/tb321fu_image_backups/m9508_recovery_restore_after_m9504_20260725_172852"
+m9508_recovery_retest_plan_artifact="/mnt/ssd2/tb321fu_image_backups/m9506_recovery_a_runtime_retest_plan_20260725_173024"
+m9508_recovery_retest_execute_artifact="/mnt/ssd2/tb321fu_image_backups/m9506_recovery_a_runtime_retest_execute_20260725_173047"
+m9509_setupwizard_provenance_artifact="/mnt/ssd2/tb321fu_image_backups/m9509_setupwizard_flow_provenance_hardening_20260725_174950"
+m9510_fresh_setup_build_artifact="/mnt/ssd2/tb321fu_image_backups/m9510_fresh_setup_gapps_free_logical_build_20260725_175112"
+m9510_two_cycle_plan_artifact="/mnt/ssd2/tb321fu_image_backups/m9510_setupwizard_two_cycle_plan_20260725_175842"
+m9511_stock_zux_inventory_artifact="/mnt/ssd2/tb321fu_image_backups/m9511_stock_zux_firmware_hash_inventory_retry2_20260725_190619"
+m9512_stock_zux_preflight_reject_artifact="/mnt/ssd2/tb321fu_image_backups/m9512_stock_zux_full_flash_preflight_reject_20260725_191222"
+m9512_stock_zux_inventory_compat_artifact="/mnt/ssd2/tb321fu_image_backups/m9512_stock_zux_inventory_mode_compat_20260725_191248"
+m9513_setupwizard_two_cycle_artifact="/mnt/ssd2/tb321fu_image_backups/m9513_setupwizard_two_cycle_runtime_20260725_192354"
+m9514_wifi_pairing_diagnostic_artifact="/mnt/ssd2/tb321fu_image_backups/m9514_wifi_bpf_driver_pairing_20260725_202228"
+m9515_zui_wcnss_exact_artifact="/mnt/ssd2/tb321fu_image_backups/m9515_zui_wcnss_exact_pair_20260725_204558"
+m9516_stock_battery_bypass_artifact="/mnt/ssd2/tb321fu_image_backups/m9516_stock_battery_bypass_static_contract_20260725_213100"
+m9517_zui_wifi_apf_v4_artifact="/mnt/ssd2/tb321fu_image_backups/m9517_zui_wifi_apf_v4_compat_20260725_220900"
 
 boot_latency_helper="device/lenovo/kirby/tools/tb321fu_boot_latency_audit.sh"
 port1_trace_helper="device/lenovo/kirby/tools/tb321fu_usb_port1_runtime_trace.sh"
 wifi_ipv6_helper="device/lenovo/kirby/tools/tb321fu_wifi_ipv6_ndp_recurrence_collect.sh"
+wifi_pairing_helper="device/lenovo/kirby/tools/tb321fu_wifi_driver_config_pairing_check.sh"
 media_c2audio_gate_helper="device/lenovo/kirby/tools/tb321fu_media_c2audio_recurrence_gate.sh"
 folio_close_open_trace_helper="device/lenovo/kirby/tools/tb321fu_folio_close_open_trace.sh"
 physical_gate_package_helper="device/lenovo/kirby/tools/tb321fu_m9438_physical_runtime_gate_package.sh"
 source_patch_stack_helper="device/lenovo/kirby/tools/tb321fu_source_patch_stack.sh"
+setupwizard_dual_flow_gate_helper="device/lenovo/kirby/tools/tb321fu_setupwizard_dual_flow_runtime_gate.sh"
+stock_battery_bypass_trace_helper="device/lenovo/kirby/tools/tb321fu_stock_battery_bypass_trace.sh"
+display_refresh_runtime_gate_helper="device/lenovo/kirby/tools/tb321fu_display_refresh_runtime_gate.sh"
+m9490_vendor_runtime_gate_helper="device/lenovo/kirby/tools/tb321fu_m9490_vendor_runtime_gate.sh"
+recovery_a_runtime_retest_helper="device/lenovo/kirby/tools/tb321fu_recovery_a_runtime_retest.sh"
+setupwizard_fresh_cycle_plan_helper="device/lenovo/kirby/tools/tb321fu_setupwizard_fresh_cycle_plan.sh"
+stock_zux_firmware_inventory_helper="device/lenovo/kirby/tools/tb321fu_stock_zux_firmware_inventory.py"
+post_gapps_m9490_runtime_sequence_helper="device/lenovo/kirby/tools/tb321fu_post_gapps_m9490_runtime_sequence.sh"
 slot_a_flash_helper="device/lenovo/kirby/tools/flash_tb321fu_slot_a_development.sh"
 
 print_paths() {
@@ -184,6 +284,50 @@ m9467_media_c2audio_recurrence_gate_doc=${m9467_doc}
 m9468_physical_gate_camera_glimpse_port1_progress_doc=${m9468_doc}
 m9469_folio_close_open_trace_helper_doc=${m9469_doc}
 m9470_physical_gate_final_closure_doc=${m9470_doc}
+m9471_charging_led_guard_source_runtime_doc=${m9471_doc}
+m9472_rear_camera_flash_led_visibility_doc=${m9472_doc}
+m9475_setup_wifi_driver_not_loaded_doc=${m9475_doc}
+m9476_setupwizard_restore_skip_resolver_loop_doc=${m9476_doc}
+m9477_setup_wifi_setupwizard_source_fixes_doc=${m9477_doc}
+m9478_fastbootd_transport_loss_before_m9477_flash_doc=${m9478_doc}
+m9479_fastbootd_transport_loss_reproduced_doc=${m9479_doc}
+m9480_recovery_rawdump_dlkm_realign_setup_fix_doc=${m9480_doc}
+m9481_recovery_sideload_bcb_rawdump_blocker_doc=${m9481_doc}
+m9482_normal_recovery_rawdump_official_gapps_restore_doc=${m9482_doc}
+m9483_setupwizard_wifi_permission_default_grant_doc=${m9483_doc}
+m9484_setupwizard_dual_flow_restore_fix_doc=${m9484_doc}
+m9485_setupwizard_dual_flow_flash_doc=${m9485_doc}
+m9486_vendor_modprobe_sys_nice_sepolicy_doc=${m9486_doc}
+m9487_recovery_a_host_diff_doc=${m9487_doc}
+m9488_setupwizard_dual_flow_runtime_gate_doc=${m9488_doc}
+m9489_data_app_dir_guard_vendor_doc=${m9489_doc}
+m9490_stock_refresh_rate_vendor_overlay_doc=${m9490_doc}
+m9491_stock_report_followup_queue_alignment_doc=${m9491_doc}
+m9492_stock_battery_bypass_trace_helper_doc=${m9492_doc}
+m9493_display_refresh_runtime_gate_helper_doc=${m9493_doc}
+m9494_m9490_vendor_runtime_gate_helper_doc=${m9494_doc}
+m9495_recovery_a_current_host_diff_refresh_doc=${m9495_doc}
+m9496_recovery_a_runtime_retest_helper_doc=${m9496_doc}
+m9497_post_gapps_m9490_runtime_sequence_helper_doc=${m9497_doc}
+m9498_data_app_platform_init_fix_doc=${m9498_doc}
+m9499_setupwizard_google_next_bridge_doc=${m9499_doc}
+m9500_adbroot_vendor_modprobe_runtime_closure_doc=${m9500_doc}
+m9501_recovery_a_current_runtime_fail_doc=${m9501_doc}
+m9502_recovery_adbd_ffs_ready_fix_candidate_doc=${m9502_doc}
+m9503_m9504_recovery_restore_fixed_retest_doc=${m9503_m9504_doc}
+m9505_recovery_adbd_rejected_hunk_cleanup_doc=${m9505_doc}
+m9506_recovery_standard_rc_only_candidate_doc=${m9506_doc}
+m9507_transport_blocker_remaining_queue_audit_doc=${m9507_doc}
+m9508_recovery_standard_rc_only_runtime_closure_doc=${m9508_doc}
+m9509_setupwizard_flow_provenance_hardening_doc=${m9509_doc}
+m9510_fresh_setup_two_cycle_build_plan_doc=${m9510_doc}
+m9511_stock_zux_firmware_hash_inventory_doc=${m9511_doc}
+m9512_stock_fallback_fail_closed_preflight_doc=${m9512_doc}
+m9513_setupwizard_two_cycle_runtime_closure_doc=${m9513_doc}
+m9514_wifi_bpf_driver_pairing_diagnostic_doc=${m9514_doc}
+m9515_zui_wcnss_exact_pair_ipv6_runtime_doc=${m9515_doc}
+m9516_stock_battery_bypass_contract_doc=${m9516_doc}
+m9517_zui_wifi_apf_v4_compat_doc=${m9517_doc}
 dmesg_todo_doc=${dmesg_todo_doc}
 m9422_flash_ready_artifact=${m9422_artifact}
 m9423_port1_static_artifact=${m9423_artifact}
@@ -234,25 +378,81 @@ m9469_folio_helper_smoke_artifact=${m9469_folio_helper_smoke_artifact}
 m9469_folio_trace_attempt_artifact=${m9469_folio_trace_attempt_artifact}
 m9470_folio_trace_retry_artifact=${m9470_folio_trace_retry_artifact}
 m9470_physical_gate_check_summary=${m9470_physical_gate_check_summary}
+m9472_rear_flash_led_artifact=${m9472_rear_flash_led_artifact}
+m9475_setup_wifi_artifact=${m9475_setup_wifi_artifact}
+m9476_setupwizard_restore_artifact=${m9476_setupwizard_restore_artifact}
+m9477_source_fix_artifact=${m9477_source_fix_artifact}
+m9478_transport_loss_artifact=${m9478_transport_loss_artifact}
+m9479_transport_loss_artifact=${m9479_transport_loss_artifact}
+m9480_recovery_rawdump_artifact=${m9480_recovery_rawdump_artifact}
+m9481_recovery_sideload_artifact=${m9481_recovery_sideload_artifact}
+m9482_recovery_gapps_artifact=${m9482_recovery_gapps_artifact}
+m9483_setupwizard_wifi_artifact=${m9483_setupwizard_wifi_artifact}
+m9484_setupwizard_restore_artifact=${m9484_setupwizard_restore_artifact}
+m9484_runtime_apk_artifact=${m9484_runtime_apk_artifact}
+m9485_flash_artifact=${m9485_flash_artifact}
+m9486_vendor_modprobe_artifact=${m9486_vendor_modprobe_artifact}
+m9487_recovery_host_diff_artifact=${m9487_recovery_host_diff_artifact}
+m9495_recovery_host_diff_artifact=${m9495_recovery_host_diff_artifact}
+m9489_data_app_dir_guard_artifact=${m9489_data_app_dir_guard_artifact}
+m9490_stock_refresh_rate_artifact=${m9490_stock_refresh_rate_artifact}
+m9497_post_gapps_m9490_plan_artifact=${m9497_post_gapps_m9490_plan_artifact}
+m9497_post_gapps_m9490_sideload_refusal_artifact=${m9497_post_gapps_m9490_sideload_refusal_artifact}
+m9497_post_gapps_m9490_execute_artifact=${m9497_post_gapps_m9490_execute_artifact}
+m9498_data_app_platform_init_artifact=${m9498_data_app_platform_init_artifact}
+m9498_setupwizard_pre_setup_gate_artifact=${m9498_setupwizard_pre_setup_gate_artifact}
+m9499_setupwizard_google_next_artifact=${m9499_setupwizard_google_next_artifact}
+m9500_adbroot_vendor_modprobe_artifact=${m9500_adbroot_vendor_modprobe_artifact}
+m9501_recovery_a_runtime_fail_artifact=${m9501_recovery_a_runtime_fail_artifact}
+m9502_recovery_adbd_ffs_fix_artifact=${m9502_recovery_adbd_ffs_fix_artifact}
+m9503_recovery_restore_artifact=${m9503_recovery_restore_artifact}
+m9504_fixed_recovery_retest_artifact=${m9504_fixed_recovery_retest_artifact}
+m9505_recovery_usb_analysis_artifact=${m9505_recovery_usb_analysis_artifact}
+m9506_recovery_standard_rc_only_artifact=${m9506_recovery_standard_rc_only_artifact}
+m9506_recovery_a_runtime_retest_plan_artifact=${m9506_recovery_a_runtime_retest_plan_artifact}
+m9507_transport_blocker_audit_artifact=${m9507_transport_blocker_audit_artifact}
+m9508_recovery_restore_artifact=${m9508_recovery_restore_artifact}
+m9508_recovery_retest_plan_artifact=${m9508_recovery_retest_plan_artifact}
+m9508_recovery_retest_execute_artifact=${m9508_recovery_retest_execute_artifact}
+m9509_setupwizard_provenance_artifact=${m9509_setupwizard_provenance_artifact}
+m9510_fresh_setup_build_artifact=${m9510_fresh_setup_build_artifact}
+m9510_two_cycle_plan_artifact=${m9510_two_cycle_plan_artifact}
+m9511_stock_zux_inventory_artifact=${m9511_stock_zux_inventory_artifact}
+m9512_stock_zux_preflight_reject_artifact=${m9512_stock_zux_preflight_reject_artifact}
+m9512_stock_zux_inventory_compat_artifact=${m9512_stock_zux_inventory_compat_artifact}
+m9513_setupwizard_two_cycle_artifact=${m9513_setupwizard_two_cycle_artifact}
+m9514_wifi_pairing_diagnostic_artifact=${m9514_wifi_pairing_diagnostic_artifact}
+m9515_zui_wcnss_exact_artifact=${m9515_zui_wcnss_exact_artifact}
+m9516_stock_battery_bypass_artifact=${m9516_stock_battery_bypass_artifact}
+m9517_zui_wifi_apf_v4_artifact=${m9517_zui_wifi_apf_v4_artifact}
 boot_latency_helper=${boot_latency_helper}
 port1_trace_helper=${port1_trace_helper}
 wifi_ipv6_ndp_recurrence_helper=${wifi_ipv6_helper}
+wifi_driver_config_pairing_helper=${wifi_pairing_helper}
 media_c2audio_recurrence_gate_helper=${media_c2audio_gate_helper}
 folio_close_open_trace_helper=${folio_close_open_trace_helper}
 physical_gate_package_helper=${physical_gate_package_helper}
 source_patch_stack_helper=${source_patch_stack_helper}
+setupwizard_dual_flow_gate_helper=${setupwizard_dual_flow_gate_helper}
+stock_battery_bypass_trace_helper=${stock_battery_bypass_trace_helper}
+display_refresh_runtime_gate_helper=${display_refresh_runtime_gate_helper}
+m9490_vendor_runtime_gate_helper=${m9490_vendor_runtime_gate_helper}
+recovery_a_runtime_retest_helper=${recovery_a_runtime_retest_helper}
+setupwizard_fresh_cycle_plan_helper=${setupwizard_fresh_cycle_plan_helper}
+stock_zux_firmware_inventory_helper=${stock_zux_firmware_inventory_helper}
+post_gapps_m9490_runtime_sequence_helper=${post_gapps_m9490_runtime_sequence_helper}
 slot_a_flash_helper=${slot_a_flash_helper}
 EOF
 }
 
 print_summary() {
   cat <<EOF
-current_queue_version=M9.470
-current_queue_classification=m9470_physical_package_pass_no_active_todos
+current_queue_version=M9.517
+current_queue_classification=m9517_zui_pair_apf_v4_software_pno_runtime_pass
 closure_packet_classification=post_source_gki_hardening_closure_pass
 closure_packet_pending_count=0
 closure_packet_fail_count=0
-live_slot_a_status=M9.436_boot_completed_deferred_late_mount_action_guard
+live_slot_a_status=M9.517_android_boot_complete_slot_a_zui_wcnss_exact_apf_v4_software_pno_recovery_a_m9506_preserved
 identity_001_status=M9.416_closed_runtime_pass
 build_001_status=M9.416_closed_runtime_pass
 power_001_status=M9.421_closed_stock_firmware_boundary
@@ -275,13 +475,29 @@ dmesg_adbd_fifo_status=monitor_only
 dmesg_mediacodec_prop_logdr_status=monitor_only
 usb_port1_status=M9.470_closed_runtime_physical_event_mapped_connector2_no_final_partner
 usb_port1_trace_helper_status=M9.425_ready_readonly_before_final_collector
-wifi_ipv6_ndp_status=M9.422_recurrence_collector_ready_monitor_only_capture_before_reconnect_if_symptom_returns
+wifi_ipv6_ndp_status=M9.517_closed_zui_exact_pair_apf_v4_active_software_pno_screenoff_reconnect_pass
 logo_visual_discrepancy_status=M9.459_closed_for_current_m9457_package
 physical_gate_before_snapshot_status=M9.460_closed_readonly_human_gate_before_camera_port1
-gapps_official_install_status=M9.461_installed_official_zip_package_present_setup_1_1
+gapps_official_install_status=M9.498_official_zip_sideload_complete_package_paths_present_no_wrapper
 post_gapps_runtime_gate_status=M9.467_reviewed_current_boot_c2audio_recurrence_gate_pass
 media_c2audio_001_status=closed_m9467_current_boot_clean_default2_stable
 gapps_auth_001_status=closed_m9464_google_play_login_success
+charging_led_rgb_status=M9.471_closed_pm8550_rgb_controllable_but_not_externally_visible
+rear_camera_flash_led_status=M9.472_flash0_flash3_visible_strobe_not_notification_led
+led_flash_001_status=optional_product_decision_required_not_default_not_blocker
+wifi_setup_001_status=M9.480_machine_closed_after_zui_6_1_68_dlkm_realign_modules_loaded_dev_wlan_present_scan_results_present
+setupwizard_restore_001_status=M9.513_closed_cycle_a_lineage_first_pre_post_gapps_provenance_pass
+setupwizard_wifi_perm_001_status=M9.513_closed_cycle_b_fresh_gapps_first_wifi_default_permission_pass
+data_app_dir_001_status=M9.499_closed_current_runtime_install_write_path_pass
+display_refresh_001_status=M9.499_closed_runtime_gate_pass_modes_60_90_120_144_165
+stock_report_followup_001_status=M9.511_package_firmware_hash_inventory_complete_live_readback_optional
+stock_firmware_hash_001_status=M9.511_closed_package_scope_38_physical_hashes_28_build_ids_104_size_matches
+stock_package_vm_001_status=M9.512_guarded_fail_closed_rc10_complete_payloads_still_required_before_full_stock_restore
+battery_bypass_001_status=M9.516_closed_stock_calls_identified_vendor_hal_getters_unimplemented_setters_noop_no_lineage_ui
+rawdump_recovery_001_status=closed_m9482_normal_recovery_adb_pstore_rawdump_collected_no_fresh_panic_proof
+gapps_restore_002_status=closed_m9498_official_gapps_installed_post_sideload_system_vendor_sequence_boot_pass
+recovery_a_001_status=M9.508_closed_m9506_standard_rc_only_recovery_adb_three_cycle_pass
+selinux_vendor_modprobe_001_status=M9.500_closed_root_dmesg_vendor_modprobe_avc_zero_wifi_loaded
 m9436_artifact=${m9436_artifact}
 m9437_artifact=${m9437_artifact}
 m9438_camera_artifact=${m9438_camera_artifact}
@@ -324,6 +540,21 @@ m9469_folio_helper_smoke_artifact=${m9469_folio_helper_smoke_artifact}
 m9469_folio_trace_attempt_artifact=${m9469_folio_trace_attempt_artifact}
 m9470_folio_trace_retry_artifact=${m9470_folio_trace_retry_artifact}
 m9470_physical_gate_check_summary=${m9470_physical_gate_check_summary}
+m9472_rear_flash_led_artifact=${m9472_rear_flash_led_artifact}
+m9475_setup_wifi_artifact=${m9475_setup_wifi_artifact}
+m9476_setupwizard_restore_artifact=${m9476_setupwizard_restore_artifact}
+m9477_source_fix_artifact=${m9477_source_fix_artifact}
+m9478_transport_loss_artifact=${m9478_transport_loss_artifact}
+m9479_transport_loss_artifact=${m9479_transport_loss_artifact}
+m9480_recovery_rawdump_artifact=${m9480_recovery_rawdump_artifact}
+m9481_recovery_sideload_artifact=${m9481_recovery_sideload_artifact}
+m9482_recovery_gapps_artifact=${m9482_recovery_gapps_artifact}
+m9483_setupwizard_wifi_artifact=${m9483_setupwizard_wifi_artifact}
+m9484_setupwizard_restore_artifact=${m9484_setupwizard_restore_artifact}
+m9484_runtime_apk_artifact=${m9484_runtime_apk_artifact}
+m9485_flash_artifact=${m9485_flash_artifact}
+m9486_vendor_modprobe_artifact=${m9486_vendor_modprobe_artifact}
+m9487_recovery_host_diff_artifact=${m9487_recovery_host_diff_artifact}
 m9436_host_classification=build_pass_phase3_bootchain_pass_patch_stack_pass
 m9436_runtime_classification=boot_completed_root_dmesg_begin_1_e2fsck_avc_0
 m9437_runtime_pregate_classification=adb_runtime_pregate_pass_physical_observation_pending
@@ -347,23 +578,555 @@ m9455_physical_package_check=superseded_by_m9456_logo_prewake_snapshot_checker
 m9456_physical_package_check=superseded_by_m9457_readme_concrete_path_package
 m9457_physical_package_check=pass_failure_count_0_all_remaining_physical_gates_pass_ready
 failure_count_44_status=superseded_by_m9470_failure_count_0_final_package_pass
-next_required_gate=none
-nonphysical_implementation_remaining=none
+next_required_gate=none_current_implementation_queue_closed
+nonphysical_implementation_remaining=none_identified_after_m9517_zui_wifi_framework_compat_runtime
 active_implementation_remaining=none
+stock_trace_followup_remaining=optional_battery_bypass_challenge_evidence_only_if_another_stock_build_implements_the_aidl_contract
+stock_physical_promotion_followup_remaining=power_charging_port_matrix,camera_flash_led_folio_policy,live_partition_readback_optional,game_perf_overlay_retest_after_refresh_rate_validation
+stock_fallback_preflight_remaining=STOCK-PACKAGE-VM-001_guard_installed_source_or_prove_skip_for_vm-bootsys_and_vm-persist_before_full_stock_restore
 EOF
 }
 
 print_queue() {
   cat <<EOF
-# TB321FU current hardening queue after M9.470
+# TB321FU current hardening queue after M9.517
 
 ## 1. Current live baseline
 
-M9.436 is live on slot A and boot completed. It supersedes M9.435 by adding a
-property guard to the \`tb321fu-deferred-late-mount\` rc action. The rejected
-M9.433/M9.434 C++ timeout fallback / early latch design remains do-not-reapply.
-M9.436 root dmesg has \`TB321FU_DEFERRED_LATE_MOUNT_BEGIN=1\` and zero e2fsck
-AVCs.
+M9.517 is the current queue frontier. M9.513 completed both M9.510 Fresh Setup
+cycles and consumed the two authorized userdata/metadata erasures:
+Lineage-first then official GApps, and official-GApps-first then SetupWizard.
+Both strict flow gates pass, including same-userdata provenance for Cycle A and
+Google's default-granted location permission plus successful Google account
+setup for Cycle B. M9.514 then isolated a mismatched Stock-generation WLAN
+pair: the active ZUI 5.2.1.90/6.1.68 module was using the later ZUX WCNSS
+configuration. M9.515 packages the exact ZUI 16.1.11.187 WCNSS configuration
+at both runtime paths, flashes only slot-A vendor/vbmeta, and passes the exact
+driver/config gate plus unassisted IPv6/NDP on the post-flash boot and two
+normal reboots. Setup/GApps data remains intact and its strict runtime gate
+still passes. M9.516 identifies the exact Stock battery-bypass framework/AIDL
+calls, isolates the Lenovo battery HAL in its own SELinux domain, and proves
+that this Stock implementation has unimplemented getters and no-op setters;
+no Lineage bypass UI is justified. The same runtime exposed a real IPv6/NDP
+recurrence despite M9.515's exact pairing. M9.517 retains that pairing and
+clamps the old HAL's numeric APF 6000 report to APF v4 for Lineage
+NetworkStack. It also uses a device-overlay opt-in software-PNO fallback
+because the advertised hardware PNO path returns not-supported. APF v4,
+immediate IPv6/NDP, screen-off software-PNO reconnect, exact pairing,
+SetupWizard/GApps, and the final screen-off recurrence monitor pass.
+
+The official MindTheGapps
+package was sideloaded directly after M9.485, the M9.497 post-GApps helper
+applied the M9.490 vendor/vbmeta pair, M9.498 moved the \`/data/app*\` replay to
+platform init, and M9.499 fixes the remaining Google-owned SetupWizard OEM-page
+return path. Slot A now boots Android with GApps package paths preserved, setup
+completed, Launcher foreground, \`/data/app\` present with \`apk_data_file\`
+label, and the current LineageSetupWizard hotpatch installed through the
+package path. The GApps-first SetupWizard runtime gate passes, the
+display-refresh gate passes, and an APK install write-path proof passes. M9.500
+then proves the flashed vendor/modprobe SELinux fix with root dmesg:
+\`vendor_modprobe_sys_nice_avc_count=0\`, \`vendor_modprobe_any_avc_count=0\`,
+Wi-Fi connected, \`cnss2\` and \`qca_cld3_kiwi_v2\` loaded, and adbd restored
+to non-root. M9.501 then executes the current \`kirby\` \`recovery_a\` retest:
+the current recovery image flashes successfully and \`fastboot reboot recovery\`
+returns OKAY, but the target disappears from both ADB and fastboot. The
+known-working Recovery restore was then required. M9.502 identifies the likely
+Recovery USB deadlock and builds a fixed recovery image:
+TB321FU Recovery now emits \`sys.usb.ffs.ready=1\` plus
+\`sys.usb.ffs.tb321fu.marker=ADBD_USB_FFS_READY_SET\` immediately after
+FunctionFS descriptors/strings are written, while normal Android keeps the
+late bulk-endpoint readiness gate. The fixed recovery image hash is
+\`184c166f4d4e72b908278eca10c9bf177ab1762058204e8b39c0706794946d16\`. M9.503
+uses physical fastboot to restore the known-working M9.413 \`recovery_a\`, then
+boots Android successfully after the stale \`boot-recovery\` BCB is cleared by
+known-working Recovery. M9.504 retests the fixed image and rejects it: the
+helper again flashes only \`recovery_a\` and \`fastboot reboot recovery\` returns
+OKAY, but ADB, fastboot, and host USB enumeration all disappear. The current
+target state is no USB transport with the rejected fixed image in \`recovery_a\`.
+M9.505 removes the rejected M9.502 adbd hunk from source and row 110, rebuilds
+\`adbd.recovery recoveryimage\` successfully, and leaves
+\`out/target/product/kirby/recovery.img\` at source-clean hash
+\`ac373d0425adf037205c7023c3c882015ae72342b87cd4e7cbd8ef69dc77f07c\`. This is
+not a new passing candidate; it is the source-clean form of the known-failing
+current Recovery class. Restore the known-working M9.413 \`recovery_a\` from
+fastboot before any further work; do not retry either \`184c166f...\` or
+\`ac373d...\` unchanged. M9.506 then builds a new host-only Recovery candidate:
+in Recovery builds, TB321FU init records \`INIT_USB_RECOVERY_STANDARD_RC_ONLY\`
+and returns instead of running the custom init-side UDC/configfs rebind path
+when FunctionFS-ready or previous adbd failure markers arrive. Normal Android
+keeps the existing late USB/deferred-mount path. The M9.506 recovery image hash
+is \`a2430fa931796c18c4d553d4dce8ee60776dbd4224f5b8f54a3ef2ac7cf4d186\`.
+M9.507 then confirms the physical host USB transport blocker. M9.508 restores
+host-visible fastboot and the known-working M9.413 \`recovery_a\`, clears the
+stale Recovery BCB, boots Android, and performs the guarded M9.506 retest. The
+M9.506 image exposes slot-A Recovery ADB on three consecutive boots with
+Recovery/adbd running and USB state/config \`adb\`. Saved dmesg records
+\`INIT_USB_RECOVERY_STANDARD_RC_ONLY\` without custom UDC rebind or USB
+disconnect signals. Android returns boot-complete and non-root after the third
+cycle, so \`RECOVERY-A-001\` is closed and the passing M9.506 image remains in
+live \`recovery_a\`. M9.509 then makes the SetupWizard gate fail closed on
+actual flow provenance: the pre-GApps phase requires Google packages absent,
+the post-GApps phase requires a passing pre artifact from the same hashed
+Android ID/Lineage version/slot, and post-GApps permission proof requires
+\`GRANTED_BY_DEFAULT\` without \`USER_SET\`. M9.510 rebuilds and freezes a
+coherent GApps-free logical/Phase3 bundle, proves zero GApps paths plus the
+default-permission XML and M9.499 SetupWizard bridge are packaged, and
+generates a plan-only two-cycle operator plan. Host-only work is complete; the
+next boundary is explicit consent for two userdata+metadata wipes.
+
+Historical M9.483 diagnosed the Google SetupWizard Wi-Fi permission issue and
+used a targeted current-runtime Google SetupWizard \`ACCESS_FINE_LOCATION\`
+grant to unblock that earlier setup attempt. The driver/DLKM blocker from
+M9.475 is closed by M9.480. M9.509 now requires
+\`GRANTED_BY_DEFAULT=yes\` and \`USER_SET=no\`; the remaining
+\`SETUPWIZARD-WIFI-PERM-001\` proof is Cycle B of M9.510, a clean GApps-first
+Wi-Fi setup with no manual \`pm grant\`.
+
+Historical M9.475 diagnosis: \`WIFI-SETUP-001\` originally blocked SetupWizard
+Wi-Fi search because the WLAN driver stack was not loaded. The DT device
+\`b0000000.qcom,cnss-kiwi\` existed, but \`cnss2\`, \`qca_cld3_kiwi_v2\`,
+\`/dev/wlan\`, and \`/sys/kernel/cnss\` were absent; \`svc wifi enable\`
+reproduced \`Failed to load WiFi driver\`, and a normal reboot did not recover
+it.
+
+Artifact:
+${m9475_setup_wifi_artifact}
+
+Detailed record:
+${m9475_doc}
+
+M9.476 adds a second active setup blocker: \`SETUPWIZARD-RESTORE-001\`.
+Skipping the LineageOS/Seedvault restore page launches Android
+\`ResolverActivity\` because Lineage SetupWizard emits an implicit
+\`com.android.wizard.NEXT\` intent while both Google SetupWizard and Lineage
+SetupWizard register wizard manager handlers. The fix target is deterministic
+Lineage next/load dispatch, not a user app-preference workaround.
+
+Artifact:
+${m9476_setupwizard_restore_artifact}
+
+Detailed record:
+${m9476_doc}
+
+M9.477 implements source-side fixes for both setup blockers and builds the
+affected images, but does not close the runtime gates. Lineage SetupWizard now
+explicitly targets \`org.lineageos.setupwizard/.wizardmanager.WizardManager\`
+after \`WizardManagerHelper.getNextIntent()\`, and the change is carried as
+\`106-packages_apps_SetupWizard.patch\` in the source patch stack. The
+stock-derived vendor \`init.qti.kernel.rc\` now starts \`gki.modprobe\` and
+\`vendor.modprobe\` unconditionally from \`on early-init\`, because the live
+runtime had no \`/vendor/bin/load_dlkm\`, no \`init.svc.vendor.modprobe\`, and no
+\`vendor.all.modules.ready\`. Validation so far: source patch stack
+\`status/check/reverse-check\` pass, \`m LineageSetupWizard\` pass, and
+\`m vendorimage systemextimage\` pass. Phase3 AVB generation and boot-chain
+checker also pass with failures 0 / warnings 0. Runtime remains pending: flash
+rebuilt \`vendor.img\`/\`system_ext.img\` with matching AVB, reinstall official
+GApps if logical flashing removes it, then prove Wi-Fi scan and restore-skip
+behavior.
+
+Artifact:
+${m9477_source_fix_artifact}
+
+Detailed record:
+${m9477_doc}
+
+M9.478 attempted to start the runtime flash but did not reach any partition
+write. Bootloader fastboot was visible, slot A was set active, and
+\`fastboot reboot fastboot\` was issued; userspace fastbootd never appeared and
+repeated ADB, fastboot, and \`lsusb\` checks showed no TB321FU device. No
+\`vendor_a\`, \`system_ext_a\`, \`vbmeta_a\`, or \`vbmeta_system_a\` write was
+performed. This is a physical transport recovery blocker before image mutation,
+not a failed flashed candidate. After transport returns, resume at the first
+not-reached write step; prefer \`vendor_a\` plus matching \`vbmeta_a\` first to
+prove Wi-Fi driver bring-up before touching \`system_ext_a\`.
+
+Artifact:
+${m9478_transport_loss_artifact}
+
+Detailed record:
+${m9478_doc}
+
+M9.479 reproduced the same direct bootloader-fastboot to userspace-fastbootd
+transport loss after physical recovery to bootloader fastboot. The recovered
+state was \`is-userspace: no\`, \`current-slot: a\`, and \`HA2C5K1V fastboot\`.
+After another \`fastboot reboot fastboot\`, ADB, fastboot, and \`lsusb\` again
+showed no TB321FU. No partition write was performed. Treat direct bootloader
+fastbootd transition as the current blocked path; after recovery, enter
+fastbootd either from Android ADB or through the existing slot-B Lineage
+Recovery bridge path.
+
+Artifact:
+${m9479_transport_loss_artifact}
+
+Detailed record:
+${m9479_doc}
+
+M9.480 avoids that direct-transition path and uses the slot-B LineageOS
+Recovery bridge. Recovery ADB came up as root, pstore was empty, rawdump was
+nonzero but did not prove a fresh kernel panic, and Recovery-to-fastbootd was
+available. M9.477 \`vendor_a\` plus matching \`vbmeta_a\` was flashed, but Wi-Fi
+still failed until the preserved post-Stock ZUX 1.5.10.106 / 6.1.78
+\`vendor_dlkm_a\` was identified as incompatible with the Lineage 6.1.68
+vendor-ramdisk first-stage module set. Re-aligning \`system_dlkm_a\` and
+\`vendor_dlkm_a\` to ZUI 16.1.11.187 / 6.1.68 restored \`qca_cld3_kiwi_v2\`,
+\`cnss2\`, \`icnss2\`, \`ipam\`, \`qmi_helpers\`, \`/dev/wlan\`,
+\`/sys/kernel/cnss\`, and Wi-Fi scan results. The post-realign symbol mismatch
+count is zero, so \`WIFI-SETUP-001\` is machine-closed for the driver blocker.
+
+M9.480 then flashed M9.477 \`system_ext_a\` and \`vbmeta_system_a\`; slot A
+booted, Lineage SetupWizard is present from \`/system_ext\`, and setup remains
+fresh. That flash restored the base Lineage \`system_ext\` and removed part of
+the MindTheGapps payload: GmsCore/Play/PartnerSetup/Velvet remain, but
+\`com.google.android.setupwizard\` and \`com.google.android.gsf\` are missing.
+The official MindTheGapps reinstall was started with the upstream zip and no
+wrapper, but \`adb reboot sideload\` did not expose sideload/recovery transport;
+the last transport check showed no TB321FU in adb, fastboot, or lsusb.
+
+Artifact:
+${m9480_recovery_rawdump_artifact}
+
+Detailed record:
+${m9480_doc}
+
+M9.481 physically recovered bootloader fastboot again, but the next Recovery
+entry exposed ADB \`sideload\`, not normal Recovery ADB. The likely cause is the
+stale M9.480 \`adb reboot sideload\` state still directing Recovery into
+sideload mode. \`adb shell\` is unavailable in sideload mode, so pstore/rawdump
+could not be collected. A host-side \`adb reboot recovery\` from sideload did
+not restore normal Recovery ADB; the device disappeared again from adb,
+fastboot, and lsusb. No partition write, sideload, wipe, userdata/metadata
+mutation, or rawdump read was completed in M9.481.
+
+Artifact:
+${m9481_recovery_sideload_artifact}
+
+Detailed record:
+${m9481_doc}
+
+M9.482 physically cleared the stale sideload state to a normal Recovery menu,
+collected pstore/rawdump from normal Recovery ADB, and then restored official
+MindTheGapps to slot A without the TB321FU wrapper. The official zip was
+\`MindTheGapps-16.0.0-arm64-20260409_073023.zip\` with SHA-256
+\`a6ff8b8c31f7ccd0a9f2fd651fa4438a8e39a5f63b95be246ea1f98982af2c28\`.
+Because the upstream installer targets \`getprop ro.boot.slot_suffix\`, the
+install was performed only after slot-A Recovery reported
+\`ro.boot.slot_suffix=_a\`. Host sideload returned rc 0 / total xfer 1.00x.
+Recovery log includes the expected signature-verification failure followed by
+human install-anyway, plus internal symlink-copy noise, so the result was
+verified by read-only mounting slot-A \`product_a\` and \`system_ext_a\` and by
+Android PackageManager after reboot. GmsCore, Play Store, GSF, Google
+SetupWizard, PartnerSetup, Velvet, and Lineage SetupWizard package paths are
+present; Wi-Fi is enabled and scan results are present. \`RAWDUMP-RECOVERY-001\`
+and \`GAPPS-RESTORE-002\` are machine-closed. M9.499 later passes the current
+GApps-first no-Resolver/no-crash runtime gate; \`SETUPWIZARD-RESTORE-001\`
+remains open only for the separate Lineage-first-post-GApps fresh cycle.
+Historical \`RECOVERY-A-001\` failures are superseded by the M9.508 three-cycle
+pass of the M9.506 standard-Recovery-rc-only image.
+
+Artifact:
+${m9482_recovery_gapps_artifact}
+
+Detailed record:
+${m9482_doc}
+
+M9.483 diagnoses the next fresh Google SetupWizard Wi-Fi failure as a
+permission handoff issue between Google SetupWizard and Settings, not as a
+driver/AP/supplicant/DHCP failure. Failed password-dialog attempts returned to
+the setup Wi-Fi page with no saved networks and no lower-stack connection
+attempt, while Settings logged the no-permission event for returning Wi-Fi
+configuration result data to Google SetupWizard. The installed Google
+SetupWizard requests \`ACCESS_FINE_LOCATION\`, but it was not runtime-granted.
+After a targeted \`pm grant com.google.android.setupwizard
+android.permission.ACCESS_FINE_LOCATION\`, the user repeated the same Wi-Fi
+setup flow and connected successfully; host verification saw connected Wi-Fi,
+supplicant \`COMPLETED\`, IPv4, and a saved network. Source fix: add a
+TB321FU product default-permissions XML granting only Google SetupWizard
+\`ACCESS_FINE_LOCATION\`, included from \`device.mk\`. Validation pending:
+build/flash or fresh setup proving the default grant is packaged before the
+Wi-Fi page.
+
+Artifact:
+${m9483_setupwizard_wifi_artifact}
+
+Detailed record:
+${m9483_doc}
+
+M9.484 fixes \`SETUPWIZARD-RESTORE-001\` at source level for both setup orders:
+LineageOS setup first and GApps installed later, and official GApps installed
+before first setup with Google SetupWizard driving Lineage OEM pages. Runtime
+evidence showed Google SetupWizard launching Lineage \`RestoreIntroActivity\`;
+skip then crashed Lineage \`WizardManager\` with
+\`NullPointerException: uriString\` because the Google-owned wizard bundle
+lacked Lineage \`scriptUri\` and \`actionId\`. Source now distinguishes
+Lineage-managed internal pages from external OEM pages. Internal pages target
+Lineage \`WizardManager\`; after M9.499, external Google-owned pages explicitly
+target Google \`WizardManagerActivity\` instead of only returning
+\`setResult()\` and \`finish()\`. \`SubBaseActivity\` and \`WizardManager\` gained
+missing-bundle guards, and \`finishAffinity()\` is limited to the internal
+Lineage flow. M9.499 also proves current-runtime APK replacement and setup
+completion after M9.498 restored \`/data/app\`.
+
+Artifacts:
+${m9484_setupwizard_restore_artifact}
+${m9484_runtime_apk_artifact}
+
+Detailed record:
+${m9484_doc}
+
+M9.485 flashes the M9.484/M9.483 image pair to slot A through the stable
+Recovery bridge: \`product_a=m9483_default_permission_packaged\`,
+\`system_ext_a=m9484_setupwizard_dual_flow\`, and
+\`vbmeta_system_a=m9485_phase3\`. Only those three slot-A partitions were
+written; userdata/metadata, slot-B Recovery, \`vendor_a\`, and physical
+boot-chain partitions were not touched. Because flashing \`product_a\` and
+\`system_ext_a\` requires restoring GApps again, the official
+\`MindTheGapps-16.0.0-arm64-20260409_073023.zip\` was sent directly from
+slot-A Recovery with no wrapper. The host is now at the expected sideload
+signature-confirmation boundary around 47%, with ADB state \`sideload\`.
+Approve \`Yes / Install anyway\` on the tablet before continuing.
+
+Artifact:
+${m9485_flash_artifact}
+
+Detailed record:
+${m9485_doc}
+
+M9.486 source-fixes \`SELINUX-VENDOR-MODPROBE-001\` while M9.485 waits for
+GApps sideload signature approval. The remaining M9.480 AVC was
+\`vendor_modprobe\` requesting \`sys_nice\` during successful module load. The
+device-local vendor sepolicy now adds
+\`allow vendor_modprobe self:global_capability_class_set sys_nice;\`.
+\`m vendor_sepolicy.cil\` and \`m vendorimage\` both pass, and the generated
+\`vendor_sepolicy.cil\` contains the expected \`capability (sys_nice)\` and
+\`cap_userns (sys_nice)\` expansion. Phase3 AVB was regenerated for the current
+product-out state and boot-chain check passes with failures 0 / warnings 0, so
+the vendor cleanup is flash-ready for a later \`vendor_a\` plus matching
+\`vbmeta_a\` mutation. Runtime closure still requires that later flash and
+boot-log proof that Wi-Fi still loads and the
+\`vendor_modprobe\` \`sys_nice\` AVC no longer recurs.
+
+Artifact:
+${m9486_vendor_modprobe_artifact}
+
+Detailed record:
+${m9486_doc}
+
+M9.487 narrows \`RECOVERY-A-001\` host-side without touching the device. Current
+\`out/target/product/kirby/recovery.img\` and the known-working M9.413
+TB321FU-identity recovery are both header-version 4 ramdisk-only recovery
+images with identical critical recovery init/fstab files. AVB footer comparison
+shows only digest/salt and the expected fingerprint shift from
+\`lineage_TB321FU/TB321FU\` to \`lineage_kirby/kirby\`. No source fix is
+justified from the host diff alone. After the current GApps/setup gate, retest
+by flashing only current \`recovery.img\` to \`recovery_a\` without broad
+full-product \`vbmeta_a\`; require slot-A Recovery ADB or restore the M9.413
+image and keep the ToDo open.
+
+Artifact:
+${m9487_recovery_host_diff_artifact}
+
+Detailed record:
+${m9487_doc}
+
+M9.495 refreshes that host diff against the latest generated current
+\`out/target/product/kirby/recovery.img\` because later builds changed the image
+hash. The current recovery SHA-256 is now
+\`7e9ca3f3e1c495b1cc1dc1a1f67e04f94696ebbcad961dc6007edf09f7132e04\`.
+The refreshed comparison still shows identical \`init.recovery.qcom.rc\`,
+identical \`system/etc/recovery.fstab\`, and identical ramdisk file lists versus
+the known-working M9.413 Recovery. Differences remain limited to expected
+\`prop.default\` identity/build-date values plus AVB salt/digest/fingerprint.
+No source fix was justified at that stage; the later M9.506 init-side Recovery
+guard and M9.508 three-cycle runtime pass supersede this pending
+classification.
+
+Artifact:
+${m9495_recovery_host_diff_artifact}
+
+Detailed record:
+${m9495_doc}
+
+M9.496 adds the guarded Recovery-A runtime retest helper:
+\`${recovery_a_runtime_retest_helper}\`. Default mode is plan-only and writes
+the exact scoped command plan plus current/fallback recovery SHA-256 values with
+\`device_mutation=none\`. Execute mode requires both \`--execute\` and
+\`--i-understand-recovery-a-flash\`, refuses to run while ADB state is
+\`sideload\`, flashes only \`recovery_a\`, does not flash broad \`vbmeta_a\` or
+logical partitions, and restores the known-working M9.413 \`recovery_a\` on
+failure when fastboot is visible. No recovery flash was executed in M9.496.
+
+Detailed record:
+${m9496_doc}
+
+M9.497 adds the guarded post-GApps M9.490 runtime sequence helper:
+\`${post_gapps_m9490_runtime_sequence_helper}\`. Default mode is plan-only.
+Execute mode requires both \`--execute\` and
+\`--i-understand-m9490-vendor-vbmeta-flash\`, refuses to run while ADB state is
+\`sideload\`, verifies the expected M9.490 \`vendor.img\` and root
+\`vbmeta.img\` SHA-256 values before mutation, flashes only \`vendor_a\` and
+\`vbmeta_a\`, does not flash product/system/system_ext/odm/recovery or touch
+userdata/metadata, sets slot A active, reboots, and then hands off to the
+GApps-first SetupWizard, display-refresh, and vendor-runtime gates. Plan-only
+and sideload execute-refusal branches pass. After the human approved the
+official Recovery signature prompt, the execute path also passed and booted
+slot A Android.
+
+Detailed record:
+${m9497_doc}
+
+M9.498 supersedes the vendor-side \`/data/app*\` directory guard. Runtime and
+build evidence proved that \`vendor_init\` cannot create platform
+\`/data/app*\` directories because of SELinux neverallow boundaries. The
+directory replay now runs from platform init after the TB321FU deferred real
+\`/data\` mount, and the invalid vendor rc guard was removed. \`m systemimage
+vendorimage\`, Phase3 boot-chain, patch-stack status/check/reverse-check, and
+the row-120 reverse check all pass. M9.498 flashed only \`system_a\`,
+\`vendor_a\`, and root \`vbmeta_a\`; it did not flash \`product_a\`,
+\`system_ext_a\`, \`vbmeta_system_a\`, userdata, metadata, Recovery, or slot B.
+Slot A boots, GApps package paths remain present, Wi-Fi is connected, and
+\`/data/app\` exists with \`u:object_r:apk_data_file:s0\`. The pre-setup
+GApps-first gate now fails only on setup-incomplete state
+(\`device_provisioned=0\`, \`user_setup_complete=0\`); Resolver, Lineage
+SetupWizard crash, and PackageInstaller ENOENT counts are zero.
+
+Artifact:
+${m9498_data_app_platform_init_artifact}
+
+Detailed record:
+${m9498_doc}
+
+M9.488 adds the read-only dual-flow SetupWizard runtime gate:
+\`${setupwizard_dual_flow_gate_helper}\`. Use \`--flow gapps-first\` after the
+current GApps-first setup finishes, and \`--flow lineage-first-post-gapps\` in a
+separate fresh cycle after completing Lineage setup first and installing
+official GApps later. The helper exits rc 10 while the device is still in
+\`sideload\`/Recovery and rc 11 on validation failure. It does not attempt APK
+installation, but M9.499 separately proves the current package install
+write-path. M9.509 supersedes the original flow-label trust: the real
+Lineage-first cycle must first pass \`--flow lineage-first-pre-gapps\`, then
+provide that artifact through \`--pre-gapps-evidence-dir\` to
+\`--flow lineage-first-post-gapps\`.
+
+Detailed record:
+${m9488_doc}
+
+M9.489 source-fixes and flash-prepares the first \`DATA-APP-DIR-001\`
+candidate. Its vendor-side boot-completed \`/data/app*\` directory guard is
+superseded by M9.498 because runtime proved the guard runs in \`vendor_init\`
+and cannot legally create platform app-data directories.
+
+Artifact:
+${m9489_data_app_dir_guard_artifact}
+
+Detailed record:
+${m9489_doc}
+
+M9.490 source-fixes and flash-prepares \`DISPLAY-REFRESH-001\` from the Stock
+ROM report. It changes the framework refresh defaults from 165/60 to Stock-like
+120/120, adds vendor \`SettingsResOverlayTB321FU\` to expose Lineage Settings'
+peak/min refresh-rate list controls, and includes the M9.486
+\`vendor_modprobe\` sepolicy fix. Its vendor-side \`/data/app*\` guard is
+superseded by the M9.498 platform-init implementation. M9.499 closes the
+refresh overlay/mode runtime gate, and M9.500 closes the vendor_modprobe root
+dmesg proof from the M9.490 vendor payload.
+
+Artifact:
+${m9490_stock_refresh_rate_artifact}
+
+Detailed record:
+${m9490_doc}
+
+M9.491 classified the remaining \`20260723_stock_rom_report.md\` follow-up
+items so they did not get mistaken for immediate host-source implementation
+work. M9.516 supersedes its open \`BATTERY-BYPASS-001\` classification: exact
+Stock framework/AIDL calls are now identified, but the live vendor HAL getters
+are unimplemented and the relevant setters are no-ops. Do not ship a Lineage
+bypass-charging toggle. A future Stock trace is optional challenge evidence
+for another build or variant, not an active implementation blocker. The
+remaining Stock-report power/Port1/camera/LED/folio/partition/game-performance
+rows are physical or promotion evidence, not current host-source blockers. GNSS
+remains no-change because Stock does not expose ordinary GPS, Widevine remains
+no-change because no Stock-vs-Lineage quality gap is indicated, and LED flash
+remains optional product behavior only.
+
+Detailed record:
+${m9491_doc}
+
+M9.511 closes the package-side firmware/hash row without flashing Stock ROM or
+touching the LineageOS device. It hashes all 38 available physical payloads,
+records 28 firmware component build IDs, and matches 104 of 104 comparable
+rawprogram partition sizes to the saved Stock fastboot capture. Live partition
+readback hashes remain optional. The shipping batch's missing
+\`vm-bootsys.img\` and \`vm-persist.img\` references are tracked separately as
+\`STOCK-PACKAGE-VM-001\`, a fallback-package preflight concern rather than a
+Lineage runtime blocker.
+
+Artifact:
+${m9511_stock_zux_inventory_artifact}
+
+Detailed record:
+${m9511_doc}
+
+M9.512 adds a fail-closed full-Stock preflight to the same inventory helper.
+With \`--require-self-contained\`, the current package is rejected with rc 10
+because \`vm-bootsys.img\` and \`vm-persist.img\` are absent. Inventory-only
+mode remains rc 0, so package inspection cannot be mistaken for flash
+eligibility. This is host-only hardening and does not require Stock on the
+device.
+
+Reject artifact:
+${m9512_stock_zux_preflight_reject_artifact}
+
+Compatibility artifact:
+${m9512_stock_zux_inventory_compat_artifact}
+
+Detailed record:
+${m9512_doc}
+
+M9.492 adds the read-only Stock battery-bypass trace helper:
+\`${stock_battery_bypass_trace_helper}\`. M9.516 closes the current product
+contract as unimplemented/no-op and no-Lineage-UI. Use the helper only as
+optional challenge evidence on a different Stock build or variant: collect
+\`--phase before\`, toggle the Stock Settings/game-assistant bypass UI
+physically, collect \`--phase after\`, then run \`--compare\`. The
+helper captures targeted settings, properties, dumpsys battery/power/thermal,
+readable power-supply/qcom-battery sysfs state, packages/services, and filtered
+logcat signals. It does not request root, write settings/sysfs, launch UI,
+reboot, flash, sideload, clear logs, or modify device storage.
+
+Detailed record:
+${m9492_doc}
+
+M9.493 adds the read-only display refresh runtime gate helper:
+\`${display_refresh_runtime_gate_helper}\`. Use it after the current official
+GApps sideload completes, M9.490 \`vendor_a\`/\`vbmeta_a\` is flashed, and slot
+A boots Android. The helper verifies overlay package/listing presence, captures
+peak/min refresh settings, collects \`cmd display\`, \`dumpsys display\`, and
+SurfaceFlinger signals, and fails if same-resolution 1600 x 2560 modes for
+60/90/120/144/165 Hz are not visible. It does not write settings or set display
+modes.
+
+Detailed record:
+${m9493_doc}
+
+M9.494 adds the M9.490 vendor runtime gate helper:
+\`${m9490_vendor_runtime_gate_helper}\`. Use it after the current official GApps
+sideload completes, M9.490 \`vendor_a\`/\`vbmeta_a\` is flashed, and slot A
+boots Android. The helper verifies the standard \`/data/app*\` directories and
+\`/data/app\` label, collects Wi-Fi/module state, and checks current-boot
+\`vendor_modprobe\` \`sys_nice\` AVC recurrence. Strict SELinux closure requires
+\`--adb-root\`; root is restored by default. M9.499 already passes an explicit
+\`--install-apk\` write-path test in non-root mode.
+
+Detailed record:
+${m9494_doc}
+
+M9.436 remains the underlying coherent image/source baseline selected by the
+M9.473 restore lane. It supersedes M9.435 by adding a property guard to the
+\`tb321fu-deferred-late-mount\` rc action. The rejected M9.433/M9.434 C++
+timeout fallback / early latch design remains do-not-reapply. M9.436 root dmesg
+had \`TB321FU_DEFERRED_LATE_MOUNT_BEGIN=1\` and zero e2fsck AVCs before the
+later Stock-return/GApps fresh-setup cycle.
 
 Artifact:
 ${m9436_artifact}
@@ -667,24 +1430,40 @@ and Port1 physical mapping. It also fixes three source-side helper false
 negatives found during the real run: rear-still capture best-effort media
 evidence, camera log-mask current-boot timeout handling, and component sanity
 folio/USB grep alternation. The package remains fail-closed only for
-folio close/open confirmation and `overall_result`.
+folio close/open confirmation and \`overall_result\`.
 
 M9.469 adds a focused dynamic folio trace helper for the last physical row. The
-helper resolves `TB321FU Folio Lid` from `getevent -lp`, records before/after
-power/display/window/switch state, and passes only when both `SW_LID` close and
+helper resolves \`TB321FU Folio Lid\` from \`getevent -lp\`, records before/after
+power/display/window/switch state, and passes only when both \`SW_LID\` close and
 open events are captured. Syntax and node-detection smoke are valid. The first
-45-second real watch resolved `/dev/input/event10` and woke the tablet, but
-captured no `SW_LID` events, so it is an incomplete trace and the row remains
+45-second real watch resolved \`/dev/input/event10\` and woke the tablet, but
+captured no \`SW_LID\` events, so it is an incomplete trace and the row remains
 pending.
 
 M9.470 closes the M9.457 physical package. The final 60-second retry lost ADB
 transport while the user physically closed the folio; the user reported that
 port0 had to be unplugged to perform that operation. After ADB returned,
-PowerManager recorded `mLastSleepReason=lid_switch`, `mWakefulness=Awake`, and
-the switch state was open (`0000`). The package human fields are
-`dmesg004_folio_close_open=yes` and `overall_result=yes`; the package checker
-now passes with `failure_count=0` and
-`queue_impact=all_remaining_physical_gates_pass_ready`.
+PowerManager recorded \`mLastSleepReason=lid_switch\`, \`mWakefulness=Awake\`, and
+the switch state was open (\`0000\`). The package human fields are
+\`dmesg004_folio_close_open=yes\` and \`overall_result=yes\`; the package checker
+now passes with \`failure_count=0\` and
+\`queue_impact=all_remaining_physical_gates_pass_ready\`.
+
+M9.471 closes the PM8550 RGB charging-indicator investigation as a visibility
+boundary. Android can write \`red\`, \`green\`, and \`blue\`, and a temporary vendor
+guard proved \`green=255\` while external power was online, but human observation
+found no externally visible RGB LED. The guard is not retained because it would
+drive only a non-visible channel; the existing screen/keyguard battery UI
+remains the default charging-state fallback.
+
+M9.472 expands the LED investigation to the camera flash block. The operator
+observed exactly two rear camera-side flashes during the controlled second
+sequence, mapping the visible path to \`led:flash_0\` and \`led:flash_3\`.
+\`torch_0\`, \`torch_3\`, and \`switch_0..2\` had successful sysfs readback but no
+visible continuous indicator. \`LED-FLASH-001\` is optional only: use of the rear
+camera flash as a low-duty charging pulse requires an explicit product decision
+because it is rear-facing, bright, power-sensitive, and can conflict with camera
+ownership. It is not enabled by default and is not an active blocker.
 
 Artifact:
 ${m9457_physical_package}
@@ -702,20 +1481,106 @@ ${m9467_doc}
 ${m9468_doc}
 ${m9469_doc}
 ${m9470_doc}
+${m9471_doc}
+${m9472_doc}
+${m9475_doc}
+${m9476_doc}
+${m9477_doc}
+${m9478_doc}
+${m9479_doc}
+${m9480_doc}
+${m9481_doc}
+${m9482_doc}
+${m9483_doc}
 
 ## 5. Non-physical implementation status
 
-No non-physical implementation items remain open after the M9.469 helper
-fixes, and no active physical/final-gate rows remain after the M9.470 package
-pass.
+\`RAWDUMP-RECOVERY-001\` is closed by M9.482. Normal Recovery ADB was restored
+after the stale sideload state, and pstore/rawdump were collected. The captured
+rawdump is nonzero but does not provide fresh kernel panic proof; keep the
+earlier transport losses classified as bootloader-fastbootd/recovery-transition
+issues unless new panic evidence appears.
+
+\`WIFI-SETUP-001\` is machine-closed by M9.480. The source-side M9.477
+\`vendor.img\` fix was flashed, but the decisive runtime fix was restoring slot A
+\`system_dlkm_a\` and \`vendor_dlkm_a\` to the ZUI 16.1.11.187 / 6.1.68 DLKM set
+that matches the current Lineage vendor-ramdisk first-stage modules. Current
+machine proof after reboot: \`qca_cld3_kiwi_v2\`, \`cnss2\`, \`icnss2\`, \`ipam\`,
+and \`qmi_helpers\` loaded; \`/dev/wlan\` and \`/sys/kernel/cnss\` present;
+\`cmd wifi status\` enabled; scan results present; symbol mismatch count zero.
+
+\`GAPPS-RESTORE-002\` is machine-closed by M9.498. The upstream
+MindTheGapps zip was installed directly from slot-A Recovery with no wrapper,
+and current GApps package paths remain present.
+
+\`SETUPWIZARD-WIFI-PERM-001\` is open. M9.483 proved the current Google
+SetupWizard Wi-Fi connect failure is caused by Google SetupWizard lacking
+\`ACCESS_FINE_LOCATION\` when Settings returns Wi-Fi configuration result data.
+The historical runtime was unblocked with a targeted \`pm grant\`, and source
+adds a TB321FU product default-permissions XML for only Google SetupWizard
+\`ACCESS_FINE_LOCATION\`. M9.510 proves the XML is present in the frozen
+GApps-free product image. Close this only after M9.510 Cycle B connects Wi-Fi
+through a clean GApps-first setup with no manual grant and the hardened gate
+reports \`GRANTED_BY_DEFAULT=yes\` plus \`USER_SET=no\`.
+
+\`SETUPWIZARD-RESTORE-001\` is current-GApps-first runtime-positive by M9.499.
+M9.477 fixed the Lineage-owned path by explicitly targeting Lineage
+\`WizardManager\`; M9.499 fixes the Google-owned OEM-page path by explicitly
+targeting Google \`WizardManagerActivity\` when Lineage \`scriptUri\` /
+\`actionId\` are absent. The current runtime completed setup to Launcher with
+no ResolverActivity, no Lineage WizardManager crash, and no setup-wizard
+foreground re-entry after completion. M9.509 now requires real pre/post flow
+provenance. Keep the item open until M9.510 Cycle A produces a passing
+\`lineage-first-pre-gapps\` artifact and a matching
+\`lineage-first-post-gapps\` artifact from the same userdata cycle.
+
+\`DATA-APP-DIR-001\` is closed by M9.499. The M9.489/M9.490 vendor-side
+guard is superseded because \`vendor_init\` cannot legally create platform
+\`/data/app*\` directories. M9.498 moves the replay to platform init after the
+TB321FU deferred real \`/data\` mount, flashes \`system_a\`/\`vendor_a\`/\`vbmeta_a\`,
+and proves \`/data/app\` exists with \`u:object_r:apk_data_file:s0\`; M9.499 then
+proves a normal APK installation path succeeds.
+
+\`DISPLAY-REFRESH-001\` is closed by M9.499. Stock
+reports 30/60/90/120/144/165 Hz panel modes and an ordinary 120 Hz user/default
+surface. M9.490 sets framework refresh defaults to 120/120 and exposes
+LineageOS Settings peak/min refresh-rate list controls through a vendor RRO.
+Runtime confirms overlay activation and selectable same-resolution
+60/90/120/144/165 Hz modes without hard-coded HWC mode IDs.
+
+\`RECOVERY-A-001\` is closed by M9.508. M9.501 proved the former current
+Recovery class lost all USB transport after \`fastboot reboot recovery\`, and
+M9.504 rejected the M9.502 adbd/FunctionFS-ready candidate
+\`184c166f...\`. M9.505 removed that rejected hunk. M9.506 instead disables the
+TB321FU custom init-side UDC/configfs rebind path in Recovery builds while
+leaving normal Android behavior intact. After restoring the known-working
+M9.413 Recovery and Android, M9.508 flashes only the M9.506
+\`a2430fa...\` image to \`recovery_a\`; three consecutive Recovery boots expose
+slot-A ADB with Recovery/adbd running and USB state/config \`adb\`. Each dmesg
+contains \`INIT_USB_RECOVERY_STANDARD_RC_ONLY\`, no custom rebind or disconnect
+signal is present, and Android returns boot-complete/non-root after the third
+cycle. Do not retry the rejected M9.502 or source-clean M9.505 images.
+
+\`SELINUX-VENDOR-MODPROBE-001\` is source-fixed by M9.486 and flashed by M9.498
+through the rebuilt \`vendor_a\`. After DLKM realign, module loading succeeded
+but three historical \`vendor_modprobe\` \`sys_nice\` AVCs remained. M9.486 adds
+the narrow device-local \`vendor_modprobe\` \`sys_nice\` allow. M9.500 closes
+runtime proof: Wi-Fi still loads and current root dmesg has no
+\`vendor_modprobe\` AVC recurrence. The running ADB service was restored to
+non-root after validation; the Developer-options root-debug permission may
+remain enabled until the locked device is unlocked and toggled off.
+
+The M9.469 helper fixes remain closed, no active physical/final-gate rows remain
+after the M9.470 package pass, and the M9.471/M9.472 LED work does not create a
+default implementation blocker.
 
 The active physical package remains M9.457. Its final checker state is:
 
-```text
+\`\`\`text
 failure_count=0
 result=pass
 queue_impact=all_remaining_physical_gates_pass_ready
-```
+\`\`\`
 
 - DMESG-LATE-MOUNT-001: closed by M9.436.
 - DMESG-E2FSCK-001: closed by M9.436.
@@ -753,9 +1618,86 @@ queue_impact=all_remaining_physical_gates_pass_ready
   current M9.457 package.
 - Dynamic folio close/open trace helper: added by M9.469.
 - Folio lid-switch close/open and final M9.457 package pass: closed by M9.470.
+- PM8550 RGB charging indicator daemon: rejected by M9.471 because RGB sysfs
+  writes are not externally visible.
+- Rear camera flash charging pulse (\`LED-FLASH-001\`): optional product decision
+  recorded by M9.472; not enabled by default and not a blocker.
+- Recovery rawdump collection after stale sideload state
+  (\`RAWDUMP-RECOVERY-001\`): closed by M9.482 with normal Recovery ADB,
+  pstore, and nonzero rawdump captured.
+- Fresh setup Wi-Fi driver stack (\`WIFI-SETUP-001\`): machine-closed by M9.480
+  after M9.477 \`vendor_a\` plus ZUI 6.1.68 \`system_dlkm_a\`/\`vendor_dlkm_a\`
+  realign. Runtime proof has loaded WLAN modules, \`/dev/wlan\`, \`/sys/kernel/cnss\`,
+  enabled Wi-Fi, scan results, and zero post-realign QMI symbol mismatches.
+- Restore-skip resolver/crash loop (\`SETUPWIZARD-RESTORE-001\`): closed by
+  M9.513 Cycle A with passing Lineage-first pre-GApps evidence and matching
+  post-GApps evidence from the same userdata cycle.
+- Official GApps restore after \`system_ext_a\` flash (\`GAPPS-RESTORE-002\`):
+  closed by M9.498. The upstream MindTheGapps zip was sideloaded directly with
+  no wrapper, the post-GApps flash sequence booted Android, and GSF/GmsCore/
+  Google SetupWizard/Play Store package paths are present.
+- Google SetupWizard Wi-Fi permission grant
+  (\`SETUPWIZARD-WIFI-PERM-001\`): closed by M9.513 Cycle B. The clean
+  GApps-first setup passes with \`GRANTED_BY_DEFAULT=yes\` /
+  \`USER_SET=no\`, no manual \`pm grant\`, and successful Google account setup.
+- Missing package install directory (\`DATA-APP-DIR-001\`): closed by M9.499 for
+  the product blocker. M9.498 moved directory replay to platform init, current
+  \`/data/app\` has the expected \`apk_data_file\` label, and a normal APK
+  install write-path proof passes.
+- Stock refresh-rate Settings/default parity (\`DISPLAY-REFRESH-001\`): closed
+  by M9.499. Runtime gate confirms overlay presence and same-resolution
+  60/90/120/144/165 Hz mode availability with failures 0 / warnings 0.
+- Slot-A current Recovery packaging (\`RECOVERY-A-001\`): closed by M9.508.
+  M9.506's standard-Recovery-rc-only candidate \`a2430fa...\` exposes stable
+  slot-A Recovery ADB on three consecutive boots, with no custom UDC rebind or
+  USB disconnect signal, and Android returns boot-complete/non-root afterward.
+- Vendor modprobe \`sys_nice\` AVC (\`SELINUX-VENDOR-MODPROBE-001\`): closed by
+  M9.500 root dmesg proof; Wi-Fi still loads and current root dmesg has zero
+  \`vendor_modprobe\` AVC hits.
+- Wi-Fi WCNSS generation mismatch / boot-association IPv6 stale reachability:
+  M9.515's exact ZUI pairing is retained, but a later recurrence proved pairing
+  alone insufficient. M9.517 clamps the old HAL APF 6000 report to APF v4,
+  keeps the APF kill-switch absent, and passes device IPv6 plus host NDP.
+  Software PNO also reconnects the saved network with the screen off instead of
+  exhausting the unsupported hardware-PNO path.
 
 ## 6. Future physical/runtime gate
 
+- \`RECOVERY-A-001\` needs no further action unless a later Recovery/init
+  change regresses USB enumeration. Keep M9.506 \`a2430fa...\` as the passing
+  baseline; do not retry M9.502 \`184c166f...\` or M9.505 \`ac373d...\`.
+- M9.513 completed both M9.510 setup cycles. Both authorized
+  userdata/metadata erasures have been consumed; do not erase either partition
+  again without new authorization.
+- M9.517 is the promoted slot-A framework compatibility baseline layered over
+  M9.516 vendor/odm and M9.515's exact ZUI driver/config pair. APF v4 is active
+  without a DeviceConfig kill-switch, software PNO reconnects while asleep,
+  and IPv6/NDP gates pass. Continue recurrence-only monitoring after unusually
+  long suspend or Wi-Fi uptime.
+- No further \`SELINUX-VENDOR-MODPROBE-001\` action is required unless a later
+  vendor/kernel change reintroduces a module-load or dmesg regression.
+- \`BATTERY-BYPASS-001\` is closed by M9.516 as no-Lineage-UI: Stock framework
+  calls are identified, the live HAL getters are unimplemented, setters are
+  no-ops, and direct \`charging_enable\` control proves charge-disable only.
+  Keep the M9.492 helper solely for optional challenge evidence on another
+  Stock build or variant.
+- Treat the Stock report's remaining power/Port1/camera/LED/folio/live-readback/
+  game-performance rows as physical or promotion evidence. The package-side
+  hash/version row is complete at M9.511; live partition readback is optional.
+  The missing Stock VM payload references are a fallback-only preflight item.
+  These rows do not
+  supersede the current M9.470 physical package closure unless a new regression
+  or explicit promotion gate is opened.
+- The restore-skip blocker must not be closed by selecting a ResolverActivity
+  preferred app or by relying on the current old live APK.
+- The M9.513 fresh GApps-first cycle proves the packaged default permission
+  without a manual runtime grant; \`SETUPWIZARD-WIFI-PERM-001\` is closed.
+- Do not repeat the official GApps sideload unless package paths disappear
+  again. If repeated, use the upstream zip directly and only from a Recovery
+  whose \`ro.boot.slot_suffix\` is confirmed as \`_a\`; do not use the TB321FU
+  wrapper for this gate.
+- M9.508 leaves the passing M9.506 image in \`recovery_a\`; setup-cycle work may
+  use it as the current slot-A Recovery baseline.
 - Use the M9.425 runbook style for future runtime validation. M9.435 has
   been superseded by M9.436; do not blindly reflash the older M9.422
   image set.
@@ -767,7 +1709,9 @@ queue_impact=all_remaining_physical_gates_pass_ready
 - Do not rerun or replace the M9.457 package unless a new runtime build,
   regression, or newly observed symptom creates a new validation target.
 - Capture Wi-Fi IPv6/NDP recurrence only if the stale-GUA symptom returns,
-  before reconnecting Wi-Fi.
+  before reconnecting Wi-Fi. Also run the exact driver/config pairing checker
+  so a later vendor or DLKM change cannot silently recreate the generation
+  mismatch.
 - If the panel visually appears stuck at Lenovo logo while ADB still reports
   \`sys.boot_completed=1\`, first run the pre-wake collector, then short-press
   power and record whether the display wakes. Do not go to fastboot unless ADB
@@ -775,6 +1719,10 @@ queue_impact=all_remaining_physical_gates_pass_ready
 - The already observed M9.458/M9.459 branch is satisfied for the current
   package; repeat the pre-wake/after-wake collectors only for a fresh
   recurrence or a new package.
+- Do not implement rear camera flash charging pulses unless \`LED-FLASH-001\` is
+  explicitly accepted as product behavior. If accepted, implement low duty-cycle
+  pulses only while Android is alive and external power is online, with
+  camera/torch conflict handling and narrow SELinux policy.
 - For a fresh recurrence of that branch, run
   \`${m9457_physical_package}/collect_logo_visual_discrepancy_prewake.sh\`
   before the power-button wake, then run
@@ -816,11 +1764,22 @@ ${m9470_physical_gate_check_summary}
 - DMESG-ADBD-FIFO-001: monitor the two adbd/init fifo denials.
 - DMESG-MEDIACODEC-001: monitor mediacodec \`logdr_socket\`,
   \`custom_version_prop\`, and \`misctrl_prop\` denials.
-- Wi-Fi IPv6/NDP stale-GUA return path: monitor recurrence only; use the
-  collector before Wi-Fi reconnect.
+- Wi-Fi IPv6/NDP stale-GUA return path: reproduced boot-association class is
+  closed by M9.517 with the Stock-compatible APF v4 path, two 21/21 positive
+  monitors, a normal reboot, and software-PNO validation. Monitor long
+  suspend/uptime recurrence only and use the collector before Wi-Fi reconnect.
 - Lenovo-logo visual discrepancy while ADB booted: M9.451 classifies the
   observed state as display OFF/asleep, not boot hang. Reopen as display wake
   failure only if the panel fails to wake while ADB remains boot-complete.
+- Rear camera flash charge pulse: optional opt-in only; not a recurrence
+  monitor and not part of the default closure baseline.
+- Battery bypass: M9.516 identifies the exact Stock HAL calls. The Stock
+  getters remain unimplemented and the setters are safe no-ops; the dedicated
+  SELinux domain and probe contract are complete. A privileged Stock challenge
+  trace is optional evidence only, not an active implementation blocker.
+- SELINUX-VENDOR-MODPROBE-001: closed by M9.500 after the M9.486 source fix and
+  M9.498 vendor flash; root dmesg proves Wi-Fi still loads and the
+  \`vendor_modprobe\` \`sys_nice\` AVC is gone.
 
 ## 8. Closed / do-not-reopen without new regression
 
@@ -853,6 +1812,12 @@ ${m9470_physical_gate_check_summary}
 - Physical package README concrete path: M9.457 pass.
 - Camera/Glimpse/Port1/component physical rows: M9.468 pass.
 - Folio close/open and final physical package: M9.470 pass.
+- PM8550 RGB LED charging indicator path: M9.471 rejected as non-visible.
+- Rear camera flash LED visibility classification: M9.472 pass; visible only
+  as camera flash strobe, not a default notification LED.
+- Fresh setup Wi-Fi driver blocker: machine-closed by M9.480 after DLKM
+  realign; reopen only if Wi-Fi returns to disabled/no-scan or QMI symbol
+  mismatches recur.
 - DMESG-LATE-MOUNT-001 and DMESG-E2FSCK-001: closed by M9.436.
 - Prime protected playback / Gate 7 / closure packet: closed by M9.255.
 - DEV-001 / DEV-002, Dolby MEDIA-001/002, BT-001, safe path, practical-app
@@ -874,10 +1839,9 @@ device/lenovo/kirby/tools/tb321fu_source_patch_stack.sh status
 device/lenovo/kirby/tools/tb321fu_source_patch_stack.sh check
 device/lenovo/kirby/tools/tb321fu_source_patch_stack.sh reverse-check
 
-# Current-live read-only identity check. M9.436 remains the runtime that the
-# M9.470 physical package closed; do not reflash without a newer explicit target.
+# Current-live read-only identity check after M9.499 setup completion.
 adb -s HA2C5K1V wait-for-device
-adb -s HA2C5K1V shell 'getprop ro.boot.slot_suffix; getprop sys.boot_completed; getprop init.svc.bootanim; id'
+adb -s HA2C5K1V shell 'getprop ro.boot.slot_suffix; getprop sys.boot_completed; getprop ro.lineage.version; id; cmd wifi status; cmd wifi list-networks; dumpsys package com.google.android.setupwizard | grep -E "ACCESS_FINE_LOCATION|granted=true|granted=false" | head -80; for p in com.google.android.gms com.android.vending com.google.android.gsf com.google.android.setupwizard org.lineageos.setupwizard; do echo "--- $p"; pm path "$p"; done'
 
 # Closed package proof from M9.470.
 device/lenovo/kirby/tools/tb321fu_m9438_physical_runtime_gate_package.sh \
@@ -885,17 +1849,56 @@ device/lenovo/kirby/tools/tb321fu_m9438_physical_runtime_gate_package.sh \
   --serial HA2C5K1V \
   --artifact-dir /mnt/ssd2/tb321fu_image_backups/m9457_physical_runtime_gate_package_20260723_075225
 
-# Recurrence-only; run before Wi-Fi reconnect if stale IPv6/GUA symptoms return
+# Current exact ZUI driver/config pairing proof (root adbd required).
+adb -s HA2C5K1V root
+adb -s HA2C5K1V wait-for-device
+device/lenovo/kirby/tools/tb321fu_wifi_driver_config_pairing_check.sh \
+  --serial HA2C5K1V \
+  --output-dir /mnt/ssd2/tb321fu_image_backups/m9517_wifi_pairing_recheck_<timestamp>
+adb -s HA2C5K1V unroot
+adb -s HA2C5K1V wait-for-device
+
+# Recurrence-only; run before Wi-Fi reconnect if stale IPv6/GUA symptoms return.
 device/lenovo/kirby/tools/tb321fu_wifi_ipv6_ndp_recurrence_collect.sh \
   --serial HA2C5K1V \
-  --output-dir /mnt/ssd2/tb321fu_image_backups/m9445_wifi_ipv6_ndp_recurrence_<timestamp>
+  --output-dir /mnt/ssd2/tb321fu_image_backups/m9517_wifi_ipv6_ndp_recurrence_<timestamp>
 
-# Optional only if a newer build explicitly supersedes the live M9.436 slot-A
-# runtime. Do not use this path for ordinary physical observation on M9.436.
-device/lenovo/kirby/tools/flash_tb321fu_slot_a_development.sh \
+# Optional challenge evidence only for a different Stock build/variant that may
+# implement the currently no-op battery AIDL contract. Do not run on current
+# Lineage Android and do not treat it as a prerequisite for a Lineage UI.
+device/lenovo/kirby/tools/tb321fu_stock_battery_bypass_trace.sh \
+  --phase before \
   --serial HA2C5K1V \
-  --product-out out/target/product/kirby \
-  --reboot
+  --output-dir /mnt/ssd2/tb321fu_image_backups/m9492_stock_battery_bypass_trace_<timestamp>
+# Human: toggle the Stock Settings/game-assistant battery-bypass UI.
+device/lenovo/kirby/tools/tb321fu_stock_battery_bypass_trace.sh \
+  --phase after \
+  --serial HA2C5K1V \
+  --output-dir /mnt/ssd2/tb321fu_image_backups/m9492_stock_battery_bypass_trace_<timestamp>
+device/lenovo/kirby/tools/tb321fu_stock_battery_bypass_trace.sh \
+  --compare \
+  --output-dir /mnt/ssd2/tb321fu_image_backups/m9492_stock_battery_bypass_trace_<timestamp>
+
+# Current GApps-first setup gate, display-refresh gate, APK install write-path,
+# vendor_modprobe root-dmesg proof, and Recovery-A runtime gate are closed.
+# M9.508 leaves the passing M9.506 a2430fa... image in recovery_a after three
+# consecutive Recovery ADB passes. Read the frozen proof; do not reflash it
+# unless a later Recovery/init change creates a new regression target.
+sed -n '1,120p' \
+  /mnt/ssd2/tb321fu_image_backups/m9506_recovery_a_runtime_retest_execute_20260725_173047/runtime_repeat_summary.env
+
+# Current Android read-only state:
+adb -s HA2C5K1V wait-for-device
+adb -s HA2C5K1V shell getprop sys.boot_completed
+adb -s HA2C5K1V shell getprop ro.boot.slot_suffix
+
+# Fresh Setup two-cycle proof is closed by M9.513. Both authorized wipes have
+# been consumed. Read the saved strict gates; do not rerun destructive setup
+# cycles without new authorization.
+sed -n '1,120p' \
+  /mnt/ssd2/tb321fu_image_backups/m9513_setupwizard_two_cycle_runtime_20260725_192354/cycle_a/summary.env
+sed -n '1,120p' \
+  /mnt/ssd2/tb321fu_image_backups/m9513_setupwizard_two_cycle_runtime_20260725_192354/cycle_b/gapps_first/final_gate/summary.env
 EOF
 }
 

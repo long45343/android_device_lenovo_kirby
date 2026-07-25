@@ -1,3 +1,5 @@
 type vendor_tb321fu_kmtrace_file, file_type, data_file_type;
 type vendor_tb321fu_composer_signal_file, file_type;
 type vendor_awinic_audio_persist_file, file_type, data_file_type;
+type vendor_tb321fu_sysfs_usb_role, fs_type, sysfs_type;
+type vendor_tb321fu_sysfs_typec_role, fs_type, sysfs_type;

@@ -1,1 +1,2 @@
+vendor.lenovo.hardware.battery.IBattery/default             u:object_r:hal_lenovobattery_service:s0
 vendor.lenovo.hardware.display.IDisplay/default             u:object_r:hal_graphics_composer_service:s0

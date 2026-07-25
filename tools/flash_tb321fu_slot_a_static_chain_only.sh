@@ -79,7 +79,7 @@ else
 fi
 
 if [[ -z "$product_out" ]]; then
-  product_out="$repo_root/out/target/product/TB321FU"
+  product_out="$repo_root/out/target/product/kirby"
 fi
 product_out="$(cd "$product_out" && pwd)"
 stock_work_dir="$(cd "$stock_work_dir" && pwd)"

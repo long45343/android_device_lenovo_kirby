@@ -17,9 +17,13 @@
     <!-- Disable hardware keyboard detection (tablet only) -->
     <bool name="config_hasPermanentDpad">false</bool>
 
-    <!-- Max refresh rate hint -->
-    <integer name="config_defaultPeakRefreshRate">165</integer>
-    <integer name="config_defaultRefreshRate">60</integer>
+    <!--
+        Stock ZUX exposes 30/60/90/120/144/165 Hz and keeps the ordinary user
+        peak vote at 120 Hz. Keep 120 Hz as the default framework target while
+        allowing explicit user/developer selection of higher panel modes.
+    -->
+    <integer name="config_defaultPeakRefreshRate">120</integer>
+    <integer name="config_defaultRefreshRate">120</integer>
 
     <!-- Disable WiFi Always On Scanning -->
     <bool name="config_wifiScanAlwaysAvailable">false</bool>
@@ -31,10 +35,11 @@
     <bool name="config_lidControlsSleep">true</bool>
 
     <!--
-        POWER-002 practical indicator: the hardware RGB LED nodes are not
-        externally visible on TB321FU, so wake the keyguard on charger attach or
-        detach and let the existing framework battery UI show powered/charging
-        state once Android is alive.
+        POWER-002 practical indicator: TB321FU exposes PM8550 RGB LED sysfs
+        nodes, but M9.471 proved that directly driving red/green/blue/white to
+        max brightness is not externally visible to the operator.  Wake the
+        keyguard on charger attach/detach and let the framework battery UI show
+        powered/charging state once Android is alive.
     -->
     <bool name="config_unplugTurnsOnScreen">true</bool>
 </resources>

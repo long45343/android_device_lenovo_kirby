@@ -15,6 +15,8 @@ allow init vendor_sysfs_usb_device:file rw_file_perms;
 # and DWC3 UDC state. Keep this to metadata access for FunctionFS; actual ADB
 # endpoint I/O remains owned by adbd.
 allow init functionfs:file getattr;
+# TB321FU mounts the adb/aoa FunctionFS endpoints from device init scripts.
+allow init functionfs:dir mounton;
 
 # TB321FU init's USB host-preservation guard reads role-switch and Type-C data
 # role state after boot. Label only those files and grant read-only access so the

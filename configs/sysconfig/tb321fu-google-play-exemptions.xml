@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<config>
+    <!--
+        TB321FU practical app compatibility.
+
+        Current Play Store builds run their download service as a
+        systemExempted foreground service. ActivityManager accepts that only
+        for packages with a system exemption reason after the base
+        FOREGROUND_SERVICE_SYSTEM_EXEMPTED permission is granted. Keep the
+        exemption scoped to Phonesky instead of disabling the framework
+        enforcement globally.
+    -->
+    <bg-restriction-exemption package="com.android.vending"/>
+</config>

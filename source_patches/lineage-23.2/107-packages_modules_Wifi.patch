@@ -1,0 +1,129 @@
+diff --git a/service/ServiceWifiResources/res/values/config.xml b/service/ServiceWifiResources/res/values/config.xml
+index 200320abaf..4cfa3218ce 100644
+--- a/service/ServiceWifiResources/res/values/config.xml
++++ b/service/ServiceWifiResources/res/values/config.xml
+@@ -947,6 +947,14 @@
+          Defaults to false since most wifi chips cannot support concurrent APF filter set needed for STA + STA-->
+     <bool translatable="false" name="config_wifiEnableApfOnNonPrimarySta">false</bool>
+ 
++    <!--
++      Override the APF bytecode version reported by the vendor HAL. Zero keeps
++      the HAL-reported version. This is intended for legacy vendor HALs whose
++      Stock framework interpreted a newer numeric version using legacy APF
++      bytecode semantics.
++    -->
++    <integer translatable="false" name="config_wifiApfVersionOverride">0</integer>
++
+     <!-- Whether to use the explicit vendor HAL API: IWifiStaIface.setRoamingState for disabling fw roaming (only needed if
+          setting the bssid on the connection alone does not disable fw roaming on this chip) -->
+     <bool translatable="false" name="config_wifiUseHalApiToDisableFwRoaming">false</bool>
+diff --git a/service/ServiceWifiResources/res/values/overlayable.xml b/service/ServiceWifiResources/res/values/overlayable.xml
+index fb5bf4b6f6..252cddc0a2 100644
+--- a/service/ServiceWifiResources/res/values/overlayable.xml
++++ b/service/ServiceWifiResources/res/values/overlayable.xml
+@@ -269,6 +269,7 @@
+           <item type="integer" name="config_wifiLinkBandwidthUpdateThresholdPercent" />
+           <item type="bool" name="config_wifiFlushAnqpCacheOnWifiToggleOffEvent" />
+           <item type="bool" name="config_wifiEnableApfOnNonPrimarySta" />
++          <item type="integer" name="config_wifiApfVersionOverride" />
+           <item type="bool" name="config_wifiUseHalApiToDisableFwRoaming" />
+           <item type="bool" name="config_wifiSaeH2eSupported" />
+           <item type="bool" name="config_wifiLinkLayerAllRadiosStatsAggregationEnabled" />
+diff --git a/service/java/com/android/server/wifi/ClientModeImpl.java b/service/java/com/android/server/wifi/ClientModeImpl.java
+index 9291973c00..287542b5af 100644
+--- a/service/java/com/android/server/wifi/ClientModeImpl.java
++++ b/service/java/com/android/server/wifi/ClientModeImpl.java
+@@ -78,6 +78,7 @@ import android.net.StaticIpConfiguration;
+ import android.net.TcpKeepalivePacketData;
+ import android.net.TcpKeepalivePacketDataParcelable;
+ import android.net.Uri;
++import android.net.apf.ApfCapabilities;
+ import android.net.ip.IIpClient;
+ import android.net.ip.IpClientCallbacks;
+ import android.net.ip.IpClientManager;
+@@ -8421,7 +8422,7 @@ public class ClientModeImpl extends StateMachine implements ClientMode {
+                 || isPrimary()) {
+             // unclear if the native layer will return the correct non-capabilities if APF is
+             // not supported on secondary interfaces.
+-            prov.withApfCapabilities(mWifiNative.getApfCapabilities(mInterfaceName));
++            prov.withApfCapabilities(getApfCapabilities());
+         }
+         if (SdkLevel.isAtLeastV()) {
+             // Set the user dhcp hostname setting.
+@@ -8692,10 +8693,28 @@ public class ClientModeImpl extends StateMachine implements ClientMode {
+         }
+         if (mIpClient != null) {
+             Log.i(TAG, "Role changed to primary - Update APF capabilities in IpClient");
+-            mIpClient.updateApfCapabilities(mWifiNative.getApfCapabilities(mInterfaceName));
++            mIpClient.updateApfCapabilities(getApfCapabilities());
+         }
+     }
+ 
++    private ApfCapabilities getApfCapabilities() {
++        final ApfCapabilities capabilities =
++                mWifiNative.getApfCapabilities(mInterfaceName);
++        final int versionOverride =
++                mContext.getResources().getInteger(R.integer.config_wifiApfVersionOverride);
++        if (versionOverride <= 0
++                || capabilities.apfVersionSupported <= versionOverride) {
++            return capabilities;
++        }
++
++        Log.i(TAG, "Overriding vendor APF version "
++                + capabilities.apfVersionSupported + " with " + versionOverride);
++        return new ApfCapabilities(
++                versionOverride,
++                capabilities.maximumApfProgramSize,
++                capabilities.apfPacketFormat);
++    }
++
+     /**
+      * Invoked by parent ConcreteClientModeManager whenever a role change occurs.
+      */
+diff --git a/service/java/com/android/server/wifi/scanner/WifiScanningServiceImpl.java b/service/java/com/android/server/wifi/scanner/WifiScanningServiceImpl.java
+index a7ba6ed906..aec2ce4fa9 100644
+--- a/service/java/com/android/server/wifi/scanner/WifiScanningServiceImpl.java
++++ b/service/java/com/android/server/wifi/scanner/WifiScanningServiceImpl.java
+@@ -2673,8 +2673,12 @@ public class WifiScanningServiceImpl extends IWifiScanner.Stub {
+                                 scanParams.pnoSettings.isConnected)) {
+                             deferMessage(msg);
+                             transitionTo(mHwPnoScanState);
+-                        } else if (mWifiGlobals.isSwPnoEnabled()
+-                                && mDeviceConfigFacade.isSoftwarePnoEnabled()) {
++                        } else if (mWifiGlobals.isSwPnoEnabled()) {
++                            // The resource is false by default and can be enabled by a
++                            // device overlay when its legacy HAL advertises PNO but cannot
++                            // actually start an offloaded scan. Requiring the global
++                            // DeviceConfig experiment as a second gate would make that
++                            // device-specific fallback unreachable.
+                             deferMessage(msg);
+                             transitionTo(mSwPnoScanState);
+                         } else {
+diff --git a/service/tests/wifitests/src/com/android/server/wifi/scanner/WifiScanningServiceTest.java b/service/tests/wifitests/src/com/android/server/wifi/scanner/WifiScanningServiceTest.java
+index a4711cb567..bb4f185c6b 100644
+--- a/service/tests/wifitests/src/com/android/server/wifi/scanner/WifiScanningServiceTest.java
++++ b/service/tests/wifitests/src/com/android/server/wifi/scanner/WifiScanningServiceTest.java
+@@ -2557,7 +2557,6 @@ public class WifiScanningServiceTest extends WifiBaseTest {
+         when(mWifiScannerImpl0.isHwPnoSupported(anyBoolean())).thenReturn(false);
+         when(mWifiScannerImpl0.startSingleScan(any(WifiNative.ScanSettings.class),
+                 any(WifiNative.ScanEventHandler.class))).thenReturn(true);
+-        when(mDeviceConfigFacade.isSoftwarePnoEnabled()).thenReturn(true);
+ 
+         TestClient client = new TestClient();
+ 
+@@ -2631,7 +2630,6 @@ public class WifiScanningServiceTest extends WifiBaseTest {
+         when(mWifiScannerImpl0.isHwPnoSupported(anyBoolean())).thenReturn(false);
+         when(mWifiScannerImpl0.startSingleScan(any(WifiNative.ScanSettings.class),
+                 any(WifiNative.ScanEventHandler.class))).thenReturn(true);
+-        when(mDeviceConfigFacade.isSoftwarePnoEnabled()).thenReturn(true);
+ 
+         TestClient client = new TestClient();
+ 
+@@ -2684,7 +2682,6 @@ public class WifiScanningServiceTest extends WifiBaseTest {
+         when(mWifiScannerImpl0.isHwPnoSupported(anyBoolean())).thenReturn(false);
+         when(mWifiScannerImpl0.startSingleScan(any(WifiNative.ScanSettings.class),
+                 any(WifiNative.ScanEventHandler.class))).thenReturn(true);
+-        when(mDeviceConfigFacade.isSoftwarePnoEnabled()).thenReturn(true);
+ 
+         TestClient client = new TestClient();
+ 

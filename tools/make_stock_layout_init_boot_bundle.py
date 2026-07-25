@@ -203,7 +203,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--repo-root", required=True)
     parser.add_argument("--bundle-dir", required=True)
-    parser.add_argument("--product-out", default="out/target/product/TB321FU")
+    parser.add_argument("--product-out", default="out/target/product/kirby")
     parser.add_argument("--stock-init-boot", default="stock_images/init_boot.img")
     parser.add_argument("--base-vbmeta", default="")
     args = parser.parse_args()

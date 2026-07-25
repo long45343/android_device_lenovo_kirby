@@ -7,6 +7,7 @@ import /vendor/etc/init/hw/init.qti.kernel.rc
 on early-init
     # Boost CPU for init
     write /proc/sys/kernel/sched_boost 1
+    setprop sys.tb321fu.stage.adbd_classpath_replay pending
 
 on init
     wait /dev/block/platform/soc/${ro.boot.bootdevice}
@@ -61,30 +62,11 @@ on property:init.svc.bootanim=stopped
 on property:sys.boot_completed=1
     write /dev/kmsg "<0>TB321FU_BOOTMARK:SYS_BOOT_COMPLETED_PROPERTY"
 
-    # Guard the app install path if the generic encrypted-data mkdir block did
-    # not complete on a repaired userdata image.
-    mkdir /data/app-private 0771 system system
-    mkdir /data/app-ephemeral 0771 system system
-    mkdir /data/app-asec 0700 root root
-    mkdir /data/app-lib 0771 system system
-    mkdir /data/app 0771 system system
-    mkdir /data/app-metadata 0700 system system
-    restorecon /data/app-private
-    restorecon /data/app-ephemeral
-    restorecon /data/app-asec
-    restorecon /data/app-lib
-    restorecon /data/app
-    restorecon /data/app-metadata
-
 on property:vendor.display.lcd_density=*
     setprop ro.sf.lcd_density ${vendor.display.lcd_density}
 
-on post-fs-data && property:ro.debuggable=1
+on post-fs-data
     write /dev/kmsg "<0>TB321FU_BOOTMARK:INIT_USB_TOPOLOGY_PREP_START"
-    mkdir /data/adbroot 0700 root root
-    write /data/adbroot/enabled 1
-    chown root root /data/adbroot/enabled
-    chmod 0600 /data/adbroot/enabled
     mount configfs none /config
     mkdir /config/usb_gadget/g1 0770 system usb
     mkdir /config/usb_gadget/g1/strings/0x409 0770 system usb
@@ -108,6 +90,17 @@ on post-fs-data && property:ro.debuggable=1
     setprop sys.usb.config adb
     start adbd
     write /dev/kmsg "<0>TB321FU_BOOTMARK:INIT_USB_TOPOLOGY_PREP_DONE"
+
+on property:sys.tb321fu.stage.classpath_replay=done && property:sys.tb321fu.stage.adbd_classpath_replay=pending
+    # Early adbd predates load_exports(/data/system/environ/classpath). Restart
+    # it once so subsequently spawned shell commands inherit the ART paths.
+    write /dev/kmsg "<0>TB321FU_BOOTMARK:TB321FU_ADBD_CLASSPATH_RESTART_REQUESTED"
+    setprop sys.tb321fu.stage.adbd_classpath_replay restart_requested
+    restart adbd
+
+on property:init.svc.adbd=running && property:sys.tb321fu.stage.adbd_classpath_replay=restart_requested
+    write /dev/kmsg "<0>TB321FU_BOOTMARK:TB321FU_ADBD_CLASSPATH_RESTART_DONE"
+    setprop sys.tb321fu.stage.adbd_classpath_replay done
 
 service vendor.pd_mapper /vendor/bin/pd-mapper
     class core

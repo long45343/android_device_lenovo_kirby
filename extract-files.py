@@ -18,7 +18,7 @@ from extract_utils.main import (
 )
 
 namespace_imports = [
-    'device/lenovo/TB321FU',
+    'device/lenovo/kirby',
     'hardware/qcom-caf/sm8650',
     'hardware/qcom-caf/wlan',
     'vendor/qcom/opensource/commonsys/display',
@@ -45,6 +45,22 @@ lib_fixups: lib_fixups_user_type = {
 }
 
 blob_fixups: blob_fixups_user_type = {
+    'vendor/bin/hw/vendor.dolby.media.c2@1.0-service': blob_fixup()
+        .replace_needed(
+            'android.hardware.media.c2@1.0.so',
+            'android.hardware.media.c2@1.0.dolby.so'
+        )
+        .replace_needed('libcodec2_hidl@1.0.so', 'libcodec2_hidl@1.0.dolby.so')
+        .remove_needed('libcodec2_hidl@1.1.so')
+        .remove_needed('libcodec2_hidl@1.2.so'),
+    'vendor/bin/hw/vendor.dolby.media.c2@1.0-service-vision': blob_fixup()
+        .replace_needed(
+            'android.hardware.media.c2@1.0.so',
+            'android.hardware.media.c2@1.0.dolby.so'
+        )
+        .replace_needed('libcodec2_hidl@1.0.so', 'libcodec2_hidl@1.0.dolby.so'),
+    'vendor/bin/hw/vendor.qti.camera.provider-service_64': blob_fixup()
+        .add_needed('libtb321fu_camera_sigpipe_guard.so'),
     (
         'vendor/bin/qcc-vendor',
         'vendor/bin/qms',
@@ -70,11 +86,51 @@ blob_fixups: blob_fixups_user_type = {
             r'(service\s+vendor\.nicmd\s+/system/vendor/bin/nicmd\s*\n\s*class\s+main)',
             r'\1\n    user root\n    group root'
         ),
+    'vendor/etc/init/vendor.dolby.media.c2@1.0-service.rc': blob_fixup()
+        .regex_replace(
+            r'\n\s*interface android\.hardware\.media\.c2@1\.0::IComponentStore default9'
+            r'\n\s*disabled',
+            ''
+        ),
+    'vendor/etc/vintf/manifest/c2_manifest_vendor.xml': blob_fixup()
+        .regex_replace(
+            r'(?s)\A(?!.*IComponentStore/dolby)(.*?)(\s*</hal>)',
+            r'\1\n        <fqname>@1.0::IComponentStore/dolby</fqname>\2'
+        ),
+    'vendor/lib64/android.hardware.media.c2@1.0.dolby.so': blob_fixup()
+        .fix_soname(),
+    'vendor/lib64/c2.dolby.store.so': blob_fixup()
+        .replace_needed(
+            'android.hardware.media.c2@1.0.so',
+            'android.hardware.media.c2@1.0.dolby.so'
+        )
+        .replace_needed('libcodec2_hidl@1.0.so', 'libcodec2_hidl@1.0.dolby.so'),
+    (
+        'vendor/lib64/c2.dolby.client.so',
+        'vendor/lib64/c2.dolby.hevc.dec.so',
+        'vendor/lib64/c2.dolby.hevc.sec.dec.so',
+        'vendor/lib64/libdolbydecoderprocessor.so',
+    ): blob_fixup()
+        .replace_needed(
+            'android.hardware.media.c2@1.0.so',
+            'android.hardware.media.c2@1.0.dolby.so'
+        )
+        .replace_needed('libcodec2_hidl@1.0.so', 'libcodec2_hidl@1.0.dolby.so'),
+    'vendor/lib64/libcodec2_hidl@1.0.dolby.so': blob_fixup()
+        .replace_needed(
+            'android.hardware.media.c2@1.0.so',
+            'android.hardware.media.c2@1.0.dolby.so'
+        )
+        .fix_soname(),
     'vendor/lib64/vendor.libdpmframework.so': blob_fixup()
         .add_needed('libbinder_shim.so')
         .add_needed('libhidlbase_shim.so'),
     'vendor/lib64/libqcodec2_core.so': blob_fixup()
         .add_needed('libcodec2_shim.so'),
+    'vendor/lib64/libsnapdragoncolor-manager.so': blob_fixup()
+        .replace_needed('libtinyxml2.so', 'libtxml2stk.so'),
+    'vendor/lib64/libtxml2stk.so': blob_fixup()
+        .fix_soname(),
     (
         'vendor/lib64/libVoiceSdk.so',
         'vendor/lib64/libcapiv2uvvendor.so',

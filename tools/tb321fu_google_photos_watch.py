@@ -98,11 +98,12 @@ def capture_static(serial: str, out_dir: Path) -> int:
         ),
         (
             "mediastore_probe.txt",
-            "echo '===media images sample==='; "
-            "content query --uri content://media/external/images/media --projection _id 2>&1 | head -5; "
-            "echo '===media videos sample==='; "
-            "content query --uri content://media/external/video/media --projection _id 2>&1 | head -5; "
-            "echo '===media dirs==='; ls -ld /sdcard/DCIM /sdcard/Pictures /sdcard/Movies 2>&1",
+            "echo '===media dirs==='; ls -ld /sdcard/DCIM /sdcard/Pictures /sdcard/Movies 2>&1; "
+            "echo '===media file sample without content query==='; "
+            "for d in /sdcard/DCIM /sdcard/Pictures /sdcard/Movies; do "
+            "[ -d \"$d\" ] || continue; echo ---$d---; "
+            "find \"$d\" -maxdepth 2 -type f 2>/dev/null | sort | head -40; "
+            "done",
             30,
         ),
     ]

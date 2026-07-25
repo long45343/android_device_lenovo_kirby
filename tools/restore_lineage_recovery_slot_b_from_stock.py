@@ -274,7 +274,7 @@ def wait_for_lineage_recovery(adb: pathlib.Path, serial: str, deadline_seconds: 
 
 def main() -> int:
     repo_root = repo_root_from_script()
-    default_product_out = repo_root / "out/target/product/TB321FU"
+    default_product_out = repo_root / "out/target/product/kirby"
     default_bundle_dir = default_product_out / "slot-b-lineage-recovery-restore"
     default_stock_zip = pathlib.Path(
         repo_root / "stock_rom/TB321FU_ZUI_16.1.11.187_UNOFFICAL.zip"

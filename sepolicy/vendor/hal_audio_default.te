@@ -1,3 +1,6 @@
 allow hal_audio_default mnt_vendor_file:dir search;
 allow hal_audio_default vendor_awinic_audio_persist_file:dir r_dir_perms;
 allow hal_audio_default vendor_awinic_audio_persist_file:file r_file_perms;
+
+# The stock audio HAL reads sys.boot_completed during late route bring-up.
+get_prop(hal_audio_default, boot_status_prop)

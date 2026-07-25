@@ -3,11 +3,12 @@ set -euo pipefail
 
 usage() {
   cat <<'EOF'
-Usage: generate_tb321fu_phase3_avb.sh [--product-out <dir>] [--stock-work-dir <dir>] [--output-dir <dir>] [--logical-source <current|stock>]
+Usage: generate_tb321fu_phase3_avb.sh [--product-out <dir>] [--stock-work-dir <dir>] [--output-dir <dir>] [--logical-source <current|stock>] [--init-boot-image <path>]
 
 Generate coherent Phase 3 AVB images for TB321FU slot-A development boots.
 The generated vbmeta images combine:
-- current build images for dtbo/init_boot/vendor_boot/odm/vendor/product/system/system_ext
+- current build images for dtbo/vendor_boot/odm/vendor/product/system/system_ext
+- the selected init_boot image (current build by default, or a preserved live image)
 - stock-preserved images for pvmfw/system_dlkm/vendor_dlkm
 
 logical-source modes:
@@ -22,10 +23,11 @@ EOF
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo_root="$(cd "$script_dir/../../../.." && pwd)"
-product_out="$repo_root/out/target/product/TB321FU"
+product_out="$repo_root/out/target/product/kirby"
 stock_work_dir="/tmp/tb321fu_stock_full_rom"
 output_dir=""
 logical_source="current"
+init_boot_image=""
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -45,6 +47,10 @@ while [[ $# -gt 0 ]]; do
       logical_source="$2"
       shift 2
       ;;
+    --init-boot-image)
+      init_boot_image="$2"
+      shift 2
+      ;;
     -h|--help)
       usage
       exit 0
@@ -59,6 +65,14 @@ done
 
 product_out="$(cd "$product_out" && pwd)"
 stock_work_dir="$(cd "$stock_work_dir" && pwd)"
+if [[ -z "$init_boot_image" ]]; then
+  init_boot_image="$product_out/init_boot.img"
+fi
+if [[ ! -f "$init_boot_image" ]]; then
+  echo "Missing selected init_boot image: $init_boot_image" >&2
+  exit 1
+fi
+init_boot_image="$(cd "$(dirname "$init_boot_image")" && pwd)/$(basename "$init_boot_image")"
 if [[ -z "$output_dir" ]]; then
   case "$logical_source" in
     current)
@@ -87,7 +101,6 @@ fi
 
 required_current=(
   dtbo.img
-  init_boot.img
   vendor_boot.img
 )
 for image in "${required_current[@]}"; do
@@ -202,7 +215,7 @@ rm -f "$vbmeta_system_img" "$vbmeta_img"
   --chain_partition recovery:1:"$rsa4096_pub" \
   --chain_partition vbmeta_system:2:"$rsa2048_pub" \
   --include_descriptors_from_image "$product_out/dtbo.img" \
-  --include_descriptors_from_image "$product_out/init_boot.img" \
+  --include_descriptors_from_image "$init_boot_image" \
   --include_descriptors_from_image "$product_out/vendor_boot.img" \
   $(printf -- '--include_descriptors_from_image %q ' "${vbmeta_descriptor_images[@]}")
 

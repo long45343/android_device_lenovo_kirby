@@ -1,0 +1,141 @@
+diff --git a/src/org/lineageos/setupwizard/BaseSetupWizardActivity.java b/src/org/lineageos/setupwizard/BaseSetupWizardActivity.java
+index 828f12f..8424af5 100644
+--- a/src/org/lineageos/setupwizard/BaseSetupWizardActivity.java
++++ b/src/org/lineageos/setupwizard/BaseSetupWizardActivity.java
+@@ -12,10 +12,14 @@ import static androidx.activity.result.contract.ActivityResultContracts.StartAct
+ 
+ import static com.google.android.setupcompat.util.ResultCodes.RESULT_SKIP;
+ 
++import static org.lineageos.setupwizard.SetupWizardApp.EXTRA_ACTION_ID;
++import static org.lineageos.setupwizard.SetupWizardApp.EXTRA_SCRIPT_URI;
++import static org.lineageos.setupwizard.SetupWizardApp.EXTRA_WIZARD_BUNDLE;
+ import static org.lineageos.setupwizard.SetupWizardApp.LOGV;
+ 
+ import android.annotation.NonNull;
+ import android.annotation.Nullable;
++import android.content.ComponentName;
+ import android.content.Context;
+ import android.content.Intent;
+ import android.graphics.drawable.Drawable;
+@@ -41,11 +45,15 @@ import com.google.android.setupdesign.util.ThemeHelper;
+ 
+ import org.lineageos.setupwizard.NavigationLayout.NavigationBarListener;
+ import org.lineageos.setupwizard.util.SetupWizardUtils;
++import org.lineageos.setupwizard.wizardmanager.WizardManager;
+ 
+ public abstract class BaseSetupWizardActivity extends AppCompatActivity implements
+         NavigationBarListener {
+ 
+     public static final String TAG = BaseSetupWizardActivity.class.getSimpleName();
++    private static final String GOOGLE_SETUPWIZARD_PACKAGE = "com.google.android.setupwizard";
++    private static final String GOOGLE_WIZARD_MANAGER_ACTIVITY =
++            "com.google.android.setupwizard.WizardManagerActivity";
+     public static final int DEFAULT_TRANSITION = TransitionHelper.TRANSITION_FADE_THROUGH;
+ 
+     private NavigationLayout mNavigationBar;
+@@ -256,8 +264,47 @@ public abstract class BaseSetupWizardActivity extends AppCompatActivity implemen
+             throw new IllegalArgumentException("Cannot call nextAction with RESULT_CANCELED");
+         }
+         setResult(resultCode, data);
++        if (!isLineageWizardManagedAction()) {
++            if (!launchGoogleWizardNext(resultCode, data)) {
++                finish();
++            }
++            return;
++        }
+         Intent intent = WizardManagerHelper.getNextIntent(getIntent(), resultCode, data);
++        intent.setComponent(new ComponentName(this, WizardManager.class));
++        mNextIntentResultLauncher.launch(intent);
++    }
++
++    private boolean launchGoogleWizardNext(int resultCode, Intent data) {
++        Intent currentIntent = getIntent();
++        if (currentIntent == null) {
++            return false;
++        }
++        Intent intent = WizardManagerHelper.getNextIntent(currentIntent, resultCode, data);
++        intent.setComponent(new ComponentName(GOOGLE_SETUPWIZARD_PACKAGE,
++                GOOGLE_WIZARD_MANAGER_ACTIVITY));
++        if (getPackageManager().resolveActivity(intent, 0) == null) {
++            if (LOGV) {
++                Log.v(TAG, "Google WizardManager unavailable; returning result only");
++            }
++            return false;
++        }
++        if (LOGV) {
++            Log.v(TAG, "launchGoogleWizardNext resultCode=" + resultCode + " intent=" + intent);
++        }
+         mNextIntentResultLauncher.launch(intent);
++        return true;
++    }
++
++    public final boolean isLineageWizardManagedAction() {
++        Intent intent = getIntent();
++        if (intent == null) {
++            return false;
++        }
++        Bundle wizardBundle = intent.getBundleExtra(EXTRA_WIZARD_BUNDLE);
++        return wizardBundle != null
++                && wizardBundle.containsKey(EXTRA_SCRIPT_URI)
++                && wizardBundle.containsKey(EXTRA_ACTION_ID);
+     }
+ 
+     /** Adorn the Intent with Setup Wizard-related extras. */
+diff --git a/src/org/lineageos/setupwizard/SubBaseActivity.java b/src/org/lineageos/setupwizard/SubBaseActivity.java
+index 8d5bfe5..8e47748 100644
+--- a/src/org/lineageos/setupwizard/SubBaseActivity.java
++++ b/src/org/lineageos/setupwizard/SubBaseActivity.java
+@@ -69,7 +69,7 @@ public abstract class SubBaseActivity extends BaseSetupWizardActivity {
+     protected void startSubactivity(Intent subactivityIntent) {
+         Intent intent = getIntent();
+         Bundle wizardBundle = intent.getBundleExtra(EXTRA_WIZARD_BUNDLE);
+-        if (wizardBundle.containsKey(EXTRA_SCRIPT_URI)) {
++        if (wizardBundle != null && wizardBundle.containsKey(EXTRA_SCRIPT_URI)) {
+             subactivityIntent.putExtra(EXTRA_WIZARD_BUNDLE, wizardBundle);
+         }
+         try {
+diff --git a/src/org/lineageos/setupwizard/util/SetupWizardUtils.java b/src/org/lineageos/setupwizard/util/SetupWizardUtils.java
+index 3dd35a5..46e8f64 100644
+--- a/src/org/lineageos/setupwizard/util/SetupWizardUtils.java
++++ b/src/org/lineageos/setupwizard/util/SetupWizardUtils.java
+@@ -194,7 +194,9 @@ public class SetupWizardUtils {
+         WallpaperManager.getInstance(context).forgetLoadedWallpaper();
+         disableHome(context);
+         enableStatusBar();
+-        context.finishAffinity();
++        if (context.isLineageWizardManagedAction()) {
++            context.finishAffinity();
++        }
+         context.nextAction(RESULT_SKIP);
+         Log.i(TAG, "Setup complete!");
+     }
+diff --git a/src/org/lineageos/setupwizard/wizardmanager/WizardManager.java b/src/org/lineageos/setupwizard/wizardmanager/WizardManager.java
+index 6453cb1..b839be7 100644
+--- a/src/org/lineageos/setupwizard/wizardmanager/WizardManager.java
++++ b/src/org/lineageos/setupwizard/wizardmanager/WizardManager.java
+@@ -46,7 +46,12 @@ public class WizardManager extends Activity {
+             String action = intent.getAction();
+             int resultCode = intent.getIntExtra(EXTRA_RESULT_CODE, 0);
+             Bundle wizardBundle = intent.getBundleExtra(EXTRA_WIZARD_BUNDLE);
+-            String scriptUri = wizardBundle.getString(EXTRA_SCRIPT_URI);
++            String scriptUri = wizardBundle == null ? null : wizardBundle.getString(EXTRA_SCRIPT_URI);
++            if (scriptUri == null) {
++                Log.e(TAG, "ERROR: Lineage wizard bundle missing");
++                finish();
++                return;
++            }
+             String actionId = wizardBundle.getString(EXTRA_ACTION_ID);
+             if (LOGV) {
+                 Log.v(TAG, "  action=" + action + " resultCode=" + resultCode + " scriptUri="
+@@ -60,6 +65,11 @@ public class WizardManager extends Activity {
+             }
+ 
+             if (ACTION_NEXT.equals(action)) {
++                if (actionId == null) {
++                    Log.e(TAG, "ERROR: Lineage wizard action missing");
++                    finish();
++                    return;
++                }
+                 next(scriptUri, actionId, resultCode, intent);
+                 finish();
+                 return;

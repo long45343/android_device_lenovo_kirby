@@ -7,3 +7,8 @@ __pycache__/
 .*.swp
 prebuilt-dtb/out/
 vendorconfigs/etc/init.device.rc.full_backup
+
+# Local extraction of the official GApps package.  Keep the upstream package
+# as an operator-supplied install artifact; do not redistribute its APKs from
+# the device-tree repository.
+/prebuilt/googleapps/

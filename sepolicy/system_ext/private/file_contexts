@@ -1,1 +1,4 @@
 /system_ext/bin/tb321fu_hall_lid_bridge    u:object_r:tb321fu_hall_lid_bridge_exec:s0
+
+/metadata/tb321fu_.*trace\.log             u:object_r:tb321fu_metadata_trace_file:s0
+/metadata/tb321fu_tombstones(/.*)?         u:object_r:tombstone_data_file:s0

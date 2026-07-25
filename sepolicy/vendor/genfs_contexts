@@ -5,6 +5,22 @@ genfscon sysfs /devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qco
 genfscon sysfs /devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,ucsi/typec/port1/data_role u:object_r:vendor_tb321fu_sysfs_typec_role:s0
 
 # TB321FU exposes the second UCSI source power_supply below the PMIC GLINK UCSI
-# device. Label it like other Qualcomm UCSI USB supplies so health HAL can read
-# its standard power_supply attributes without a generic sysfs denial.
-genfscon sysfs /devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,ucsi/power_supply/ucsi-source-psy-soc:qcom,pmic_glink:qcom,ucsi2 u:object_r:vendor_sysfs_usb_supply:s0
+# device. The health HAL reads its standard "type" attribute through
+# /sys/class/power_supply; label only that file as battery info so wakeup_source
+# files below the same directory keep their platform-readable sysfs labels.
+genfscon sysfs /devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,ucsi/power_supply/ucsi-source-psy-soc:qcom,pmic_glink:qcom,ucsi2/type u:object_r:sysfs_batteryinfo:s0
+genfscon sysfs /devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,ucsi/power_supply/ucsi-source-psy-soc:qcom,pmic_glink:qcom,ucsi2/online u:object_r:sysfs_batteryinfo:s0
+genfscon sysfs /devices/platform/soc/soc:qcom,pmic_glink/soc:qcom,pmic_glink:qcom,ucsi/power_supply/ucsi-source-psy-soc:qcom,pmic_glink:qcom,ucsi2/wakeup39 u:object_r:sysfs_wakeup:s0
+
+# The SPI touch/folio stack exposes a physical wakeup_source outside the generic
+# /sys/class/wakeup and /sys/devices/virtual/wakeup trees. Label the wakeup
+# subtree with the platform sysfs_wakeup type so system_suspend can read the
+# standard wakeup counters through its existing AOSP policy.
+genfscon sysfs /devices/platform/soc/ac0000.qcom,qupv3_1_geni_se/a90000.spi/spi_master/spi0/spi0.0/wakeup u:object_r:sysfs_wakeup:s0
+
+# The AWINIC haptic drivers expose vibrator channels through the LED class.
+# Label the concrete vibrator nodes as sysfs_vibrator instead of default sysfs
+# so system_server/InputReader can read max_brightness without opening LED
+# policy for unrelated indicators.
+genfscon sysfs /devices/platform/soc/ac0000.qcom,qupv3_1_geni_se/a9c000.i2c/i2c-4/4-005a/leds/vibrator_r u:object_r:sysfs_vibrator:s0
+genfscon sysfs /devices/platform/soc/ac0000.qcom,qupv3_1_geni_se/a9c000.i2c/i2c-4/4-005b/leds/vibrator_l u:object_r:sysfs_vibrator:s0

@@ -32,7 +32,7 @@ prebuilt_etc {
     name: "tb321fu_bluetooth_init.rc",
     src: "tb321fu_bluetooth_init.rc",
     sub_dir: "init",
-    vendor: true,
+    system_ext_specific: true,
 }
 
 prebuilt_etc {
@@ -47,4 +47,18 @@ prebuilt_etc {
     src: "tb321fu_power_init.rc",
     sub_dir: "init",
     vendor: true,
+}
+
+cc_library_shared {
+    name: "libtb321fu_camera_sigpipe_guard",
+    srcs: ["tb321fu_camera_sigpipe_guard.c"],
+    vendor: true,
+    compile_multilib: "64",
+    cflags: [
+        "-fvisibility=hidden",
+        "-Wall",
+        "-Werror",
+    ],
+    stl: "none",
+    system_shared_libs: ["libc"],
 }

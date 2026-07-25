@@ -4,7 +4,7 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 
-DEVICE_PATH := device/lenovo/TB321FU
+DEVICE_PATH := device/lenovo/kirby
 
 # A/B
 AB_OTA_UPDATER := true
@@ -63,13 +63,25 @@ BOARD_MKBOOTIMG_ARGS += --header_version $(BOARD_BOOT_HEADER_VERSION)
 BOARD_MKBOOTIMG_INIT_ARGS += --header_version $(BOARD_INIT_BOOT_HEADER_VERSION)
 BOARD_RAMDISK_USE_LZ4 := true
 TB321FU_VENDOR_RAMDISK_MODULES_PATH := $(DEVICE_PATH)/prebuilt/vendor_ramdisk/lib/modules
-BOARD_VENDOR_RAMDISK_KERNEL_MODULES := $(wildcard $(TB321FU_VENDOR_RAMDISK_MODULES_PATH)/*.ko)
+TB321FU_VENDOR_RAMDISK_MODULES := $(wildcard $(TB321FU_VENDOR_RAMDISK_MODULES_PATH)/*.ko)
+TB321FU_VENDOR_RAMDISK_MODULES_OVERRIDE_PATH := $(DEVICE_PATH)/prebuilt/overrides/vendor_ramdisk/lib/modules
+TB321FU_VENDOR_RAMDISK_OVERRIDE_MODULES := $(wildcard $(TB321FU_VENDOR_RAMDISK_MODULES_OVERRIDE_PATH)/*.ko)
+TB321FU_VENDOR_RAMDISK_OVERRIDE_NAMES := $(notdir $(TB321FU_VENDOR_RAMDISK_OVERRIDE_MODULES))
+
+# Device-owned override hook for reviewed vendor-ramdisk module lanes. Stock
+# prebuilts remain packaged unless a source-built module with the same filename
+# is deliberately staged in the override path.
+ifneq ($(strip $(TB321FU_VENDOR_RAMDISK_OVERRIDE_MODULES)),)
+TB321FU_VENDOR_RAMDISK_MODULES := $(filter-out $(addprefix $(TB321FU_VENDOR_RAMDISK_MODULES_PATH)/,$(TB321FU_VENDOR_RAMDISK_OVERRIDE_NAMES)),$(TB321FU_VENDOR_RAMDISK_MODULES)) $(TB321FU_VENDOR_RAMDISK_OVERRIDE_MODULES)
+endif
+
+BOARD_VENDOR_RAMDISK_KERNEL_MODULES := $(TB321FU_VENDOR_RAMDISK_MODULES)
 BOARD_VENDOR_RAMDISK_KERNEL_MODULES_LOAD := $(strip $(shell cat $(TB321FU_VENDOR_RAMDISK_MODULES_PATH)/modules.load))
 BOARD_VENDOR_RAMDISK_KERNEL_MODULES_BLOCKLIST_FILE := $(TB321FU_VENDOR_RAMDISK_MODULES_PATH)/modules.blocklist
 
 # DTB / DTBO
 BOARD_INCLUDE_DTB_IN_BOOTIMG := true
-TARGET_NEEDS_DTBOIMAGE := true
+TARGET_NEEDS_DTBOIMAGE := false
 BOARD_PREBUILT_DTBIMAGE_DIR := $(DEVICE_PATH)/prebuilt/dtbs
 
 # Kernel
@@ -93,12 +105,20 @@ BOARD_BOOTCONFIG := \
     androidboot.product.vendor.sku=pineapple \
     androidboot.console=0
 
-# Kernel — prebuilt GKI from stock (PHASE 4 will switch to source build)
-TARGET_FORCE_PREBUILT_KERNEL := true
-TARGET_KERNEL_SOURCE := kernel/lenovo/TB321FU
-TARGET_KERNEL_CONFIG := gki_defconfig vendor/pineapple_GKI.config
+# Kernel — source-built official GKI core Image.
+# Keep DTB/DTBO and module partitions on the current stock-derived binaries for
+# the first reproduction-only source migration lane.
+TARGET_KERNEL_SOURCE := kernel/google/android14-6.1-2024-11_r1
+TARGET_KERNEL_ARCH := arm64
+TARGET_KERNEL_CONFIG := gki_defconfig
+TARGET_KERNEL_CONFIG_EXT := $(DEVICE_PATH)/kernel/source_gki_tb321fu.config
 TARGET_KERNEL_VERSION := 6.1
-TARGET_PREBUILT_KERNEL := $(DEVICE_PATH)/prebuilt/Image
+TARGET_KERNEL_IMAGE_ONLY := true
+TARGET_KERNEL_SKIP_DTBS := true
+# Keep host BPF tooling on the host libc. The Lineage kernel task injects an
+# old host sysroot by default, which can mis-link resolve_btfids after a config
+# rebuild on this BP4A tree.
+TARGET_KERNEL_ADDITIONAL_FLAGS += HOSTCFLAGS= HOSTLDFLAGS= HOSTLDLIBS=
 TARGET_PREBUILT_KERNEL_HEADERS := kernel/prebuilts/msm_uapi_headers.tar.gz
 TARGET_PREBUILT_DTB := $(DEVICE_PATH)/prebuilt/dtbs/qcom-sm8650-lenovo-TB321FU.dtb
 BOARD_PREBUILT_DTBOIMAGE := $(DEVICE_PATH)/prebuilt/dtbo_full.img
@@ -178,8 +198,10 @@ SYSTEM_EXT_PRIVATE_SEPOLICY_DIRS += $(DEVICE_PATH)/sepolicy/system_ext/private
 BOARD_VENDOR_SEPOLICY_DIRS += $(DEVICE_PATH)/sepolicy/vendor
 
 # VINTF
-DEVICE_MANIFEST_FILE := device/lenovo/TB321FU/configs/vintf/manifest.xml
-DEVICE_FRAMEWORK_COMPATIBILITY_MATRIX_FILE := device/lenovo/TB321FU/configs/vintf/compatibility_matrix.xml
+DEVICE_MANIFEST_FILE := device/lenovo/kirby/configs/vintf/manifest.xml
+DEVICE_FRAMEWORK_COMPATIBILITY_MATRIX_FILE += \
+    hardware/qcom-caf/common/vendor_framework_compatibility_matrix.xml \
+    device/lenovo/kirby/configs/vintf/compatibility_matrix.xml
 
 # Security patches
 BOOT_SECURITY_PATCH := 2025-11-05
@@ -229,11 +251,13 @@ WIFI_HIDL_FEATURE_DUAL_INTERFACE := true
 WIFI_HIDL_UNIFIED_SUPPLICANT_SERVICE_RC_ENTRY := true
 WPA_SUPPLICANT_VERSION := VER_0_8_X
 
-# SEPolicy genfs labels version — must be >= BOARD_API_LEVEL.
-BOARD_GENFS_LABELS_VERSION := 202604
+# Keep genfs compatibility aligned with the frozen vendor/board API level.
+# Advertising 202604 imports the platform /class/typec label and conflicts
+# with the stock-QTI vendor policy that owns that path on this API-34 device.
+BOARD_GENFS_LABELS_VERSION := 202504
 
 # Stock vendor is Android 14/SDK 34 even when paired with ZUX Android 16 system.
 BOARD_SHIPPING_API_LEVEL := 34
 
 # Inherit vendor blobs BoardConfig (populated in PHASE 2)
--include vendor/lenovo/TB321FU/BoardConfigVendor.mk
+-include vendor/lenovo/kirby/BoardConfigVendor.mk

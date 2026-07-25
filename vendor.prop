@@ -5,7 +5,6 @@
 # Vendor properties for Lenovo LEGION Tab Y700 Gen3 (TB321FU)
 
 persist.sys.usb.config=adb
-persist.service.adb.enable=1
 
 # Audio
 aaudio.hw_burst_min_usec=2000
@@ -75,12 +74,14 @@ debug.sf.client_target_trace=1
 debug.sf.always_send_client_target_buffer=1
 debug.sf.disable_hwc_overlays=0
 debug.sf.force_linear_client_target=1
+debug.sf.tb321fu_disable_protected_client_target=0
 debug.sf.enable_hwc_vds=0
 debug.sf.present_or_validate_trace=1
 debug.sf.predict_hwc_composition_strategy=0
 debug.sf.treat_170m_as_sRGB=1
 debug.sf.use_phase_offsets_as_durations=1
 debug.sf.validate_trace=1
+debug.display.tb321fu_present_fence_unreliable=1
 persist.sys.sf.color_mode=0
 persist.sys.sf.color_saturation=1.0
 persist.sys.sf.color_temperature.cold=0.9721111,0.9782638,1.0
@@ -149,11 +150,38 @@ vendor.display.disable_idle_time_hdr=1
 vendor.display.disable_idle_time_video=1
 vendor.display.enable_qsync_idle=0
 vendor.display.hwc_disable_hdr=1
-debug.tb321fu.drm_trace=1
-debug.display.tb321fu_buffer_trace=1
+debug.tb321fu.drm_trace=0
+debug.display.tb321fu_buffer_trace=0
+debug.display.tb321fu_prepare_trace=0
+debug.display.tb321fu_client_target_trace=0
+debug.display.tb321fu_commit_trace=0
 debug.display.tb321fu_force_client_target_split=1
-debug.display.tb321fu_force_split_trace=1
-debug.display.tb321fu_resource_client_fallback=1
+debug.display.tb321fu_force_split_trace=0
+debug.display.tb321fu_resource_client_fallback=0
+debug.display.tb321fu_secure_video_fullscreen_only=0
+debug.display.tb321fu_secure_video_windowed_guard=1
+debug.display.tb321fu_secure_video_overlay_guard=1
+debug.display.tb321fu_secure_video_overlay_cover_percent=1
+debug.display.tb321fu_secure_video_overlay_hold_frames=45
+debug.display.tb321fu_secure_video_prepare_guard=1
+debug.display.tb321fu_secure_video_transition_validate=1
+debug.display.tb321fu_secure_video_enter_validate_frames=2
+debug.display.tb321fu_secure_video_exit_validate_frames=8
+debug.display.tb321fu_secure_video_exit_client_frames=90
+debug.display.tb321fu_secure_video_exit_client_compose=1
+debug.display.tb321fu_secure_video_overlay_blocks_sde=1
+debug.display.tb321fu_secure_video_exempt_client_fallback=1
+debug.display.tb321fu_secure_video_exit_target_guard=1
+debug.display.tb321fu_suppress_protected_rgb_gpu_target=0
+debug.display.tb321fu_secure_video_gpu_only_sde_fallback=0
+debug.display.tb321fu_secure_video_rgb_hole_punch_hint=0
+debug.display.tb321fu_poweroff_preclear_sync=1
+debug.display.tb321fu_poweroff_nullcommit_sync=1
+debug.display.tb321fu_poweron_nullcommit_sync=1
+debug.display.tb321fu_poweron_protected_target_guard=1
+debug.display.tb321fu_poweron_guard_commit_admission=1
+debug.display.tb321fu_poweron_guard_max_suppressed_frames=18
+debug.display.tb321fu_identity_color_transform_no_latch=0
 vendor.gralloc.disable_ubwc=0
 vendor.gralloc.enable_logs=0
 vendor.gralloc.hw_supports_ubwcp=0
@@ -205,3 +233,27 @@ persist.radio.multisim.config=
 
 # USB
 vendor.usb.product_string=LEGION Tab Y700 Gen3
+
+# M8.212 y700-gen3-kirby reference audio/camera brush-ups
+vendor.audio.feature.battery_listener.enable=true
+vendor.audio.feature.concurrent_capture.enable=true
+vendor.audio.feature.external_speaker.enable=false
+vendor.audio.feature.external_speaker_tfa.enable=false
+vendor.audio.feature.fluence.enable=true
+vendor.audio.feature.hfp.enable=true
+vendor.audio.feature.hifi_audio.enable=true
+vendor.audio.feature.keep_alive.enable=true
+vendor.audio.feature.spkr_prot.enable=true
+vendor.audio.feature.usb_offload.enable=true
+vendor.audio.feature.vbat.enable=true
+vendor.audio.feature.wsa.enable=false
+vendor.camera.aux.packagelist=org.codeaurora.snapcam,com.android.camera,org.lineageos.snap
+
+# StrongBox / Remote Key Provisioning
+vendor.spu.rkp_enabled=true
+
+# Stock Widevine / DRM provisioning properties
+ro.odm.lenovo.supported_csr_type=tee,widevine,strongbox
+drm.service.enabled=true
+vendor.wv.oemcrypto.debug.enable_hlos_data_path=true
+vendor.wv.oemcrypto.debug.enable_prov40=true

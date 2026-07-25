@@ -2,3 +2,8 @@
 # boot so ueventd serves firmware from firmware_mnt instead of leaving direct
 # kernel firmware reads to fail with EACCES first.
 allow init proc_firmware_config:file w_file_perms;
+
+# TB321FU boot bring-up trace files are created by init under /metadata and
+# later appended by second-stage init using O_APPEND. Keep the permission
+# limited to the TB321FU trace-file type rather than metadata_file generally.
+allow init tb321fu_metadata_trace_file:file append;

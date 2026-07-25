@@ -415,8 +415,8 @@ esac
 default_ini=/vendor/etc/wifi/kiwi_v2/WCNSS_qcom_cfg.ini
 customized_ini=/mnt/vendor/persist/wifi/kiwi_v2/WCNSS_qcom_cfg.ini
 cat $default_ini > $customized_ini
-gWifi6eCCList=`getprop ro.vendor.sony.wlan.6e_cc_list`
-gDot11beCCList=`getprop ro.vendor.sony.wlan.11be_cc_list`
+gWifi6eCCList=`getprop ro.vendor.lenovo.wlan.6e_cc_list`
+gDot11beCCList=`getprop ro.vendor.lenovo.wlan.11be_cc_list`
 if [ $gWifi6eCCList ]; then
     sed -i '$a'gWifi6eCCList=''''$gWifi6eCCList'''' $customized_ini
 fi

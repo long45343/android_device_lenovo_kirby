@@ -137,25 +137,3 @@ index 87e56dde..a6f18f6f 100644
  
      D("Handling main()");
      return adbd_main();
-diff --git a/daemon/usb_ffs.cpp b/daemon/usb_ffs.cpp
-index e538ca88..a2a170a2 100644
---- a/daemon/usb_ffs.cpp
-+++ b/daemon/usb_ffs.cpp
-@@ -298,8 +298,6 @@ bool open_functionfs(android::base::unique_fd* out_control, android::base::uniqu
-             PLOG(ERROR) << "failed to write USB strings";
-             return false;
-         }
--        // Signal only when writing the descriptors to ffs
--        android::base::SetProperty("sys.usb.ffs.ready", "1");
-     }
- 
-     bulk_out.reset(adb_open(USB_FFS_ADB_OUT, O_RDONLY));
-@@ -313,6 +311,8 @@ bool open_functionfs(android::base::unique_fd* out_control, android::base::uniqu
-         PLOG(ERROR) << "cannot open bulk-in endpoint " << USB_FFS_ADB_IN;
-         return false;
-     }
-+    android::base::SetProperty("sys.usb.ffs.ready", "1");
-+    android::base::SetProperty("sys.usb.ffs.tb321fu.marker", "ADBD_USB_FFS_READY_SET");
- 
-     *out_control = std::move(control);
-     *out_bulk_in = std::move(bulk_in);
