@@ -154,6 +154,21 @@ same-boot IPv6/NDP soak continues. Detailed record:
 Artifact:
 `/mnt/ssd2/tb321fu_image_backups/m9524_production_avb_prebuild_guard_20260726_063700`.
 
+M9.525 closes a newly discovered production-gate false-pass. The M9.523 gate
+accepted an exact APEX payload attestation even when that manifest described
+all 34 known public AOSP signable-APEX payload keys. The gate now binds a
+checked-in 34-key content denylist to every non-PRESIGNED `META/apexkeys.txt`
+name, requires the exact 36-APEX inventory with only CTS shim and Google
+Widevine trusted-presigned, and requires 34 unique signable payload keys. The
+real development gate passes with failures 0 / warnings 9; the previous
+development-manifest-as-production misuse now fails 5 of 145 checks with a new
+34-public-payload-key blocker. Review is `PATCH-READY` with no HIGH/MEDIUM
+finding. This supersedes the M9.523 four-blocker interpretation. No device
+operation occurred and the same-boot soak continues. Detailed record:
+`device/lenovo/kirby/documents/20260726_m9.525_apex_payload_public_key_backstop.md`.
+Artifact:
+`/mnt/ssd2/tb321fu_image_backups/m9525_apex_payload_public_key_backstop_20260726_064700`.
+
 Current Prime closure evidence is M9.245/M9.254/M9.255. The M9.240 and M9.244
 black-video branches are diagnostic only and must not be transferred into the
 closure packet. M9.421 closes `POWER-001` and `POWER-002` for normal LineageOS

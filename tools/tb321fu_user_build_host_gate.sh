@@ -118,6 +118,7 @@ expected_platform_cert_sha256="${expected_platform_cert_sha256,,}"
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo_root="$(cd "$script_dir/../../../.." && pwd)"
+aosp_apex_payload_key_denylist="$repo_root/device/lenovo/kirby/configs/release/kirby-aosp-apex-payload-key-denylist.sha256"
 if [[ "$product_out" != /* ]]; then
   product_out="$repo_root/$product_out"
 fi
@@ -230,6 +231,52 @@ certificate_sha256() {
 }
 
 printf 'check|result|detail\n' > "$output_dir/checks.psv"
+
+aosp_apex_payload_key_denylist_status="missing"
+aosp_apex_payload_key_denylist_count=0
+target_files_known_public_apex_payload_key_count="missing"
+target_files_signable_apex_payload_key_count="missing"
+target_files_signable_apex_unique_key_count="missing"
+target_files_apex_inventory_status="missing"
+: > "$output_dir/aosp_apex_payload_key_denylist.normalized"
+: > "$output_dir/aosp_apex_payload_key_denylist_errors.txt"
+if [[ ! -f "$aosp_apex_payload_key_denylist" ]]; then
+  fail_check "aosp_apex_payload_key_denylist" "missing"
+elif ! awk '
+    NF != 2 ||
+    length($1) != 64 ||
+    $1 ~ /[^0-9a-fA-F]/ ||
+    $2 !~ /^[A-Za-z0-9._-]+\.apex$/ {
+      exit 1
+    }
+  ' "$aosp_apex_payload_key_denylist"; then
+  fail_check "aosp_apex_payload_key_denylist" "invalid"
+elif ! awk '
+    {
+      hash = tolower($1)
+      if (++hash_count[hash] > 1 || ++name_count[$2] > 1) {
+        exit 1
+      }
+    }
+  ' "$aosp_apex_payload_key_denylist"; then
+  fail_check "aosp_apex_payload_key_denylist" "duplicate_hash_or_name"
+else
+  awk '{print tolower($1) "  " $2}' \
+    "$aosp_apex_payload_key_denylist" |
+    LC_ALL=C sort -k2,2 \
+      > "$output_dir/aosp_apex_payload_key_denylist.normalized"
+  aosp_apex_payload_key_denylist_count="$(
+    awk 'END {print NR + 0}' \
+      "$output_dir/aosp_apex_payload_key_denylist.normalized"
+  )"
+  if (( aosp_apex_payload_key_denylist_count == 0 )); then
+    fail_check "aosp_apex_payload_key_denylist" "empty"
+  else
+    aosp_apex_payload_key_denylist_status="pass"
+    record_check "aosp_apex_payload_key_denylist" "pass" \
+      "entries_${aosp_apex_payload_key_denylist_count}"
+  fi
+fi
 
 if [[ "$profile" == "production" ]]; then
   if [[ -z "$expected_platform_cert_sha256" ]]; then
@@ -770,6 +817,151 @@ else
   rm -f \
     "$output_dir/target_files_current.apex" \
     "$output_dir/target_files_current.apex_pubkey"
+
+  awk '{print $2}' \
+    "$output_dir/aosp_apex_payload_key_denylist.normalized" |
+    LC_ALL=C sort -u \
+      > "$output_dir/aosp_apex_payload_key_denylist_names.txt"
+  sed -n \
+    's/^name="\([^"]*\)" public_key="\([^"]*\)".*/\1|\2/p' \
+    "$output_dir/target_files_apexkeys.txt" |
+    awk -F'|' '$2 != "PRESIGNED" {print $1}' |
+    LC_ALL=C sort -u \
+      > "$output_dir/target_files_signable_apex_metadata_names.txt"
+  awk '/\.apex$/ {
+      basename = $0
+      sub(/^.*\//, "", basename)
+      print basename
+    }
+  ' "$output_dir/target_files_contents.txt" |
+    LC_ALL=C sort -u \
+      > "$output_dir/target_files_apex_basenames.txt"
+  {
+    cat "$output_dir/aosp_apex_payload_key_denylist_names.txt"
+    printf '%s\n' \
+      com.android.apex.cts.shim.apex \
+      com.google.android.widevine.nonupdatable.apex
+  } | LC_ALL=C sort -u \
+      > "$output_dir/expected_target_files_apex_basenames.txt"
+
+  if [[ "$aosp_apex_payload_key_denylist_status" != "pass" ]]; then
+    fail_check "target_files_apex_inventory" "denylist_unavailable"
+    fail_check "target_files_apex_payload_key_denylist_coverage" \
+      "denylist_unavailable"
+  else
+    if cmp -s \
+      "$output_dir/expected_target_files_apex_basenames.txt" \
+      "$output_dir/target_files_apex_basenames.txt"; then
+      target_files_apex_inventory_status="pass"
+      record_check "target_files_apex_inventory" "pass" \
+        "signable_${aosp_apex_payload_key_denylist_count}_trusted_presigned_2"
+    else
+      target_files_apex_inventory_status="fail"
+      fail_check "target_files_apex_inventory" \
+        "unexpected_missing_or_new_apex"
+    fi
+    if cmp -s \
+      "$output_dir/aosp_apex_payload_key_denylist_names.txt" \
+      "$output_dir/target_files_signable_apex_metadata_names.txt"; then
+      record_check "target_files_apex_payload_key_denylist_coverage" "pass" \
+        "exact_${aosp_apex_payload_key_denylist_count}"
+    else
+      fail_check "target_files_apex_payload_key_denylist_coverage" \
+        "signable_metadata_name_mismatch"
+    fi
+  fi
+
+  : > "$output_dir/target_files_known_public_apex_payload_keys.psv"
+  : > "$output_dir/target_files_duplicate_signable_apex_payload_keys.psv"
+  if [[ "$aosp_apex_payload_key_denylist_status" == "pass" ]]; then
+    awk '
+      NR == FNR {
+        deny[tolower($1)] = $2
+        next
+      }
+      {
+        hash = tolower($1)
+        if (hash in deny) {
+          print $2 "|" hash "|" deny[hash]
+        }
+      }
+    ' "$output_dir/aosp_apex_payload_key_denylist.normalized" \
+      "$output_dir/target_files_apex_payload_keys.sha256" \
+        > "$output_dir/target_files_known_public_apex_payload_keys.psv"
+    target_files_known_public_apex_payload_key_count="$(
+      awk 'END {print NR + 0}' \
+        "$output_dir/target_files_known_public_apex_payload_keys.psv"
+    )"
+
+    awk '
+      NR == FNR {
+        signable[$2] = 1
+        next
+      }
+      $2 in signable {
+        print tolower($1) "  " $2
+      }
+    ' "$output_dir/aosp_apex_payload_key_denylist.normalized" \
+      "$output_dir/target_files_apex_payload_keys.sha256" \
+        > "$output_dir/target_files_signable_apex_payload_keys.sha256"
+    target_files_signable_apex_payload_key_count="$(
+      awk 'END {print NR + 0}' \
+        "$output_dir/target_files_signable_apex_payload_keys.sha256"
+    )"
+    target_files_signable_apex_unique_key_count="$(
+      awk '{seen[tolower($1)] = 1} END {
+        for (hash in seen) {
+          count++
+        }
+        print count + 0
+      }' "$output_dir/target_files_signable_apex_payload_keys.sha256"
+    )"
+    awk '{
+        hash = tolower($1)
+        count[hash]++
+        names[hash] = names[hash] (names[hash] ? "," : "") $2
+      }
+      END {
+        for (hash in count) {
+          if (count[hash] > 1) {
+            print hash "|" count[hash] "|" names[hash]
+          }
+        }
+      }
+    ' "$output_dir/target_files_signable_apex_payload_keys.sha256" \
+      > "$output_dir/target_files_duplicate_signable_apex_payload_keys.psv"
+
+    if (( target_files_known_public_apex_payload_key_count > 0 )); then
+      if [[ "$profile" == "production" ]]; then
+        fail_check "target_files_apex_payload_signing_profile" \
+          "known_public_aosp_payload_keys_${target_files_known_public_apex_payload_key_count}"
+      else
+        warn_check "target_files_apex_payload_signing_profile" \
+          "known_public_aosp_payload_keys_${target_files_known_public_apex_payload_key_count}"
+      fi
+    else
+      record_check "target_files_apex_payload_signing_profile" "pass" \
+        "no_known_public_aosp_payload_keys"
+    fi
+    if [[ "$target_files_signable_apex_payload_key_count" \
+          == "$aosp_apex_payload_key_denylist_count" ]] &&
+       [[ "$target_files_signable_apex_unique_key_count" \
+          == "$aosp_apex_payload_key_denylist_count" ]] &&
+       [[ ! -s \
+          "$output_dir/target_files_duplicate_signable_apex_payload_keys.psv" ]]; then
+      record_check "target_files_apex_payload_key_uniqueness" "pass" \
+        "unique_${target_files_signable_apex_unique_key_count}"
+    else
+      fail_check "target_files_apex_payload_key_uniqueness" \
+        "signable_${target_files_signable_apex_payload_key_count}_unique_${target_files_signable_apex_unique_key_count}"
+    fi
+  else
+    fail_check "target_files_apex_payload_signing_profile" \
+      "denylist_unavailable"
+    fail_check "target_files_apex_payload_key_uniqueness" \
+      "denylist_unavailable"
+  fi
+
   if [[ "$target_files_duplicate_apex_basenames" == "yes" ]]; then
     fail_check "target_files_apex_payload_keys" \
       "duplicate_apex_basenames"
@@ -1525,6 +1717,20 @@ fi
   printf 'target_files_status=%s\n' "$target_files_status"
   printf 'target_files_public_signing_ref_count=%s\n' "$target_files_public_signing_ref_count"
   printf 'target_files_actual_public_certificate_count=%s\n' "$target_files_actual_public_certificate_count"
+  printf 'aosp_apex_payload_key_denylist=%s\n' \
+    "$aosp_apex_payload_key_denylist"
+  printf 'aosp_apex_payload_key_denylist_status=%s\n' \
+    "$aosp_apex_payload_key_denylist_status"
+  printf 'aosp_apex_payload_key_denylist_count=%s\n' \
+    "$aosp_apex_payload_key_denylist_count"
+  printf 'target_files_known_public_apex_payload_key_count=%s\n' \
+    "$target_files_known_public_apex_payload_key_count"
+  printf 'target_files_signable_apex_payload_key_count=%s\n' \
+    "$target_files_signable_apex_payload_key_count"
+  printf 'target_files_signable_apex_unique_key_count=%s\n' \
+    "$target_files_signable_apex_unique_key_count"
+  printf 'target_files_apex_inventory_status=%s\n' \
+    "$target_files_apex_inventory_status"
   printf 'expected_apex_payload_key_manifest=%s\n' "${expected_apex_payload_key_manifest:-missing}"
   printf 'target_files_otacert_status=%s\n' "$target_files_otacert_status"
   printf 'target_files_build_fingerprint=%s\n' \

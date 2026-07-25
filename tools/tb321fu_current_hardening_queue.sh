@@ -6,7 +6,7 @@ usage() {
 Usage:
     tb321fu_current_hardening_queue.sh [--summary|--queue|--commands|--paths]
 
-Print the current TB321FU hardening queue after M9.524.
+Print the current TB321FU hardening queue after M9.525.
 This helper is local/read-only. It does not use adb, fastboot, launch apps,
 run audits, reboot, flash, sideload, or mutate device state.
 USAGE
@@ -130,6 +130,7 @@ m9521_doc="device/lenovo/kirby/documents/20260726_m9.521_host_preflight_fail_clo
 m9522_doc="device/lenovo/kirby/documents/20260726_m9.522_user_release_ota_coherence_tooling.md"
 m9523_doc="device/lenovo/kirby/documents/20260726_m9.523_user_release_host_positive_stock184_camera_build.md"
 m9524_doc="device/lenovo/kirby/documents/20260726_m9.524_production_avb_prebuild_guard.md"
+m9525_doc="device/lenovo/kirby/documents/20260726_m9.525_apex_payload_public_key_backstop.md"
 dmesg_todo_doc="device/lenovo/kirby/documents/20260722_m9.418_dmesg_error_classification_todos.md"
 
 m9422_artifact="/mnt/ssd2/tb321fu_image_backups/m9422_ui_perf_dmesg_source_flash_ready_20260723_020453"
@@ -239,6 +240,7 @@ m9521_stock_zux_inventory_compat_artifact="/mnt/ssd2/tb321fu_image_backups/m9521
 m9522_user_release_coherence_artifact="/mnt/ssd2/tb321fu_image_backups/m9522_user_build_host_validation_20260726_043540"
 m9523_user_release_artifact="/mnt/ssd2/tb321fu_image_backups/m9523_user_release_finalization_20260726_052311"
 m9524_production_avb_guard_artifact="/mnt/ssd2/tb321fu_image_backups/m9524_production_avb_prebuild_guard_20260726_063700"
+m9525_apex_payload_backstop_artifact="/mnt/ssd2/tb321fu_image_backups/m9525_apex_payload_public_key_backstop_20260726_064700"
 
 boot_latency_helper="device/lenovo/kirby/tools/tb321fu_boot_latency_audit.sh"
 port1_trace_helper="device/lenovo/kirby/tools/tb321fu_usb_port1_runtime_trace.sh"
@@ -355,6 +357,7 @@ m9521_host_preflight_fail_closed_followup_doc=${m9521_doc}
 m9522_user_release_ota_coherence_tooling_doc=${m9522_doc}
 m9523_user_release_host_positive_stock184_camera_build_doc=${m9523_doc}
 m9524_production_avb_prebuild_guard_doc=${m9524_doc}
+m9525_apex_payload_public_key_backstop_doc=${m9525_doc}
 dmesg_todo_doc=${dmesg_todo_doc}
 m9422_flash_ready_artifact=${m9422_artifact}
 m9423_port1_static_artifact=${m9423_artifact}
@@ -463,6 +466,7 @@ m9521_stock_zux_inventory_compat_artifact=${m9521_stock_zux_inventory_compat_art
 m9522_user_release_coherence_artifact=${m9522_user_release_coherence_artifact}
 m9523_user_release_artifact=${m9523_user_release_artifact}
 m9524_production_avb_guard_artifact=${m9524_production_avb_guard_artifact}
+m9525_apex_payload_backstop_artifact=${m9525_apex_payload_backstop_artifact}
 boot_latency_helper=${boot_latency_helper}
 port1_trace_helper=${port1_trace_helper}
 wifi_ipv6_ndp_recurrence_helper=${wifi_ipv6_helper}
@@ -487,8 +491,8 @@ EOF
 
 print_summary() {
   cat <<EOF
-current_queue_version=M9.524
-current_queue_classification=m9524_production_avb_prebuild_guard_pass_release_owner_keys_soak_and_physical_runtime_pending
+current_queue_version=M9.525
+current_queue_classification=m9525_apex_payload_public_key_false_pass_closed_release_owner_keys_soak_and_physical_runtime_pending
 closure_packet_classification=post_source_gki_hardening_closure_pass
 closure_packet_pending_count=0
 closure_packet_fail_count=0
@@ -540,8 +544,9 @@ stock_184_spl_status=no_bump_partial_blob_update_cannot_claim_2026_02_05
 production_user_build_status=M9.523_full_user_build_and_development_release_gate_host_pass_not_flashed
 avb_verify_001_status=M9.520_flags0_full_payload_host_pass_guarded_runtime_pending
 production_avb_prebuild_guard_status=M9.524_pass_seven_negative_branches_development_compatibility_and_android_make_graph
-signing_001_status=M9.524_production_prebuild_private_config_key_path_algorithm_guard_pass_release_owner_keys_and_attestation_pending
-release_ota_001_status=M9.523_exact_12_of_12_development_ota_pass_production_exact_four_public_key_blockers
+production_apex_payload_key_backstop_status=M9.525_pass_34_known_public_rejected_36_inventory_34_unique
+signing_001_status=M9.525_production_prebuild_avb_guard_and_apex_payload_public_key_backstop_pass_release_owner_long_lived_package_apex_container_ota_avb_and_34_unique_apex_payload_keys_pending
+release_ota_001_status=M9.525_exact_12_of_12_development_ota_pass_production_five_signing_blockers_140_of_145
 battery_bypass_001_status=M9.516_closed_stock_calls_identified_vendor_hal_getters_unimplemented_setters_noop_no_lineage_ui
 rawdump_recovery_001_status=closed_m9482_normal_recovery_adb_pstore_rawdump_collected_no_fresh_panic_proof
 gapps_restore_002_status=closed_m9498_official_gapps_installed_post_sideload_system_vendor_sequence_boot_pass
@@ -638,11 +643,11 @@ EOF
 
 print_queue() {
   cat <<EOF
-# TB321FU current hardening queue after M9.524
+# TB321FU current hardening queue after M9.525
 
 ## 1. Current live baseline
 
-M9.524 is the current host-only queue frontier. M9.518 restores the three
+M9.525 is the current host-only queue frontier. M9.518 restores the three
 device-owned Google product policy files lost during the Kirby migration,
 flashes only slot-A product and matching AVB metadata, restores the official
 MindTheGapps package without a wrapper, and passes fresh-boot 30-minute Google
@@ -727,6 +732,27 @@ ${m9524_production_avb_guard_artifact}
 
 Detailed record:
 ${m9524_doc}
+
+M9.525 closes a newly identified production-gate false pass. The prior exact
+expected-manifest comparison did not independently reject known public AOSP
+APEX payload keys, so a development-observed manifest could be presented as
+release attestation. The gate now checks a fixed 34-entry public-key denylist,
+requires the exact 36-APEX inventory (34 signable plus the trusted-presigned
+CTS shim and Widevine), and requires one distinct production payload key per
+signable APEX. The real development run passes with one explicit warning. The
+intentional production misuse run now fails 5 signing checks while passing
+140 of 145: OTA certificate/signature, APK/APEX container certificates, 34
+known-public APEX payload keys, platform certificate, and AVB keys. A blank
+\`META/otakeys.txt\` is not a separate defect because AOSP OTA signing falls
+back to the remapped default system certificate and the gate verifies both
+the embedded OTA certificate and OTA signature. Final read-only review is
+\`PATCH-READY\` with no HIGH/MEDIUM finding. No device operation occurred.
+
+Artifact:
+${m9525_apex_payload_backstop_artifact}
+
+Detailed record:
+${m9525_doc}
 
 M9.517 remains the Wi-Fi framework runtime baseline beneath M9.518. M9.513
 completed both M9.510 Fresh Setup
@@ -2015,6 +2041,18 @@ sed -n '1,160p' \
   sha256sum -c files.sha256
 )
 
+# Read the M9.525 APEX payload public-key backstop proof. The production
+# negative intentionally supplies the development manifest as false release
+# attestation and must still fail five signing checks.
+sed -n '1,200p' \
+  /mnt/ssd2/tb321fu_image_backups/m9525_apex_payload_public_key_backstop_20260726_064700/development_gate/summary.env
+sed -n '1,220p' \
+  /mnt/ssd2/tb321fu_image_backups/m9525_apex_payload_public_key_backstop_20260726_064700/production_development_manifest_negative/summary.env
+(
+  cd /mnt/ssd2/tb321fu_image_backups/m9525_apex_payload_public_key_backstop_20260726_064700
+  sha256sum -c files.sha256
+)
+
 # M9.508 Recovery A and M9.513 Fresh Setup are already closed. Read their
 # frozen proofs only; no Recovery flash and no userdata/metadata erase.
 sed -n '1,120p' \
@@ -2026,7 +2064,8 @@ sed -n '1,120p' \
 
 # Pending release-owner lane (not executable until long-lived private keys,
 # custody/backup policy, and attested public digests are supplied): rebuild
-# private-signed target-files/OTA and require production gate 140/140.
+# private-signed target-files/OTA with 34 distinct long-lived private APEX
+# payload keys and require production gate 145/145.
 #
 # Pending operator lane after the current soak finishes: coherent user/flags0
 # slot-A validation and Stock .184 camera physical validation. Preserve slot-B
