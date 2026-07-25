@@ -262,6 +262,16 @@ PRODUCT_COPY_FILES += \
 PRODUCT_COPY_FILES += \
     $(LOCAL_PATH)/configs/default-permissions/default-permissions-tb321fu-google-setupwizard.xml:$(TARGET_COPY_OUT_PRODUCT)/etc/default-permissions/default-permissions-tb321fu-google-setupwizard.xml
 
+# Keep the device-owned Google compatibility policy alongside the privileged
+# apps installed into product by the official MindTheGapps package. These files
+# were carried across the TB321FU-to-kirby tree migration but their packaging
+# entries were lost, leaving updated Play/GMS processes without their original
+# privileged grants and framework exemptions.
+PRODUCT_COPY_FILES += \
+    $(LOCAL_PATH)/configs/permissions/privapp-permissions-tb321fu-google.xml:$(TARGET_COPY_OUT_PRODUCT)/etc/permissions/privapp-permissions-tb321fu-google.xml \
+    $(LOCAL_PATH)/configs/sysconfig/tb321fu-gms-app-data-isolation.xml:$(TARGET_COPY_OUT_PRODUCT)/etc/sysconfig/tb321fu-gms-app-data-isolation.xml \
+    $(LOCAL_PATH)/configs/sysconfig/tb321fu-google-play-exemptions.xml:$(TARGET_COPY_OUT_PRODUCT)/etc/sysconfig/tb321fu-google-play-exemptions.xml
+
 # Vibrator — service binary comes from vendor blobs (Phase 2)
 # android.hardware.vibrator-service.lenovo
 

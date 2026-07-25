@@ -16,6 +16,10 @@ Read-only MEDIA-C2AUDIO-001 recurrence gate. It does not request root, clear
 logs, reboot, flash, sideload, launch apps, write settings, or mutate device
 state. It verifies the current boot has no QTI c2audio/default2 recurrence while
 recording any stale full crash-buffer entries separately.
+
+Commercial hardening is fail-closed: any current-boot c2audio fatal, including a
+recovered startup crash, fails. Only a timestamp-proven preboot replay is
+recorded without failing the gate.
 EOF
 }
 
@@ -156,18 +160,115 @@ rg -i 'media\.audio\.qc\.codec|mediaserver|default2|IConfigurable|Fatal signal|S
 if [[ -n "$boot_logcat_since" ]]; then
   timeout 15s "${adb[@]}" logcat -b crash -d -v threadtime -T "$boot_logcat_since" \
     > "$output_dir/crash_buffer_current_boot.txt" 2>&1 || failures+=("crash_buffer_current_boot_read_failed")
+  timeout 20s "${adb[@]}" logcat -b main -b system -b crash -d -v threadtime -T "$boot_logcat_since" \
+    > "$output_dir/main_system_crash_current_boot.txt" 2>&1 || \
+    failures+=("main_system_crash_current_boot_read_failed")
 else
   : > "$output_dir/crash_buffer_current_boot.txt"
+  : > "$output_dir/main_system_crash_current_boot.txt"
 fi
 rg -i 'media\.audio\.qc\.codec|mediaserver|default2|IConfigurable|Fatal signal|SIGSEGV|SIGABRT|Codec2 service' \
   "$output_dir/crash_buffer_current_boot.txt" > "$output_dir/crash_buffer_current_boot_c2audio_focus.txt" || true
+rg -i 'media\.audio\.qc\.codec|c2audio|vendor\.qti\.media\.c2audio|Fatal signal|SIGSEGV|SIGABRT' \
+  "$output_dir/main_system_crash_current_boot.txt" \
+  > "$output_dir/main_system_crash_current_boot_c2audio_focus.txt" || true
 
-current_boot_c2audio_fatal_count="$(count_file 'media\.audio\.qc\.codec|Fatal signal.*media\.audio|SIGSEGV' "$output_dir/crash_buffer_current_boot_c2audio_focus.txt")"
+# tombstoned may replay a persisted pre-reboot tombstone into logcat after the
+# next boot. The logcat row timestamp is then current, while the tombstone's own
+# "Timestamp:" field is authoritative for when the native crash occurred.
+# Extract complete c2audio tombstone headers and compare their internal epochs
+# against this boot instead of counting matching log lines.
+boot_epoch_guard_seconds=120
+awk '
+  function flush_block() {
+    if (executable ~ /(c2audio|vendor\.qti\.media\.c2audio)/ ||
+        cmdline ~ /(media\.audio\.qc\.codec|c2audio|vendor\.qti\.media\.c2audio)/) {
+      print timestamp "|" executable "|" cmdline "|" signal
+    }
+    timestamp = ""
+    executable = ""
+    cmdline = ""
+    signal = ""
+  }
+  /F DEBUG   : \*\*\* \*\*\*/ {
+    flush_block()
+    next
+  }
+  /F DEBUG   : Timestamp: / {
+    timestamp = $0
+    sub(/^.*F DEBUG   : Timestamp: /, "", timestamp)
+    next
+  }
+  /F DEBUG   : Executable: / {
+    executable = $0
+    sub(/^.*F DEBUG   : Executable: /, "", executable)
+    next
+  }
+  /F DEBUG   : Cmdline: / {
+    cmdline = $0
+    sub(/^.*F DEBUG   : Cmdline: /, "", cmdline)
+    next
+  }
+  /F DEBUG   : signal / {
+    signal = $0
+    sub(/^.*F DEBUG   : /, "", signal)
+    next
+  }
+  END {
+    flush_block()
+  }
+' "$output_dir/crash_buffer_current_boot.txt" \
+  > "$output_dir/c2audio_tombstone_headers.psv"
+
+current_boot_c2audio_fatal_count=0
+preboot_replayed_c2audio_fatal_count=0
+near_boot_unclassified_c2audio_fatal_count=0
+timestamp_unclassified_c2audio_fatal_count=0
+printf 'tombstone_timestamp|tombstone_epoch|boot_epoch|classification|executable|cmdline|signal\n' \
+  > "$output_dir/c2audio_tombstone_classification.psv"
+while IFS='|' read -r tombstone_timestamp executable cmdline signal; do
+  tombstone_epoch=""
+  if [[ -n "$tombstone_timestamp" ]]; then
+    tombstone_epoch="$(date -d "$tombstone_timestamp" +%s 2>/dev/null || true)"
+  fi
+  if [[ ! "$tombstone_epoch" =~ ^[0-9]+$ || ! "$boot_epoch" =~ ^[0-9]+$ ]]; then
+    classification="timestamp_unclassified"
+    timestamp_unclassified_c2audio_fatal_count=$((timestamp_unclassified_c2audio_fatal_count + 1))
+    failures+=("c2audio_tombstone_timestamp_unclassified")
+  elif (( tombstone_epoch >= boot_epoch )); then
+    classification="current_boot"
+    current_boot_c2audio_fatal_count=$((current_boot_c2audio_fatal_count + 1))
+  elif (( tombstone_epoch >= boot_epoch - boot_epoch_guard_seconds )); then
+    classification="near_boot_unclassified"
+    near_boot_unclassified_c2audio_fatal_count=$((near_boot_unclassified_c2audio_fatal_count + 1))
+    failures+=("c2audio_tombstone_near_boot_unclassified")
+  else
+    classification="preboot_replayed"
+    preboot_replayed_c2audio_fatal_count=$((preboot_replayed_c2audio_fatal_count + 1))
+  fi
+  printf '%s|%s|%s|%s|%s|%s|%s\n' \
+    "$tombstone_timestamp" "${tombstone_epoch:-missing}" "${boot_epoch:-missing}" \
+    "$classification" "$executable" "$cmdline" "$signal" \
+    >> "$output_dir/c2audio_tombstone_classification.psv"
+done < "$output_dir/c2audio_tombstone_headers.psv"
+
+# A current crash can emit a standalone libc Fatal signal row even when
+# debuggerd never produces a parseable tombstone header. Replayed tombstones
+# use the DEBUG tag, so this current-boot libc floor remains independent of the
+# internal-timestamp replay classifier above.
+current_boot_c2audio_libc_fatal_count="$(
+  grep -Eic 'F libc[[:space:]]*: Fatal signal.*(media\.audio\.qc\.codec|c2audio|vendor\.qti\.media\.c2audio)' \
+    "$output_dir/main_system_crash_current_boot.txt" 2>/dev/null || true
+)"
+
 current_boot_default2_abort_count="$(count_file 'Codec2 service "default2"does not have IConfigurable|IConfigurable' "$output_dir/crash_buffer_current_boot_c2audio_focus.txt")"
 full_c2audio_focus_count="$(wc -l < "$output_dir/crash_buffer_full_c2audio_focus.txt" | tr -d ' ')"
 
 if [[ "$current_boot_c2audio_fatal_count" != "0" ]]; then
   failures+=("current_boot_c2audio_fatal_count_${current_boot_c2audio_fatal_count}")
+fi
+if [[ "$current_boot_c2audio_libc_fatal_count" != "0" ]]; then
+  failures+=("current_boot_c2audio_libc_fatal_count_${current_boot_c2audio_libc_fatal_count}")
 fi
 if [[ "$current_boot_default2_abort_count" != "0" ]]; then
   failures+=("current_boot_default2_abort_count_${current_boot_default2_abort_count}")
@@ -202,6 +303,11 @@ fi
   printf 'default2_media_player_owner_count=%s\n' "$default2_owner_count"
   printf 'full_crash_buffer_c2audio_focus_count=%s\n' "$full_c2audio_focus_count"
   printf 'current_boot_c2audio_fatal_count=%s\n' "$current_boot_c2audio_fatal_count"
+  printf 'current_boot_c2audio_libc_fatal_count=%s\n' "$current_boot_c2audio_libc_fatal_count"
+  printf 'preboot_replayed_c2audio_fatal_count=%s\n' "$preboot_replayed_c2audio_fatal_count"
+  printf 'near_boot_unclassified_c2audio_fatal_count=%s\n' "$near_boot_unclassified_c2audio_fatal_count"
+  printf 'timestamp_unclassified_c2audio_fatal_count=%s\n' "$timestamp_unclassified_c2audio_fatal_count"
+  printf 'boot_epoch_guard_seconds=%s\n' "$boot_epoch_guard_seconds"
   printf 'current_boot_default2_abort_count=%s\n' "$current_boot_default2_abort_count"
   printf 'device_mutation=none\n'
 } > "$output_dir/summary.env"
