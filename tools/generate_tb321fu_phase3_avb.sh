@@ -3,7 +3,20 @@ set -euo pipefail
 
 usage() {
   cat <<'EOF'
-Usage: generate_tb321fu_phase3_avb.sh [--product-out <dir>] [--stock-work-dir <dir>] [--output-dir <dir>] [--logical-source <current|stock>] [--init-boot-image <path>] [--top-level-flags <0|3>]
+Usage: generate_tb321fu_phase3_avb.sh [options]
+
+Options:
+  --product-out DIR
+  --stock-work-dir DIR
+  --output-dir DIR
+  --logical-source current|stock
+  --init-boot-image FILE
+  --top-level-flags 0|3
+  --signing-profile development|production
+  --top-level-key FILE
+  --vbmeta-system-key FILE
+  --boot-key FILE
+  --recovery-key FILE
 
 Generate coherent Phase 3 AVB images for TB321FU slot-A development boots.
 The generated vbmeta images combine:
@@ -19,9 +32,17 @@ top-level-flags modes:
 - 3: existing development/failback profile with verification and hashtree disabled (default)
 - 0: verification-enabled host candidate; requires separate guarded runtime validation
 
+signing profiles:
+- development: defaults to the public AOSP AVB test keys
+- production: requires all four key options explicitly, requires flags 0, and
+  rejects the known public AOSP AVB test keys
+
+Private keys are read in place. They are never copied into the output.
+
 Outputs:
 - <output-dir>/vbmeta.img
 - <output-dir>/vbmeta_system.img
+- <output-dir>/signing_profile.env
 EOF
 }
 
@@ -33,6 +54,15 @@ output_dir=""
 logical_source="current"
 init_boot_image=""
 top_level_flags="3"
+signing_profile="development"
+top_level_key="$repo_root/external/avb/test/data/testkey_rsa4096.pem"
+vbmeta_system_key="$repo_root/external/avb/test/data/testkey_rsa2048.pem"
+boot_key="$repo_root/external/avb/test/data/testkey_rsa4096.pem"
+recovery_key="$repo_root/external/avb/test/data/testkey_rsa4096.pem"
+top_level_key_explicit=0
+vbmeta_system_key_explicit=0
+boot_key_explicit=0
+recovery_key_explicit=0
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -60,6 +90,30 @@ while [[ $# -gt 0 ]]; do
       top_level_flags="$2"
       shift 2
       ;;
+    --signing-profile)
+      signing_profile="$2"
+      shift 2
+      ;;
+    --top-level-key)
+      top_level_key="$2"
+      top_level_key_explicit=1
+      shift 2
+      ;;
+    --vbmeta-system-key)
+      vbmeta_system_key="$2"
+      vbmeta_system_key_explicit=1
+      shift 2
+      ;;
+    --boot-key)
+      boot_key="$2"
+      boot_key_explicit=1
+      shift 2
+      ;;
+    --recovery-key)
+      recovery_key="$2"
+      recovery_key_explicit=1
+      shift 2
+      ;;
     -h|--help)
       usage
       exit 0
@@ -76,6 +130,41 @@ if [[ "$top_level_flags" != "0" && "$top_level_flags" != "3" ]]; then
   echo "Unsupported top-level AVB flags: $top_level_flags (expected 0 or 3)" >&2
   exit 2
 fi
+if [[ "$signing_profile" != "development" &&
+      "$signing_profile" != "production" ]]; then
+  echo "Unsupported signing profile: $signing_profile" >&2
+  exit 2
+fi
+if [[ "$signing_profile" == "production" ]]; then
+  if [[ "$top_level_flags" != "0" ]]; then
+    echo "Production signing requires --top-level-flags 0" >&2
+    exit 2
+  fi
+  if (( ! top_level_key_explicit ||
+        ! vbmeta_system_key_explicit ||
+        ! boot_key_explicit ||
+        ! recovery_key_explicit )); then
+    echo "Production signing requires all four key options explicitly" >&2
+    exit 2
+  fi
+fi
+
+resolve_key() {
+  local key="$1"
+  if [[ "$key" != /* ]]; then
+    key="$repo_root/$key"
+  fi
+  if [[ ! -f "$key" ]]; then
+    echo "Missing AVB key: $key" >&2
+    return 1
+  fi
+  realpath "$key"
+}
+
+top_level_key="$(resolve_key "$top_level_key")"
+vbmeta_system_key="$(resolve_key "$vbmeta_system_key")"
+boot_key="$(resolve_key "$boot_key")"
+recovery_key="$(resolve_key "$recovery_key")"
 
 product_out="$(cd "$product_out" && pwd)"
 stock_work_dir="$(cd "$stock_work_dir" && pwd)"
@@ -114,7 +203,9 @@ if [[ ! -x "$avbtool_bin" ]]; then
 fi
 
 required_current=(
+  boot.img
   dtbo.img
+  recovery.img
   vendor_boot.img
 )
 for image in "${required_current[@]}"; do
@@ -189,19 +280,77 @@ case "$logical_source" in
     ;;
 esac
 
-rsa4096_pem="$repo_root/external/avb/test/data/testkey_rsa4096.pem"
-rsa2048_pem="$repo_root/external/avb/test/data/testkey_rsa2048.pem"
-for key in "$rsa4096_pem" "$rsa2048_pem"; do
-  if [[ ! -f "$key" ]]; then
-    echo "Missing AVB key: $key" >&2
-    exit 1
-  fi
-done
+top_level_pub="$output_dir/top_level.avbpubkey"
+vbmeta_system_pub="$output_dir/vbmeta_system.avbpubkey"
+boot_pub="$output_dir/boot.avbpubkey"
+recovery_pub="$output_dir/recovery.avbpubkey"
+"$avbtool_bin" extract_public_key \
+  --key "$top_level_key" --output "$top_level_pub" >/dev/null
+"$avbtool_bin" extract_public_key \
+  --key "$vbmeta_system_key" --output "$vbmeta_system_pub" >/dev/null
+"$avbtool_bin" extract_public_key \
+  --key "$boot_key" --output "$boot_pub" >/dev/null
+"$avbtool_bin" extract_public_key \
+  --key "$recovery_key" --output "$recovery_pub" >/dev/null
 
-rsa4096_pub="$output_dir/testkey_rsa4096.avbpubkey"
-rsa2048_pub="$output_dir/testkey_rsa2048.avbpubkey"
-"$avbtool_bin" extract_public_key --key "$rsa4096_pem" --output "$rsa4096_pub" >/dev/null
-"$avbtool_bin" extract_public_key --key "$rsa2048_pem" --output "$rsa2048_pub" >/dev/null
+top_level_key_sha1="$(sha1sum "$top_level_pub" | awk '{print $1}')"
+vbmeta_system_key_sha1="$(sha1sum "$vbmeta_system_pub" | awk '{print $1}')"
+boot_key_sha1="$(sha1sum "$boot_pub" | awk '{print $1}')"
+recovery_key_sha1="$(sha1sum "$recovery_pub" | awk '{print $1}')"
+
+if [[ "$signing_profile" == "production" ]]; then
+  public_key_uses=0
+  for key_sha1 in \
+    "$top_level_key_sha1" \
+    "$vbmeta_system_key_sha1" \
+    "$boot_key_sha1" \
+    "$recovery_key_sha1"; do
+    case "$key_sha1" in
+      2597c218aae470a130f61162feaae70afd97f011|cdbb77177f731920bbe0a0f94f84d9038ae0617d)
+        public_key_uses=$((public_key_uses + 1))
+        ;;
+    esac
+  done
+  if (( public_key_uses > 0 )); then
+    echo "Production signing rejects known public AOSP AVB keys ($public_key_uses uses)" >&2
+    exit 2
+  fi
+fi
+
+if ! "$avbtool_bin" info_image --image "$product_out/boot.img" \
+    > "$output_dir/boot_source_info.txt" 2>&1; then
+  echo "Invalid AVB boot image: $product_out/boot.img" >&2
+  exit 2
+fi
+if ! "$avbtool_bin" info_image --image "$product_out/recovery.img" \
+    > "$output_dir/recovery_source_info.txt" 2>&1; then
+  echo "Invalid AVB recovery image: $product_out/recovery.img" >&2
+  exit 2
+fi
+boot_image_key_sha1="$(
+  awk '/Public key \(sha1\):/ {print $4; exit}' \
+    "$output_dir/boot_source_info.txt"
+)"
+recovery_image_key_sha1="$(
+  awk '/Public key \(sha1\):/ {print $4; exit}' \
+    "$output_dir/recovery_source_info.txt"
+)"
+if [[ ! "$boot_image_key_sha1" =~ ^[0-9a-f]{40}$ ]]; then
+  echo "Boot image AVB public-key digest missing" >&2
+  exit 2
+fi
+if [[ ! "$recovery_image_key_sha1" =~ ^[0-9a-f]{40}$ ]]; then
+  echo "Recovery image AVB public-key digest missing" >&2
+  exit 2
+fi
+if [[ "$boot_image_key_sha1" != "$boot_key_sha1" ]]; then
+  echo "Boot image/key mismatch: image=$boot_image_key_sha1 key=$boot_key_sha1" >&2
+  exit 2
+fi
+if [[ "$recovery_image_key_sha1" != "$recovery_key_sha1" ]]; then
+  echo "Recovery image/key mismatch: image=$recovery_image_key_sha1 key=$recovery_key_sha1" >&2
+  exit 2
+fi
 
 vbmeta_system_img="$output_dir/vbmeta_system.img"
 vbmeta_img="$output_dir/vbmeta.img"
@@ -210,7 +359,7 @@ rm -f "$vbmeta_system_img" "$vbmeta_img"
 "$avbtool_bin" make_vbmeta_image \
   --output "$vbmeta_system_img" \
   --algorithm SHA256_RSA2048 \
-  --key "$rsa2048_pem" \
+  --key "$vbmeta_system_key" \
   --padding_size 4096 \
   --rollback_index 1762300800 \
   --flags 0 \
@@ -224,12 +373,12 @@ rm -f "$vbmeta_system_img" "$vbmeta_img"
 "$avbtool_bin" make_vbmeta_image \
   --output "$vbmeta_img" \
   --algorithm SHA256_RSA4096 \
-  --key "$rsa4096_pem" \
+  --key "$top_level_key" \
   --padding_size 4096 \
   --flags "$top_level_flags" \
-  --chain_partition boot:3:"$rsa4096_pub" \
-  --chain_partition recovery:1:"$rsa4096_pub" \
-  --chain_partition vbmeta_system:2:"$rsa2048_pub" \
+  --chain_partition boot:3:"$boot_pub" \
+  --chain_partition recovery:1:"$recovery_pub" \
+  --chain_partition vbmeta_system:2:"$vbmeta_system_pub" \
   --include_descriptors_from_image "$product_out/dtbo.img" \
   --include_descriptors_from_image "$init_boot_image" \
   --include_descriptors_from_image "$product_out/vendor_boot.img" \
@@ -243,7 +392,7 @@ for token in \
   "Partition Name:          boot" \
   "Partition Name:          recovery" \
   "Partition Name:          vbmeta_system" \
-  "Public key (sha1):       cdbb77177f731920bbe0a0f94f84d9038ae0617d" \
+  "Public key (sha1):       $vbmeta_system_key_sha1" \
   "Partition Name:        dtbo" \
   "Partition Name:        init_boot" \
   "Partition Name:        vendor_boot" \
@@ -258,7 +407,7 @@ done
 
 for token in \
   "Algorithm:                SHA256_RSA2048" \
-  "Public key (sha1):        cdbb77177f731920bbe0a0f94f84d9038ae0617d" \
+  "Public key (sha1):        $vbmeta_system_key_sha1" \
   "Rollback Index Location:  0" \
   "Flags:                    0" \
   "Partition Name:        pvmfw" \
@@ -271,6 +420,35 @@ for token in \
     exit 1
   fi
 done
+
+generated_top_level_key_sha1="$(
+  awk '/Public key \(sha1\):/ {print $4; exit}' <<<"$vbmeta_info"
+)"
+generated_vbmeta_system_key_sha1="$(
+  awk '/Public key \(sha1\):/ {print $4; exit}' <<<"$vbmeta_system_info"
+)"
+if [[ "$generated_top_level_key_sha1" != "$top_level_key_sha1" ]]; then
+  echo "Generated top-level key mismatch" >&2
+  exit 1
+fi
+if [[ "$generated_vbmeta_system_key_sha1" != "$vbmeta_system_key_sha1" ]]; then
+  echo "Generated vbmeta_system key mismatch" >&2
+  exit 1
+fi
+
+{
+  printf 'signing_profile=%s\n' "$signing_profile"
+  printf 'top_level_flags=%s\n' "$top_level_flags"
+  printf 'top_level_algorithm=SHA256_RSA4096\n'
+  printf 'vbmeta_system_algorithm=SHA256_RSA2048\n'
+  printf 'top_level_key_sha1=%s\n' "$top_level_key_sha1"
+  printf 'vbmeta_system_key_sha1=%s\n' "$vbmeta_system_key_sha1"
+  printf 'boot_key_sha1=%s\n' "$boot_key_sha1"
+  printf 'recovery_key_sha1=%s\n' "$recovery_key_sha1"
+  printf 'boot_image_key_sha1=%s\n' "$boot_image_key_sha1"
+  printf 'recovery_image_key_sha1=%s\n' "$recovery_image_key_sha1"
+  printf 'private_key_copy=none\n'
+} > "$output_dir/signing_profile.env"
 
 printf '%s\n' "$vbmeta_img"
 printf '%s\n' "$vbmeta_system_img"

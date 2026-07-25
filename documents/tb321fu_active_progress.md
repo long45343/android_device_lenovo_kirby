@@ -100,6 +100,25 @@ gate now requires `apexd.config.compressed_apex=false`, rejects any unexpected
 ambiguous APEX payload keys can escape the manifest audit. Detailed record:
 `device/lenovo/kirby/documents/20260726_m9.521_host_preflight_fail_closed_followup.md`.
 
+M9.522 closes the host-side `user` release coherence false-pass boundary
+without touching the running build or device. Phase3 now has explicit
+development/production signing profiles; production requires flags zero,
+four explicit keys, rejects known public AOSP keys by extracted digest, and
+verifies that boot/Recovery images match their selected keys. The user-build
+gate binds all twelve final target-files images byte-for-byte to the staged
+Phase3 inputs, compares critical target-files properties (including
+`prop.default`) to product-out, and binds OTA metadata to the target-files
+fingerprint. New helpers parse the signed OTA payload manifest, require the
+exact twelve full-OTA partitions, expand sparse images, and compare every raw
+size/SHA-256 to target-files. Invalid, incremental, partial, missing, and
+mismatched inputs fail closed. Final read-only review is `PATCH-READY`.
+The real running `user` build, final target-files/OTA positive, private
+release-owner signing, and physical flags-zero boot remain pending. Detailed
+record:
+`device/lenovo/kirby/documents/20260726_m9.522_user_release_ota_coherence_tooling.md`.
+Artifact:
+`/mnt/ssd2/tb321fu_image_backups/m9522_user_build_host_validation_20260726_043540`.
+
 Current Prime closure evidence is M9.245/M9.254/M9.255. The M9.240 and M9.244
 black-video branches are diagnostic only and must not be transferred into the
 closure packet. M9.421 closes `POWER-001` and `POWER-002` for normal LineageOS

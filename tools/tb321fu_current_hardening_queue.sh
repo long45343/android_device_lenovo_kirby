@@ -6,7 +6,7 @@ usage() {
 Usage:
     tb321fu_current_hardening_queue.sh [--summary|--queue|--commands|--paths]
 
-Print the current TB321FU hardening queue after M9.520.
+Print the current TB321FU hardening queue after M9.522.
 This helper is local/read-only. It does not use adb, fastboot, launch apps,
 run audits, reboot, flash, sideload, or mutate device state.
 USAGE
@@ -127,6 +127,7 @@ m9518_doc="device/lenovo/kirby/documents/20260726_m9.518_google_product_policy_h
 m9519_doc="device/lenovo/kirby/documents/20260726_m9.519_stock_184_host_analysis_ipv6_soak.md"
 m9520_doc="device/lenovo/kirby/documents/20260726_m9.520_verified_avb_release_signing_boundary.md"
 m9521_doc="device/lenovo/kirby/documents/20260726_m9.521_host_preflight_fail_closed_followup.md"
+m9522_doc="device/lenovo/kirby/documents/20260726_m9.522_user_release_ota_coherence_tooling.md"
 dmesg_todo_doc="device/lenovo/kirby/documents/20260722_m9.418_dmesg_error_classification_todos.md"
 
 m9422_artifact="/mnt/ssd2/tb321fu_image_backups/m9422_ui_perf_dmesg_source_flash_ready_20260723_020453"
@@ -233,6 +234,7 @@ m9520_verified_avb_artifact="/mnt/ssd2/tb321fu_image_backups/m9520_verified_phas
 m9520_user_build_host_gate_helper="device/lenovo/kirby/tools/tb321fu_user_build_host_gate.sh"
 m9521_stock_zux_preflight_reject_artifact="/mnt/ssd2/tb321fu_image_backups/m9521_stock_zux_full_flash_sendxml_preflight_reject_20260726_042225"
 m9521_stock_zux_inventory_compat_artifact="/mnt/ssd2/tb321fu_image_backups/m9521_stock_zux_sendxml_inventory_compat_20260726_042225"
+m9522_user_release_coherence_artifact="/mnt/ssd2/tb321fu_image_backups/m9522_user_build_host_validation_20260726_043540"
 
 boot_latency_helper="device/lenovo/kirby/tools/tb321fu_boot_latency_audit.sh"
 port1_trace_helper="device/lenovo/kirby/tools/tb321fu_usb_port1_runtime_trace.sh"
@@ -346,6 +348,7 @@ m9518_google_product_policy_hardening_doc=${m9518_doc}
 m9519_stock_184_host_analysis_ipv6_soak_doc=${m9519_doc}
 m9520_verified_avb_release_signing_boundary_doc=${m9520_doc}
 m9521_host_preflight_fail_closed_followup_doc=${m9521_doc}
+m9522_user_release_ota_coherence_tooling_doc=${m9522_doc}
 dmesg_todo_doc=${dmesg_todo_doc}
 m9422_flash_ready_artifact=${m9422_artifact}
 m9423_port1_static_artifact=${m9423_artifact}
@@ -451,6 +454,7 @@ m9520_verified_avb_artifact=${m9520_verified_avb_artifact}
 m9520_user_build_host_gate_helper=${m9520_user_build_host_gate_helper}
 m9521_stock_zux_preflight_reject_artifact=${m9521_stock_zux_preflight_reject_artifact}
 m9521_stock_zux_inventory_compat_artifact=${m9521_stock_zux_inventory_compat_artifact}
+m9522_user_release_coherence_artifact=${m9522_user_release_coherence_artifact}
 boot_latency_helper=${boot_latency_helper}
 port1_trace_helper=${port1_trace_helper}
 wifi_ipv6_ndp_recurrence_helper=${wifi_ipv6_helper}
@@ -475,8 +479,8 @@ EOF
 
 print_summary() {
   cat <<EOF
-current_queue_version=M9.521
-current_queue_classification=m9521_host_preflight_fail_closed_release_signing_and_runtime_pending
+current_queue_version=M9.522
+current_queue_classification=m9522_user_release_ota_coherence_patch_ready_real_user_build_and_signing_pending
 closure_packet_classification=post_source_gki_hardening_closure_pass
 closure_packet_pending_count=0
 closure_packet_fail_count=0
@@ -525,10 +529,10 @@ stock_firmware_hash_001_status=M9.511_closed_package_scope_38_physical_hashes_28
 stock_package_vm_001_status=M9.521_guarded_fail_closed_rc10_missing_fhloadererase_and_two_vm_payloads
 stock_184_host_analysis_status=M9.519_official_delta_pass_minimal_camera_qcom_only_candidate_host_plausible_runtime_unproven
 stock_184_spl_status=no_bump_partial_blob_update_cannot_claim_2026_02_05
-production_user_build_status=M9.520_running_host_only_no_runtime_flash_while_operator_unavailable
+production_user_build_status=M9.522_running_host_only_no_runtime_flash_while_operator_unavailable
 avb_verify_001_status=M9.520_flags0_full_payload_host_pass_guarded_runtime_pending
 signing_001_status=M9.520_public_aosp_platform_and_avb_keys_rejected_release_owner_keys_pending
-release_ota_001_status=M9.520_signed_target_files_apex_ota_and_key_migration_pending
+release_ota_001_status=M9.522_exact_target_files_phase3_ota_payload_gate_patch_ready_real_user_artifact_pending
 battery_bypass_001_status=M9.516_closed_stock_calls_identified_vendor_hal_getters_unimplemented_setters_noop_no_lineage_ui
 rawdump_recovery_001_status=closed_m9482_normal_recovery_adb_pstore_rawdump_collected_no_fresh_panic_proof
 gapps_restore_002_status=closed_m9498_official_gapps_installed_post_sideload_system_vendor_sequence_boot_pass
@@ -614,9 +618,9 @@ m9455_physical_package_check=superseded_by_m9456_logo_prewake_snapshot_checker
 m9456_physical_package_check=superseded_by_m9457_readme_concrete_path_package
 m9457_physical_package_check=pass_failure_count_0_all_remaining_physical_gates_pass_ready
 failure_count_44_status=superseded_by_m9470_failure_count_0_final_package_pass
-next_required_gate=M9.521_user_build_host_validation_and_24h_ipv6_ndp_completion
+next_required_gate=M9.523_real_user_build_freeze_target_files_phase3_ota_validation_and_24h_ipv6_ndp_completion
 nonphysical_implementation_remaining=user_build_host_validation,ipv6_ndp_24h_completion,release_key_custody_and_signed_target_files,stock_184_camera_qcom_one_file_candidate_build
-active_implementation_remaining=M9.521_host_only_work_running
+active_implementation_remaining=M9.523_host_only_work_running
 stock_trace_followup_remaining=optional_battery_bypass_challenge_evidence_only_if_another_stock_build_implements_the_aidl_contract
 stock_physical_promotion_followup_remaining=power_charging_port_matrix,camera_flash_led_folio_policy,live_partition_readback_optional,game_perf_overlay_retest_after_refresh_rate_validation
 stock_fallback_preflight_remaining=M9.521_guard_active_supply_trusted_FHLoaderErase_vm-bootsys_vm-persist_or_independently_prove_exact_loader_skip_before_full_stock_restore
@@ -625,11 +629,11 @@ EOF
 
 print_queue() {
   cat <<EOF
-# TB321FU current hardening queue after M9.521
+# TB321FU current hardening queue after M9.522
 
 ## 1. Current live baseline
 
-M9.521 is the current host-only queue frontier. M9.518 restores the three
+M9.522 is the current host-only queue frontier. M9.518 restores the three
 device-owned Google product policy files lost during the Kirby migration,
 flashes only slot-A product and matching AVB metadata, restores the official
 MindTheGapps package without a wrapper, and passes fresh-boot 30-minute Google
@@ -655,6 +659,24 @@ remains development-signed: private release-key custody, signed target-files
 with APK/APEX re-signing, signed OTA generation, key migration, and guarded
 \`flags=0\` runtime validation remain explicit release blockers. No private
 key was generated and no device state changed.
+
+M9.522 makes that release boundary content-addressed and fail-closed. Phase3
+has explicit development/production signing profiles; production requires
+flags zero and four explicit non-public AVB keys, and boot/Recovery image keys
+must match. The user gate binds all twelve final target-files images to the
+exact Phase3 source set and compares critical target-files properties,
+including \`prop.default\`, with product-out. The signed OTA payload must contain
+exactly the twelve Kirby full-OTA partitions, and every sparse-normalized raw
+size/SHA-256 must match final signed target-files. Partial, incremental,
+duplicate, corrupt, missing, and mismatched inputs fail closed. Final read-only
+review is \`PATCH-READY\`; the real running \`user\` build and private signing
+positive remain pending.
+
+Artifact:
+${m9522_user_release_coherence_artifact}
+
+Detailed record:
+${m9522_doc}
 
 M9.517 remains the Wi-Fi framework runtime baseline beneath M9.518. M9.513
 completed both M9.510 Fresh Setup

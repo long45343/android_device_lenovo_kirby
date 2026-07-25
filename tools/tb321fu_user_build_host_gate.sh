@@ -8,11 +8,16 @@ Usage: tb321fu_user_build_host_gate.sh --output-dir DIR [options]
 Options:
   --profile PROFILE    production or development (default: production).
   --product-out DIR   Product output (default: out/target/product/kirby).
+  --phase3-product-images-dir DIR
+                      Image directory used to generate Phase3 AVB. Defaults to
+                      product-out. For post-signed target-files, point this at
+                      an extracted coherent IMAGES staging directory.
   --phase3-dir DIR    Matching generated Phase3 AVB directory (required).
   --stock-work-dir DIR
                       Extracted Stock AVB inputs (default: /tmp/tb321fu_stock_full_rom).
   --target-files-zip FILE
-                      Matching target-files zip (required).
+                      Matching final signed target-files zip whose IMAGES
+                      entries generated the OTA payload (required).
   --ota-zip FILE      Generated A/B OTA zip (required).
   --ota-certificate FILE
                       Public certificate expected to sign the whole OTA and
@@ -39,6 +44,7 @@ EOF
 }
 
 product_out="out/target/product/kirby"
+phase3_product_images_dir=""
 profile="production"
 phase3_dir=""
 stock_work_dir="/tmp/tb321fu_stock_full_rom"
@@ -56,6 +62,10 @@ while [[ $# -gt 0 ]]; do
   case "$1" in
     --profile) profile="${2:?missing --profile value}"; shift 2 ;;
     --product-out) product_out="${2:?missing --product-out value}"; shift 2 ;;
+    --phase3-product-images-dir)
+      phase3_product_images_dir="${2:?missing --phase3-product-images-dir value}"
+      shift 2
+      ;;
     --phase3-dir) phase3_dir="${2:?missing --phase3-dir value}"; shift 2 ;;
     --stock-work-dir) stock_work_dir="${2:?missing --stock-work-dir value}"; shift 2 ;;
     --target-files-zip) target_files_zip="${2:?missing --target-files-zip value}"; shift 2 ;;
@@ -111,6 +121,11 @@ repo_root="$(cd "$script_dir/../../../.." && pwd)"
 if [[ "$product_out" != /* ]]; then
   product_out="$repo_root/$product_out"
 fi
+if [[ -z "$phase3_product_images_dir" ]]; then
+  phase3_product_images_dir="$product_out"
+elif [[ "$phase3_product_images_dir" != /* ]]; then
+  phase3_product_images_dir="$repo_root/$phase3_product_images_dir"
+fi
 if [[ -n "$phase3_dir" && "$phase3_dir" != /* ]]; then
   phase3_dir="$repo_root/$phase3_dir"
 fi
@@ -132,6 +147,7 @@ if [[ -n "$expected_apex_payload_key_manifest" &&
 fi
 
 product_out="$(realpath -m "$product_out")"
+phase3_product_images_dir="$(realpath -m "$phase3_product_images_dir")"
 phase3_dir="$(realpath -m "$phase3_dir")"
 stock_work_dir="$(realpath -m "$stock_work_dir")"
 target_files_zip="$(realpath -m "$target_files_zip")"
@@ -144,7 +160,8 @@ if [[ -n "$expected_apex_payload_key_manifest" ]]; then
 fi
 output_dir="$(realpath -m "$output_dir")"
 case "$output_dir/" in
-  "$repo_root/"*|"$product_out/"*)
+  "$repo_root/"*|"$product_out/"*|"$phase3_product_images_dir/"*|\
+  "$phase3_dir/"*|"$stock_work_dir/"*)
     echo "--output-dir must be outside the source tree and product output" >&2
     exit 2
     ;;
@@ -241,6 +258,12 @@ if [[ ! -d "$product_out" ]]; then
 else
   record_check "product_out" "pass" "$product_out"
 fi
+if [[ ! -d "$phase3_product_images_dir" ]]; then
+  fail_check "phase3_product_images_dir" "missing"
+else
+  record_check "phase3_product_images_dir" "pass" \
+    "$phase3_product_images_dir"
+fi
 
 expected_images=(
   boot.img
@@ -258,6 +281,10 @@ expected_images=(
 )
 for image in "${expected_images[@]}"; do
   require_file "image_${image%.img}" "$product_out/$image"
+done
+for image in "${expected_images[@]}"; do
+  require_file "phase3_source_image_${image%.img}" \
+    "$phase3_product_images_dir/$image"
 done
 
 existing_property_files=()
@@ -314,6 +341,10 @@ require_property "ro.adb.secure" "1" "ro_adb_secure_one"
 require_property "ro.secure" "1" "ro_secure_one"
 require_property "ro.product.device" "kirby" "product_device_kirby"
 require_property "ro.build.product" "kirby" "build_product_kirby"
+require_property "ro.product.model" "TB321FU" "product_model_tb321fu"
+require_property "ro.product.manufacturer" "Lenovo" \
+  "product_manufacturer_lenovo"
+require_property "ro.product.brand" "Lenovo" "product_brand_lenovo"
 require_property "apexd.config.compressed_apex" "false" \
   "compressed_apex_disabled"
 
@@ -366,6 +397,7 @@ target_files_public_signing_ref_count="missing"
 target_files_actual_public_certificate_count="missing"
 target_files_otacert_status="missing"
 target_files_framework_apk=""
+target_files_build_fingerprint="missing"
 if [[ ! -f "$target_files_zip" ]]; then
   fail_check "target_files_zip" "missing"
 else
@@ -383,6 +415,169 @@ else
     fail_check "target_files_compressed_apex" \
       "unsupported_capex_entries_${target_files_capex_count}"
   fi
+  target_files_phase3_image_failures=0
+  printf 'image|target_files_sha256|phase3_source_sha256|status\n' \
+    > "$output_dir/target_files_phase3_image_coherence.psv"
+  phase3_coherent_images=(
+    boot
+    recovery
+    init_boot
+    vendor_boot
+    dtbo
+    odm
+    vendor
+    product
+    system
+    system_ext
+    vbmeta
+    vbmeta_system
+  )
+  for image_name in "${phase3_coherent_images[@]}"; do
+    target_files_image_entry="IMAGES/${image_name}.img"
+    if [[ "$image_name" == "vbmeta" ||
+          "$image_name" == "vbmeta_system" ]]; then
+      phase3_source_image="$phase3_dir/${image_name}.img"
+    else
+      phase3_source_image="$phase3_product_images_dir/${image_name}.img"
+    fi
+    target_files_image_sha256=""
+    if [[ ! -f "$phase3_source_image" ]]; then
+      phase3_source_image_sha256="missing"
+      image_status="phase3_source_missing"
+    elif ! target_files_image_sha256="$(
+      unzip -p "$target_files_zip" "$target_files_image_entry" 2>/dev/null |
+        sha256sum |
+        awk '{print $1}'
+    )"; then
+      phase3_source_image_sha256="$(
+        sha256sum "$phase3_source_image" | awk '{print $1}'
+      )"
+      target_files_image_sha256="missing"
+      image_status="target_files_extract_failed"
+    else
+      phase3_source_image_sha256="$(
+        sha256sum "$phase3_source_image" | awk '{print $1}'
+      )"
+      if [[ "$target_files_image_sha256" == "$phase3_source_image_sha256" ]]; then
+        image_status="pass"
+      else
+        image_status="hash_mismatch"
+      fi
+    fi
+    printf '%s|%s|%s|%s\n' \
+      "$image_name" \
+      "${target_files_image_sha256:-missing}" \
+      "$phase3_source_image_sha256" \
+      "$image_status" \
+      >> "$output_dir/target_files_phase3_image_coherence.psv"
+    if [[ "$image_status" != "pass" ]]; then
+      target_files_phase3_image_failures=$((target_files_phase3_image_failures + 1))
+    fi
+  done
+  if (( target_files_phase3_image_failures == 0 )); then
+    record_check "target_files_phase3_image_coherence" "pass" \
+      "exact_${#phase3_coherent_images[@]}"
+  else
+    fail_check "target_files_phase3_image_coherence" \
+      "failures_${target_files_phase3_image_failures}"
+  fi
+
+  mapfile -t target_property_entries < <(
+    awk '
+      $0 == "SYSTEM/build.prop" ||
+      $0 == "SYSTEM/system/build.prop" ||
+      $0 == "SYSTEM/etc/prop.default" ||
+      $0 == "SYSTEM/system/etc/prop.default" ||
+      $0 == "SYSTEM_EXT/build.prop" ||
+      $0 == "PRODUCT/build.prop" ||
+      $0 == "VENDOR/build.prop" ||
+      $0 == "VENDOR/default.prop" ||
+      $0 == "VENDOR/etc/prop.default" ||
+      $0 == "ODM/build.prop" ||
+      $0 == "ODM/default.prop" ||
+      $0 == "ODM/etc/prop.default" ||
+      $0 == "ROOT/default.prop" ||
+      $0 == "ROOT/prop.default" ||
+      $0 == "BOOT/RAMDISK/default.prop" ||
+      $0 == "BOOT/RAMDISK/prop.default" ||
+      $0 == "INIT_BOOT/RAMDISK/default.prop" ||
+      $0 == "INIT_BOOT/RAMDISK/prop.default" ||
+      $0 == "VENDOR_BOOT/RAMDISK/default.prop" ||
+      $0 == "VENDOR_BOOT/RAMDISK/prop.default" {
+        print
+      }
+    ' "$output_dir/target_files_contents.txt" |
+      LC_ALL=C sort -u
+  )
+  target_property_files=()
+  printf 'entry|extracted_file\n' \
+    > "$output_dir/target_files_property_entries.psv"
+  target_property_index=0
+  for target_property_entry in "${target_property_entries[@]}"; do
+    target_property_index=$((target_property_index + 1))
+    target_property_file="$output_dir/target_files_property_${target_property_index}.prop"
+    if unzip -p "$target_files_zip" "$target_property_entry" \
+        > "$target_property_file" 2>/dev/null; then
+      target_property_files+=("$target_property_file")
+      printf '%s|%s\n' "$target_property_entry" "$target_property_file" \
+        >> "$output_dir/target_files_property_entries.psv"
+    else
+      fail_check "target_files_property_files" \
+        "extract_failed_${target_property_index}"
+    fi
+  done
+  if (( ${#target_property_files[@]} == 0 )); then
+    fail_check "target_files_property_files" "none_found"
+  else
+    record_check "target_files_property_files" "pass" \
+      "${#target_property_files[@]}"
+  fi
+
+  get_target_property_values() {
+    local key="$1"
+    if (( ${#target_property_files[@]} == 0 )); then
+      return 0
+    fi
+    awk -F= -v wanted="$key" '
+      $1 == wanted {
+        sub(/^[^=]*=/, "")
+        print
+      }
+    ' "${target_property_files[@]}" 2>/dev/null | LC_ALL=C sort -u
+  }
+
+  target_property_keys=(
+    ro.build.type
+    ro.debuggable
+    ro.adb.secure
+    ro.secure
+    ro.product.device
+    ro.build.product
+    ro.product.model
+    ro.product.manufacturer
+    ro.product.brand
+    ro.build.fingerprint
+    ro.build.tags
+    ro.vendor.build.security_patch
+    apexd.config.compressed_apex
+  )
+  for target_property_key in "${target_property_keys[@]}"; do
+    source_property_values="$(get_property_values "$target_property_key")"
+    target_property_values="$(get_target_property_values "$target_property_key")"
+    check_suffix="${target_property_key//./_}"
+    if [[ -z "$target_property_values" ]]; then
+      fail_check "target_files_property_${check_suffix}" "missing"
+    elif [[ "$target_property_values" == "$source_property_values" ]]; then
+      record_check "target_files_property_${check_suffix}" "pass" \
+        "${target_property_values//$'\n'/,}"
+    else
+      fail_check "target_files_property_${check_suffix}" \
+        "source_${source_property_values//$'\n'/_}_target_${target_property_values//$'\n'/_}"
+    fi
+  done
+  target_files_build_fingerprint="$(
+    get_target_property_values ro.build.fingerprint
+  )"
   target_files_metadata_ok=yes
   for metadata in apkcerts apexkeys misc_info otakeys; do
     if unzip -p "$target_files_zip" "META/$metadata.txt" \
@@ -796,6 +991,19 @@ if [[ -d "$product_out" ]]; then
     : > "$output_dir/images.sha256"
   fi
 fi
+if [[ -d "$phase3_product_images_dir" ]]; then
+  phase3_source_image_paths=()
+  for image in "${expected_images[@]}"; do
+    [[ -f "$phase3_product_images_dir/$image" ]] &&
+      phase3_source_image_paths+=("$phase3_product_images_dir/$image")
+  done
+  if (( ${#phase3_source_image_paths[@]} > 0 )); then
+    sha256sum "${phase3_source_image_paths[@]}" \
+      > "$output_dir/phase3_source_images.sha256"
+  else
+    : > "$output_dir/phase3_source_images.sha256"
+  fi
+fi
 
 phase3_status="missing"
 phase3_payload_status="missing"
@@ -807,7 +1015,7 @@ avb_vbmeta_flags="missing"
 checker="$repo_root/tools/tb321fu/check_boot_chain.py"
 if [[ ! -f "$phase3_dir/vbmeta.img" || ! -f "$phase3_dir/vbmeta_system.img" ]]; then
   fail_check "phase3_images" "missing"
-elif python3 "$checker" --product-out "$product_out" --avb-dir "$phase3_dir" --checks all \
+elif python3 "$checker" --product-out "$phase3_product_images_dir" --avb-dir "$phase3_dir" --checks all \
     > "$output_dir/check_boot_chain_phase3.txt" 2>&1 &&
     rg -q 'SUMMARY failures=0 warnings=0' "$output_dir/check_boot_chain_phase3.txt"; then
   phase3_status="pass"
@@ -823,8 +1031,8 @@ elif python3 "$checker" --product-out "$product_out" --avb-dir "$phase3_dir" --c
     declare -A avb_info_images=(
       [vbmeta]="$phase3_dir/vbmeta.img"
       [vbmeta_system]="$phase3_dir/vbmeta_system.img"
-      [boot]="$product_out/boot.img"
-      [recovery]="$product_out/recovery.img"
+      [boot]="$phase3_product_images_dir/boot.img"
+      [recovery]="$phase3_product_images_dir/recovery.img"
     )
     for avb_info_name in vbmeta vbmeta_system boot recovery; do
       avb_info_image="${avb_info_images[$avb_info_name]}"
@@ -985,7 +1193,7 @@ elif python3 "$checker" --product-out "$product_out" --avb-dir "$phase3_dir" --c
           source_image="$stock_work_dir/super_8.img"
           ;;
         *)
-          source_image="$product_out/$name.img"
+          source_image="$phase3_product_images_dir/$name.img"
           ;;
       esac
       if [[ ! -f "$source_image" ]]; then
@@ -1013,7 +1221,7 @@ elif python3 "$checker" --product-out "$product_out" --avb-dir "$phase3_dir" --c
             source_image="$stock_work_dir/super_8.img"
             ;;
           *)
-            source_image="$product_out/$name.img"
+            source_image="$phase3_product_images_dir/$name.img"
             ;;
         esac
         ln -s "$source_image" "$payload_verify_dir/$name.img"
@@ -1039,6 +1247,7 @@ else
 fi
 
 ota_status="missing"
+ota_target_files_coherence_status="missing"
 if [[ ! -f "$ota_zip" ]]; then
   fail_check "ota_zip" "missing"
 else
@@ -1055,10 +1264,13 @@ else
      rg -q '[[:space:]]payload_properties\.txt$' "$output_dir/ota_contents.txt"; then
     ota_status="pass"
     record_check "ota_identity" "pass" "kirby_user_ab"
-    if [[ -n "$build_fingerprint" && "$ota_post_build" == "$build_fingerprint" ]]; then
+    if [[ -n "$target_files_build_fingerprint" &&
+          "$target_files_build_fingerprint" != "missing" &&
+          "$ota_post_build" == "$target_files_build_fingerprint" ]]; then
       record_check "ota_product_fingerprint_coherence" "pass" "$ota_post_build"
     else
-      fail_check "ota_product_fingerprint_coherence" "ota_${ota_post_build:-missing}_product_${build_fingerprint:-missing}"
+      fail_check "ota_product_fingerprint_coherence" \
+        "ota_${ota_post_build:-missing}_target_files_${target_files_build_fingerprint:-missing}"
     fi
   else
     ota_status="fail"
@@ -1066,8 +1278,10 @@ else
   fi
   ota_signature_checker="$repo_root/out/host/linux-x86/bin/check_ota_package_signature"
   if [[ ! -f "$ota_certificate" ]]; then
+    ota_status="fail"
     fail_check "ota_whole_and_payload_signature" "certificate_missing"
   elif [[ ! -x "$ota_signature_checker" ]]; then
+    ota_status="fail"
     fail_check "ota_whole_and_payload_signature" "checker_missing"
   elif PATH="$repo_root/out/host/linux-x86/bin:$PATH" \
       "$ota_signature_checker" "$ota_certificate" "$ota_zip" \
@@ -1075,7 +1289,30 @@ else
     record_check "ota_whole_and_payload_signature" "pass" \
       "whole_file_and_ab_payload_verified"
   else
+    ota_status="fail"
     fail_check "ota_whole_and_payload_signature" "checker_nonzero"
+  fi
+  ota_coherence_helper="$script_dir/tb321fu_ota_target_files_coherence.sh"
+  if [[ ! -f "$target_files_zip" ]]; then
+    ota_status="fail"
+    ota_target_files_coherence_status="fail"
+    fail_check "ota_target_files_coherence" "target_files_missing"
+  elif [[ ! -x "$ota_coherence_helper" ]]; then
+    ota_status="fail"
+    ota_target_files_coherence_status="fail"
+    fail_check "ota_target_files_coherence" "helper_missing"
+  elif "$ota_coherence_helper" \
+      --ota-zip "$ota_zip" \
+      --target-files-zip "$target_files_zip" \
+      --output-dir "$output_dir/ota_target_files_coherence" \
+      > "$output_dir/ota_target_files_coherence.console.txt" 2>&1; then
+    ota_target_files_coherence_status="pass"
+    record_check "ota_target_files_coherence" "pass" \
+      "exact_full_payload_partition_hashes_12"
+  else
+    ota_status="fail"
+    ota_target_files_coherence_status="fail"
+    fail_check "ota_target_files_coherence" "helper_nonzero"
   fi
 fi
 
@@ -1114,6 +1351,7 @@ fi
   printf 'checks_passed=%s\n' "$checks_passed"
   printf 'profile=%s\n' "$profile"
   printf 'product_out=%s\n' "$product_out"
+  printf 'phase3_product_images_dir=%s\n' "$phase3_product_images_dir"
   printf 'expected_vendor_spl=%s\n' "${expected_vendor_spl:-missing}"
   printf 'platform_cert_sha256=%s\n' "$platform_cert_sha256"
   printf 'platform_cert_attestation_required=%s\n' "$([[ -n "$expected_platform_cert_sha256" ]] && echo yes || echo no)"
@@ -1123,6 +1361,8 @@ fi
   printf 'target_files_actual_public_certificate_count=%s\n' "$target_files_actual_public_certificate_count"
   printf 'expected_apex_payload_key_manifest=%s\n' "${expected_apex_payload_key_manifest:-missing}"
   printf 'target_files_otacert_status=%s\n' "$target_files_otacert_status"
+  printf 'target_files_build_fingerprint=%s\n' \
+    "$target_files_build_fingerprint"
   printf 'phase3_status=%s\n' "$phase3_status"
   printf 'phase3_payload_status=%s\n' "$phase3_payload_status"
   printf 'avb_public_key_sha1=%s\n' "$avb_public_key_sha1"
@@ -1133,6 +1373,8 @@ fi
   printf 'avb_top_key_attestation_required=%s\n' "$([[ -n "$expected_avb_key_sha1" ]] && echo yes || echo no)"
   printf 'avb_system_key_attestation_required=%s\n' "$([[ -n "$expected_avb_system_key_sha1" ]] && echo yes || echo no)"
   printf 'ota_status=%s\n' "$ota_status"
+  printf 'ota_target_files_coherence_status=%s\n' \
+    "$ota_target_files_coherence_status"
   printf 'ota_certificate=%s\n' "$ota_certificate"
   printf 'ota_certificate_sha256=%s\n' "$ota_certificate_sha256"
   printf 'source_mutation=none\n'
