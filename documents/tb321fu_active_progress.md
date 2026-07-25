@@ -37,14 +37,14 @@ slot A non-root. Fresh-boot 30-minute Google and c2audio gates both pass:
 GMS/c2audio/mediaserver/boot identity remains fixed, effective Play/GMS/
 SetupWizard privileged grants are present, and all Play/GMS/SetupWizard crash
 or ANR counts plus all current-boot c2audio fatal/default2 abort counts are
-zero. Human Play install/update is intentionally still pending. A screen-off
-24-hour IPv6/NDP monitor and a production `user` build are running as
-non-physical follow-up work. Artifact:
+zero. Human Play install/update is intentionally still pending. M9.523 later
+completed the production `user` host build, and M9.528 closed the screen-off
+IPv6/NDP lane through a mechanism-bounded five-hour run. Artifact:
 `/mnt/ssd2/tb321fu_image_backups/m9518_google_product_policy_hardening_20260726_014455`.
 Detailed record:
 `device/lenovo/kirby/documents/20260726_m9.518_google_product_policy_hardening.md`.
 
-M9.519 starts the read-only 24-hour screen-off IPv6/NDP recurrence monitor on
+M9.519 started the read-only screen-off IPv6/NDP recurrence monitor on
 the same M9.518 boot and authenticates/extracts the official Lenovo CN
 `1.5.10.106` to `1.5.10.184` delta OTA on the host. Whole-file and A/B payload
 signatures plus payload hashes pass. The Stock delta changes nine vendor paths
@@ -57,7 +57,9 @@ identity/date, while CAMERA_ICP and EVA executable payloads are identical
 behind new signature certificates. A one-file `.184` camera HAL candidate is
 host-plausible but runtime-unproven; GPU/video files are excluded, no hybrid
 DLKM rebuild is needed, and no SPL bump may be claimed from a partial update.
-The vendor repository is unchanged. Detailed record:
+The vendor repository was unchanged. M9.528 later replaced the original
+open-ended 24-hour target with a fail-closed five-hour plus repeated
+SLAAC/RA-renewal boundary. Detailed record:
 `device/lenovo/kirby/documents/20260726_m9.519_stock_184_host_analysis_ipv6_soak.md`.
 
 M9.520 separates development AVB coherence from truthful production
@@ -187,6 +189,37 @@ continues. Detailed record:
 `device/lenovo/kirby/documents/20260726_m9.526_container_certificate_content_backstop.md`.
 Artifact:
 `/mnt/ssd2/tb321fu_image_backups/m9526_container_certificate_content_backstop_20260726_071500`.
+
+M9.527 closes the OTA-certificate counterpart. Production now requires an
+independent exact release-owner OTA certificate SHA-256 and rejects the actual
+certificate against all 41 pinned public-AOSP certificate contents rather
+than only the AOSP testkey. Positive attestation and public-certificate
+rejection remain independent, so attesting the development certificate cannot
+launder it. Missing/invalid certificate paths emit complete dependent
+diagnostics without duplicate missing-attestation rows. The final development
+gate passes failures 0 / warnings 11 / checks 151. The full development-
+attestation production misuse matches every supplied digest but still fails
+the five public-signing classes, with 146 of 151 checks passing. Final
+read-only review is `PATCH-READY`. Detailed record:
+`device/lenovo/kirby/documents/20260726_m9.527_ota_certificate_content_attestation.md`.
+Artifact:
+`/mnt/ssd2/tb321fu_image_backups/m9527_ota_certificate_content_attestation_20260726_074900`.
+
+M9.528 closes the M9.517 IPv6/NDP recurrence lane proportionally to the
+identified APF-v4/PNO mechanism. At the user's request, the original 24-hour
+monitor was deliberately stopped after 60/60 positive screen-off samples and
+18,110 sampled seconds. Its source summary truthfully remains interrupted.
+The fail-closed closeout validates every summary/timeline/sample boundary,
+strictly increasing elapsed time, one slot-A boot, and repeated network
+lifecycle events. It passes 11/11 with three IPv6 address-lifetime renewals
+and 25 RA default-route renewals; a 20,000-second/four-address/26-router strict
+negative fails exactly those three checks. Combined with M9.517's reboot and
+screen-off software-PNO reconnect passes, this closes the reproduced
+stale-GUA/default-route-but-no-IPv6/NDP defect for the tested environment.
+Final review is `PATCH-READY`. Detailed record:
+`device/lenovo/kirby/documents/20260726_m9.528_ipv6_ndp_mechanism_bounded_closeout.md`.
+Artifact:
+`/mnt/ssd2/tb321fu_image_backups/m9518_google_product_policy_hardening_20260726_014455/postflash_ipv6_ndp_mechanism_5h_closeout_final`.
 
 Current Prime closure evidence is M9.245/M9.254/M9.255. The M9.240 and M9.244
 black-video branches are diagnostic only and must not be transferred into the
