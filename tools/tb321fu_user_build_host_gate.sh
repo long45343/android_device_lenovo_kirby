@@ -25,6 +25,9 @@ Options:
   --expected-apex-payload-key-manifest FILE
                       Expected `sha256  apex-basename` manifest for embedded
                       APEX payload public keys. Required in production.
+  --expected-container-certificate-manifest FILE
+                      Expected `sha256  target-files-entry` manifest for every
+                      APK/APEX signer certificate. Required in production.
   --expected-vendor-spl DATE
                       Expected vendor SPL. Defaults to BoardConfig.mk.
   --expected-avb-key-sha1 HEX
@@ -52,6 +55,7 @@ target_files_zip=""
 ota_zip=""
 ota_certificate=""
 expected_apex_payload_key_manifest=""
+expected_container_certificate_manifest=""
 expected_vendor_spl=""
 expected_avb_key_sha1=""
 expected_avb_system_key_sha1=""
@@ -73,6 +77,10 @@ while [[ $# -gt 0 ]]; do
     --ota-certificate) ota_certificate="${2:?missing --ota-certificate value}"; shift 2 ;;
     --expected-apex-payload-key-manifest)
       expected_apex_payload_key_manifest="${2:?missing --expected-apex-payload-key-manifest value}"
+      shift 2
+      ;;
+    --expected-container-certificate-manifest)
+      expected_container_certificate_manifest="${2:?missing --expected-container-certificate-manifest value}"
       shift 2
       ;;
     --expected-vendor-spl) expected_vendor_spl="${2:?missing --expected-vendor-spl value}"; shift 2 ;;
@@ -119,6 +127,8 @@ expected_platform_cert_sha256="${expected_platform_cert_sha256,,}"
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo_root="$(cd "$script_dir/../../../.." && pwd)"
 aosp_apex_payload_key_denylist="$repo_root/device/lenovo/kirby/configs/release/kirby-aosp-apex-payload-key-denylist.sha256"
+aosp_container_certificate_denylist="$repo_root/device/lenovo/kirby/configs/release/kirby-aosp-container-certificate-denylist.sha256"
+trusted_presigned_container_certificates="$repo_root/device/lenovo/kirby/configs/release/kirby-trusted-presigned-container-certificates.sha256"
 if [[ "$product_out" != /* ]]; then
   product_out="$repo_root/$product_out"
 fi
@@ -146,6 +156,10 @@ if [[ -n "$expected_apex_payload_key_manifest" &&
       "$expected_apex_payload_key_manifest" != /* ]]; then
   expected_apex_payload_key_manifest="$repo_root/$expected_apex_payload_key_manifest"
 fi
+if [[ -n "$expected_container_certificate_manifest" &&
+      "$expected_container_certificate_manifest" != /* ]]; then
+  expected_container_certificate_manifest="$repo_root/$expected_container_certificate_manifest"
+fi
 
 product_out="$(realpath -m "$product_out")"
 phase3_product_images_dir="$(realpath -m "$phase3_product_images_dir")"
@@ -157,6 +171,11 @@ ota_certificate="$(realpath -m "$ota_certificate")"
 if [[ -n "$expected_apex_payload_key_manifest" ]]; then
   expected_apex_payload_key_manifest="$(
     realpath -m "$expected_apex_payload_key_manifest"
+  )"
+fi
+if [[ -n "$expected_container_certificate_manifest" ]]; then
+  expected_container_certificate_manifest="$(
+    realpath -m "$expected_container_certificate_manifest"
   )"
 fi
 output_dir="$(realpath -m "$output_dir")"
@@ -234,6 +253,11 @@ printf 'check|result|detail\n' > "$output_dir/checks.psv"
 
 aosp_apex_payload_key_denylist_status="missing"
 aosp_apex_payload_key_denylist_count=0
+aosp_container_certificate_denylist_status="missing"
+aosp_container_certificate_denylist_count=0
+aosp_container_certificate_source_mismatch_count=0
+trusted_presigned_container_certificate_status="missing"
+trusted_presigned_container_certificate_count=0
 target_files_known_public_apex_payload_key_count="missing"
 target_files_signable_apex_payload_key_count="missing"
 target_files_signable_apex_unique_key_count="missing"
@@ -278,6 +302,118 @@ else
   fi
 fi
 
+: > "$output_dir/aosp_container_certificate_denylist.normalized"
+: > "$output_dir/aosp_container_certificate_denylist_errors.psv"
+if [[ ! -f "$aosp_container_certificate_denylist" ]]; then
+  fail_check "aosp_container_certificate_denylist" "missing"
+elif ! awk '
+    NF != 2 ||
+    length($1) != 64 ||
+    $1 ~ /[^0-9a-fA-F]/ ||
+    $2 !~ /^[A-Za-z0-9._+/-]+\.x509\.pem$/ ||
+    $2 ~ /^\// ||
+    $2 ~ /(^|\/)\.\.(\/|$)/ {
+      exit 1
+    }
+  ' "$aosp_container_certificate_denylist"; then
+  fail_check "aosp_container_certificate_denylist" "invalid"
+elif ! awk '
+    {
+      hash = tolower($1)
+      if (++hash_count[hash] > 1 || ++path_count[$2] > 1) {
+        exit 1
+      }
+    }
+  ' "$aosp_container_certificate_denylist"; then
+  fail_check "aosp_container_certificate_denylist" \
+    "duplicate_hash_or_path"
+else
+  awk '{print tolower($1) "  " $2}' \
+    "$aosp_container_certificate_denylist" |
+    LC_ALL=C sort -k2,2 \
+      > "$output_dir/aosp_container_certificate_denylist.normalized"
+  aosp_container_certificate_denylist_count="$(
+    awk 'END {print NR + 0}' \
+      "$output_dir/aosp_container_certificate_denylist.normalized"
+  )"
+  while read -r expected_certificate_sha256 certificate_path; do
+    [[ -n "$expected_certificate_sha256" &&
+       -n "$certificate_path" ]] || continue
+    source_certificate="$repo_root/$certificate_path"
+    if [[ ! -f "$source_certificate" ]]; then
+      printf '%s|missing|%s\n' \
+        "$certificate_path" "$expected_certificate_sha256" \
+        >> "$output_dir/aosp_container_certificate_denylist_errors.psv"
+      continue
+    fi
+    actual_certificate_sha256="$(certificate_sha256 "$source_certificate")"
+    if [[ "$actual_certificate_sha256" != "$expected_certificate_sha256" ]]; then
+      printf '%s|digest_mismatch|expected_%s_got_%s\n' \
+        "$certificate_path" \
+        "$expected_certificate_sha256" \
+        "${actual_certificate_sha256:-invalid}" \
+        >> "$output_dir/aosp_container_certificate_denylist_errors.psv"
+    fi
+  done < "$output_dir/aosp_container_certificate_denylist.normalized"
+  aosp_container_certificate_source_mismatch_count="$(
+    awk 'END {print NR + 0}' \
+      "$output_dir/aosp_container_certificate_denylist_errors.psv"
+  )"
+  if (( aosp_container_certificate_denylist_count == 0 )); then
+    fail_check "aosp_container_certificate_denylist" "empty"
+  elif (( aosp_container_certificate_source_mismatch_count > 0 )); then
+    fail_check "aosp_container_certificate_denylist" \
+      "source_mismatch_${aosp_container_certificate_source_mismatch_count}"
+  else
+    aosp_container_certificate_denylist_status="pass"
+    record_check "aosp_container_certificate_denylist" "pass" \
+      "entries_${aosp_container_certificate_denylist_count}_source_exact"
+  fi
+fi
+
+: > "$output_dir/trusted_presigned_container_certificates.normalized"
+if [[ ! -f "$trusted_presigned_container_certificates" ]]; then
+  fail_check "trusted_presigned_container_certificates" "missing"
+elif ! awk '
+    NF != 2 ||
+    length($1) != 64 ||
+    $1 ~ /[^0-9a-fA-F]/ ||
+    $2 !~ /^[A-Za-z0-9._+/-]+\.(apk|apex)$/ ||
+    $2 ~ /^\// ||
+    $2 ~ /(^|\/)\.\.(\/|$)/ {
+      exit 1
+    }
+  ' "$trusted_presigned_container_certificates"; then
+  fail_check "trusted_presigned_container_certificates" "invalid"
+elif ! awk '
+    {
+      hash = tolower($1)
+      if (++hash_count[hash] > 1 || ++path_count[$2] > 1) {
+        exit 1
+      }
+    }
+  ' "$trusted_presigned_container_certificates"; then
+  fail_check "trusted_presigned_container_certificates" \
+    "duplicate_hash_or_path"
+else
+  awk '{print tolower($1) "  " $2}' \
+    "$trusted_presigned_container_certificates" |
+    LC_ALL=C sort -k1,1 -k2,2 \
+      > "$output_dir/trusted_presigned_container_certificates.normalized"
+  trusted_presigned_container_certificate_count="$(
+    awk 'END {print NR + 0}' \
+      "$output_dir/trusted_presigned_container_certificates.normalized"
+  )"
+  if (( trusted_presigned_container_certificate_count != 2 )); then
+    fail_check "trusted_presigned_container_certificates" \
+      "expected_2_got_${trusted_presigned_container_certificate_count}"
+  else
+    trusted_presigned_container_certificate_status="pass"
+    record_check "trusted_presigned_container_certificates" "pass" \
+      "exact_cts_shim_and_widevine"
+  fi
+fi
+
 if [[ "$profile" == "production" ]]; then
   if [[ -z "$expected_platform_cert_sha256" ]]; then
     fail_check "production_platform_certificate_attestation" \
@@ -297,6 +433,13 @@ if [[ "$profile" == "production" ]]; then
   elif [[ ! -f "$expected_apex_payload_key_manifest" ]]; then
     fail_check "production_apex_payload_key_attestation" \
       "expected_apex_payload_key_manifest_missing"
+  fi
+  if [[ -z "$expected_container_certificate_manifest" ]]; then
+    fail_check "production_container_certificate_attestation" \
+      "expected_container_certificate_manifest_required"
+  elif [[ ! -f "$expected_container_certificate_manifest" ]]; then
+    fail_check "production_container_certificate_attestation" \
+      "expected_container_certificate_manifest_missing"
   fi
 fi
 
@@ -471,6 +614,8 @@ fi
 target_files_status="missing"
 target_files_public_signing_ref_count="missing"
 target_files_actual_public_certificate_count="missing"
+target_files_signing_artifact_count="missing"
+target_files_actual_container_certificate_count="missing"
 target_files_otacert_status="missing"
 target_files_framework_apk=""
 target_files_build_fingerprint="missing"
@@ -744,26 +889,246 @@ else
       "$target_files_signature_checker" "$target_files_zip"
   ) > "$output_dir/target_files_signature_check.txt" 2>&1; then
     record_check "target_files_apk_signature_check" "pass" "checker_rc_0"
-    target_files_actual_public_certificate_count="$(
-      rg -c \
-        '^build/(make/)?target/product/security/(testkey|devkey|platform|shared|media|networkstack|sdk_sandbox|bluetooth)(,|:)' \
-        "$output_dir/target_files_signature_check.txt" 2>/dev/null || true
-    )"
-    target_files_actual_public_certificate_count="${target_files_actual_public_certificate_count:-0}"
-    if (( target_files_actual_public_certificate_count > 0 )); then
-      if [[ "$profile" == "production" ]]; then
-        fail_check "target_files_actual_signing_profile" \
-          "public_aosp_certificates_${target_files_actual_public_certificate_count}"
-      else
-        warn_check "target_files_actual_signing_profile" \
-          "public_aosp_certificates_${target_files_actual_public_certificate_count}"
-      fi
-    else
-      record_check "target_files_actual_signing_profile" "pass" \
-        "no_actual_public_aosp_certificates"
-    fi
   else
     fail_check "target_files_apk_signature_check" "checker_nonzero"
+  fi
+
+  target_files_apksigner="$repo_root/out/host/linux-x86/bin/apksigner"
+  if [[ ! -x "$target_files_apksigner" ]]; then
+    target_files_apksigner="$repo_root/prebuilts/sdk/tools/linux/bin/apksigner"
+  fi
+  : > "$output_dir/target_files_actual_container_certificates.psv"
+  : > "$output_dir/target_files_actual_container_certificate_errors.psv"
+  : > "$output_dir/target_files_known_public_container_certificates.psv"
+  target_files_signing_artifact_count=0
+  if [[ ! -x "$target_files_apksigner" ]]; then
+    printf 'host|apksigner_missing\n' \
+      > "$output_dir/target_files_actual_container_certificate_errors.psv"
+  else
+    while IFS= read -r signing_entry; do
+      case "$signing_entry" in
+        *.apk|*.apex) ;;
+        *) continue ;;
+      esac
+      target_files_signing_artifact_count=$((target_files_signing_artifact_count + 1))
+      if ! unzip -p "$target_files_zip" "$signing_entry" \
+          > "$output_dir/target_files_current_signing_artifact" 2>/dev/null; then
+        printf '%s|target_files_extract_failed\n' "$signing_entry" \
+          >> "$output_dir/target_files_actual_container_certificate_errors.psv"
+        continue
+      fi
+      if ! "$target_files_apksigner" verify --print-certs \
+          "$output_dir/target_files_current_signing_artifact" \
+          > "$output_dir/target_files_current_signing_certificates.txt" \
+          2>&1; then
+        printf '%s|apksigner_verify_failed\n' "$signing_entry" \
+          >> "$output_dir/target_files_actual_container_certificate_errors.psv"
+        continue
+      fi
+      signing_certificate_digests="$(
+        awk -F': ' '
+          /^Signer .* certificate SHA-256 digest:/ {
+            digest = tolower($2)
+            if (length(digest) == 64 && digest !~ /[^0-9a-f]/) {
+              print digest
+            }
+          }
+        ' "$output_dir/target_files_current_signing_certificates.txt" |
+          LC_ALL=C sort -u
+      )"
+      if [[ -z "$signing_certificate_digests" ]]; then
+        printf '%s|certificate_sha256_missing\n' "$signing_entry" \
+          >> "$output_dir/target_files_actual_container_certificate_errors.psv"
+        continue
+      fi
+      while IFS= read -r signing_certificate_digest; do
+        [[ -n "$signing_certificate_digest" ]] || continue
+        printf '%s|%s\n' "$signing_certificate_digest" "$signing_entry" \
+          >> "$output_dir/target_files_actual_container_certificates.psv"
+      done <<< "$signing_certificate_digests"
+    done < "$output_dir/target_files_contents.txt"
+  fi
+  rm -f \
+    "$output_dir/target_files_current_signing_artifact" \
+    "$output_dir/target_files_current_signing_certificates.txt"
+  LC_ALL=C sort -u \
+    -o "$output_dir/target_files_actual_container_certificates.psv" \
+    "$output_dir/target_files_actual_container_certificates.psv"
+  awk -F'|' '{print tolower($1) "  " $2}' \
+    "$output_dir/target_files_actual_container_certificates.psv" |
+    LC_ALL=C sort -k1,1 -k2,2 \
+      > "$output_dir/target_files_actual_container_certificates.sha256"
+  target_files_actual_container_certificate_error_count="$(
+    awk 'END {print NR + 0}' \
+      "$output_dir/target_files_actual_container_certificate_errors.psv"
+  )"
+  target_files_actual_container_certificate_count="$(
+    awk -F'|' '{seen[$1] = 1} END {
+      for (hash in seen) {
+        count++
+      }
+      print count + 0
+    }' "$output_dir/target_files_actual_container_certificates.psv"
+  )"
+  if (( target_files_actual_container_certificate_error_count > 0 )); then
+    fail_check "target_files_actual_container_certificates" \
+      "errors_${target_files_actual_container_certificate_error_count}"
+  elif (( target_files_signing_artifact_count == 0 ||
+          target_files_actual_container_certificate_count == 0 )); then
+    fail_check "target_files_actual_container_certificates" "none_found"
+  else
+    record_check "target_files_actual_container_certificates" "pass" \
+      "artifacts_${target_files_signing_artifact_count}_unique_certificates_${target_files_actual_container_certificate_count}"
+  fi
+
+  : > "$output_dir/target_files_trusted_presigned_container_certificates.sha256"
+  if [[ "$trusted_presigned_container_certificate_status" != "pass" ]]; then
+    fail_check "target_files_trusted_presigned_container_certificates" \
+      "policy_unavailable"
+  elif (( target_files_actual_container_certificate_error_count > 0 )); then
+    fail_check "target_files_trusted_presigned_container_certificates" \
+      "actual_certificate_extraction_unavailable"
+  else
+    awk '
+      NR == FNR {
+        trusted_path[$2] = 1
+        next
+      }
+      $2 in trusted_path {
+        print
+      }
+    ' "$output_dir/trusted_presigned_container_certificates.normalized" \
+      "$output_dir/target_files_actual_container_certificates.sha256" |
+      LC_ALL=C sort -k1,1 -k2,2 \
+        > "$output_dir/target_files_trusted_presigned_container_certificates.sha256"
+    if cmp -s \
+      "$output_dir/trusted_presigned_container_certificates.normalized" \
+      "$output_dir/target_files_trusted_presigned_container_certificates.sha256"; then
+      record_check "target_files_trusted_presigned_container_certificates" \
+        "pass" "exact_cts_shim_and_widevine"
+    else
+      fail_check "target_files_trusted_presigned_container_certificates" \
+        "missing_extra_or_certificate_mismatch"
+    fi
+  fi
+
+  if (( target_files_actual_container_certificate_error_count > 0 )); then
+    fail_check "target_files_container_certificate_manifest" \
+      "actual_certificate_extraction_unavailable"
+  elif [[ -n "$expected_container_certificate_manifest" ]]; then
+    if [[ ! -f "$expected_container_certificate_manifest" ]]; then
+      fail_check "target_files_container_certificate_manifest" \
+        "expected_manifest_missing"
+    elif ! awk '
+        NF != 2 ||
+        length($1) != 64 ||
+        $1 ~ /[^0-9a-fA-F]/ ||
+        $2 !~ /^[A-Za-z0-9._+/-]+\.(apk|apex)$/ ||
+        $2 ~ /^\// ||
+        $2 ~ /(^|\/)\.\.(\/|$)/ {
+          exit 1
+        }
+      ' "$expected_container_certificate_manifest"; then
+      fail_check "target_files_container_certificate_manifest" \
+        "expected_manifest_invalid"
+    else
+      awk '{print tolower($1) "  " $2}' \
+        "$expected_container_certificate_manifest" |
+        LC_ALL=C sort -u -k1,1 -k2,2 \
+          > "$output_dir/expected_container_certificates.sorted"
+      expected_container_certificate_manifest_count="$(
+        awk 'END {print NR + 0}' \
+          "$expected_container_certificate_manifest"
+      )"
+      normalized_container_certificate_manifest_count="$(
+        awk 'END {print NR + 0}' \
+          "$output_dir/expected_container_certificates.sorted"
+      )"
+      if [[ "$expected_container_certificate_manifest_count" \
+            != "$normalized_container_certificate_manifest_count" ]]; then
+        fail_check "target_files_container_certificate_manifest" \
+          "expected_manifest_duplicate_pair"
+      elif cmp -s \
+        "$output_dir/expected_container_certificates.sorted" \
+        "$output_dir/target_files_actual_container_certificates.sha256"; then
+        record_check "target_files_container_certificate_manifest" "pass" \
+          "expected_manifest_exact_match"
+      else
+        fail_check "target_files_container_certificate_manifest" \
+          "expected_manifest_mismatch"
+      fi
+    fi
+  elif [[ "$profile" == "production" ]]; then
+    fail_check "target_files_container_certificate_manifest" \
+      "expected_manifest_required"
+  else
+    warn_check "target_files_container_certificate_manifest" \
+      "observed_manifest_unattested"
+  fi
+
+  : > "$output_dir/target_files_trusted_presigned_public_certificate_exceptions.psv"
+  if [[ "$aosp_container_certificate_denylist_status" == "pass" &&
+        "$trusted_presigned_container_certificate_status" == "pass" &&
+        "$target_files_actual_container_certificate_error_count" == "0" ]]; then
+    awk -v exception_output="$output_dir/target_files_trusted_presigned_public_certificate_exceptions.psv" '
+      FILENAME == ARGV[1] {
+        split($0, fields, /[[:space:]]+/)
+        deny[tolower(fields[1])] = fields[2]
+        next
+      }
+      FILENAME == ARGV[2] {
+        split($0, fields, /[[:space:]]+/)
+        trusted[tolower(fields[1]) SUBSEP fields[2]] = 1
+        next
+      }
+      FILENAME == ARGV[3] {
+        split($0, fields, "|")
+        hash = tolower(fields[1])
+        entry = fields[2]
+      }
+      hash in deny {
+        if ((hash SUBSEP entry) in trusted) {
+          print hash "|" entry "|" deny[hash] > exception_output
+        } else {
+          print hash "|" entry "|" deny[hash]
+        }
+      }
+    ' "$output_dir/aosp_container_certificate_denylist.normalized" \
+      "$output_dir/trusted_presigned_container_certificates.normalized" \
+      "$output_dir/target_files_actual_container_certificates.psv" |
+      LC_ALL=C sort -u \
+        > "$output_dir/target_files_known_public_container_certificates.psv"
+    target_files_actual_public_certificate_count="$(
+      awk -F'|' '{seen[$1] = 1} END {
+        for (hash in seen) {
+          count++
+        }
+        print count + 0
+      }' "$output_dir/target_files_known_public_container_certificates.psv"
+    )"
+  else
+    target_files_actual_public_certificate_count="missing"
+  fi
+  if [[ "$aosp_container_certificate_denylist_status" != "pass" ]]; then
+    fail_check "target_files_actual_signing_profile" \
+      "container_certificate_denylist_unavailable"
+  elif [[ "$trusted_presigned_container_certificate_status" != "pass" ]]; then
+    fail_check "target_files_actual_signing_profile" \
+      "trusted_presigned_policy_unavailable"
+  elif (( target_files_actual_container_certificate_error_count > 0 )); then
+    fail_check "target_files_actual_signing_profile" \
+      "actual_certificate_extraction_unavailable"
+  elif (( target_files_actual_public_certificate_count > 0 )); then
+    if [[ "$profile" == "production" ]]; then
+      fail_check "target_files_actual_signing_profile" \
+        "known_public_aosp_container_certificates_${target_files_actual_public_certificate_count}"
+    else
+      warn_check "target_files_actual_signing_profile" \
+        "known_public_aosp_container_certificates_${target_files_actual_public_certificate_count}"
+    fi
+  else
+    record_check "target_files_actual_signing_profile" "pass" \
+      "no_actual_public_aosp_certificates"
   fi
 
   : > "$output_dir/target_files_apex_payload_keys.sha256"
@@ -1717,6 +2082,26 @@ fi
   printf 'target_files_status=%s\n' "$target_files_status"
   printf 'target_files_public_signing_ref_count=%s\n' "$target_files_public_signing_ref_count"
   printf 'target_files_actual_public_certificate_count=%s\n' "$target_files_actual_public_certificate_count"
+  printf 'target_files_signing_artifact_count=%s\n' \
+    "$target_files_signing_artifact_count"
+  printf 'target_files_actual_container_certificate_count=%s\n' \
+    "$target_files_actual_container_certificate_count"
+  printf 'expected_container_certificate_manifest=%s\n' \
+    "${expected_container_certificate_manifest:-missing}"
+  printf 'aosp_container_certificate_denylist=%s\n' \
+    "$aosp_container_certificate_denylist"
+  printf 'aosp_container_certificate_denylist_status=%s\n' \
+    "$aosp_container_certificate_denylist_status"
+  printf 'aosp_container_certificate_denylist_count=%s\n' \
+    "$aosp_container_certificate_denylist_count"
+  printf 'aosp_container_certificate_source_mismatch_count=%s\n' \
+    "$aosp_container_certificate_source_mismatch_count"
+  printf 'trusted_presigned_container_certificates=%s\n' \
+    "$trusted_presigned_container_certificates"
+  printf 'trusted_presigned_container_certificate_status=%s\n' \
+    "$trusted_presigned_container_certificate_status"
+  printf 'trusted_presigned_container_certificate_count=%s\n' \
+    "$trusted_presigned_container_certificate_count"
   printf 'aosp_apex_payload_key_denylist=%s\n' \
     "$aosp_apex_payload_key_denylist"
   printf 'aosp_apex_payload_key_denylist_status=%s\n' \

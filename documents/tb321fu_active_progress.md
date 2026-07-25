@@ -169,6 +169,25 @@ operation occurred and the same-boot soak continues. Detailed record:
 Artifact:
 `/mnt/ssd2/tb321fu_image_backups/m9525_apex_payload_public_key_backstop_20260726_064700`.
 
+M9.526 closes the remaining APK/APEX container-certificate false-pass. The
+default signature-checker grouping recognized only five common AOSP public
+certificate groups and left 32 module-specific public APEX container
+certificates as unknown. The gate now pins 41 public source certificate
+SHA-256s, directly verifies all 170 target-files APK/APEX artifacts, and checks
+all signer rows by full SHA-256 content. Production also requires an exact
+release-owner container-certificate manifest. An initially discovered
+CTS-shim false-fail is closed by pinning exactly two trusted-presigned
+hash-plus-entry pairs for CTS shim and Widevine; the exception cannot apply to
+the same hash on another entry. The final development gate passes failures 0 /
+warnings 10 / checks 150. The full development-attestation production misuse
+passes both container and APEX manifests but still fails the five signing
+classes, with 145 of 150 checks passing. Follow-up review is `PATCH-READY` with
+no HIGH/MEDIUM finding. No device operation occurred and the same-boot soak
+continues. Detailed record:
+`device/lenovo/kirby/documents/20260726_m9.526_container_certificate_content_backstop.md`.
+Artifact:
+`/mnt/ssd2/tb321fu_image_backups/m9526_container_certificate_content_backstop_20260726_071500`.
+
 Current Prime closure evidence is M9.245/M9.254/M9.255. The M9.240 and M9.244
 black-video branches are diagnostic only and must not be transferred into the
 closure packet. M9.421 closes `POWER-001` and `POWER-002` for normal LineageOS
