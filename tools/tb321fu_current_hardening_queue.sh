@@ -126,6 +126,7 @@ m9517_doc="device/lenovo/kirby/documents/20260725_m9.517_zui_wifi_apf_v4_compat.
 m9518_doc="device/lenovo/kirby/documents/20260726_m9.518_google_product_policy_hardening.md"
 m9519_doc="device/lenovo/kirby/documents/20260726_m9.519_stock_184_host_analysis_ipv6_soak.md"
 m9520_doc="device/lenovo/kirby/documents/20260726_m9.520_verified_avb_release_signing_boundary.md"
+m9521_doc="device/lenovo/kirby/documents/20260726_m9.521_host_preflight_fail_closed_followup.md"
 dmesg_todo_doc="device/lenovo/kirby/documents/20260722_m9.418_dmesg_error_classification_todos.md"
 
 m9422_artifact="/mnt/ssd2/tb321fu_image_backups/m9422_ui_perf_dmesg_source_flash_ready_20260723_020453"
@@ -230,6 +231,8 @@ m9519_ipv6_soak_artifact="${m9518_artifact}/postflash_ipv6_ndp_screenoff_24h"
 m9519_user_build_log="${m9518_artifact}/user_build.log"
 m9520_verified_avb_artifact="/mnt/ssd2/tb321fu_image_backups/m9520_verified_phase3_host_candidate_20260726_033600"
 m9520_user_build_host_gate_helper="device/lenovo/kirby/tools/tb321fu_user_build_host_gate.sh"
+m9521_stock_zux_preflight_reject_artifact="/mnt/ssd2/tb321fu_image_backups/m9521_stock_zux_full_flash_sendxml_preflight_reject_20260726_042225"
+m9521_stock_zux_inventory_compat_artifact="/mnt/ssd2/tb321fu_image_backups/m9521_stock_zux_sendxml_inventory_compat_20260726_042225"
 
 boot_latency_helper="device/lenovo/kirby/tools/tb321fu_boot_latency_audit.sh"
 port1_trace_helper="device/lenovo/kirby/tools/tb321fu_usb_port1_runtime_trace.sh"
@@ -342,6 +345,7 @@ m9517_zui_wifi_apf_v4_compat_doc=${m9517_doc}
 m9518_google_product_policy_hardening_doc=${m9518_doc}
 m9519_stock_184_host_analysis_ipv6_soak_doc=${m9519_doc}
 m9520_verified_avb_release_signing_boundary_doc=${m9520_doc}
+m9521_host_preflight_fail_closed_followup_doc=${m9521_doc}
 dmesg_todo_doc=${dmesg_todo_doc}
 m9422_flash_ready_artifact=${m9422_artifact}
 m9423_port1_static_artifact=${m9423_artifact}
@@ -445,6 +449,8 @@ m9519_ipv6_ndp_soak_artifact=${m9519_ipv6_soak_artifact}
 m9519_user_build_log=${m9519_user_build_log}
 m9520_verified_avb_artifact=${m9520_verified_avb_artifact}
 m9520_user_build_host_gate_helper=${m9520_user_build_host_gate_helper}
+m9521_stock_zux_preflight_reject_artifact=${m9521_stock_zux_preflight_reject_artifact}
+m9521_stock_zux_inventory_compat_artifact=${m9521_stock_zux_inventory_compat_artifact}
 boot_latency_helper=${boot_latency_helper}
 port1_trace_helper=${port1_trace_helper}
 wifi_ipv6_ndp_recurrence_helper=${wifi_ipv6_helper}
@@ -469,8 +475,8 @@ EOF
 
 print_summary() {
   cat <<EOF
-current_queue_version=M9.520
-current_queue_classification=m9520_verified_avb_host_pass_release_signing_and_runtime_pending
+current_queue_version=M9.521
+current_queue_classification=m9521_host_preflight_fail_closed_release_signing_and_runtime_pending
 closure_packet_classification=post_source_gki_hardening_closure_pass
 closure_packet_pending_count=0
 closure_packet_fail_count=0
@@ -516,7 +522,7 @@ data_app_dir_001_status=M9.499_closed_current_runtime_install_write_path_pass
 display_refresh_001_status=M9.499_closed_runtime_gate_pass_modes_60_90_120_144_165
 stock_report_followup_001_status=M9.511_package_firmware_hash_inventory_complete_live_readback_optional
 stock_firmware_hash_001_status=M9.511_closed_package_scope_38_physical_hashes_28_build_ids_104_size_matches
-stock_package_vm_001_status=M9.512_guarded_fail_closed_rc10_complete_payloads_still_required_before_full_stock_restore
+stock_package_vm_001_status=M9.521_guarded_fail_closed_rc10_missing_fhloadererase_and_two_vm_payloads
 stock_184_host_analysis_status=M9.519_official_delta_pass_minimal_camera_qcom_only_candidate_host_plausible_runtime_unproven
 stock_184_spl_status=no_bump_partial_blob_update_cannot_claim_2026_02_05
 production_user_build_status=M9.520_running_host_only_no_runtime_flash_while_operator_unavailable
@@ -608,22 +614,22 @@ m9455_physical_package_check=superseded_by_m9456_logo_prewake_snapshot_checker
 m9456_physical_package_check=superseded_by_m9457_readme_concrete_path_package
 m9457_physical_package_check=pass_failure_count_0_all_remaining_physical_gates_pass_ready
 failure_count_44_status=superseded_by_m9470_failure_count_0_final_package_pass
-next_required_gate=M9.520_user_build_host_validation_and_24h_ipv6_ndp_completion
+next_required_gate=M9.521_user_build_host_validation_and_24h_ipv6_ndp_completion
 nonphysical_implementation_remaining=user_build_host_validation,ipv6_ndp_24h_completion,release_key_custody_and_signed_target_files,stock_184_camera_qcom_one_file_candidate_build
-active_implementation_remaining=M9.520_host_only_work_running
+active_implementation_remaining=M9.521_host_only_work_running
 stock_trace_followup_remaining=optional_battery_bypass_challenge_evidence_only_if_another_stock_build_implements_the_aidl_contract
 stock_physical_promotion_followup_remaining=power_charging_port_matrix,camera_flash_led_folio_policy,live_partition_readback_optional,game_perf_overlay_retest_after_refresh_rate_validation
-stock_fallback_preflight_remaining=STOCK-PACKAGE-VM-001_guard_installed_source_or_prove_skip_for_vm-bootsys_and_vm-persist_before_full_stock_restore
+stock_fallback_preflight_remaining=M9.521_guard_active_supply_trusted_FHLoaderErase_vm-bootsys_vm-persist_or_independently_prove_exact_loader_skip_before_full_stock_restore
 EOF
 }
 
 print_queue() {
   cat <<EOF
-# TB321FU current hardening queue after M9.520
+# TB321FU current hardening queue after M9.521
 
 ## 1. Current live baseline
 
-M9.520 is the current host-only queue frontier. M9.518 restores the three
+M9.521 is the current host-only queue frontier. M9.518 restores the three
 device-owned Google product policy files lost during the Kirby migration,
 flashes only slot-A product and matching AVB metadata, restores the official
 MindTheGapps package without a wrapper, and passes fresh-boot 30-minute Google
@@ -1140,6 +1146,25 @@ ${m9512_stock_zux_inventory_compat_artifact}
 
 Detailed record:
 ${m9512_doc}
+
+M9.521 extends that fail-closed boundary to every XML named by every shipping
+\`--sendxml\` argument. The batch's first input,
+\`FHLoaderErase.xml\`, is also absent from both the extracted package and the
+source ZIP. Strict mode therefore rejects three missing inputs with rc 10:
+\`FHLoaderErase.xml\`, \`vm-bootsys.img\`, and \`vm-persist.img\`.
+Inventory mode remains non-authorizing rc 0. M9.521 also hardens the production
+user-build gate against unsigned-audit omissions by requiring uncompressed
+APEX for this Kirby configuration, rejecting any unexpected \`.capex\`, and
+rejecting duplicate APEX basenames.
+
+Strict reject artifact:
+${m9521_stock_zux_preflight_reject_artifact}
+
+Inventory compatibility artifact:
+${m9521_stock_zux_inventory_compat_artifact}
+
+Detailed record:
+${m9521_doc}
 
 M9.492 adds the read-only Stock battery-bypass trace helper:
 \`${stock_battery_bypass_trace_helper}\`. M9.516 closes the current product

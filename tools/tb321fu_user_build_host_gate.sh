@@ -314,6 +314,8 @@ require_property "ro.adb.secure" "1" "ro_adb_secure_one"
 require_property "ro.secure" "1" "ro_secure_one"
 require_property "ro.product.device" "kirby" "product_device_kirby"
 require_property "ro.build.product" "kirby" "build_product_kirby"
+require_property "apexd.config.compressed_apex" "false" \
+  "compressed_apex_disabled"
 
 build_fingerprint="$(get_property_values ro.build.fingerprint)"
 build_tags="$(get_property_values ro.build.tags)"
@@ -371,6 +373,16 @@ else
   record_check "target_files_zip" "pass" "$target_files_zip"
   sha256sum "$target_files_zip" > "$output_dir/target_files.sha256"
   unzip -Z1 "$target_files_zip" > "$output_dir/target_files_contents.txt" 2>&1 || true
+  target_files_capex_count="$(
+    awk '/\.capex$/ {count++} END {print count + 0}' \
+      "$output_dir/target_files_contents.txt"
+  )"
+  if (( target_files_capex_count == 0 )); then
+    record_check "target_files_compressed_apex" "pass" "none"
+  else
+    fail_check "target_files_compressed_apex" \
+      "unsupported_capex_entries_${target_files_capex_count}"
+  fi
   target_files_metadata_ok=yes
   for metadata in apkcerts apexkeys misc_info otakeys; do
     if unzip -p "$target_files_zip" "META/$metadata.txt" \
@@ -429,6 +441,25 @@ else
 
   : > "$output_dir/target_files_apex_payload_keys.sha256"
   : > "$output_dir/target_files_apex_payload_key_errors.txt"
+  awk '/\.apex$/ {
+      basename = $0
+      sub(/^.*\//, "", basename)
+      count[basename]++
+    }
+    END {
+      for (basename in count) {
+        if (count[basename] > 1) {
+          print basename "|" count[basename]
+        }
+      }
+    }
+  ' "$output_dir/target_files_contents.txt" |
+    LC_ALL=C sort \
+      > "$output_dir/target_files_duplicate_apex_basenames.psv"
+  target_files_duplicate_apex_basenames=no
+  if [[ -s "$output_dir/target_files_duplicate_apex_basenames.psv" ]]; then
+    target_files_duplicate_apex_basenames=yes
+  fi
   while IFS= read -r apex_entry; do
     [[ -n "$apex_entry" ]] || continue
     apex_basename="${apex_entry##*/}"
@@ -459,7 +490,10 @@ else
   rm -f \
     "$output_dir/target_files_current.apex" \
     "$output_dir/target_files_current.apex_pubkey"
-  if [[ -s "$output_dir/target_files_apex_payload_key_errors.txt" ]]; then
+  if [[ "$target_files_duplicate_apex_basenames" == "yes" ]]; then
+    fail_check "target_files_apex_payload_keys" \
+      "duplicate_apex_basenames"
+  elif [[ -s "$output_dir/target_files_apex_payload_key_errors.txt" ]]; then
     fail_check "target_files_apex_payload_keys" "extraction_error"
   elif [[ ! -s "$output_dir/target_files_apex_payload_keys.sha256" ]]; then
     fail_check "target_files_apex_payload_keys" "none_found"

@@ -89,6 +89,17 @@ and guarded `flags=0` runtime validation remain release blockers. Detailed recor
 Artifact:
 `/mnt/ssd2/tb321fu_image_backups/m9520_verified_phase3_host_candidate_20260726_033600`.
 
+M9.521 closes two host-preflight omissions without touching the device. The
+Stock ZUX self-contained-package gate now checks every XML named by every
+shipping `--sendxml` argument. It proves that `FHLoaderErase.xml`, in addition
+to `vm-bootsys.img` and `vm-persist.img`, is absent from both the extracted
+package and source ZIP; strict mode rejects the package with rc 10. The
+inventory-only lane remains rc 0 but non-authorizing. The user-build release
+gate now requires `apexd.config.compressed_apex=false`, rejects any unexpected
+`.capex` entry, and rejects duplicate APEX basenames so neither compressed nor
+ambiguous APEX payload keys can escape the manifest audit. Detailed record:
+`device/lenovo/kirby/documents/20260726_m9.521_host_preflight_fail_closed_followup.md`.
+
 Current Prime closure evidence is M9.245/M9.254/M9.255. The M9.240 and M9.244
 black-video branches are diagnostic only and must not be transferred into the
 closure packet. M9.421 closes `POWER-001` and `POWER-002` for normal LineageOS

@@ -85,8 +85,8 @@ def parse_args() -> argparse.Namespace:
         "--require-self-contained",
         action="store_true",
         help=(
-            "Fail with rc 10 when any shipping rawprogram payload is absent; "
-            "use this before considering a full Stock flash"
+            "Fail with rc 10 when any shipping --sendxml input or rawprogram "
+            "payload is absent; use this before considering a full Stock flash"
         ),
     )
     return parser.parse_args()
@@ -123,13 +123,22 @@ def main() -> int:
 
     flash_batch_path: Path | None = None
     operational_rawprogram_names: list[str] = []
+    shipping_sendxml_names: list[str] = []
     for candidate in sorted(image_dir.parent.glob("*.bat")):
         batch_text = candidate.read_text(encoding="utf-8", errors="replace")
-        for match in re.finditer(r"--sendxml=([^\s]+)", batch_text):
-            names = match.group(1).split(",")
+        sendxml_groups = [
+            match.group(1).split(",")
+            for match in re.finditer(r"--sendxml=([^\s]+)", batch_text)
+        ]
+        for names in sendxml_groups:
             if any(name.startswith("rawprogram") for name in names):
                 flash_batch_path = candidate
                 operational_rawprogram_names = names
+                shipping_sendxml_names = list(
+                    dict.fromkeys(
+                        name for group in sendxml_groups for name in group
+                    )
+                )
                 break
         if operational_rawprogram_names:
             break
@@ -138,6 +147,9 @@ def main() -> int:
         return 2
     if len(operational_rawprogram_names) != 6:
         print("error: expected six operational rawprogram files", file=sys.stderr)
+        return 2
+    if not shipping_sendxml_names:
+        print("error: shipping flash batch --sendxml list not found", file=sys.stderr)
         return 2
 
     rawprogram_paths = [image_dir / name for name in operational_rawprogram_names]
@@ -149,6 +161,13 @@ def main() -> int:
             file=sys.stderr,
         )
         return 2
+    missing_sendxml_files = sorted(
+        {
+            name
+            for name in shipping_sendxml_names
+            if not (image_dir / name).is_file()
+        }
+    )
 
     output_dir.mkdir(parents=True)
 
@@ -258,7 +277,7 @@ def main() -> int:
         physical_files
         | {
             "contents.xml",
-            *(path.name for path in rawprogram_paths),
+            *shipping_sendxml_names,
         }
     )
     file_hashes: dict[str, str] = {}
@@ -271,6 +290,7 @@ def main() -> int:
     zip_size = ""
     zip_path = ""
     missing_from_source_zip: list[str] = []
+    missing_sendxml_from_source_zip: list[str] = []
     if args.source_zip is not None:
         resolved_zip = args.source_zip.resolve()
         zip_path = str(resolved_zip)
@@ -281,6 +301,11 @@ def main() -> int:
         missing_from_source_zip = sorted(
             filename
             for filename in missing_payload_files
+            if filename not in zip_basenames
+        )
+        missing_sendxml_from_source_zip = sorted(
+            filename
+            for filename in missing_sendxml_files
             if filename not in zip_basenames
         )
 
@@ -424,6 +449,7 @@ def main() -> int:
                 "operational_rawprogram_files",
                 ",".join(operational_rawprogram_names),
             ),
+            ("shipping_sendxml_files", ",".join(shipping_sendxml_names)),
             ("source_zip", zip_path or "not_requested"),
             ("source_zip_size_bytes", zip_size or "not_requested"),
             ("source_zip_sha256", zip_hash or "not_requested"),
@@ -492,24 +518,31 @@ def main() -> int:
         failure_reasons.append("unexpected_additional_chipid")
     if partition_size_mismatches:
         failure_reasons.append("stock_fastboot_partition_size_mismatch")
+    missing_shipping_inputs = bool(
+        missing_payload_files or missing_sendxml_files
+    )
     self_contained_reject = bool(
-        args.require_self_contained and missing_payload_files
+        args.require_self_contained and missing_shipping_inputs
     )
     if self_contained_reject:
         failure_reasons.append(
-            "self_contained_stock_package_required_but_payloads_missing"
+            "self_contained_stock_package_required_but_inputs_missing"
         )
 
     if self_contained_reject:
-        classification = "stock_zux_full_flash_preflight_reject_missing_payloads"
+        classification = "stock_zux_full_flash_preflight_reject_missing_inputs"
     elif failure_reasons:
         classification = "stock_zux_package_inventory_fail"
-    elif missing_payload_files:
+    elif missing_shipping_inputs:
         classification = "stock_zux_package_inventory_pass_with_reference_gaps"
 
     attention_reasons: list[str] = []
+    if missing_sendxml_files:
+        attention_reasons.append("shipping_batch_references_missing_sendxml_files")
     if missing_payload_files:
         attention_reasons.append("shipping_rawprogram_references_missing_payloads")
+    if missing_sendxml_from_source_zip:
+        attention_reasons.append("sendxml_inputs_absent_from_source_zip")
     if missing_from_source_zip:
         attention_reasons.append("referenced_payloads_absent_from_source_zip")
 
@@ -529,12 +562,12 @@ def main() -> int:
         (
             "self_contained_package_check",
             "fail"
-            if missing_payload_files
+            if missing_shipping_inputs
             else ("pass" if args.require_self_contained else "not_requested"),
         ),
         (
             "full_stock_flash_preflight_result",
-            "reject_missing_payloads"
+            "reject_missing_inputs"
             if self_contained_reject
             else (
                 "payload_completeness_pass_only"
@@ -548,6 +581,11 @@ def main() -> int:
         ),
         ("generated_at", datetime.now().astimezone().isoformat()),
         ("rawprogram_source", "shipping_flash_batch"),
+        ("shipping_sendxml_file_count", len(shipping_sendxml_names)),
+        (
+            "shipping_sendxml_available_file_count",
+            sum((image_dir / name).is_file() for name in shipping_sendxml_names),
+        ),
         ("rawprogram_file_count", len(rawprogram_paths)),
         ("rawprogram_entry_count", len(mapping_rows)),
         ("rawprogram_referenced_unique_file_count", len(referenced_files)),
@@ -581,6 +619,14 @@ def main() -> int:
         (
             "missing_rawprogram_payload_files",
             ",".join(sorted(missing_payload_files)) or "none",
+        ),
+        (
+            "missing_shipping_sendxml_files",
+            ",".join(missing_sendxml_files) or "none",
+        ),
+        (
+            "missing_shipping_sendxml_files_also_absent_from_source_zip",
+            ",".join(missing_sendxml_from_source_zip) or "not_checked_or_none",
         ),
         (
             "missing_declared_payloads_also_absent_from_source_zip",
