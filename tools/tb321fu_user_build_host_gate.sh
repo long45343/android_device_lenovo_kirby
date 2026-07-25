@@ -22,6 +22,9 @@ Options:
   --ota-certificate FILE
                       Public certificate expected to sign the whole OTA and
                       A/B payload (required).
+  --expected-ota-cert-sha256 HEX
+                      Release-owner attested OTA certificate SHA-256.
+                      Required in production.
   --expected-apex-payload-key-manifest FILE
                       Expected `sha256  apex-basename` manifest for embedded
                       APEX payload public keys. Required in production.
@@ -54,6 +57,7 @@ stock_work_dir="/tmp/tb321fu_stock_full_rom"
 target_files_zip=""
 ota_zip=""
 ota_certificate=""
+expected_ota_cert_sha256=""
 expected_apex_payload_key_manifest=""
 expected_container_certificate_manifest=""
 expected_vendor_spl=""
@@ -75,6 +79,10 @@ while [[ $# -gt 0 ]]; do
     --target-files-zip) target_files_zip="${2:?missing --target-files-zip value}"; shift 2 ;;
     --ota-zip) ota_zip="${2:?missing --ota-zip value}"; shift 2 ;;
     --ota-certificate) ota_certificate="${2:?missing --ota-certificate value}"; shift 2 ;;
+    --expected-ota-cert-sha256)
+      expected_ota_cert_sha256="${2:?missing --expected-ota-cert-sha256 value}"
+      shift 2
+      ;;
     --expected-apex-payload-key-manifest)
       expected_apex_payload_key_manifest="${2:?missing --expected-apex-payload-key-manifest value}"
       shift 2
@@ -120,9 +128,15 @@ if [[ -n "$expected_platform_cert_sha256" &&
   echo "--expected-platform-cert-sha256 must be 64 hexadecimal characters" >&2
   exit 2
 fi
+if [[ -n "$expected_ota_cert_sha256" &&
+      ! "$expected_ota_cert_sha256" =~ ^[0-9a-fA-F]{64}$ ]]; then
+  echo "--expected-ota-cert-sha256 must be 64 hexadecimal characters" >&2
+  exit 2
+fi
 expected_avb_key_sha1="${expected_avb_key_sha1,,}"
 expected_avb_system_key_sha1="${expected_avb_system_key_sha1,,}"
 expected_platform_cert_sha256="${expected_platform_cert_sha256,,}"
+expected_ota_cert_sha256="${expected_ota_cert_sha256,,}"
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo_root="$(cd "$script_dir/../../../.." && pwd)"
@@ -415,6 +429,10 @@ else
 fi
 
 if [[ "$profile" == "production" ]]; then
+  if [[ -z "$expected_ota_cert_sha256" ]]; then
+    fail_check "ota_certificate_attestation" \
+      "expected_ota_cert_sha256_required"
+  fi
   if [[ -z "$expected_platform_cert_sha256" ]]; then
     fail_check "production_platform_certificate_attestation" \
       "expected_platform_cert_sha256_required"
@@ -590,24 +608,62 @@ fi
 ota_certificate_sha256="missing"
 if [[ ! -f "$ota_certificate" ]]; then
   fail_check "ota_certificate" "missing"
+  if [[ -n "$expected_ota_cert_sha256" ]]; then
+    fail_check "ota_certificate_attestation" "ota_certificate_missing"
+  elif [[ "$profile" == "development" ]]; then
+    warn_check "ota_certificate_attestation" \
+      "expected_certificate_not_supplied_actual_missing"
+  fi
+  fail_check "ota_signing_profile" "ota_certificate_missing"
 else
   ota_certificate_sha256="$(certificate_sha256 "$ota_certificate")"
   if [[ "$ota_certificate_sha256" =~ ^[0-9a-f]{64}$ ]]; then
     record_check "ota_certificate" "pass" "$ota_certificate_sha256"
-    if [[ "$ota_certificate_sha256" == "a40da80a59d170caa950cf15c18c454d47a39b26989d8b640ecd745ba71bf5dc" ]]; then
+    if [[ -n "$expected_ota_cert_sha256" ]]; then
+      if [[ "$ota_certificate_sha256" == "$expected_ota_cert_sha256" ]]; then
+        record_check "ota_certificate_attestation" "pass" \
+          "$ota_certificate_sha256"
+      else
+        fail_check "ota_certificate_attestation" \
+          "expected_${expected_ota_cert_sha256}_got_${ota_certificate_sha256}"
+      fi
+    elif [[ "$profile" == "development" ]]; then
+      warn_check "ota_certificate_attestation" \
+        "expected_certificate_not_supplied_actual_${ota_certificate_sha256}"
+    fi
+
+    ota_known_public_certificate_path="$(
+      awk -v actual="$ota_certificate_sha256" '
+        tolower($1) == actual {
+          print $2
+          exit
+        }
+      ' "$output_dir/aosp_container_certificate_denylist.normalized"
+    )"
+    if [[ "$aosp_container_certificate_denylist_status" != "pass" ]]; then
+      fail_check "ota_signing_profile" \
+        "public_certificate_denylist_unavailable"
+    elif [[ -n "$ota_known_public_certificate_path" ]]; then
       if [[ "$profile" == "production" ]]; then
         fail_check "ota_signing_profile" \
-          "public_aosp_testkey_certificate_not_commercial_release_signing"
+          "known_public_aosp_certificate_${ota_known_public_certificate_path//\//_}"
       else
         warn_check "ota_signing_profile" \
-          "public_aosp_testkey_certificate_not_commercial_release_signing"
+          "known_public_aosp_certificate_${ota_known_public_certificate_path//\//_}"
       fi
     else
       record_check "ota_signing_profile" "pass" \
-        "not_public_aosp_testkey_certificate"
+        "not_known_public_aosp_certificate"
     fi
   else
     fail_check "ota_certificate" "invalid_x509"
+    if [[ -n "$expected_ota_cert_sha256" ]]; then
+      fail_check "ota_certificate_attestation" "ota_certificate_invalid"
+    elif [[ "$profile" == "development" ]]; then
+      warn_check "ota_certificate_attestation" \
+        "expected_certificate_not_supplied_actual_invalid"
+    fi
+    fail_check "ota_signing_profile" "ota_certificate_invalid"
   fi
 fi
 
@@ -2149,6 +2205,8 @@ fi
     "$ota_target_files_coherence_status"
   printf 'ota_certificate=%s\n' "$ota_certificate"
   printf 'ota_certificate_sha256=%s\n' "$ota_certificate_sha256"
+  printf 'expected_ota_cert_sha256=%s\n' \
+    "${expected_ota_cert_sha256:-missing}"
   printf 'source_mutation=none\n'
   printf 'product_output_mutation=none\n'
   printf 'device_mutation=none\n'
