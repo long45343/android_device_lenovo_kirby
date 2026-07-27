@@ -39,13 +39,18 @@ Options:
                       Optional attested vbmeta_system public-key SHA-1.
   --expected-platform-cert-sha256 HEX
                       Optional expected framework platform certificate SHA-256.
+  --expected-build-type TYPE
+                      Expected ro.build.type: user or userdebug (default:
+                      user). A hardened userdebug build must still satisfy the
+                      secure-ADB and non-debuggable property checks below.
   --output-dir DIR    Host evidence directory (required).
   -h, --help          Show this help.
 
 Read-only user-profile host gate. It never invokes adb or fastboot and
 does not build, flash, reboot, sideload, or modify the source/product output.
 It checks a completed Kirby user image set, secure-ADB build properties,
-TB321FU's no-USB boot path, matching Phase3 AVB, and matching OTA identity.
+absence of the retired deferred-mount/forced-ADB boot path, matching Phase3
+AVB, and matching OTA identity.
 EOF
 }
 
@@ -64,6 +69,7 @@ expected_vendor_spl=""
 expected_avb_key_sha1=""
 expected_avb_system_key_sha1=""
 expected_platform_cert_sha256=""
+expected_build_type="user"
 output_dir=""
 
 while [[ $# -gt 0 ]]; do
@@ -95,6 +101,7 @@ while [[ $# -gt 0 ]]; do
     --expected-avb-key-sha1) expected_avb_key_sha1="${2:?missing --expected-avb-key-sha1 value}"; shift 2 ;;
     --expected-avb-system-key-sha1) expected_avb_system_key_sha1="${2:?missing --expected-avb-system-key-sha1 value}"; shift 2 ;;
     --expected-platform-cert-sha256) expected_platform_cert_sha256="${2:?missing --expected-platform-cert-sha256 value}"; shift 2 ;;
+    --expected-build-type) expected_build_type="${2:?missing --expected-build-type value}"; shift 2 ;;
     --output-dir) output_dir="${2:?missing --output-dir value}"; shift 2 ;;
     -h|--help) usage; exit 0 ;;
     *) echo "Unknown argument: $1" >&2; usage >&2; exit 2 ;;
@@ -103,6 +110,11 @@ done
 
 if [[ "$profile" != "production" && "$profile" != "development" ]]; then
   echo "--profile must be production or development" >&2
+  exit 2
+fi
+if [[ "$expected_build_type" != "user" &&
+      "$expected_build_type" != "userdebug" ]]; then
+  echo "--expected-build-type must be user or userdebug" >&2
   exit 2
 fi
 if [[ -z "$output_dir" || -z "$phase3_dir" || -z "$target_files_zip" ||
@@ -543,7 +555,10 @@ require_property() {
 }
 
 : > "$output_dir/build_properties.env"
-require_property "ro.build.type" "user" "build_type_user"
+require_property \
+  "ro.build.type" \
+  "$expected_build_type" \
+  "build_type_${expected_build_type}"
 require_property "ro.debuggable" "0" "ro_debuggable_zero"
 require_property "ro.adb.secure" "1" "ro_adb_secure_one"
 require_property "ro.secure" "1" "ro_secure_one"
@@ -574,8 +589,10 @@ for identity_partition in system_ext product vendor odm; do
     "product_${identity_partition}_name_kirby"
 done
 require_property "ro.lineage.device" "kirby" "lineage_device_kirby"
-require_property "ro.build.flavor" "lineage_kirby-user" \
-  "build_flavor_lineage_kirby_user"
+require_property \
+  "ro.build.flavor" \
+  "lineage_kirby-${expected_build_type}" \
+  "build_flavor_lineage_kirby_${expected_build_type}"
 require_property "apexd.config.compressed_apex" "false" \
   "compressed_apex_disabled"
 
@@ -1604,22 +1621,13 @@ else
 fi
 
 device_mk="$repo_root/device/lenovo/kirby/device.mk"
-if [[ "$(rg -c '^[[:space:]]*WITH_ADB_INSECURE[[:space:]]*:=[[:space:]]*true[[:space:]]*$' "$device_mk" || true)" == "1" ]] &&
-   awk '
-     /^[[:space:]]*ifneq[[:space:]]*\([[:space:]]*\$\(TARGET_BUILD_VARIANT\)[[:space:]]*,[[:space:]]*user[[:space:]]*\)[[:space:]]*$/ {
-       guarded=1
-       next
-     }
-     guarded && /^[[:space:]]*WITH_ADB_INSECURE[[:space:]]*:=[[:space:]]*true[[:space:]]*$/ {
-       found=1
-       next
-     }
-     guarded && /^[[:space:]]*endif[[:space:]]*$/ { guarded=0 }
-     END { exit(found ? 0 : 1) }
-   ' "$device_mk"; then
-  record_check "source_adb_insecure_user_guard" "pass" "non_user_only"
+if [[ -f "$device_mk" ]] &&
+   ! rg -q \
+  '^[[:space:]]*WITH_ADB_INSECURE[[:space:]]*:=[[:space:]]*true[[:space:]]*$' \
+  "$device_mk"; then
+  record_check "source_adb_insecure_absent" "pass" "absent"
 else
-  fail_check "source_adb_insecure_user_guard" "missing_or_ambiguous"
+  fail_check "source_adb_insecure_absent" "present_or_unreadable"
 fi
 
 source_system_init="$repo_root/system/core/rootdir/init.rc"
@@ -1651,16 +1659,21 @@ usb_all_variants_block_present() {
     }
   ' "$file"
 }
-if rg -q 'TB321FU_DEFERRED_LATE_MOUNT_TIMEOUT_NO_USB_TRIGGER' "$source_system_init" &&
-   rg -q 'trigger tb321fu-deferred-late-mount' "$source_system_init"; then
-  record_check "source_no_usb_deferred_mount" "pass" "present"
+if [[ -f "$source_system_init" ]] &&
+   [[ -f "$source_vendor_init" ]] &&
+   ! rg -q \
+  'TB321FU_DEFERRED_LATE_MOUNT_TIMEOUT_NO_USB_TRIGGER|trigger[[:space:]]+tb321fu-deferred-late-mount' \
+  "$source_system_init" "$source_vendor_init"; then
+  record_check "source_deferred_mount_replay_absent" "pass" "absent"
 else
-  fail_check "source_no_usb_deferred_mount" "missing"
+  fail_check "source_deferred_mount_replay_absent" "present_or_unreadable"
 fi
-if usb_all_variants_block_present "$source_vendor_init"; then
-  record_check "source_normal_usb_all_variants" "pass" "present"
+if [[ ! -f "$source_vendor_init" ]]; then
+  fail_check "source_forced_adb_boot_absent" "unreadable"
+elif usb_all_variants_block_present "$source_vendor_init"; then
+  fail_check "source_forced_adb_boot_absent" "present"
 else
-  fail_check "source_normal_usb_all_variants" "missing"
+  record_check "source_forced_adb_boot_absent" "pass" "absent"
 fi
 
 installed_system_init="$product_out/system/etc/init/hw/init.rc"
@@ -1668,17 +1681,20 @@ installed_vendor_init="$product_out/vendor/etc/init/hw/init.target.rc"
 require_file "installed_system_init" "$installed_system_init"
 require_file "installed_vendor_init" "$installed_vendor_init"
 if [[ -f "$installed_system_init" ]] &&
-   rg -q 'TB321FU_DEFERRED_LATE_MOUNT_TIMEOUT_NO_USB_TRIGGER' "$installed_system_init" &&
-   rg -q 'trigger tb321fu-deferred-late-mount' "$installed_system_init"; then
-  record_check "installed_no_usb_deferred_mount" "pass" "present"
+   [[ -f "$installed_vendor_init" ]] &&
+   ! rg -q \
+     'TB321FU_DEFERRED_LATE_MOUNT_TIMEOUT_NO_USB_TRIGGER|trigger[[:space:]]+tb321fu-deferred-late-mount' \
+     "$installed_system_init" "$installed_vendor_init"; then
+  record_check "installed_deferred_mount_replay_absent" "pass" "absent"
 else
-  fail_check "installed_no_usb_deferred_mount" "missing"
+  fail_check "installed_deferred_mount_replay_absent" "present_or_unreadable"
 fi
-if [[ -f "$installed_vendor_init" ]] &&
-   usb_all_variants_block_present "$installed_vendor_init"; then
-  record_check "installed_normal_usb_all_variants" "pass" "present"
+if [[ ! -f "$installed_vendor_init" ]]; then
+  fail_check "installed_forced_adb_boot_absent" "unreadable"
+elif usb_all_variants_block_present "$installed_vendor_init"; then
+  fail_check "installed_forced_adb_boot_absent" "present"
 else
-  fail_check "installed_normal_usb_all_variants" "missing"
+  record_check "installed_forced_adb_boot_absent" "pass" "absent"
 fi
 
 if [[ -d "$product_out" ]]; then
