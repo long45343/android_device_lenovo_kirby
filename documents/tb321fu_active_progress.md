@@ -21731,3 +21731,26 @@ was missing `vbmeta.img`, `vbmeta_system.img`, and `fastboot-info.txt`; after
 copying the generated phase3 AVB images to product-out root and writing the
 expected checker sidecar, the retry passed. No ADB, fastboot, flash, reboot,
 shutdown, userdata, metadata, slot, or device-state operation was performed.
+
+## 2026-07-28 M9.623 MEDIA-C2AUDIO-001 ABI closure
+
+M9.623 closes the M9.622 current-boot QTI audio Codec2 recurrence. The Stock
+service allocates a 264-byte HIDL `ComponentStore`, but the current
+Lineage-built constructor requires 272 bytes. The extraction fix now pairs the
+QTI audio service with the already packaged exact Stock-generation private
+HIDL interface/utils pair. Only signed `vendor_a` and matching `vbmeta_a` were
+flashed.
+
+First boot, ten consecutive reboot cycles, the official Codec2 VTS `default2`
+test, direct stereo AudioTrack, Glimpse H.264/AAC playback, camera H.264/AAC
+recording, and component preflight all passed without c2audio/mediaserver fatal
+or PID replacement. Final runtime is slot A, userdebug, `ro.debuggable=0`,
+Enforcing, non-root ADB, with an empty crash buffer. `MEDIA-C2VIDEO-001`
+remains open.
+
+```text
+document=device/lenovo/kirby/documents/20260728_m9.623_qti_c2audio_stock_hidl_abi_closure.md
+artifact=/mnt/ssd2/tb321fu_image_backups/m9623_c2audio_stock_hidl_20260728_082509
+classification=m9623_media_c2audio_stock_hidl_abi_closure
+status=pass
+```

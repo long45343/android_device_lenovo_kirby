@@ -59,6 +59,12 @@ blob_fixups: blob_fixups_user_type = {
             'android.hardware.media.c2@1.0.dolby.so'
         )
         .replace_needed('libcodec2_hidl@1.0.so', 'libcodec2_hidl@1.0.dolby.so'),
+    'vendor/bin/hw/vendor.qti.media.c2audio@1.0-service': blob_fixup()
+        .replace_needed(
+            'android.hardware.media.c2@1.0.so',
+            'android.hardware.media.c2@1.0.dolby.so'
+        )
+        .replace_needed('libcodec2_hidl@1.0.so', 'libcodec2_hidl@1.0.dolby.so'),
     'vendor/bin/hw/vendor.qti.camera.provider-service_64': blob_fixup()
         .add_needed('libtb321fu_camera_sigpipe_guard.so'),
     (

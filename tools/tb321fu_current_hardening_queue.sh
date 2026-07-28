@@ -6,7 +6,7 @@ usage() {
 Usage:
     tb321fu_current_hardening_queue.sh [--summary|--queue|--commands|--paths]
 
-Print the current TB321FU hardening queue after M9.528.
+Print the current TB321FU hardening queue after M9.623.
 This helper is local/read-only. It does not use adb, fastboot, launch apps,
 run audits, reboot, flash, sideload, or mutate device state.
 USAGE
@@ -134,6 +134,7 @@ m9525_doc="device/lenovo/kirby/documents/20260726_m9.525_apex_payload_public_key
 m9526_doc="device/lenovo/kirby/documents/20260726_m9.526_container_certificate_content_backstop.md"
 m9527_doc="device/lenovo/kirby/documents/20260726_m9.527_ota_certificate_content_attestation.md"
 m9528_doc="device/lenovo/kirby/documents/20260726_m9.528_ipv6_ndp_mechanism_bounded_closeout.md"
+m9623_doc="device/lenovo/kirby/documents/20260728_m9.623_qti_c2audio_stock_hidl_abi_closure.md"
 dmesg_todo_doc="device/lenovo/kirby/documents/20260722_m9.418_dmesg_error_classification_todos.md"
 
 m9422_artifact="/mnt/ssd2/tb321fu_image_backups/m9422_ui_perf_dmesg_source_flash_ready_20260723_020453"
@@ -247,6 +248,7 @@ m9525_apex_payload_backstop_artifact="/mnt/ssd2/tb321fu_image_backups/m9525_apex
 m9526_container_certificate_backstop_artifact="/mnt/ssd2/tb321fu_image_backups/m9526_container_certificate_content_backstop_20260726_071500"
 m9527_ota_certificate_attestation_artifact="/mnt/ssd2/tb321fu_image_backups/m9527_ota_certificate_content_attestation_20260726_074900"
 m9528_ipv6_ndp_closeout_artifact="${m9518_artifact}/postflash_ipv6_ndp_mechanism_5h_closeout_final"
+m9623_c2audio_artifact="/mnt/ssd2/tb321fu_image_backups/m9623_c2audio_stock_hidl_20260728_082509"
 
 boot_latency_helper="device/lenovo/kirby/tools/tb321fu_boot_latency_audit.sh"
 port1_trace_helper="device/lenovo/kirby/tools/tb321fu_usb_port1_runtime_trace.sh"
@@ -255,6 +257,7 @@ wifi_ipv6_soak_helper="device/lenovo/kirby/tools/tb321fu_wifi_ipv6_ndp_soak.sh"
 wifi_ipv6_mechanism_closeout_helper="device/lenovo/kirby/tools/tb321fu_wifi_ipv6_ndp_mechanism_closeout.sh"
 wifi_pairing_helper="device/lenovo/kirby/tools/tb321fu_wifi_driver_config_pairing_check.sh"
 media_c2audio_gate_helper="device/lenovo/kirby/tools/tb321fu_media_c2audio_recurrence_gate.sh"
+media_c2audio_startup_reboot_gate_helper="device/lenovo/kirby/tools/tb321fu_media_c2audio_startup_reboot_gate.sh"
 google_product_policy_gate_helper="device/lenovo/kirby/tools/tb321fu_google_product_policy_gate.sh"
 folio_close_open_trace_helper="device/lenovo/kirby/tools/tb321fu_folio_close_open_trace.sh"
 physical_gate_package_helper="device/lenovo/kirby/tools/tb321fu_m9438_physical_runtime_gate_package.sh"
@@ -368,6 +371,7 @@ m9525_apex_payload_public_key_backstop_doc=${m9525_doc}
 m9526_container_certificate_content_backstop_doc=${m9526_doc}
 m9527_ota_certificate_content_attestation_doc=${m9527_doc}
 m9528_ipv6_ndp_mechanism_bounded_closeout_doc=${m9528_doc}
+m9623_qti_c2audio_stock_hidl_abi_closure_doc=${m9623_doc}
 dmesg_todo_doc=${dmesg_todo_doc}
 m9422_flash_ready_artifact=${m9422_artifact}
 m9423_port1_static_artifact=${m9423_artifact}
@@ -480,6 +484,7 @@ m9525_apex_payload_backstop_artifact=${m9525_apex_payload_backstop_artifact}
 m9526_container_certificate_backstop_artifact=${m9526_container_certificate_backstop_artifact}
 m9527_ota_certificate_attestation_artifact=${m9527_ota_certificate_attestation_artifact}
 m9528_ipv6_ndp_closeout_artifact=${m9528_ipv6_ndp_closeout_artifact}
+m9623_qti_c2audio_stock_hidl_abi_artifact=${m9623_c2audio_artifact}
 boot_latency_helper=${boot_latency_helper}
 port1_trace_helper=${port1_trace_helper}
 wifi_ipv6_ndp_recurrence_helper=${wifi_ipv6_helper}
@@ -487,6 +492,7 @@ wifi_ipv6_ndp_soak_helper=${wifi_ipv6_soak_helper}
 wifi_ipv6_ndp_mechanism_closeout_helper=${wifi_ipv6_mechanism_closeout_helper}
 wifi_driver_config_pairing_helper=${wifi_pairing_helper}
 media_c2audio_recurrence_gate_helper=${media_c2audio_gate_helper}
+media_c2audio_startup_reboot_gate_helper=${media_c2audio_startup_reboot_gate_helper}
 google_product_policy_gate_helper=${google_product_policy_gate_helper}
 folio_close_open_trace_helper=${folio_close_open_trace_helper}
 physical_gate_package_helper=${physical_gate_package_helper}
@@ -505,8 +511,8 @@ EOF
 
 print_summary() {
   cat <<EOF
-current_queue_version=M9.528
-current_queue_classification=m9528_ipv6_ndp_mechanism_closeout_and_m9527_ota_attestation_pass_user_runtime_camera_and_release_owner_keys_pending
+current_queue_version=M9.623
+current_queue_classification=m9623_media_c2audio_stock_hidl_abi_closure
 closure_packet_classification=post_source_gki_hardening_closure_pass
 closure_packet_pending_count=0
 closure_packet_fail_count=0
@@ -530,6 +536,7 @@ dmesg_late_mount_001_status=M9.436_closed_begin_count_1
 dmesg_e2fsck_001_status=M9.436_closed_e2fsck_avc_zero
 dmesg_backup_drmserver_status=monitor_only_until_repeated_symptom_or_stock_policy_proof
 dmesg_adbd_fifo_status=monitor_only
+media_c2video_001_status=M9.622_open_qti_video_store_hidl_getStructDescriptors_fatal
 dmesg_mediacodec_prop_logdr_status=monitor_only
 usb_port1_status=M9.470_closed_runtime_physical_event_mapped_connector2_no_final_partner
 usb_port1_trace_helper_status=M9.425_ready_readonly_before_final_collector
@@ -540,7 +547,7 @@ gapps_official_install_status=M9.498_official_zip_sideload_complete_package_path
 post_gapps_runtime_gate_status=M9.518_google_and_c2audio_30min_machine_gates_pass
 google_product_policy_status=M9.518_packaging_effective_grants_and_30min_continuity_pass
 google_play_human_install_update_status=pending_physical_operator_window
-media_c2audio_001_status=M9.518_strict_current_boot_clean_30min_default2_stable
+media_c2audio_001_status=M9.623_closed_stock_hidl_abi_10boot_vts_audio_video_regression_pass
 gapps_auth_001_status=closed_m9464_google_play_login_success
 charging_led_rgb_status=M9.471_closed_pm8550_rgb_controllable_but_not_externally_visible
 rear_camera_flash_led_status=M9.472_flash0_flash3_visible_strobe_not_notification_led
@@ -1507,6 +1514,14 @@ read-only recurrence helper; it passes with 30 seconds of PID continuity,
 \`default2_lshal_count=2\`, \`default2_media_player_owner_count=11\`, and zero
 current-boot c2audio fatal/default2 abort counters.
 
+M9.622 later satisfied the reopen rule with a current-boot QTI c2audio
+SIGSEGV. M9.623 identifies the causal eight-byte C++ object-size ABI mismatch
+between the Stock service and Lineage-built Codec2 HIDL utility, pairs the
+service with the existing exact Stock-generation private HIDL pair, and
+closes \`MEDIA-C2AUDIO-001\` after first boot, ten consecutive reboots,
+official \`default2\` Codec2 VTS, AudioTrack, Glimpse, camera-video, and
+component-preflight passes. \`MEDIA-C2VIDEO-001\` remains open.
+
 GApps artifacts:
 ${m9461_gapps_artifact}
 ${m9462_gapps_auth_artifact}
@@ -1515,6 +1530,7 @@ ${m9464_gapps_login_success_artifact}
 ${m9465_media_c2audio_current_artifact}
 ${m9466_media_c2audio_reboot_artifact}
 ${m9467_media_c2audio_gate_artifact}
+${m9623_c2audio_artifact}
 
 Logo discrepancy artifact:
 ${m9451_logo_snapshot}
@@ -1864,7 +1880,11 @@ queue_impact=all_remaining_physical_gates_pass_ready
 - GMS FIDO / Google Play login Bluetooth runtime permission defect:
   closed by M9.464.
 - Post-GApps QTI audio Codec2 \`default2\` first-boot crash-buffer item:
-  closed by M9.467 with current-boot recurrence gate pass.
+  reopened by M9.622 and causally closed by M9.623 with the Stock HIDL ABI
+  pairing, ten-boot recurrence gate, official VTS, and focused media
+  regressions.
+- QTI video Codec2 startup crash (\`MEDIA-C2VIDEO-001\`): remains open after
+  M9.622 and is not covered by the audio-store fix.
 - Camera still/video, Glimpse portrait/landscape/navigation, component
   sanity/gatecheck, and Port1 physical mapping rows: closed by M9.468 for the
   current M9.457 package.
@@ -1954,7 +1974,7 @@ queue_impact=all_remaining_physical_gates_pass_ready
   been superseded by M9.436; do not blindly reflash the older M9.422
   image set.
 - The reviewed post-GApps GMS auth and c2audio blockers are closed by
-  M9.464/M9.467; camera/Glimpse/Port1/component rows are closed by M9.468, and
+  M9.464/M9.623; camera/Glimpse/Port1/component rows are closed by M9.468, and
   the folio/final rows are closed by M9.470.
 - Current closure proof:
   ${physical_gate_package_helper} --check --artifact-dir ${m9457_physical_package}
