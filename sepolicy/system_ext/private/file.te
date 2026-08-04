@@ -1,1 +1,1 @@
-type tb321fu_metadata_trace_file, file_type;
+type tb321fu_recovery_log_file, file_type;

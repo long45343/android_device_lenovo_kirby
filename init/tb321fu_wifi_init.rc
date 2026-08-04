@@ -3,7 +3,6 @@
 # SPDX-License-Identifier: Apache-2.0
 
 on post-fs-data
-    write /dev/kmsg "<0>TB321FU_BOOTMARK:TB321FU_WIFI_DATA_PREP_POST_FS_DATA"
     write /sys/kernel/cnss/fs_ready 1
     mkdir /data/vendor 0771 root root encryption=Require
     mkdir /data/vendor/wifi 0770 wifi wifi
@@ -21,7 +20,6 @@ on post-fs-data
     start wificond
 
 on property:init.svc.vendor.wifi_hal_legacy=running && property:sys.user.0.ce_available=true
-    write /dev/kmsg "<0>TB321FU_BOOTMARK:TB321FU_WIFI_DATA_PREP_CE_AVAILABLE"
     write /sys/kernel/cnss/fs_ready 1
     mkdir /data/vendor 0771 root root encryption=Require
     mkdir /data/vendor/wifi 0770 wifi wifi
@@ -38,7 +36,6 @@ on property:init.svc.vendor.wifi_hal_legacy=running && property:sys.user.0.ce_av
     restorecon_recursive /data/vendor/log/wifi
 
 on property:init.svc.vendor.wifi_hal_legacy=running && property:sys.boot_completed=1
-    write /dev/kmsg "<0>TB321FU_BOOTMARK:TB321FU_WIFI_DATA_PREP_BOOT_COMPLETED"
     write /sys/kernel/cnss/fs_ready 1
     mkdir /data/vendor 0771 root root encryption=Require
     mkdir /data/vendor/wifi 0770 wifi wifi

@@ -8,24 +8,13 @@
 # Add common definitions for Qualcomm
 $(call inherit-product, hardware/qcom-caf/common/common.mk)
 
-# Phase B3: keep APEX activation wiring aligned with the SM8650 references
-# before bringing up adbd from /apex/com.android.adbd.
+# Keep standard updatable-APEX activation wiring.
 $(call inherit-product, $(SRC_TARGET_DIR)/product/updatable_apex.mk)
 
-# TB321FU defers real /data mounting until after stable adbd. Compressed APEXes
-# require /data/apex/decompressed during apexd activation, so keep preinstalled
-# APEXes directly mountable from /system/apex for the bring-up fixed point.
+# Keep preinstalled APEXes directly auditable as .apex containers. The release
+# signing gate deliberately rejects .capex until it can attest both the
+# compressed container and decompressed payload without ambiguity.
 PRODUCT_COMPRESSED_APEX := false
-
-# Development: disable ADB authentication for recovery/testing on bring-up
-# builds only. Keep production-profile/user builds on the platform default so
-# app-level DRM/streaming policy is not handed an avoidable insecure-ADB signal.
-ifneq ($(TARGET_BUILD_VARIANT),user)
-WITH_ADB_INSECURE := true
-endif
-
-PRODUCT_PACKAGES += \
-    adbd_system_api
 
 # A/B — keep Virtual A/B baseline features, but do not inject generic
 # fsck/linker payloads into vendor_boot; stock keeps those out of vendor ramdisk.
@@ -53,6 +42,7 @@ AB_OTA_POSTINSTALL_CONFIG += \
 PRODUCT_PACKAGES += \
     checkpoint_gc \
     otapreopt_script \
+    update_engine_sideload \
     update_verifier
 
 # A/B slot health.  Normal Android needs the QTI boot HAL and update_verifier
@@ -125,13 +115,10 @@ PRODUCT_PACKAGES += \
     fstab.qcom \
     init.target.rc \
     libtb321fu_camera_sigpipe_guard \
-    tb321fu_bluetooth_init.rc \
     tb321fu_folio_init.rc \
     tb321fu_power_init.rc \
     tb321fu_wifi_init.rc \
     tb321fu_wifi_boot_enable_guard.sh \
-    tb321fu_keymint_ready_gate.sh \
-    tb321fu_stall_watch.sh \
     ueventd.qcom.rc \
     vndservicemanager
 
@@ -139,8 +126,7 @@ PRODUCT_COPY_FILES += \
     $(LOCAL_PATH)/init/fstab.qcom:$(TARGET_COPY_OUT_VENDOR_RAMDISK)/first_stage_ramdisk/fstab.qcom \
     $(LOCAL_PATH)/prebuilt/vendor_ramdisk/lib/modules/modules.load.recovery:$(TARGET_COPY_OUT_VENDOR_RAMDISK)/lib/modules/modules.load.recovery \
     $(LOCAL_PATH)/prebuilt/recovery/vendor/etc/charger_fw_fstab.qti:recovery/root/vendor/etc/charger_fw_fstab.qti \
-    $(LOCAL_PATH)/init/init.recovery.qcom.rc:recovery/root/init.recovery.qcom.rc \
-    $(LOCAL_PATH)/adb_keys:recovery/root/adb_keys
+    $(LOCAL_PATH)/init/init.recovery.qcom.rc:recovery/root/init.recovery.qcom.rc
 
 # Early userspace still probes the legacy text linker config path during the
 # /system/bin/init bootstrap handoff.  Keep the rootdir placeholder stubs in the
@@ -183,7 +169,9 @@ PRODUCT_BUILD_SUPER_PARTITION := false
 # pvmfw, and building a raw prebuilt pvmfw.img causes root vbmeta generation to
 # fail when avbtool tries to include descriptors from the unsigned raw image.
 PRODUCT_BUILD_PVMFW_IMAGE := false
-# system_dlkm and vendor_dlkm: keep stock partitions (tied to prebuilt GKI kernel, Phase 3)
+# Package the BoardConfig-selected Stock DLKM images rather than rebuilding
+# them from the Lineage output trees. They are tied to the preserved 6.1.68
+# kernel generation and must remain present in A/B OTA super metadata.
 PRODUCT_BUILD_SYSTEM_DLKM_IMAGE := false
 PRODUCT_BUILD_VENDOR_DLKM_IMAGE := false
 

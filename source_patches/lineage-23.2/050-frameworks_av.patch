@@ -1,20 +1,8 @@
 diff --git a/media/codec2/sfplugin/CCodec.cpp b/media/codec2/sfplugin/CCodec.cpp
-index ea44e121d4..6c3f03aaa3 100644
+index ea44e121d4..1c6f46d43a 100644
 --- a/media/codec2/sfplugin/CCodec.cpp
 +++ b/media/codec2/sfplugin/CCodec.cpp
-@@ -87,6 +87,11 @@ typedef CCodecConfig Config;
- 
- namespace {
- 
-+bool forceOmxInputSurfaceFallback() {
-+    return android::base::GetBoolProperty(
-+            "debug.stagefright.tb321fu.force_omx_input_surface", false);
-+}
-+
- class CCodecWatchdog : public AHandler {
- private:
-     enum {
-@@ -2187,6 +2192,12 @@ void CCodec::createInputSurface() {
+@@ -2187,6 +2187,12 @@ void CCodec::createInputSurface() {
      }
  
      sp<PersistentSurface> persistentSurface = CreateCompatibleInputSurface();
@@ -27,7 +15,7 @@ index ea44e121d4..6c3f03aaa3 100644
      PersistentSurface::SurfaceType surfaceType = persistentSurface->getType();
      if (surfaceType == PersistentSurface::TYPE_AIDLSOURCE) {
          ::ndk::SpAIBinder aidlTarget = persistentSurface->getAidlTarget();
-@@ -2335,6 +2346,12 @@ void CCodec::initiateSetInputSurface(const sp<PersistentSurface> &surface) {
+@@ -2335,6 +2341,12 @@ void CCodec::initiateSetInputSurface(const sp<PersistentSurface> &surface) {
  }
  
  void CCodec::setInputSurface(const sp<PersistentSurface> &surface) {
@@ -40,54 +28,6 @@ index ea44e121d4..6c3f03aaa3 100644
      sp<AMessage> outputFormat;
      uint64_t usage = 0;
      {
-@@ -3406,6 +3423,11 @@ void CCodec::initiateReleaseIfStuck() {
- // static
- PersistentSurface *CCodec::CreateInputSurface() {
-     using namespace android;
-+    if (forceOmxInputSurfaceFallback()) {
-+        ALOGW("TB321FU: forcing OMX input surface fallback");
-+        return nullptr;
-+    }
-+
-     std::shared_ptr<Codec2Client::InputSurface> inputSurface =
-             Codec2Client::CreateInputSurface();
-     if (inputSurface) {
-diff --git a/media/codec2/sfplugin/include/media/stagefright/CCodec.h b/media/codec2/sfplugin/include/media/stagefright/CCodec.h
-index 220366e34f..15aa18187f 100644
---- a/media/codec2/sfplugin/include/media/stagefright/CCodec.h
-+++ b/media/codec2/sfplugin/include/media/stagefright/CCodec.h
-@@ -80,6 +80,15 @@ public:
- 
-     static PersistentSurface *CreateInputSurface();
- 
-+    /**
-+     * Creates an input surface for the current device configuration compatible with CCodec.
-+     * This could be backed by the C2 HAL or the OMX HAL.
-+     */
-+    static sp<PersistentSurface> CreateCompatibleInputSurface();
-+
-+    /// Creates an input surface to the OMX HAL
-+    static sp<PersistentSurface> CreateOmxInputSurface();
-+
-     static status_t CanFetchLinearBlock(
-             const std::vector<std::string> &names, const C2MemoryUsage &usage, bool *isCompatible);
- 
-@@ -118,15 +127,6 @@ private:
-     void flush();
-     void release(bool sendCallback, bool pushBlankBuffer);
- 
--    /**
--     * Creates an input surface for the current device configuration compatible with CCodec.
--     * This could be backed by the C2 HAL or the OMX HAL.
--     */
--    static sp<PersistentSurface> CreateCompatibleInputSurface();
--
--    /// Creates an input surface to the OMX HAL
--    static sp<PersistentSurface> CreateOmxInputSurface();
--
-     /// handle a create input surface call
-     void createInputSurface();
-     void setInputSurface(const sp<PersistentSurface> &surface);
 diff --git a/media/codec2/vndk/C2Fence.cpp b/media/codec2/vndk/C2Fence.cpp
 index fe8a9eb374..79eee82a2e 100644
 --- a/media/codec2/vndk/C2Fence.cpp
@@ -144,32 +84,6 @@ index cabd5d91cd..a3e238f5bf 100644
  };
  
  #endif // STAGEFRIGHT_CODEC2_FENCE_FACTORY_H_
-diff --git a/media/libstagefright/MediaCodec.cpp b/media/libstagefright/MediaCodec.cpp
-index 87c2cfff40..350b2184f6 100644
---- a/media/libstagefright/MediaCodec.cpp
-+++ b/media/libstagefright/MediaCodec.cpp
-@@ -1263,6 +1263,21 @@ sp<MediaCodec> MediaCodec::CreateByComponentName(
- 
- // static
- sp<PersistentSurface> MediaCodec::CreatePersistentInputSurface() {
-+    char productDevice[PROPERTY_VALUE_MAX] = {};
-+    char vendorDevice[PROPERTY_VALUE_MAX] = {};
-+    property_get("ro.product.device", productDevice, "");
-+    property_get("ro.product.vendor.device", vendorDevice, "");
-+    const bool isTB321FU = std::string(productDevice) == "TB321FU"
-+            || std::string(vendorDevice) == "TB321FU";
-+    if (isTB321FU) {
-+        sp<PersistentSurface> compatibleSurface = CCodec::CreateCompatibleInputSurface();
-+        if (compatibleSurface != nullptr) {
-+            ALOGW("TB321FU: using CCodec compatible persistent input surface");
-+            return compatibleSurface;
-+        }
-+        ALOGW("TB321FU: CCodec compatible persistent input surface failed; trying legacy OMX");
-+    }
-+
-     sp<PersistentSurface> pluginSurface = CCodec::CreateInputSurface();
-     if (pluginSurface != nullptr) {
-         return pluginSurface;
 diff --git a/media/module/bqhelper/Android.bp b/media/module/bqhelper/Android.bp
 index 6fd30032be..5ee8a26f61 100644
 --- a/media/module/bqhelper/Android.bp

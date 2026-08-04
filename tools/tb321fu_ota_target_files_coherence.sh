@@ -6,7 +6,7 @@ usage() {
 Usage: tb321fu_ota_target_files_coherence.sh --ota-zip FILE --target-files-zip FILE --output-dir DIR
 
 Read-only host gate proving that the signed A/B OTA payload contains exactly
-the twelve TB321FU AB_OTA_PARTITIONS and that every new-partition size/hash
+the fourteen TB321FU AB_OTA_PARTITIONS and that every new-partition size/hash
 matches the corresponding final signed target-files IMAGES entry after sparse
 expansion. The target-files package must be the package used to generate the
 OTA.
@@ -95,7 +95,7 @@ if ! "$manifest_helper" "$ota_zip" > "$manifest" 2> "$output_dir/payload_manifes
   {
     printf 'status=fail\n'
     printf 'classification=ota_target_files_coherence_fail\n'
-    printf 'expected_partition_count=12\n'
+    printf 'expected_partition_count=14\n'
     printf 'observed_partition_count=invalid\n'
     printf 'partition_pass_count=0\n'
     printf 'partition_fail_count=invalid\n'
@@ -115,10 +115,12 @@ expected_partitions=(
   product
   recovery
   system
+  system_dlkm
   system_ext
   vbmeta
   vbmeta_system
   vendor
+  vendor_dlkm
   vendor_boot
 )
 printf '%s\n' "${expected_partitions[@]}" | LC_ALL=C sort \

@@ -6,7 +6,7 @@ usage() {
 Usage:
     tb321fu_current_hardening_queue.sh [--summary|--queue|--commands|--paths]
 
-Print the current TB321FU hardening queue after M9.623.
+Print the current TB321FU hardening queue after M9.628.
 This helper is local/read-only. It does not use adb, fastboot, launch apps,
 run audits, reboot, flash, sideload, or mutate device state.
 USAGE
@@ -134,7 +134,57 @@ m9525_doc="device/lenovo/kirby/documents/20260726_m9.525_apex_payload_public_key
 m9526_doc="device/lenovo/kirby/documents/20260726_m9.526_container_certificate_content_backstop.md"
 m9527_doc="device/lenovo/kirby/documents/20260726_m9.527_ota_certificate_content_attestation.md"
 m9528_doc="device/lenovo/kirby/documents/20260726_m9.528_ipv6_ndp_mechanism_bounded_closeout.md"
+m9530_doc="device/lenovo/kirby/documents/20260726_m9.530_stock_relative_boot_latency_todo.md"
+m9532_doc="device/lenovo/kirby/documents/20260726_m9.532_post_gapps_false_success_boot_failure.md"
+m9537_doc="device/lenovo/kirby/documents/20260726_m9.537_vold_diagnostic_patch_retirement.md"
+m9538_doc="device/lenovo/kirby/documents/20260726_m9.538_dead_vendor_diagnostic_packages_excluded.md"
+m9539_doc="device/lenovo/kirby/documents/20260726_m9.539_surfaceflinger_trace_cleanup.md"
+m9541_doc="device/lenovo/kirby/documents/20260726_m9.541_qti_display_trace_experiment_cleanup.md"
+m9542_doc="device/lenovo/kirby/documents/20260726_m9.542_system_core_peripheral_trace_cleanup.md"
+m9543_doc="device/lenovo/kirby/documents/20260726_m9.543_system_core_first_stage_trace_cleanup.md"
+m9544_doc="device/lenovo/kirby/documents/20260726_m9.544_system_core_mount_trace_minimization.md"
+m9545_doc="device/lenovo/kirby/documents/20260726_m9.545_system_core_builtins_trace_cleanup.md"
+m9546_doc="device/lenovo/kirby/documents/20260726_m9.546_init_rc_device_diagnostic_retirement.md"
+m9547_doc="device/lenovo/kirby/documents/20260726_m9.547_system_core_service_trace_retirement.md"
+m9548_doc="device/lenovo/kirby/documents/20260726_m9.548_system_core_init_util_rawdump_retirement.md"
+m9549_doc="device/lenovo/kirby/documents/20260726_m9.549_dead_usb_bind_helper_retirement.md"
+m9550_doc="device/lenovo/kirby/documents/20260726_m9.550_orphan_diagnostic_policy_source_retirement.md"
+m9551_doc="device/lenovo/kirby/documents/20260726_m9.551_surfaceflinger_inactive_experiment_retirement.md"
+m9552_doc="device/lenovo/kirby/documents/20260726_m9.552_dead_dolby_store_probe_retirement.md"
+m9553_doc="device/lenovo/kirby/documents/20260726_m9.553_dead_qti_testscripts_and_duplicate_rootdir_retirement.md"
+m9554_doc="device/lenovo/kirby/documents/20260726_m9.554_dead_composer_v2_anchor_qsee_map_retirement.md"
+m9555_doc="device/lenovo/kirby/documents/20260726_m9.555_recovery_qti_drm_trace_retirement.md"
+m9556_doc="device/lenovo/kirby/documents/20260726_m9.556_m9536_incoherent_vbmeta_system_capture.md"
+m9557_doc="device/lenovo/kirby/documents/20260726_m9.557_coherent_m9536_retest_flash_runtime.md"
+m9558_doc="device/lenovo/kirby/documents/20260726_m9.558_frameworks_base_bringup_bypass_retirement.md"
+m9559_doc="device/lenovo/kirby/documents/20260726_m9.559_m9557_gatekeeper_property_root_cause.md"
+m9560_doc="device/lenovo/kirby/documents/20260726_m9.560_stock_gatekeeper_property_user_runtime.md"
+m9561_doc="device/lenovo/kirby/documents/20260726_m9.561_frameworks_av_dead_identity_branch_retirement.md"
+m9562_doc="device/lenovo/kirby/documents/20260726_m9.562_aperture_dead_identity_patch_retirement.md"
+m9563_doc="device/lenovo/kirby/documents/20260726_m9.563_vendor_dead_diagnostic_payload_retirement.md"
+m9564_doc="device/lenovo/kirby/documents/20260726_m9.564_official_gapps_target_files_host_provision.md"
+m9565_doc="device/lenovo/kirby/documents/20260726_m9.565_dead_ueventd_userdebug_import_retirement.md"
+m9566_doc="device/lenovo/kirby/documents/20260726_m9.566_keymint_continuity_gate_and_adb_mount_boundary.md"
+m9567_doc="device/lenovo/kirby/documents/20260726_m9.567_stock_mount_security_rc_cleanup_plan.md"
+m9568_doc="device/lenovo/kirby/documents/20260726_m9.568_userdebug_enforcing_recovery_adb_hardening.md"
+m9569_doc="device/lenovo/kirby/documents/20260726_m9.569_keymint_blob_reproducibility_boundary.md"
+m9570_doc="device/lenovo/kirby/documents/20260726_m9.570_stock_init_order_and_cross_generation_cleanup_boundary.md"
+m9573_doc="device/lenovo/kirby/documents/20260726_m9.573_m9560_user_boot_blackout_rollback.md"
+m9574_doc="device/lenovo/kirby/documents/20260727_m9.574_final_userdebug_hardening_host_pass.md"
+m9575_doc="device/lenovo/kirby/documents/20260727_m9.575_final_userdebug_hardening_runtime.md"
+m9578_doc="device/lenovo/kirby/documents/20260727_m9.576_m9.578_audio_watchdog_adsp_ready_retry.md"
+m9580_doc="device/lenovo/kirby/documents/20260727_m9.579_m9.580_usb_gadget_watchdog_controller_fix.md"
+m9583_doc="device/lenovo/kirby/documents/20260727_m9.583_permission_and_rawdump_dac_cleanup.md"
+m9585_doc="device/lenovo/kirby/documents/20260727_m9.585_setupwizard_user_unlock_race_host_fix.md"
+m9586_doc="device/lenovo/kirby/documents/20260727_m9.586_m9582_recovery_pmsg_capture_guard.md"
+m9587_doc="device/lenovo/kirby/documents/20260727_m9.587_final_static_diagnostic_leakage_audit.md"
+m9588_doc="device/lenovo/kirby/documents/20260727_m9.588_setupwizard_ntp_time_jump_and_gms_cronet_closure.md"
+m9613_doc="device/lenovo/kirby/documents/20260727_m9.613_m9605_coherent_hardening_runtime_closure.md"
+m9618_doc="device/lenovo/kirby/documents/20260727_m9.618_m9605_human_smoke_and_recovery_adb_runtime_closure.md"
+m9620_doc="device/lenovo/kirby/documents/20260727_m9.620_m9605_fresh_wipe_setupwizard_physical_closure.md"
 m9623_doc="device/lenovo/kirby/documents/20260728_m9.623_qti_c2audio_stock_hidl_abi_closure.md"
+m9627_doc="device/lenovo/kirby/documents/20260805_m9.627_qti_c2video_stock_hidl_abi_closure.md"
+m9628_doc="device/lenovo/kirby/documents/20260805_m9.628_release_readiness_decision.md"
 dmesg_todo_doc="device/lenovo/kirby/documents/20260722_m9.418_dmesg_error_classification_todos.md"
 
 m9422_artifact="/mnt/ssd2/tb321fu_image_backups/m9422_ui_perf_dmesg_source_flash_ready_20260723_020453"
@@ -248,7 +298,50 @@ m9525_apex_payload_backstop_artifact="/mnt/ssd2/tb321fu_image_backups/m9525_apex
 m9526_container_certificate_backstop_artifact="/mnt/ssd2/tb321fu_image_backups/m9526_container_certificate_content_backstop_20260726_071500"
 m9527_ota_certificate_attestation_artifact="/mnt/ssd2/tb321fu_image_backups/m9527_ota_certificate_content_attestation_20260726_074900"
 m9528_ipv6_ndp_closeout_artifact="${m9518_artifact}/postflash_ipv6_ndp_mechanism_5h_closeout_final"
+m9532_post_gapps_boot_failure_artifact="/mnt/ssd2/tb321fu_image_backups/m9532_post_gapps_boot_failure_20260726_103100"
+m9556_recovery_capture_artifact="/mnt/ssd2/tb321fu_image_backups/m9556_m9536_post_failure_recovery_capture_20260726_173036"
+m9557_coherent_retest_artifact="/mnt/ssd2/tb321fu_image_backups/m9557_coherent_m9536_retest_bundle_20260726_183000"
+m9558_source_cleanup_artifact="/mnt/ssd2/tb321fu_image_backups/m9558_post_m9557_source_cleanup_audit_20260726_191000"
+m9559_recovery_capture_artifact="/mnt/ssd2/tb321fu_image_backups/m9559_m9557_coherent_failure_recovery_capture_20260726_182941"
+m9560_stock_gatekeeper_property_artifact="/mnt/ssd2/tb321fu_image_backups/m9560_stock_gatekeeper_property_user_vendor_build_20260726_183647"
+m9561_frameworks_av_cleanup_artifact="/mnt/ssd2/tb321fu_image_backups/m9561_frameworks_av_dead_identity_branch_retirement_20260726_190916"
+m9562_aperture_cleanup_artifact="/mnt/ssd2/tb321fu_image_backups/m9562_aperture_dead_identity_patch_retirement_20260726_191913"
+m9563_vendor_diagnostic_cleanup_artifact="/mnt/ssd2/tb321fu_image_backups/m9563_vendor_dead_diagnostic_payload_retirement_20260726_193625"
+m9564_official_gapps_host_provision_artifact="/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/m9564_official_gapps_target_files_host_provision_retry7_20260726_203000"
+m9565_dead_ueventd_userdebug_import_artifact="/mnt/ssd2/tb321fu_image_backups/m9565_dead_ueventd_userdebug_import_retirement_20260726_205000"
+m9566_keymint_gate_negative_artifact="/mnt/ssd2/tb321fu_image_backups/m9566_m9560_keymint_gate_helper_negative_20260726_213500"
+m9568_userdebug_recovery_adb_hardening_artifact="/mnt/ssd2/tb321fu_image_backups/m9568_userdebug_recovery_adb_hardening_20260726_212002"
+m9574_host_artifact="/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/m9574_userdebug_hardening_host_20260727_005800"
+m9574_ota_artifact="/mnt/ssd2/tb321fu_image_backups/m9574_userdebug_hardening_host_20260727_005800"
+m9574_gapps_artifact="/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/m9574_official_gapps_target_files_host_provision_20260727_011000"
+m9575_candidate_artifact="/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/m9575_userdebug_hardened_gapps_runtime_candidate_20260727_011500"
+m9575_flash_artifact="/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/m9575_userdebug_hardened_slot_a_flash_execute_20260727_012300"
+m9576_recovery_artifact="/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/m9576_m9575_bootanimation_hang_recovery_20260727_013359"
+m9577_candidate_artifact="/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/m9577_m9575_adsp_module_ready_runtime_candidate_20260727_014420"
+m9578_flash_artifact="/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/m9578_m9577_adsp_module_ready_vendor_flash_20260727_014800"
+m9579_recovery_artifact="/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/m9579_m9578_bootanimation_hang_recovery_20260727_020053"
+m9580_candidate_artifact="/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/m9580_m9578_usb_controller_runtime_candidate_20260727_020700"
+m9581_recovery_artifact="/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/m9581_m9578_post_wipe_touch_sleep_failure_recovery_20260727_021051"
+m9582_flash_artifact="/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/m9582_m9580_usb_controller_vendor_flash_20260727_021144"
+m9583_host_artifact="/mnt/ssd2/tb321fu_image_backups/m9583_permission_dac_cleanup_host_20260727_023326"
+m9584_candidate_artifact="/mnt/ssd2/tb321fu_image_backups/m9584_m9583_permission_cleanup_runtime_candidate_20260727_024200"
+m9588_artifact="/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/m9588_setup_complete_wait_triage_20260727_105747"
+m9589_host_artifact="/mnt/ssd2/tb321fu_image_backups/m9589_m9583_m9585_coherent_host_build_20260727_115500"
+m9590_gapps_artifact="/mnt/ssd2/tb321fu_image_backups/m9590_m9589_official_gapps_target_files_host_20260727_130000"
+m9598_wifi_guard_host_artifact="/mnt/ssd2/tb321fu_image_backups/m9598_wifi_boot_guard_narrow_selinux_host_20260727_132000"
+m9605_candidate_artifact="/mnt/ssd2/tb321fu_image_backups/m9605_m9598_wifi_guard_policy_coherent_runtime_candidate_20260727_133200"
+m9608_flash_artifact="/mnt/ssd2/tb321fu_image_backups/m9608_m9605_slot_a_flash_execute_20260727_133300"
+m9609_boot_artifact="/mnt/ssd2/tb321fu_image_backups/m9609_m9605_wifi_guard_policy_runtime_boot_20260727_133500"
+m9610_keymint_artifact="/mnt/ssd2/tb321fu_image_backups/m9610_m9605_keymint_continuity_root_observation_20260727_133600"
+m9611_reboot_artifact="/mnt/ssd2/tb321fu_image_backups/m9611_m9605_two_additional_reboot_soak_20260727_133800"
+m9612_component_artifact="/mnt/ssd2/tb321fu_image_backups/m9612_m9605_component_validation_preflight_20260727_134100"
+m9614_recovery_negative_artifact="/mnt/ssd2/tb321fu_image_backups/m9614_m9605_recovery_adb_hardening_runtime_20260727_ECB5x9"
+m9615_recovery_host_artifact="/mnt/ssd2/tb321fu_image_backups/m9615_current_source_recovery_adb_hardening_host_20260727_uhiisr"
+m9616_recovery_candidate_artifact="/mnt/ssd2/tb321fu_image_backups/m9616_m9615_recovery_adb_manual_enable_candidate_20260727_yTqLMA"
+m9617_recovery_runtime_artifact="/mnt/ssd2/tb321fu_image_backups/m9617_m9616_recovery_a_flash_execute_20260727_azYFVy"
+m9619_fresh_setup_artifact="/mnt/ssd2/tb321fu_image_backups/m9619_m9605_fresh_wipe_setupwizard_runtime_20260727_2ffDTz"
 m9623_c2audio_artifact="/mnt/ssd2/tb321fu_image_backups/m9623_c2audio_stock_hidl_20260728_082509"
+m9627_c2video_artifact="/mnt/ssd2/tb321fu_image_backups/m9627_media_c2video_fixed_candidate_20260803_7kZy5J"
 
 boot_latency_helper="device/lenovo/kirby/tools/tb321fu_boot_latency_audit.sh"
 port1_trace_helper="device/lenovo/kirby/tools/tb321fu_usb_port1_runtime_trace.sh"
@@ -271,6 +364,10 @@ setupwizard_fresh_cycle_plan_helper="device/lenovo/kirby/tools/tb321fu_setupwiza
 stock_zux_firmware_inventory_helper="device/lenovo/kirby/tools/tb321fu_stock_zux_firmware_inventory.py"
 post_gapps_m9490_runtime_sequence_helper="device/lenovo/kirby/tools/tb321fu_post_gapps_m9490_runtime_sequence.sh"
 slot_a_flash_helper="device/lenovo/kirby/tools/flash_tb321fu_slot_a_development.sh"
+coherent_logical_slot_a_flash_helper="device/lenovo/kirby/tools/tb321fu_coherent_logical_slot_a_flash.sh"
+official_gapps_target_files_provision_helper="device/lenovo/kirby/tools/tb321fu_official_gapps_target_files_provision.sh"
+m9560_keymint_continuity_gate_helper="device/lenovo/kirby/tools/tb321fu_m9560_keymint_continuity_gate.sh"
+m9582_recovery_pmsg_capture_helper="device/lenovo/kirby/tools/tb321fu_m9582_recovery_pmsg_capture.sh"
 
 print_paths() {
   cat <<EOF
@@ -368,10 +465,60 @@ m9522_user_release_ota_coherence_tooling_doc=${m9522_doc}
 m9523_user_release_host_positive_stock184_camera_build_doc=${m9523_doc}
 m9524_production_avb_prebuild_guard_doc=${m9524_doc}
 m9525_apex_payload_public_key_backstop_doc=${m9525_doc}
+m9537_vold_diagnostic_patch_retirement_doc=${m9537_doc}
+m9538_dead_vendor_diagnostic_packages_excluded_doc=${m9538_doc}
+m9539_surfaceflinger_trace_cleanup_doc=${m9539_doc}
+m9541_qti_display_trace_experiment_cleanup_doc=${m9541_doc}
+m9542_system_core_peripheral_trace_cleanup_doc=${m9542_doc}
+m9543_system_core_first_stage_trace_cleanup_doc=${m9543_doc}
+m9544_system_core_mount_trace_minimization_doc=${m9544_doc}
+m9545_system_core_builtins_trace_cleanup_doc=${m9545_doc}
+m9546_init_rc_device_diagnostic_retirement_doc=${m9546_doc}
+m9547_system_core_service_trace_retirement_doc=${m9547_doc}
+m9548_system_core_init_util_rawdump_retirement_doc=${m9548_doc}
+m9549_dead_usb_bind_helper_retirement_doc=${m9549_doc}
+m9550_orphan_diagnostic_policy_source_retirement_doc=${m9550_doc}
+m9551_surfaceflinger_inactive_experiment_retirement_doc=${m9551_doc}
+m9552_dead_dolby_store_probe_retirement_doc=${m9552_doc}
+m9553_dead_qti_testscripts_and_duplicate_rootdir_retirement_doc=${m9553_doc}
+m9554_dead_composer_v2_anchor_qsee_map_retirement_doc=${m9554_doc}
+m9555_recovery_qti_drm_trace_retirement_doc=${m9555_doc}
+m9556_m9536_incoherent_vbmeta_system_capture_doc=${m9556_doc}
+m9557_coherent_m9536_retest_flash_runtime_doc=${m9557_doc}
+m9558_frameworks_base_bringup_bypass_retirement_doc=${m9558_doc}
+m9559_m9557_gatekeeper_property_root_cause_doc=${m9559_doc}
+m9560_stock_gatekeeper_property_user_runtime_doc=${m9560_doc}
+m9561_frameworks_av_dead_identity_branch_retirement_doc=${m9561_doc}
+m9562_aperture_dead_identity_patch_retirement_doc=${m9562_doc}
+m9563_vendor_dead_diagnostic_payload_retirement_doc=${m9563_doc}
+m9564_official_gapps_target_files_host_provision_doc=${m9564_doc}
+m9565_dead_ueventd_userdebug_import_retirement_doc=${m9565_doc}
+m9566_keymint_continuity_gate_and_adb_mount_boundary_doc=${m9566_doc}
+m9567_stock_mount_security_rc_cleanup_plan_doc=${m9567_doc}
+m9568_userdebug_enforcing_recovery_adb_hardening_doc=${m9568_doc}
+m9569_keymint_blob_reproducibility_boundary_doc=${m9569_doc}
+m9570_stock_init_order_cross_generation_cleanup_boundary_doc=${m9570_doc}
+m9573_user_boot_blackout_rollback_doc=${m9573_doc}
+m9574_final_userdebug_hardening_host_pass_doc=${m9574_doc}
+m9575_final_userdebug_hardening_runtime_doc=${m9575_doc}
+m9578_audio_watchdog_adsp_ready_retry_doc=${m9578_doc}
+m9580_usb_gadget_watchdog_controller_fix_doc=${m9580_doc}
+m9583_permission_and_rawdump_dac_cleanup_doc=${m9583_doc}
+m9585_setupwizard_user_unlock_race_host_fix_doc=${m9585_doc}
+m9586_m9582_recovery_pmsg_capture_guard_doc=${m9586_doc}
+m9587_final_static_diagnostic_leakage_audit_doc=${m9587_doc}
+m9588_setupwizard_ntp_time_jump_and_gms_cronet_closure_doc=${m9588_doc}
+m9613_m9605_coherent_hardening_runtime_closure_doc=${m9613_doc}
+m9618_m9605_human_smoke_and_recovery_adb_runtime_closure_doc=${m9618_doc}
+m9620_m9605_fresh_wipe_setupwizard_physical_closure_doc=${m9620_doc}
+m9623_qti_c2audio_stock_hidl_abi_closure_doc=${m9623_doc}
+m9627_qti_c2video_stock_hidl_abi_closure_doc=${m9627_doc}
+m9628_release_readiness_decision_doc=${m9628_doc}
 m9526_container_certificate_content_backstop_doc=${m9526_doc}
 m9527_ota_certificate_content_attestation_doc=${m9527_doc}
 m9528_ipv6_ndp_mechanism_bounded_closeout_doc=${m9528_doc}
-m9623_qti_c2audio_stock_hidl_abi_closure_doc=${m9623_doc}
+m9530_stock_relative_boot_latency_todo_doc=${m9530_doc}
+m9532_post_gapps_false_success_boot_failure_doc=${m9532_doc}
 dmesg_todo_doc=${dmesg_todo_doc}
 m9422_flash_ready_artifact=${m9422_artifact}
 m9423_port1_static_artifact=${m9423_artifact}
@@ -484,7 +631,50 @@ m9525_apex_payload_backstop_artifact=${m9525_apex_payload_backstop_artifact}
 m9526_container_certificate_backstop_artifact=${m9526_container_certificate_backstop_artifact}
 m9527_ota_certificate_attestation_artifact=${m9527_ota_certificate_attestation_artifact}
 m9528_ipv6_ndp_closeout_artifact=${m9528_ipv6_ndp_closeout_artifact}
+m9532_post_gapps_boot_failure_artifact=${m9532_post_gapps_boot_failure_artifact}
+m9556_recovery_capture_artifact=${m9556_recovery_capture_artifact}
+m9557_coherent_retest_artifact=${m9557_coherent_retest_artifact}
+m9558_source_cleanup_artifact=${m9558_source_cleanup_artifact}
+m9559_recovery_capture_artifact=${m9559_recovery_capture_artifact}
+m9560_stock_gatekeeper_property_artifact=${m9560_stock_gatekeeper_property_artifact}
+m9561_frameworks_av_cleanup_artifact=${m9561_frameworks_av_cleanup_artifact}
+m9562_aperture_cleanup_artifact=${m9562_aperture_cleanup_artifact}
+m9563_vendor_diagnostic_cleanup_artifact=${m9563_vendor_diagnostic_cleanup_artifact}
+m9564_official_gapps_host_provision_artifact=${m9564_official_gapps_host_provision_artifact}
+m9565_dead_ueventd_userdebug_import_artifact=${m9565_dead_ueventd_userdebug_import_artifact}
+m9566_keymint_gate_negative_artifact=${m9566_keymint_gate_negative_artifact}
+m9568_userdebug_recovery_adb_hardening_artifact=${m9568_userdebug_recovery_adb_hardening_artifact}
+m9574_host_artifact=${m9574_host_artifact}
+m9574_ota_artifact=${m9574_ota_artifact}
+m9574_gapps_artifact=${m9574_gapps_artifact}
+m9575_candidate_artifact=${m9575_candidate_artifact}
+m9575_flash_artifact=${m9575_flash_artifact}
+m9576_recovery_artifact=${m9576_recovery_artifact}
+m9577_candidate_artifact=${m9577_candidate_artifact}
+m9578_flash_artifact=${m9578_flash_artifact}
+m9579_recovery_artifact=${m9579_recovery_artifact}
+m9580_candidate_artifact=${m9580_candidate_artifact}
+m9581_recovery_artifact=${m9581_recovery_artifact}
+m9582_flash_artifact=${m9582_flash_artifact}
+m9583_host_artifact=${m9583_host_artifact}
+m9584_candidate_artifact=${m9584_candidate_artifact}
+m9588_setup_complete_wait_triage_artifact=${m9588_artifact}
+m9589_coherent_host_build_artifact=${m9589_host_artifact}
+m9590_official_gapps_host_artifact=${m9590_gapps_artifact}
+m9598_wifi_guard_host_artifact=${m9598_wifi_guard_host_artifact}
+m9605_runtime_candidate_artifact=${m9605_candidate_artifact}
+m9608_slot_a_flash_artifact=${m9608_flash_artifact}
+m9609_runtime_boot_artifact=${m9609_boot_artifact}
+m9610_keymint_continuity_artifact=${m9610_keymint_artifact}
+m9611_reboot_soak_artifact=${m9611_reboot_artifact}
+m9612_component_preflight_artifact=${m9612_component_artifact}
+m9614_preserved_recovery_auto_adb_negative_artifact=${m9614_recovery_negative_artifact}
+m9615_current_source_recovery_host_artifact=${m9615_recovery_host_artifact}
+m9616_manual_enable_recovery_candidate_artifact=${m9616_recovery_candidate_artifact}
+m9617_recovery_a_runtime_artifact=${m9617_recovery_runtime_artifact}
+m9619_fresh_wipe_setupwizard_artifact=${m9619_fresh_setup_artifact}
 m9623_qti_c2audio_stock_hidl_abi_artifact=${m9623_c2audio_artifact}
+m9627_qti_c2video_stock_hidl_abi_artifact=${m9627_c2video_artifact}
 boot_latency_helper=${boot_latency_helper}
 port1_trace_helper=${port1_trace_helper}
 wifi_ipv6_ndp_recurrence_helper=${wifi_ipv6_helper}
@@ -506,17 +696,28 @@ setupwizard_fresh_cycle_plan_helper=${setupwizard_fresh_cycle_plan_helper}
 stock_zux_firmware_inventory_helper=${stock_zux_firmware_inventory_helper}
 post_gapps_m9490_runtime_sequence_helper=${post_gapps_m9490_runtime_sequence_helper}
 slot_a_flash_helper=${slot_a_flash_helper}
+coherent_logical_slot_a_flash_helper=${coherent_logical_slot_a_flash_helper}
+official_gapps_target_files_provision_helper=${official_gapps_target_files_provision_helper}
+m9560_keymint_continuity_gate_helper=${m9560_keymint_continuity_gate_helper}
+m9582_recovery_pmsg_capture_helper=${m9582_recovery_pmsg_capture_helper}
 EOF
 }
 
 print_summary() {
   cat <<EOF
-current_queue_version=M9.623
-current_queue_classification=m9623_media_c2audio_stock_hidl_abi_closure
+current_queue_version=M9.628
+current_queue_classification=m9628_conditional_release_preparation_go_final_publication_no_go
 closure_packet_classification=post_source_gki_hardening_closure_pass
 closure_packet_pending_count=0
 closure_packet_fail_count=0
-live_slot_a_status=M9.518_android_boot_complete_slot_a_google_product_policy_gapps_nonroot_recovery_a_m9506_preserved
+live_slot_a_status=M9.605_android_plus_M9.617_recovery_a_fresh_setup_complete_enforcing_ro_debuggable0_default_adb_off_all_mandatory_human_gates_pass
+live_runtime_status=M9.627_slot_b_m9625_owner_signed_base_plus_exact_qti_c2video_vendor_fix_runtime_pass
+final_build_profile=userdebug
+final_selinux_mode=enforcing
+permissive_scope=diagnostic_only_not_distributable
+normal_android_adb_default=M9.620_secure_default_off_after_fresh_setup_no_host_transport_expected
+user_profile_status=not_release_blocker
+recovery_adb_hardening_status=M9.618_closed_M9.617_no_auto_adb_30s_then_physical_enable_root_adb_and_android_nonroot_return_pass
 identity_001_status=M9.416_closed_runtime_pass
 build_001_status=M9.416_closed_runtime_pass
 power_001_status=M9.421_closed_stock_firmware_boundary
@@ -524,6 +725,7 @@ power_002_status=M9.421_closed_stock_firmware_boundary
 prime_gate7_status=M9.255_closed_packet_gate7_final_closure_pass
 ui_001_status=M9.468_closed_glimpse_portrait_landscape_nav_exit_pass
 perf_001_status=M9.470_closed_visual_timestamps_and_boot_latency_snapshot_collected
+perf_002_status=M9.530_open_stock_relative_boot_latency_after_source_cleanup
 dmesg_001_status=M9.435_runtime_zero_health_ucsi_avc
 dmesg_002_status=M9.435_runtime_zero_init_functionfs_and_ffs_file_exists
 dmesg_003_status=M9.470_closed_physical_unlock_user0_return_recorded
@@ -536,25 +738,37 @@ dmesg_late_mount_001_status=M9.436_closed_begin_count_1
 dmesg_e2fsck_001_status=M9.436_closed_e2fsck_avc_zero
 dmesg_backup_drmserver_status=monitor_only_until_repeated_symptom_or_stock_policy_proof
 dmesg_adbd_fifo_status=monitor_only
-media_c2video_001_status=M9.622_open_qti_video_store_hidl_getStructDescriptors_fatal
 dmesg_mediacodec_prop_logdr_status=monitor_only
+media_c2video_001_status=M9.627_closed_stock_hidl_abi_pair_ten_boot_vts_local_camera_prime_stream_download_pass
 usb_port1_status=M9.470_closed_runtime_physical_event_mapped_connector2_no_final_partner
 usb_port1_trace_helper_status=M9.425_ready_readonly_before_final_collector
 wifi_ipv6_ndp_status=M9.528_closed_5h02m_60_of_60_screenoff_address_renewals_3_router_renewals_25
 logo_visual_discrepancy_status=M9.459_closed_for_current_m9457_package
 physical_gate_before_snapshot_status=M9.460_closed_readonly_human_gate_before_camera_port1
-gapps_official_install_status=M9.498_official_zip_sideload_complete_package_paths_present_no_wrapper
+gapps_official_install_status=M9.613_M9.590_official_unchanged_package_37_file_host_pass_M9.605_runtime_gms_play_present
+gapps_sideload_003_status=M9.613_not_required_official_gapps_target_files_provisioned_no_recovery_updater_action
+boot_keystore_001_status=M9.613_M9.605_95s_20_sample_keymint_spu_gatekeeper_keystore2_continuity_pass
+keymint_blob_reproducibility_status=M9.574_complete_stock_code_required_lnv_aliases_dynamic_spl_properties_no_trace_dependency_exact_hashes
+stock_init_order_status=M9.580_selected_zui_stock_security_mount_order_plus_adsp_ready_retry_and_required_boot_udc_property_mapping_host_pass
+diagnostic_cleanup_status=M9.613_static_M9.587_pass_plus_M9.605_three_boot_runtime_no_cleanup_regression
+source_cleanup_status=M9.613_M9.583_permission_DAC_cleanup_M9.585_default_off_unlock_bridge_and_exact_wifi_guard_policy_runtime_pass
 post_gapps_runtime_gate_status=M9.518_google_and_c2audio_30min_machine_gates_pass
 google_product_policy_status=M9.518_packaging_effective_grants_and_30min_continuity_pass
-google_play_human_install_update_status=pending_physical_operator_window
+google_play_human_install_update_status=M9.618_current_new_install_pass_update_not_offered_prior_real_update_pass_preserved
 media_c2audio_001_status=M9.623_closed_stock_hidl_abi_10boot_vts_audio_video_regression_pass
 gapps_auth_001_status=closed_m9464_google_play_login_success
 charging_led_rgb_status=M9.471_closed_pm8550_rgb_controllable_but_not_externally_visible
 rear_camera_flash_led_status=M9.472_flash0_flash3_visible_strobe_not_notification_led
 led_flash_001_status=optional_product_decision_required_not_default_not_blocker
 wifi_setup_001_status=M9.480_machine_closed_after_zui_6_1_68_dlkm_realign_modules_loaded_dev_wlan_present_scan_results_present
-setupwizard_restore_001_status=M9.513_closed_cycle_a_lineage_first_pre_post_gapps_provenance_pass
-setupwizard_wifi_perm_001_status=M9.513_closed_cycle_b_fresh_gapps_first_wifi_default_permission_pass
+setupwizard_restore_001_status=M9.620_fresh_integrated_gapps_google_and_lineage_restore_skip_no_resolver_no_loop_pass
+setupwizard_wifi_perm_001_status=M9.620_fresh_integrated_gapps_setupwizard_wifi_connect_and_next_pass
+setupwizard_unlock_race_status=M9.620_closed_fresh_wipe_touch_sleep_wake_dual_restore_skip_home_and_reboot_persistence_pass
+setupwizard_wait_001_status=M9.588_closed_ntp_wall_clock_step_4761263ms_actual_activity_14.235s_retry_2.574s_success_2.988s
+gms_cronet_001_status=M9.588_closed_old_25.15.32_dynamic_module_SIGTRAP_superseded_by_26.26.34_no_recurrence_50m19s
+wmtests_host_status=M9.613_M9.585_clean_lineage_HEAD_preexisting_5_symbol_test_source_drift_no_device_shim_M9.605_runtime_pass
+m9582_recovery_pmsg_capture_status=M9.588_superseded_by_successful_same_runtime_setup_completion_and_root_current_boot_evidence
+host_disk_capacity_status=M9.586_removed_only_6.6GiB_regenerable_old_target_files_intermediates_plus_2.7GiB_generated_kernel_objects_free_11GiB
 data_app_dir_001_status=M9.499_closed_current_runtime_install_write_path_pass
 display_refresh_001_status=M9.499_closed_runtime_gate_pass_modes_60_90_120_144_165
 stock_report_followup_001_status=M9.511_package_firmware_hash_inventory_complete_live_readback_optional
@@ -562,13 +776,14 @@ stock_firmware_hash_001_status=M9.511_closed_package_scope_38_physical_hashes_28
 stock_package_vm_001_status=M9.521_guarded_fail_closed_rc10_missing_fhloadererase_and_two_vm_payloads
 stock_184_host_analysis_status=M9.523_camera_qcom_one_file_vendor_image_host_pass_runtime_pending
 stock_184_spl_status=no_bump_partial_blob_update_cannot_claim_2026_02_05
-production_user_build_status=M9.523_full_user_build_and_development_release_gate_host_pass_not_flashed
-avb_verify_001_status=M9.520_flags0_full_payload_host_pass_guarded_runtime_pending
+production_user_build_status=user_not_release_blocker_M9.613_selected_unofficial_userdebug_ro_debuggable0_enforcing_runtime_pass
+avb_verify_001_status=M9.613_M9.605_flags0_complete_manifest_boot_chain_0_fail_0_warning_slot_a_runtime_pass
 production_avb_prebuild_guard_status=M9.524_pass_seven_negative_branches_development_compatibility_and_android_make_graph
 production_apex_payload_key_backstop_status=M9.525_pass_34_known_public_rejected_36_inventory_34_unique
 production_container_certificate_backstop_status=M9.526_pass_41_pinned_public_certs_170_artifacts_38_actual_37_rejected_exact_cts_widevine_trusted_and_owner_attestation
-signing_001_status=M9.527_production_avb_apex_payload_container_and_ota_certificate_backstops_pass_release_owner_long_lived_keys_and_exact_attestations_pending
-release_ota_001_status=M9.527_exact_12_of_12_development_ota_pass_production_five_signing_blockers_146_of_151
+signing_001_status=M9.621_closed_private_owner_package_apex_payload_container_ota_and_four_avb_roles_151_of_151
+release_ota_001_status=M9.626_owner_signed_14_of_14_155_of_155_host_pass_M9.628_exact_m9627_resign_and_runtime_promotion_pending
+keymint_spu_001_status=M9.628_release_blocker_current_boot_sigabrt_sb_km_unavailable_unclassified
 battery_bypass_001_status=M9.516_closed_stock_calls_identified_vendor_hal_getters_unimplemented_setters_noop_no_lineage_ui
 rawdump_recovery_001_status=closed_m9482_normal_recovery_adb_pstore_rawdump_collected_no_fresh_panic_proof
 gapps_restore_002_status=closed_m9498_official_gapps_installed_post_sideload_system_vendor_sequence_boot_pass
@@ -654,9 +869,9 @@ m9455_physical_package_check=superseded_by_m9456_logo_prewake_snapshot_checker
 m9456_physical_package_check=superseded_by_m9457_readme_concrete_path_package
 m9457_physical_package_check=pass_failure_count_0_all_remaining_physical_gates_pass_ready
 failure_count_44_status=superseded_by_m9470_failure_count_0_final_package_pass
-next_required_gate=M9.523_coherent_user_flags0_slot_a_runtime_then_stock184_camera_physical_validation_and_release_owner_private_signed_exactly_attested_target_files
-nonphysical_implementation_remaining=release_owner_private_package_apex_container_ota_avb_keys_34_unique_apex_payload_keys_exact_container_payload_ota_avb_attestations_and_signed_target_files
-active_implementation_remaining=coherent_user_runtime_and_camera_physical_validation_operator_available
+next_required_gate=M9.628_review_commit_source_owner_sign_exact_m9627_target_files_classify_keymint_then_exact_ota_runtime_promotion
+nonphysical_implementation_remaining=immutable_source_manifest_exact_m9627_target_files_owner_signing_release_documentation
+active_implementation_remaining=none_for_functionality_release_packaging_keymint_classification_and_exact_artifact_promotion_only
 stock_trace_followup_remaining=optional_battery_bypass_challenge_evidence_only_if_another_stock_build_implements_the_aidl_contract
 stock_physical_promotion_followup_remaining=power_charging_port_matrix,camera_flash_led_folio_policy,live_partition_readback_optional,game_perf_overlay_retest_after_refresh_rate_validation
 stock_fallback_preflight_remaining=M9.521_guard_active_supply_trusted_FHLoaderErase_vm-bootsys_vm-persist_or_independently_prove_exact_loader_skip_before_full_stock_restore
@@ -665,11 +880,171 @@ EOF
 
 print_queue() {
   cat <<EOF
-# TB321FU current hardening queue after M9.528
+# TB321FU current hardening queue after M9.620
 
 ## 1. Current live baseline
 
-M9.528 is the current queue frontier. M9.518 restores the three
+M9.620 is the current queue frontier. Live Android remains the accepted M9.605
+coherent userdebug/enforcing candidate, Recovery A is the M9.617
+physical-enable-only ADB image, and fresh setup is complete with default
+Android ADB off.
+M9.575 is rejected: Recovery pmsg shows
+the primary audio HAL stalled in \`adev_open\`, AudioPolicy remained
+unavailable, and Watchdog killed SystemServer after a 65-second
+\`AudioSystem.isMicrophoneMuted()\` block. M9.577 adds one ADSP boot retry at
+\`vendor.all.modules.ready=1\` without restoring the old fixed sleep, forced
+ADB, copied mount replay, or diagnostics. Its vendor build, flags-zero AVB,
+manifest, and boot-chain checks pass. M9.578 writes only \`vendor_a\` and
+matching \`vbmeta_a\`, preserving all data/safe-path/system boundaries, and
+boots slot A. Android ADB is intentionally not forced. M9.579 proves the audio
+failure is corrected, but QTI's gadget HAL exits because
+\`vendor.usb.controller\` is empty; the display thread then blocks in
+\`UsbService\$Lifecycle.onBootPhase()\` and Watchdog kills SystemServer. The
+user wiped data in Recovery; M9.578 then reached SetupWizard but touch was
+unresponsive and sleep did not wake. M9.580 restores only the required
+bootloader-to-QTI UDC property mapping. Its vendor build, flags-zero AVB,
+manifest, and boot-chain checks pass; it is not flashed. Preserve the
+post-wipe pmsg. M9.581 confirms the same loop. M9.582 then writes only
+\`vendor_a\` and matching \`vbmeta_a\` and reboots active slot A. A normal
+Android ADB transport enumerates, and the restricted
+\`tradeinmode getstatus\` command proves \`sys.boot_completed=1\`. Ordinary
+shell requests are closed by AOSP Trade-in mode foyer policy on the fresh,
+unconfigured \`ro.debuggable=0\` runtime; this is not a gadget transport or
+host-authorization failure. The initial physical gate failed: SetupWizard was
+visible but touch was unresponsive, and after one power-button sleep the
+display did not wake while restricted Trade-in ADB stayed alive. The same live
+M9.582 runtime subsequently resumed, completed SetupWizard, reached Home, and
+now provides explicitly enabled root ADB while keeping SELinux enforcing and
+\`ro.debuggable=0\`. Preserve the initial observation as an intermittent
+failure, but do not classify the current runtime as stuck or require Recovery
+pmsg as the immediate gate.
+
+M9.583 removes only retired device-owned permission/DAC remnants: duplicate
+QCOM-common init USB/ADSP grants, the deleted init USB-role guard's type and
+read grants, and rawdump debug-probe \`ueventd\` modes. Standard QTI FunctionFS,
+the proven USB-HAL Type-C read grant, precise Recovery rawdump labels, and all
+functional M9.580/M9.577 changes remain. The complete SELinux graph and vendor
+image build pass; extracted comparison changes only compiled policy,
+\`ueventd.rc\`, and generated timestamps. M9.583 is host-only and must not be
+layered before the M9.582 UI failure is root-caused. M9.584 stages this vendor image over
+the exact M9.580 set used by live M9.582 and regenerates matching flags-zero
+top-level AVB. Only vendor and vbmeta differ; the 13-entry manifest and full
+boot-chain checker pass with zero failures and warnings. Unchanged large
+images are explicit links to immutable M9.580 evidence because \`/mnt/ssd2\`
+has insufficient space for another duplicate set.
+
+M9.585 then isolates the visible SetupWizard tap failure to Google
+SetupWizard's check-then-register race around the non-sticky
+\`ACTION_USER_UNLOCKED\` transition. Retained pmsg shows input reaching the
+stuck \`CheckUserUnlock\` fragment, so this is not evidence of an NVT touch
+failure. The official GApps APK remains unchanged. A default-off framework
+resource lets the TB321FU overlay defer only initial primary Home until CE is
+unlocked on an unprovisioned device; the existing user-unlock callback retries
+Home. The production framework/overlay build and all 24 patch-stack checks
+pass. A coherent runtime containing this host-only change remains pending.
+Keep the earlier sleep/no-wake report separate until it is reproduced or a
+new candidate provides direct Hall/lid, power, display, and input evidence.
+
+M9.586 adds a dedicated fail-closed helper for that exact Recovery boundary.
+It requires scoped Kirby slot-A Recovery, pulls raw pstore before decoding
+previous-boot logcat, and captures only Recovery log/dmesg, properties,
+input/interrupt, and power/wakeup state. It does not mount or read
+userdata/metadata, reboot, flash, wipe, clear logs, or restart adbd. Plan mode,
+syntax, ShellCheck, device-tree diff check, and a live restricted-Android
+negative all pass; the negative refuses with rc 10 because the current
+transport is not Recovery. M9.588 supersedes the real capture as an immediate
+gate because the same M9.582 runtime completed setup and root current-boot
+evidence is now available. Keep the helper for a future reproduced previous-
+boot failure. M9.586 also removes only 6.6 GiB of regenerable old target-files
+packaging intermediates and 2.7 GiB of generated kernel objects from \`out/\`,
+increasing free space from about 874 MiB to 11 GiB without deleting source,
+frozen artifacts, the adopted source-GKI Image, image backups, or user data.
+
+M9.587 completes a fresh static diagnostic-leakage audit. All 24 selected
+production patches, device-owned production files, generated
+system/system_ext/product/vendor trees and property files, and an extracted
+exact M9.583 vendor image contain zero custom KeyMint trace,
+bootmark/rawdump/panic probe, generic SurfaceFlinger trace, or retired TB321FU
+display trace markers. The only selected ADB hit is the physical Recovery
+\`Enable ADB\` action; no normal-Android forced/insecure ADB path remains.
+Required Stock \`*diag*\` libraries, functional display workarounds,
+non-shipping diagnostic archives, and host collectors stay intentionally
+preserved. Static cleanup now passes; coherent runtime cleanup remains pending.
+
+M9.588 registers and closes \`SETUPWIZARD-WAIT-001\` and
+\`GMS-CRONET-001\`. The apparent 79-minute SetupWizard interval was a
+4,761.263-second NTP wall-clock correction, not elapsed time. Monotonic and GMS
+elapsed records show a retry after 2.574 seconds, a successful response after
+2.988 seconds, and a 14.235-second activity lifetime. Do not add a timeout,
+fixed delay, retry property, or Google-specific platform workaround. One old
+GMS 25.15.32 Cronet \`SIGTRAP\` is isolated to its proprietary
+\`CronetDynamite.apk\`; GMS auto-updated to 26.26.34 and had no recurrence for
+about 50 minutes. The existing official MindTheGapps build is still the latest
+published 16.0.0 arm64 package. Next build/runtime work is non-destructive and
+must preserve userdata, metadata, GApps, physical partitions, and slot-B
+Recovery. While the operator is away, do not use sideload, wipe, format, or a
+physical-key-only recovery path.
+
+M9.613 closes the executable coherent build and runtime-hardening lane.
+M9.589 builds the complete M9.583/M9.585 Kirby target-files set with
+\`userdebug\`, \`ro.debuggable=0\`, SPL 2026-07-01, flags-zero AVB, ZIP
+integrity, and VINTF \`COMPATIBLE\`. M9.590 provisions the unchanged official
+MindTheGapps ZIP; signature, certificate, 37 payload files, filesystems, and
+AVB graph pass without a wrapper or Recovery updater. The first coherent
+M9.591 runtime reached ADB in 22 seconds and boot complete in 26 seconds, but
+correctly exposed that M9.583's removal of the old broad shell/vendor-file
+read permission also blocked the shell-labelled Wi-Fi boot guard from reading
+its script. M9.598 replaces it with one dedicated type, exact path label, and
+read allow; the broad permission remains absent. M9.599 is rejected because
+its reused ODM precompiled policy did not know the new type. M9.605 rebuilds
+the matching ODM policy, regenerates top-level vbmeta, and passes complete
+manifest/boot-chain checks. Its guarded transaction writes only slot-A logical
+and AVB partitions while preserving physical boot images, slot-B Recovery,
+slot B, userdata/metadata, DLKM, and PVMFW. Three boots complete in 26/26/27
+seconds, Wi-Fi guard attempt 1 exits zero with no AVC, the 95-second
+20-sample KeyMint continuity gate passes, and component preflight reports
+failure count zero. The device is left nonroot, Enforcing, provisioned, and on
+slot A with GMS and Play Store present. No sideload, wipe, format, or physical
+operation was used. Fresh-wipe SetupWizard touch/sleep/wake observation and
+private release signing remain external operator/release-owner gates, not an
+open M9.605 implementation item.
+
+M9.618 closes the final M9.605 non-destructive human smoke and Recovery ADB
+runtime gate. The user reports display/touch/rotation, power-button and folio
+sleep/wake, Wi-Fi, speaker, camera still/video, Play new-install, thermal,
+blackout, and reboot rows positive. No updateable Play app was currently
+offered; this is not a functional failure, and prior real-update evidence
+keeps the row closed. The preserved old Recovery A failed the new gate because
+root ADB appeared automatically after 23 seconds and the physical-enable
+property was absent. Current source was rebuilt with the automatic and manual
+paths statically separated: physical-enable selects USB none at startup, while
+the userdebug \`Advanced -> Enable ADB\` action still sets Recovery authorization,
+selects USB ADB, and restarts adbd. Generated properties, menu/action payload,
+zero device-rc automatic ADB commands, AVB chain key, flags zero, manifest, and
+targeted boot-chain checks pass. M9.617 writes only \`recovery_a\`, preserving
+userdata/metadata, all slot B including Recovery B, logical partitions, and
+Android boot partitions. The new Recovery exposes zero ADB states for 30
+seconds before physical action; after the user selects Enable ADB it exposes
+root Recovery ADB, then returns Android nonroot and Enforcing. The only
+mandatory physical gate left is fresh-wipe SetupWizard, which remains
+destructive and requires explicit authorization.
+
+M9.620 consumes that explicit \`userdata\` and \`metadata\` erase authorization
+and closes the last mandatory physical gate. Recovery logs \`/data\` and
+\`/metadata\` formatting, F2FS format success, and \`Data wipe complete\`; no
+sideload or partition flash is used. The fresh M9.605 flow passes Welcome
+power sleep/wake and touch, Wi-Fi connection, Google copy skip, the separate
+Lineage restore skip, resolver/restore-loop negatives, Lineage features/theme/
+navigation pages, and direct Home arrival. Google account and PIN are
+intentionally skipped because they are not the subject of this gate. Home
+display, touch, blackout/long-wait negatives, SetupWizard non-reentry, and a
+second power sleep/wake pass. One normal power-menu reboot then preserves
+Home/lock arrival, touch, Wi-Fi reconnect, and SetupWizard non-reentry without
+blackout or abnormal wait. Fresh setup correctly leaves Developer Options and
+normal Android ADB off. No mandatory implementation or human-confirmation
+item remains for the selected unofficial profile.
+
+Historical closed context follows. M9.518 restores the three
 device-owned Google product policy files lost during the Kirby migration,
 flashes only slot-A product and matching AVB metadata, restores the official
 MindTheGapps package without a wrapper, and passes fresh-boot 30-minute Google
@@ -831,6 +1206,484 @@ ${m9528_ipv6_ndp_closeout_artifact}
 
 Detailed record:
 ${m9528_doc}
+
+M9.530 registers \`PERF-002\` as a Stock-relative performance-hardening item.
+The existing Lineage visual reference is 52 seconds from Lenovo logo to
+bootanimation and 60 seconds to home. The Stock report's 23-second
+\`fastboot reboot\` to \`sys.boot_completed\` observation has different endpoints
+and is not accepted as a direct comparison. Finish the production source-tree
+cleanup first, then collect three matched Stock and cleaned-Lineage runs,
+attribute the remaining early-init sleeps/readiness waits, and retain all FBE,
+display, ADB, Wi-Fi, camera, audio, and crash regression gates. Cleanup alone
+does not close this item.
+
+Detailed record:
+${m9530_doc}
+
+M9.532 opens \`GAPPS-SIDELOAD-003\`. The production \`user\`/enforcing Recovery
+verified the unchanged official MindTheGapps package against its pinned
+certificate and reported status zero, but the updater emitted hundreds of
+permission/write failures and still exited zero. This is a false success.
+M9.523 GApps-free logical images and matching flags-zero metadata were restored
+without wiping userdata/metadata or changing slot B. Pstore is empty, the WLAN
+panic in rawdump is byte-identical stale M9.482 evidence, and the live physical
+boot chain plus active vbmeta payloads match M9.523. Do not fix this by broadly
+allowing writes in shipping Recovery: any successful post-build modification
+would still invalidate flags-zero hashtrees. The unchanged official package
+must be applied through a fail-closed provisioning path and the affected
+partition/AVB graph must be regenerated and signed on a trusted host before
+runtime promotion.
+
+Artifact:
+${m9532_post_gapps_boot_failure_artifact}
+
+Detailed record:
+${m9532_doc}
+
+M9.533 opens critical \`BOOT-KEYSTORE-001\`. Fresh pmsg from the confirmed
+second Lenovo-logo hang proves repeated signalled Keystore2 reaps followed by
+the critical-service fatal path; old rawdump signal fields are stale. Slot-A
+Recovery now uses the known M9.413 unattended root-ADB image. A flags-zero
+vendor trace candidate differs from frozen M9.523 only by enabling the existing
+property-gated lifecycle trace and passes the full boot-chain checker with zero
+failures/warnings. Only \`vendor_a\` and \`vbmeta_a\` changed. Its boot returned no
+ADB, fastboot, or USB device for 260 seconds. When the operator returns, enter
+fastboot and Recovery, then pull the metadata trace before another Android
+boot. Do not erase userdata/metadata and do not change the Keystore/FBE
+sequence until the exact \`si_code\`/\`si_status\` and adjacent service event are
+known.
+
+Detailed record:
+device/lenovo/kirby/documents/20260726_m9.533_unattended_recovery_keystore2_trace.md
+
+M9.534 supersedes that pending-signal boundary. The root Recovery trace records
+four Keystore2 \`CLD_KILLED\`/\`SIGABRT\` exits with 61.05-second lifetimes. Six
+five-second Binder polls plus exponential backoff explain the interval:
+Keystore2 cannot obtain the mandatory
+\`android.hardware.security.keymint.IKeyMintDevice/default\`, then panics. The
+production cycle was the pre-real-data synchronous \`earlyBootEnded\` call
+holding init before the vendor security path could publish the service. The
+Kirby-only fix defers only that first call, retains real post-mount
+\`earlyBootEnded\` and module measurement, and restores the M9.377
+\`init_user0\` one-shot under \`ro.product.device=kirby\`. The production user
+system build, all 26 patch rows, flags-zero boot chain, and 17 payload
+verifications pass. Only slot-A \`system\`, \`vbmeta_system\`, and \`vbmeta\` were
+written. The boot crossed the old approximately 277-second fatal failback
+boundary but had no USB/ADB/known-Wi-Fi response or observed boot completion
+through 1021 seconds. This is a persistent next-stage wait, not merely a slow
+boot. Extracted Stock ZUI confirms that real \`earlyBootEnded\` belongs after
+real \`/data\`, matching M9.534. The next trace must separate that call's
+entry/exit from the newer LineageOS module-hash producer/wait. Leave the device
+untouched while the operator is away. The next physical action is bootloader
+then M9.413 unattended root Recovery to collect the new
+metadata/pstore/dmesg boundary before another Android boot.
+
+Detailed record:
+device/lenovo/kirby/documents/20260726_m9.534_production_keymint_ebe_defer_runtime.md
+
+M9.535 moved ADSP boot from the deferred-mount timeout to \`late-fs\` and
+produced a frozen vendor candidate whose only M9.533 content difference was
+\`init.target.rc\`. Its flags-zero boot chain passed, and only slot-A \`vendor\`
+plus matching \`vbmeta\` were written. The boot crossed the old approximately
+277-second Keystore2 fatal-failback boundary but still exposed no Android,
+ADB, fastboot, or USB transport through 479 seconds. The remaining source
+ordering error is exact: the platform \`late-fs\` action starts QTI KeyMint
+before the later-parsed device \`late-fs\` action boots ADSP.
+
+M9.536 moves the same ADSP start into the existing device \`post-fs\` action,
+after the imported QTI kernel action has waited for module readiness and before
+platform \`late-fs\` starts KeyMint. No new platform source edit was added. The
+frozen vendor candidate again differs from M9.533 only in \`init.target.rc\`,
+has zero symlink differences, and retains exact M9.533 build-property, camera,
+and \`odm_dlkm\` content. Its coherent flags-zero boot chain passes with zero
+failures and warnings. The constrained runtime test wrote only M9.536
+\`vendor_a\` and matching \`vbmeta_a\`, then observed no scoped ADB or USB
+enumeration in any sample 0 through 720. Moving ADSP to device \`post-fs\` is
+therefore insufficient. The next physical action is bootloader then M9.413
+unattended root Recovery; collect metadata lifecycle trace, pstore, dmesg, and
+bounded rawdump before another Android boot or ordering change.
+
+Detailed record:
+device/lenovo/kirby/documents/20260726_m9.535_m9.536_adsp_keymint_ordering.md
+
+M9.537 removes the historical \`system/vold\` KeyMint/FBE/rawdump/metadata trace
+patch and two unused \`vdc volume\` convenience commands from the production
+patch manifest. The exact patch remains available only in the explicit-use
+diagnostic archive, backed by a source ref. Production rows drop from 26 to 25;
+post-retirement status, forward check, reverse check, and a user \`m vold vdc\`
+build pass. This is host-only cleanup: it must be included in a later coherent
+candidate and retain the established FBE/CE-policy, normal reboot, setup, and
+storage runtime gates. It is not mixed into the minimal M9.536 vendor test.
+
+Detailed record:
+device/lenovo/kirby/documents/20260726_m9.537_vold_diagnostic_patch_retirement.md
+
+M9.538 excludes \`libtb321fu_qseecomd_trace\` and
+\`libtb321fu_composer_crash_capture\` from normal vendor builds. The target ELFs
+have no DT_NEEDED entry and no runtime loader consumer exists. A user build of
+both target binaries passes and both diagnostic \`.so\` outputs are absent.
+KeyMint tracing remains temporarily because its current ELF has a real
+DT_NEEDED dependency; restore the common Stock binary only after M9.536 no
+longer needs that trace.
+
+Detailed record:
+device/lenovo/kirby/documents/20260726_m9.538_dead_vendor_diagnostic_packages_excluded.md
+
+M9.539 removes the SurfaceFlinger client-target, validate, and
+present-or-validate diagnostics from both row 070 code and Kirby properties.
+The protected-video/client-target/PowerOn paths are unchanged. The exact old
+trace patch remains in the diagnostic archive; the 25-row stack and a user
+\`surfaceflinger\` build pass. Hold this for the later coherent cleaned-source
+candidate and retain the existing Prime/display regression gates.
+
+Detailed record:
+device/lenovo/kirby/documents/20260726_m9.539_surfaceflinger_trace_cleanup.md
+
+M9.541 removes the matching QTI display prepare/buffer/client-target/commit/
+split traces, per-frame PowerOn/secure-exit logs, and disabled GPU/RGB/
+zero-attempt/resource/identity/force-prepare comparison paths. Production 090
+falls from 25 files / +2978 / 185561 bytes to 20 files / +703 / 57624 bytes.
+The selected protected-video transition, client-target split, secure-exit,
+bounded PowerOn guard, power-off sync, and present-fence behavior remain. The
+exact old patch is in the diagnostic archive; all 25 rows and a user display
+composer/SDM build pass. Runtime remains for a later coherent cleaned-source
+candidate and must retain the Prime/display regressions.
+
+Detailed record:
+device/lenovo/kirby/documents/20260726_m9.541_qti_display_trace_experiment_cleanup.md
+
+M9.542 begins staged row-120 system/core cleanup without changing the
+deferred-data/FBE/classpath/KeyMint/class-start/USB control paths or the M9.536
+boot-order experiment. Rawdump reboot/subcontext writes, main/action/ueventd
+bootmarks, metadata tombstone redirection, marker-only ADB actions, and ADB
+panic triggers are removed. Nine files return to the recorded LineageOS base;
+production 120 falls from 26 files / +8673 / 486343 bytes to 17 files / +8249
+/ 457296 bytes. The exact old patch is in the diagnostic archive. All 25 rows
+and a user \`init\`/\`tombstoned\`/\`crash_dump\` build pass. Further
+\`init.cpp\`/\`service.cpp\`/\`util.cpp\` cleanup and device-owned migration remain.
+
+Detailed record:
+device/lenovo/kirby/documents/20260726_m9.542_system_core_peripheral_trace_cleanup.md
+
+M9.543 restores \`fs_mgr.cpp\`, \`first_stage_init.cpp\`, and \`selinux.cpp\`
+exactly to their recorded LineageOS base, removing /data/vdc tracing,
+first-stage constructor/lifecycle/ELF probes, and setenforce watchdog/dlsym/
+rawdump instrumentation. The upstream fail-fatal enforcing call remains.
+Production 120 is now 14 files / +7814 / -84 / 425748 bytes. Functional
+logical-partition mapping and mount-namespace root re-anchoring remain in
+their separate files. All 25 rows and a user \`init\`/\`libfs_mgr\` build pass.
+
+Detailed record:
+device/lenovo/kirby/documents/20260726_m9.543_system_core_first_stage_trace_cleanup.md
+
+M9.544 minimizes the two retained mount files. \`first_stage_mount.cpp\` now has
+only the metadata fail-closed and unmapped logical-partition behavior;
+\`mount_namespace.cpp\` has only the proven namespace-root re-anchor. Mount
+probe files, block-magic reads, lifecycle bootmarks, exec tests, and
+boot-property experiments are removed. Production 120 is 14 files / +7511 /
+-79 / 401585 bytes. All 25 rows and a user \`init\` build pass.
+
+Detailed record:
+device/lenovo/kirby/documents/20260726_m9.544_system_core_mount_trace_minimization.md
+
+M9.545 removes \`builtins.cpp\` APEX/default-namespace exec probes and markers,
+boot-property-selected BPF/KeyMint bypasses, the debuggable Keystore
+module-wait bypass, and other lifecycle trace output. The remaining 95-line
+delta is the proven deferred-data/FBE and FunctionFS ADB symlink behavior.
+Production 120 is 14 files / +7221 / -78 / 383624 bytes. All 25 rows and a
+user \`init\` build pass. The \`util.cpp\` rawdump implementation and marker map
+remain for a separate cleanup phase.
+
+Detailed record:
+device/lenovo/kirby/documents/20260726_m9.545_system_core_builtins_trace_cleanup.md
+
+M9.546 removes passive boot markers, persistent metadata trace files, and the
+background stall watcher from the platform and Kirby init rc paths without
+changing their functional command order. The stall watcher and unused strict
+KeyMint gate are no longer packaged. Production 120 is 14 files / +7107 /
+-78 / 367644 bytes. All 25 rows and a user \`init\` build pass.
+
+Detailed record:
+device/lenovo/kirby/documents/20260726_m9.546_init_rc_device_diagnostic_retirement.md
+
+M9.547 restores \`init/service.cpp\` and \`service.h\` exactly to their recorded
+LineageOS base after archiving the full service exec/lifecycle trace branch.
+Production 120 falls to 12 files / +3729 / -28 / 196999 bytes. All 25 rows and
+a user \`init\` build pass. Remaining large cleanup is concentrated in
+\`init.cpp\` and \`util.cpp\`.
+
+Detailed record:
+device/lenovo/kirby/documents/20260726_m9.547_system_core_service_trace_retirement.md
+
+M9.548 restores \`init/init.cpp\`, \`init.h\`, \`util.cpp\`, \`util.h\`, and
+\`property_service.cpp\` exactly to their recorded LineageOS base after
+archiving the full USB polling/rebind, rawdump, watcher, marker-map, and
+property trace branches. The existing deferred mount action is now triggered
+from deterministic Kirby \`post-fs-data\`, with USB state as a guarded fallback.
+Production 120 falls to 7 files / +440 / -28 / 31086 bytes. All 25 rows and a
+user \`init\` build pass. It is not flashed before the M9.536 Recovery capture.
+
+Detailed record:
+device/lenovo/kirby/documents/20260726_m9.548_system_core_init_util_rawdump_retirement.md
+
+M9.549 deletes the never-packaged USB bind helper shell/native sources and
+their unused file-context entry. No Soong, Make, product-package, init-service,
+nonhistorical source, or product-out consumer exists. This removes 488 dead
+lines without changing the active USB rc/HAL path. A user \`selinux_policy\`
+build passes all policy tests in 1m33s and all 25 patch rows still pass.
+
+Detailed record:
+device/lenovo/kirby/documents/20260726_m9.549_dead_usb_bind_helper_retirement.md
+
+M9.550 removes orphaned rawdump/metadata/composer/QSEE diagnostic policy,
+the broad temporary M1 shell vendor-file read grant, QSEE trace-file creation,
+and the two already unbuilt QSEE/composer diagnostic sources. The precise
+rawdump block labels remain for Recovery maintenance, but normal Android
+services no longer have the direct-write grants. Both userdebug and user pass
+the full policy graph and KeyMint ELF check; all retired reference scans are
+zero. KeyMint trace remains only until the M9.536 Recovery capture.
+
+Detailed record:
+device/lenovo/kirby/documents/20260726_m9.550_orphan_diagnostic_policy_source_retirement.md
+
+M9.551 removes thirteen unassigned and two explicit-zero SurfaceFlinger
+comparison branches, the unused QTI composer3 extension dependency, and the
+Lineage-only QTI metadata-dump/verbose-log properties. Row 070 is now 4 files /
++36 / -6 / 5792 bytes with only the two enabled client-target compatibility
+properties. A user SurfaceFlinger build and vendor image build pass, the
+generated vendor build property has zero retired debug entries, and all 25
+patch rows pass. No image is flashed before the M9.536 Recovery capture.
+
+Detailed record:
+device/lenovo/kirby/documents/20260726_m9.551_surfaceflinger_inactive_experiment_retirement.md
+
+M9.552 removes the never-packaged Dolby Codec2 component-store probe. It had
+no product package, init service, SELinux domain, consumer, installed file, or
+runtime role. A user graph pass and explicit module-info regeneration pass;
+generated graph and product-out reference counts are zero. No image is flashed
+before the M9.536 Recovery capture.
+
+Detailed record:
+device/lenovo/kirby/documents/20260726_m9.552_dead_dolby_store_probe_retirement.md
+
+M9.553 removes the dead root qti-testscripts service and boot-completed start
+through an exact re-extraction-safe blob fixup. Three checked Stock generations
+contain the declaration but none provides the target script, and the Lineage
+product does not package it. Eight unreferenced duplicate Stock init/rootdir
+files are also deleted; ueventd.qcom.rc remains the sole installed device
+rootdir module. A user vendor image build and all 25 patch-stack checks pass.
+
+Detailed record:
+device/lenovo/kirby/documents/20260726_m9.553_dead_qti_testscripts_and_duplicate_rootdir_retirement.md
+
+M9.554 removes the empty composer3 V2 vendor anchor, the otherwise unneeded V2
+NDK payload it installed, and the orphaned QSEE trace version map. The active
+composer service remains on platform/QTI composer3 V3. A user vendor image and
+module-info regeneration pass with zero product V2 needed-name users; all 25
+patch rows pass. KeyMint trace is now the only remaining custom vendor source.
+
+Detailed record:
+device/lenovo/kirby/documents/20260726_m9.554_dead_composer_v2_anchor_qsee_map_retirement.md
+
+M9.555 removes Recovery QTI minui's persistent /tmp status writer and
+success-path plane/blank/framebuffer traces. Functional compatible-plane,
+CRTC, split-geometry, and atomic commit fixes remain. A user Recovery image
+passes with zero retired strings, and all 25 patch rows pass. The preserved
+M9.413 unattended Recovery remains reserved for the pending M9.536 capture.
+
+Detailed record:
+device/lenovo/kirby/documents/20260726_m9.555_recovery_qti_drm_trace_retirement.md
+
+M9.556 completes the M9.536 Recovery capture and withdraws the prior
+KeyMint/ADSP runtime interpretation. Only the first-stage mount log changed
+since M9.533; all five new sequences stop at the \`system_ext\` mount, while
+init, transport, Keystore2, KeyMint, and M3 traces are stale. Pstore is empty
+and both bounded rawdump ranges are unchanged. M9.534 had replaced
+\`vbmeta_system\` without its authenticated \`product\` and \`system_ext\`
+generations, so M9.534 through M9.536 never reached second-stage init.
+
+Detailed record:
+device/lenovo/kirby/documents/20260726_m9.556_m9536_incoherent_vbmeta_system_capture.md
+
+M9.557 adds a fail-closed coherent logical flash helper, exact candidate and
+M9.518 rollback bundles, and three negative branches. The successful
+transaction matched all live physical descriptor inputs, wrote all five
+slot-A logical images plus one matching flags-zero AVB pair, and preserved
+physical boot/source-GKI images, Recovery, slot B, userdata, metadata, and
+Stock DLKM. The first valid M9.534-system/M9.536-vendor runtime has no ADB,
+boot-completion, fastboot failback, USB enumeration, or known Wi-Fi response
+through 360 seconds. A new root-Recovery capture is required before another
+source-order change.
+
+Detailed record:
+device/lenovo/kirby/documents/20260726_m9.557_coherent_m9536_retest_flash_runtime.md
+
+M9.558 removes five obsolete frameworks/base Audio/SoundTrigger bring-up
+branches from production row 060. They all required exact
+ro.product.device=TB321FU and have been inactive since the official runtime
+identity became kirby at M9.416. The five Java paths now match their LineageOS
+base; production 060 retains only three BP4A APEX-test min-SDK corrections.
+All 25 patch rows pass and a user services build completes successfully. No
+image was flashed, and the KeyMint trace remains for the fresh M9.557 capture.
+
+Detailed record:
+device/lenovo/kirby/documents/20260726_m9.558_frameworks_base_bringup_bypass_retirement.md
+
+M9.559 completes the fresh M9.557 Recovery capture. The coherent user
+candidate reaches second-stage init; QSEE, secureprocessor, SPU, and QTI
+KeyMint start, and smcinvoke operations succeed. QTI KeyMint then repeatedly
+fails to find vendor.gatekeeper.is_security_level_spu and does not publish the
+default KeyMint service. Keystore2 aborts four times at approximately
+61-second intervals and init enters critical-service reboot. All retained
+Stock generations define this property as 0. The Lineage tree instead set it
+only when adbd started, accidentally hiding the omission on userdebug.
+
+Detailed record:
+device/lenovo/kirby/documents/20260726_m9.559_m9557_gatekeeper_property_root_cause.md
+
+M9.560 restores the exact Stock vendor build property and removes the
+adbd-triggered setter. The user vendor build, coherent flags-zero graph, and
+guarded slot-A transaction pass while preserving physical/source-GKI images,
+Recovery, slot B, userdata, metadata, and firmware. Android now exposes
+authenticated ADB. A 95-second host watch retains the same USB instance and
+device number for 20/20 unauthorized samples with no disconnect or
+re-enumeration. The node then reports more than 17 minutes of continuous
+active time, crossing the old approximately 278-second critical reboot
+boundary. Accept the existing host key,
+then require boot-complete, Enforcing, property value 0, published security
+services, non-root state, and unchanged KeyMint/Keystore2 PIDs across at least
+90 seconds. Retain the KeyMint trace until that gate passes.
+
+Detailed record:
+device/lenovo/kirby/documents/20260726_m9.560_stock_gatekeeper_property_user_runtime.md
+
+M9.561 removes the obsolete exact-TB321FU camera persistent-surface branch and
+the undefined forced-OMX diagnostic property from production frameworks/av row
+050. Both runtime device identities have been kirby since M9.416, and M9.468
+camera still/video evidence already ran with these paths inactive. The generic
+CCodec fallback, null safety, Codec2 fence compatibility, and BufferQueue 2.0
+bridge remain. MediaCodec.cpp and CCodec.h now match base. Row 050 shrinks from
+9 files / +79 / -12 / 11289 bytes to 7 files / +45 / -3 / 7851 bytes; the
+complete stack is 25 rows / 84 paths / +1722 / -198 / 160229 bytes. All rows
+pass and four relevant user media modules build in 147.14 seconds. No image
+was flashed.
+
+Detailed record:
+device/lenovo/kirby/documents/20260726_m9.561_frameworks_av_dead_identity_branch_retirement.md
+
+M9.562 retires production Aperture row 100 completely. Every functional
+device-specific branch required exact Build.DEVICE=TB321FU and was unreachable
+under the accepted kirby identity; M9.468 camera still/video/layout/quick-edit
+evidence already ran with those branches inactive. The only remaining
+identity-independent change was diagnostic VideoRecordEvent.Finalize logging.
+Both source files now match base, the exact old patch is preserved only in the
+diagnostic archive, and a user Aperture build passes in 2m08s. The production
+stack is 24 rows / 82 paths / +1618 / -185 / 151076 bytes and all rows pass.
+No image was flashed; live slot A remains M9.560.
+
+Detailed record:
+device/lenovo/kirby/documents/20260726_m9.562_aperture_dead_identity_patch_retirement.md
+
+M9.563 retires the remaining dead vendor diagnostics except the temporary
+KeyMint trace. It removes the unused ipacm-diag consumer/rc, GPS diagnostic
+config on this GPS-less product, sensor diagnostic copy/userdebug-directory
+pair, three absent test/factory imports, an absent UFS debug exec, ten dead
+service definitions, a world-writable core-dump trigger, and the missing
+check_keymaster boot probe. A user vendor build passes in 3m11s; Soong removes
+all five payload files, changed rc files pass isolated init verification, and
+direct EROFS comparison confirms the files are absent from M9.563. No image was
+flashed and live slot A remains M9.560.
+
+Detailed record:
+device/lenovo/kirby/documents/20260726_m9.563_vendor_dead_diagnostic_payload_retirement.md
+
+M9.564 implements the trusted-host side of GAPPS-SIDELOAD-003 without
+broadening shipping Recovery. It authenticates the unchanged official
+MindTheGapps ZIP by exact SHA-256, whole-file signature, and embedded
+certificate; applies the 37-file payload to a coherent target-files tree; and
+uses AOSP releasetools to rebuild system/product/system_ext, vbmeta_system, and
+top-level flags-zero vbmeta. The M9.523 mechanism proof passes 37/37 final
+image byte comparisons, all three ext4 checks, the full AVB graph, and exact
+invariance for seven unaffected images. No updater, adb, fastboot, private-key
+export, or device mutation occurs. Final-cleaned target-files application and
+runtime Google/SetupWizard/Play/reboot validation remain; no M9.564 image was
+flashed.
+
+Detailed record:
+device/lenovo/kirby/documents/20260726_m9.564_official_gapps_target_files_host_provision.md
+
+M9.565 removes the unconditional import of the nonexistent
+/vendor/etc/ueventd.qcom.userdebug.rc. It supplied no policy in either user or
+userdebug because the fragment exists in neither inputs, Stock references, nor
+the built image. A user vendor build passes in 1m26s; the installed ueventd
+delta is exactly the import removal and the only other image delta is generated
+odm_dlkm timestamp/incremental churn. No image was flashed; live slot A remains
+M9.560.
+
+Detailed record:
+device/lenovo/kirby/documents/20260726_m9.565_dead_ueventd_userdebug_import_retirement.md
+
+M9.566 adds a fail-closed, serial-scoped, read-only 90-second KeyMint/
+Keystore2 continuity gate. It requires secure non-root authorized ADB,
+boot-complete slot A, Enforcing, the Stock Gatekeeper property, four running
+security services, and four published Binder services; it then requires fixed
+boot/service identity and zero focused fatal/FBE signals. The current negative
+smoke returns rc 10 at unauthorized ADB with no device mutation.
+
+Static reinspection corrects the trigger model: current source triggers the
+deferred data mount deterministically from device post-fs-data after creating
+the ADB gadget, with sys.usb.state=adb retained as a redundant fallback. Stock
+uses neither dependency and waits for hwservicemanager readiness in late-fs.
+Preserve the current source until the M9.560 gate passes, then prefer the
+Stock-style fs/late-fs mount path, remove early/forced persistent ADB and the
+redundant fallback, and restore Stock KeyMint in a coherent userdebug +
+enforcing candidate.
+
+Detailed record:
+device/lenovo/kirby/documents/20260726_m9.566_keymint_continuity_gate_and_adb_mount_boundary.md
+
+M9.568 fixes the final unofficial profile at userdebug plus SELinux Enforcing.
+It removes insecure userdebug ADB and the fixed Recovery host key, requires a
+physical Recovery Enable ADB action, and passes a userdebug Recovery plus
+SELinux build. User is no longer a release blocker; permissive remains
+diagnostic-only.
+
+M9.569 then corrects the pre-cleanup KeyMint boundary. Stock code still needs
+the exactly reproducible -ndk.so to -lnv.so AIDL aliases, while the temporary
+trace must be removed. M1's ro.vendor.km property aliases were neither an ACL
+requirement nor a value change and are now stale against BP4A's newer SPL, so
+the final libqtikeymint must use the original dynamic release/SPL property
+names. No production blob or image changed. The authorized M9.560 90-second
+gate remains first.
+
+Detailed record:
+device/lenovo/kirby/documents/20260726_m9.569_keymint_blob_reproducibility_boundary.md
+
+M9.570 corrects the final init-order assumptions. The M9.536 custom
+ADSP-before-KeyMint action was not proven necessary: M9.556 invalidated its
+first runtime interpretation and M9.559 found the missing Stock Gatekeeper
+property as the exact blocker. The first cleaned candidate therefore restores
+the selected ZUI Stock security/ADSP order and removes the fixed one-second
+wait. It also removes ZUX-only memory early/post-boot hooks mixed into the ZUI
+rc, including an early service whose executable is absent. All duplicate
+manual security mounts are already represented in fstab. No production source
+or image changed; the authorized M9.560 gate remains first.
+
+Detailed record:
+device/lenovo/kirby/documents/20260726_m9.570_stock_init_order_and_cross_generation_cleanup_boundary.md
+
+M9.571 classifies the remaining diagnostic-looking production paths. The
+selected-ZUI libsnsdiaglog.so and libnspdiag.so are byte-identical Stock blobs
+with direct sensor and camera/NSP ELF consumers. Module-loader stdio_to_kmsg is
+also exact Stock behavior. Historical display trace properties are absent
+from shipping source and remain only in the diagnostic archive/host tools,
+while the active TB321FU display properties are functional regression fixes.
+The temporary KeyMint trace is the only confirmed packageable custom
+diagnostic left and is removed only after the authorized M9.560 gate. No
+production source, image, or device state changed.
+
+Detailed record:
+device/lenovo/kirby/documents/20260726_m9.571_diagnostic_false_positive_classification.md
 
 M9.517 remains the Wi-Fi framework runtime baseline beneath M9.518. M9.513
 completed both M9.510 Fresh Setup
@@ -1522,6 +2375,16 @@ closes \`MEDIA-C2AUDIO-001\` after first boot, ten consecutive reboots,
 official \`default2\` Codec2 VTS, AudioTrack, Glimpse, camera-video, and
 component-preflight passes. \`MEDIA-C2VIDEO-001\` remains open.
 
+M9.627 closes \`MEDIA-C2VIDEO-001\`. The Stock QTI video service allocates
+264 bytes for a HIDL 1.2 \`ComponentStore\` whose current Lineage constructor
+writes through byte 279. The vendor-contained correction pairs the service
+with its exact six-library Stock-generation private HIDL family. The
+boot-ID/host-monotonic ten-boot gate, exact ownership, official \`default\`
+VTS, local H.264/AAC, camera H.264/AAC, component enumeration, and human Prime
+streaming plus downloaded playback all pass. The final human observation kept
+the qualified boot ID and QTI video PID, 7/7 runtime hashes matched, and the
+scoped media crash count was zero.
+
 GApps artifacts:
 ${m9461_gapps_artifact}
 ${m9462_gapps_auth_artifact}
@@ -1531,6 +2394,7 @@ ${m9465_media_c2audio_current_artifact}
 ${m9466_media_c2audio_reboot_artifact}
 ${m9467_media_c2audio_gate_artifact}
 ${m9623_c2audio_artifact}
+${m9627_c2video_artifact}
 
 Logo discrepancy artifact:
 ${m9451_logo_snapshot}
@@ -1883,8 +2747,9 @@ queue_impact=all_remaining_physical_gates_pass_ready
   reopened by M9.622 and causally closed by M9.623 with the Stock HIDL ABI
   pairing, ten-boot recurrence gate, official VTS, and focused media
   regressions.
-- QTI video Codec2 startup crash (\`MEDIA-C2VIDEO-001\`): remains open after
-  M9.622 and is not covered by the audio-store fix.
+- QTI video Codec2 startup crash (\`MEDIA-C2VIDEO-001\`): causally closed by
+  M9.627 with the exact private Stock HIDL family, ten-boot zero-fatal gate,
+  VTS/local/camera checks, and human Prime streaming/downloaded playback.
 - Camera still/video, Glimpse portrait/landscape/navigation, component
   sanity/gatecheck, and Port1 physical mapping rows: closed by M9.468 for the
   current M9.457 package.
@@ -1935,6 +2800,23 @@ queue_impact=all_remaining_physical_gates_pass_ready
 
 ## 6. Future physical/runtime gate
 
+- \`BOOT-KEYSTORE-001\` is critical and runtime-pending on M9.575. The Stock
+  Gatekeeper property fix, canonical KeyMint payload, trace removal, and
+  Stock-style mount order are now packaged and flashed. Physically confirm
+  lock screen/home, explicitly enable secure USB debugging, then run the
+  read-only 90-second KeyMint/Keystore2 continuity gate. Require boot-complete,
+  Enforcing, \`ro.debuggable=0\`, property value 0, published security
+  services, stable PIDs, and non-root Android shell.
+- \`GAPPS-SIDELOAD-003\` is host-complete and runtime-pending. M9.574 applies
+  the unchanged official package before signing and passes signature,
+  certificate, 37-file byte, filesystem, unchanged-image, and flags-zero AVB
+  verification. M9.575 contains those images; require package-path proof,
+  Google account/Play validation, both SetupWizard invariants, and normal
+  reboot continuity. Do not run the Recovery updater.
+- \`PERF-002\` is open. After source cleanup, collect the matched three-run Stock
+  and Lineage visual/machine timing table defined by M9.530. Do not claim a
+  speedup from diagnostic deletion without measurement, and do not compare the
+  unmatched Stock 23-second ADB sample to a Lineage visual boot sample.
 - \`RECOVERY-A-001\` needs no further action unless a later Recovery/init
   change regresses USB enumeration. Keep M9.506 \`a2430fa...\` as the passing
   baseline; do not retry M9.502 \`184c166f...\` or M9.505 \`ac373d...\`.
@@ -1974,8 +2856,9 @@ queue_impact=all_remaining_physical_gates_pass_ready
   been superseded by M9.436; do not blindly reflash the older M9.422
   image set.
 - The reviewed post-GApps GMS auth and c2audio blockers are closed by
-  M9.464/M9.623; camera/Glimpse/Port1/component rows are closed by M9.468, and
-  the folio/final rows are closed by M9.470.
+  M9.464/M9.623; the QTI video Codec2 blocker is closed by M9.627;
+  camera/Glimpse/Port1/component rows are closed by M9.468, and the folio/final
+  rows are closed by M9.470.
 - Current closure proof:
   ${physical_gate_package_helper} --check --artifact-dir ${m9457_physical_package}
 - Do not rerun or replace the M9.457 package unless a new runtime build,
@@ -2182,8 +3065,15 @@ sed -n '1,120p' \
 # 34 distinct long-lived private APEX payload keys, their exact manifest, and
 # an exact OTA certificate attestation; require production gate 151/151.
 #
-# Active operator lane: coherent user/flags0 slot-A validation, then Stock .184
-# camera physical validation. Preserve slot-B Recovery and userdata/metadata.
+# All mandatory runtime and physical gates are closed for M9.605 Android plus
+# M9.617 Recovery A. Keep the current images unchanged. Fresh setup has default
+# Android ADB off, so no host transport is expected until the owner explicitly
+# enables Developer Options and USB debugging.
+#
+# There is no active destructive or flash command. Private signing is
+# conditional on release-owner keys and attestations. Stock \`.184\` camera,
+# port/product-policy comparisons, and further soak are optional extensions,
+# not blockers.
 EOF
 }
 

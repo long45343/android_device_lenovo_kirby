@@ -1,0 +1,2183 @@
+diff --git a/init/init.cpp b/init/init.cpp
+index 7de53f999..269e6b361 100644
+--- a/init/init.cpp
++++ b/init/init.cpp
+@@ -16,6 +16,7 @@
+ 
+ #include "init.h"
+ 
++#include <errno.h>
+ #include <dirent.h>
+ #include <fcntl.h>
+ #include <paths.h>
+@@ -23,14 +24,18 @@
+ #include <signal.h>
+ #include <stdlib.h>
+ #include <string.h>
++#include <sys/statfs.h>
+ #include <sys/eventfd.h>
+ #include <sys/mount.h>
+ #include <sys/signalfd.h>
++#include <sys/stat.h>
+ #include <sys/system_properties.h>
+ #include <sys/types.h>
+ #include <sys/utsname.h>
+ #include <unistd.h>
+ 
++#include <algorithm>
++#include <atomic>
+ #include <filesystem>
+ #include <fstream>
+ #include <functional>
+@@ -61,6 +66,7 @@
+ #include <logwrap/logwrap.h>
+ #include <processgroup/processgroup.h>
+ #include <processgroup/setup.h>
++#include <private/android_filesystem_config.h>
+ #include <selinux/android.h>
+ #include <unwindstack/AndroidUnwinder.h>
+ 
+@@ -121,6 +127,8 @@ namespace android {
+ namespace init {
+ 
+ static int property_triggers_enabled = 0;
++static std::atomic<bool> tb321fu_deferred_late_mount_queued{false};
++static std::atomic<bool> tb321fu_adb_ffs_ready_latched{false};
+ 
+ static int sigterm_fd = -1;
+ static int property_fd = -1;
+@@ -242,6 +250,20 @@ void ResetWaitForProp() {
+ [[clang::no_destroy]] static class ShutdownState {
+   public:
+     void TriggerShutdown(const std::string& command) {
++        WriteBootMarker("SHUTDOWN_TRIGGER_ENTER");
++        const auto shutdown_detail = StringPrintf("SHUTDOWN_COMMAND=%s", command.c_str());
++        WriteRawdumpProbeAtOffset(shutdown_detail.c_str(), 0x7880);
++        if (command == "reboot,bootloader,bootstrap-apexd-failed") {
++            WriteBootMarker("SHUTDOWN_TRIGGER_BOOTSTRAP_APEXD_FAILED");
++        } else if (command == "reboot,apexd-failed") {
++            WriteBootMarker("SHUTDOWN_TRIGGER_APEXD_FAILED");
++        } else if (android::base::StartsWith(command, "reboot,bootloader")) {
++            WriteBootMarker("SHUTDOWN_TRIGGER_REBOOT_BOOTLOADER");
++        } else if (android::base::StartsWith(command, "reboot")) {
++            WriteBootMarker("SHUTDOWN_TRIGGER_REBOOT");
++        } else if (android::base::StartsWith(command, "shutdown")) {
++            WriteBootMarker("SHUTDOWN_TRIGGER_SHUTDOWN");
++        }
+         // We can't call HandlePowerctlMessage() directly in this function,
+         // because it modifies the contents of the action queue, which can cause the action queue
+         // to get into a bad state if this function is called from a command being executed by the
+@@ -350,7 +372,10 @@ static void LoadBootScripts(ActionManager& action_manager, ServiceList& service_
+         // have system_ext in those versions, skip late_import for system_ext.
+         parser.ParseConfig("/system_ext/etc/init");
+         if (!parser.ParseConfig("/vendor/etc/init")) {
++            WriteBootMarker("LOAD_VENDOR_RC_LATE_IMPORT");
+             late_import_paths.emplace_back("/vendor/etc/init");
++        } else {
++            WriteBootMarker("LOAD_VENDOR_RC_EARLY_OK");
+         }
+         if (!parser.ParseConfig("/odm/etc/init")) {
+             late_import_paths.emplace_back("/odm/etc/init");
+@@ -363,6 +388,1462 @@ static void LoadBootScripts(ActionManager& action_manager, ServiceList& service_
+     }
+ }
+ 
++[[maybe_unused]] static bool Tb321fuWriteConfigfsNode(const char* path, const std::string& value) {
++    unique_fd fd(TEMP_FAILURE_RETRY(open(path, O_WRONLY | O_CLOEXEC)));
++    if (fd < 0) {
++        return false;
++    }
++    return android::base::WriteStringToFd(value, fd);
++}
++
++[[maybe_unused]] static void Tb321fuWriteUsbFailureDetail(const char* marker, const char* path,
++                                                          int saved_errno, off_t offset) {
++    WriteRawdumpProbeAtOffset(
++            StringPrintf("%s errno=%d(%s) path=%s", marker, saved_errno, strerror(saved_errno), path)
++                    .c_str(),
++            offset);
++}
++
++constexpr char kTb321fuSsusbModePath[] = "/sys/bus/platform/devices/a600000.ssusb/mode";
++constexpr char kTb321fuUsbGadgetUdcPath[] = "/config/usb_gadget/g1/UDC";
++
++[[maybe_unused]] static void Tb321fuTryEnterUsbHostMode(const char* stage,
++                                                       const std::string& host_detail) {
++    std::string current_mode;
++    if (android::base::ReadFileToString(kTb321fuSsusbModePath, &current_mode)) {
++        current_mode = android::base::Trim(current_mode);
++        if (current_mode == "host") {
++            WriteRawdumpProbeAtOffset(
++                    StringPrintf("INIT_USB_HOST_MODE_ALREADY stage=%s detail=%s", stage,
++                                 host_detail.c_str())
++                            .c_str(),
++                    0xa3300);
++            return;
++        }
++    } else {
++        const int saved_errno = errno;
++        WriteBootMarker("INIT_USB_HOST_MODE_READ_FAIL");
++        Tb321fuWriteUsbFailureDetail("INIT_USB_HOST_MODE_READ_FAIL", kTb321fuSsusbModePath,
++                                     saved_errno, 0xa3300);
++    }
++
++    std::string current_udc;
++    if (android::base::ReadFileToString(kTb321fuUsbGadgetUdcPath, &current_udc)) {
++        current_udc = android::base::Trim(current_udc);
++        if (!current_udc.empty() && current_udc != "none") {
++            if (android::base::WriteStringToFile("none", kTb321fuUsbGadgetUdcPath, true)) {
++                WriteBootMarker("INIT_USB_HOST_MODE_UDC_NONE");
++            } else {
++                const int saved_errno = errno;
++                WriteBootMarker("INIT_USB_HOST_MODE_UDC_NONE_FAIL");
++                Tb321fuWriteUsbFailureDetail("INIT_USB_HOST_MODE_UDC_NONE_FAIL",
++                                             kTb321fuUsbGadgetUdcPath, saved_errno, 0xa3380);
++            }
++        }
++    }
++
++    if (android::base::WriteStringToFile("host", kTb321fuSsusbModePath, true)) {
++        WriteBootMarker("INIT_USB_HOST_MODE_SET");
++        WriteRawdumpProbeAtOffset(
++                StringPrintf("INIT_USB_HOST_MODE_SET stage=%s detail=%s", stage,
++                             host_detail.c_str())
++                        .c_str(),
++                0xa3400);
++        return;
++    }
++
++    const int saved_errno = errno;
++    WriteBootMarker("INIT_USB_HOST_MODE_SET_FAIL");
++    Tb321fuWriteUsbFailureDetail("INIT_USB_HOST_MODE_SET_FAIL", kTb321fuSsusbModePath,
++                                 saved_errno, 0xa3400);
++}
++
++static std::string Tb321fuFindFirstUdcController() {
++    DIR* dir = opendir("/sys/class/udc");
++    if (dir == nullptr) {
++        return {};
++    }
++
++    std::string controller;
++    while (dirent* entry = readdir(dir)) {
++        if (entry->d_name[0] == '.') {
++            continue;
++        }
++        controller = entry->d_name;
++        break;
++    }
++    closedir(dir);
++    return controller;
++}
++
++static std::string Tb321fuListUdcControllers() {
++    DIR* dir = opendir("/sys/class/udc");
++    if (dir == nullptr) {
++        return StringPrintf("udc_list errno=%d(%s)", errno, strerror(errno));
++    }
++
++    std::string controllers;
++    while (dirent* entry = readdir(dir)) {
++        if (entry->d_name[0] == '.') {
++            continue;
++        }
++        if (!controllers.empty()) {
++            controllers += ",";
++        }
++        controllers += entry->d_name;
++    }
++    closedir(dir);
++    if (controllers.empty()) {
++        controllers = "<empty>";
++    }
++    return controllers;
++}
++
++static std::string Tb321fuListDirEntriesForProbe(const char* path) {
++    DIR* dir = opendir(path);
++    if (dir == nullptr) {
++        return StringPrintf("<opendir-fail:%d>", errno);
++    }
++    std::string entries;
++    while (dirent* entry = readdir(dir)) {
++        if (entry->d_name[0] == '.') {
++            continue;
++        }
++        if (!entries.empty()) {
++            entries += ",";
++        }
++        entries += entry->d_name;
++    }
++    closedir(dir);
++    return entries.empty() ? "<empty>" : entries;
++}
++
++struct Tb321fuUdcRead {
++    bool ok = false;
++    int error = 0;
++    std::string value;
++};
++
++[[maybe_unused]] static Tb321fuUdcRead Tb321fuReadUdcForLogic() {
++    Tb321fuUdcRead result;
++    if (!android::base::ReadFileToString("/config/usb_gadget/g1/UDC", &result.value)) {
++        result.error = errno;
++        return result;
++    }
++    result.ok = true;
++    result.value = android::base::Trim(result.value);
++    return result;
++}
++
++[[maybe_unused]] static std::string Tb321fuResolveUsbControllerForLogic(const char* stage,
++                                                                       const Tb321fuUdcRead& udc,
++                                                                       std::string* source) {
++    std::string controller = GetProperty("sys.usb.controller", "");
++    *source = "sys";
++    if (controller.empty()) {
++        controller = GetProperty("ro.boot.usbcontroller", "");
++        *source = controller.empty() ? "none" : "boot";
++    }
++    if (controller.empty()) {
++        controller = Tb321fuFindFirstUdcController();
++        *source = controller.empty() ? "none" : "scan";
++    }
++    if (controller.empty() && udc.ok && !udc.value.empty()) {
++        controller = udc.value;
++        *source = "udc";
++    }
++    if (!controller.empty() && GetProperty("sys.usb.controller", "").empty()) {
++        SetProperty("sys.usb.controller", controller);
++        WriteRawdumpProbeAtOffset(
++                StringPrintf("INIT_USB_CONTROLLER_BACKFILL stage=%s source=%s value=%s", stage,
++                             source->c_str(), controller.c_str())
++                        .c_str(),
++                0xa2d00);
++    }
++    return controller;
++}
++
++[[maybe_unused]] static void Tb321fuWriteUsbStateSnapshot(const char* stage,
++                                                          const std::string& controller) {
++    constexpr char kUsbGadgetUdcPath[] = "/config/usb_gadget/g1/UDC";
++    constexpr off_t kSnapshotMarkerOffset = 0x9f000;
++    constexpr off_t kSnapshotSysControllerOffset = 0x9f080;
++    constexpr off_t kSnapshotBootControllerOffset = 0x9f100;
++    constexpr off_t kSnapshotChosenControllerOffset = 0x9f180;
++    constexpr off_t kSnapshotCurrentUdcOffset = 0x9f200;
++    constexpr off_t kSnapshotUdcListOffset = 0x9f280;
++    constexpr off_t kSnapshotChosenStateOffset = 0x9f300;
++    constexpr off_t kSnapshotChosenSoftConnectOffset = 0x9f380;
++
++    WriteRawdumpProbeAtOffset(StringPrintf("INIT_USB_CFGFS_UDC_SNAPSHOT stage=%s", stage).c_str(),
++                              kSnapshotMarkerOffset);
++    WriteRawdumpProbeAtOffset(
++            StringPrintf("INIT_USB_CFGFS_UDC_SNAPSHOT_SYS stage=%s value=%s", stage,
++                         GetProperty("sys.usb.controller", "").c_str())
++                    .c_str(),
++            kSnapshotSysControllerOffset);
++    WriteRawdumpProbeAtOffset(
++            StringPrintf("INIT_USB_CFGFS_UDC_SNAPSHOT_BOOT stage=%s value=%s", stage,
++                         GetProperty("ro.boot.usbcontroller", "").c_str())
++                    .c_str(),
++            kSnapshotBootControllerOffset);
++    WriteRawdumpProbeAtOffset(
++            StringPrintf("INIT_USB_CFGFS_UDC_SNAPSHOT_CHOSEN stage=%s value=%s", stage,
++                         controller.c_str())
++                    .c_str(),
++            kSnapshotChosenControllerOffset);
++
++    std::string current_udc;
++    if (android::base::ReadFileToString(kUsbGadgetUdcPath, &current_udc)) {
++        current_udc = android::base::Trim(current_udc);
++        if (current_udc.empty()) {
++            current_udc = "<empty>";
++        }
++        WriteRawdumpProbeAtOffset(
++                StringPrintf("INIT_USB_CFGFS_UDC_SNAPSHOT_CURRENT stage=%s value=%s", stage,
++                             current_udc.c_str())
++                        .c_str(),
++                kSnapshotCurrentUdcOffset);
++    } else {
++        const int saved_errno = errno;
++        WriteRawdumpProbeAtOffset(
++                StringPrintf("INIT_USB_CFGFS_UDC_SNAPSHOT_CURRENT stage=%s errno=%d(%s)", stage,
++                             saved_errno, strerror(saved_errno))
++                        .c_str(),
++                kSnapshotCurrentUdcOffset);
++    }
++
++    WriteRawdumpProbeAtOffset(
++            StringPrintf("INIT_USB_CFGFS_UDC_SNAPSHOT_LIST stage=%s value=%s", stage,
++                         Tb321fuListUdcControllers().c_str())
++                    .c_str(),
++            kSnapshotUdcListOffset);
++
++    if (controller.empty()) {
++        WriteRawdumpProbeAtOffset(
++                StringPrintf("INIT_USB_CFGFS_UDC_SNAPSHOT_STATE stage=%s value=<no-controller>",
++                             stage)
++                        .c_str(),
++                kSnapshotChosenStateOffset);
++        WriteRawdumpProbeAtOffset(
++                StringPrintf(
++                        "INIT_USB_CFGFS_UDC_SNAPSHOT_SOFT_CONNECT stage=%s value=<no-controller>",
++                        stage)
++                        .c_str(),
++                kSnapshotChosenSoftConnectOffset);
++        return;
++    }
++
++    const std::string state_path = "/sys/class/udc/" + controller + "/state";
++    std::string controller_state;
++    if (android::base::ReadFileToString(state_path, &controller_state)) {
++        controller_state = android::base::Trim(controller_state);
++        if (controller_state.empty()) {
++            controller_state = "<empty>";
++        }
++        WriteRawdumpProbeAtOffset(
++                StringPrintf("INIT_USB_CFGFS_UDC_SNAPSHOT_STATE stage=%s value=%s", stage,
++                             controller_state.c_str())
++                        .c_str(),
++                kSnapshotChosenStateOffset);
++    } else {
++        const int saved_errno = errno;
++        WriteRawdumpProbeAtOffset(
++                StringPrintf("INIT_USB_CFGFS_UDC_SNAPSHOT_STATE stage=%s errno=%d(%s)", stage,
++                             saved_errno, strerror(saved_errno))
++                        .c_str(),
++                kSnapshotChosenStateOffset);
++    }
++
++    const std::string soft_connect_path = "/sys/class/udc/" + controller + "/soft_connect";
++    std::string soft_connect;
++    if (android::base::ReadFileToString(soft_connect_path, &soft_connect)) {
++        soft_connect = android::base::Trim(soft_connect);
++        if (soft_connect.empty()) {
++            soft_connect = "<empty>";
++        }
++        WriteRawdumpProbeAtOffset(
++                StringPrintf("INIT_USB_CFGFS_UDC_SNAPSHOT_SOFT_CONNECT stage=%s value=%s", stage,
++                             soft_connect.c_str())
++                        .c_str(),
++                kSnapshotChosenSoftConnectOffset);
++    } else {
++        const int saved_errno = errno;
++        WriteRawdumpProbeAtOffset(
++                StringPrintf(
++                        "INIT_USB_CFGFS_UDC_SNAPSHOT_SOFT_CONNECT stage=%s errno=%d(%s)", stage,
++                        saved_errno, strerror(saved_errno))
++                        .c_str(),
++                kSnapshotChosenSoftConnectOffset);
++    }
++}
++
++[[maybe_unused]] static bool Tb321fuIsRetryableUsbErrno(int saved_errno) {
++    return saved_errno == ENOENT || saved_errno == ENOTDIR || saved_errno == ENODEV ||
++           saved_errno == EAGAIN || saved_errno == EBUSY;
++}
++
++[[maybe_unused]] static bool Tb321fuIsHardUsbErrno(int saved_errno) {
++    return saved_errno == EACCES || saved_errno == EPERM || saved_errno == EROFS;
++}
++
++[[maybe_unused]] static void Tb321fuWriteKmsgBootMark(const std::string& marker) {
++    const std::string msg = StringPrintf("<0>TB321FU_BOOTMARK:%s\n", marker.c_str());
++    unique_fd fd(TEMP_FAILURE_RETRY(open("/dev/kmsg", O_WRONLY | O_CLOEXEC)));
++    if (fd < 0) {
++        return;
++    }
++    TEMP_FAILURE_RETRY(write(fd.get(), msg.data(), msg.size()));
++}
++
++constexpr unsigned long kTb321fuFunctionFsMagic = 0x0a647361;
++
++static bool Tb321fuEnsureDir(const char* path, mode_t mode, uid_t uid, gid_t gid,
++                             const char* fail_prefix) {
++    if (mkdir(path, mode) != 0 && errno != EEXIST) {
++        const int saved_errno = errno;
++        WriteBootMarker(fail_prefix);
++        WriteRawdumpProbeAtOffset(
++                StringPrintf("%s errno=%d(%s)", fail_prefix, saved_errno, strerror(saved_errno))
++                        .c_str(),
++                0x9c300);
++        return false;
++    }
++    chmod(path, mode);
++    if (chown(path, uid, gid) != 0 && errno != EROFS) {
++        const int saved_errno = errno;
++        WriteBootMarker(fail_prefix);
++        WriteRawdumpProbeAtOffset(
++                StringPrintf("%s chown errno=%d(%s)", fail_prefix, saved_errno,
++                             strerror(saved_errno))
++                        .c_str(),
++                0x9c300);
++        return false;
++    }
++    return true;
++}
++
++static bool Tb321fuWriteUsbConfigValue(const char* path, const std::string& value,
++                                       const char* fail_prefix) {
++    if (value.empty()) {
++        return true;
++    }
++    if (WriteStringToFile(value, path, true)) {
++        return true;
++    }
++    const int saved_errno = errno;
++    WriteBootMarker(fail_prefix);
++    WriteRawdumpProbeAtOffset(
++            StringPrintf("%s errno=%d(%s)", fail_prefix, saved_errno, strerror(saved_errno))
++                    .c_str(),
++            0x9c380);
++    return false;
++}
++
++static bool Tb321fuEnsureFunctionFsMounted() {
++    if (!Tb321fuEnsureDir("/dev/usb-ffs", 0775, 2000, 1000, "INIT_USB_TOPOLOGY_FAIL_DEV_USB_FFS")) {
++        return false;
++    }
++    if (!Tb321fuEnsureDir("/dev/usb-ffs/adb", 0770, 2000, 1000,
++                          "INIT_USB_TOPOLOGY_FAIL_DEV_USB_FFS_ADB")) {
++        return false;
++    }
++    if (mount("adb", "/dev/usb-ffs/adb", "functionfs", MS_NOSUID | MS_NODEV | MS_NOEXEC,
++              "uid=2000,gid=1000,rmode=0770,fmode=0660") == 0 ||
++        errno == EBUSY) {
++        return true;
++    }
++    const int saved_errno = errno;
++    WriteBootMarker("INIT_USB_TOPOLOGY_FAIL_FFS_MOUNT");
++    WriteRawdumpProbeAtOffset(
++            StringPrintf("INIT_USB_TOPOLOGY_FAIL_FFS_MOUNT errno=%d(%s)", saved_errno,
++                         strerror(saved_errno))
++                    .c_str(),
++            0x9c400);
++    return false;
++}
++
++[[maybe_unused]] static bool Tb321fuEnsureEarlyUsbTopology() {
++    WriteBootMarker("INIT_USB_TOPOLOGY_PREP_START");
++    if (!Tb321fuEnsureDir("/config/usb_gadget", 0770, AID_SYSTEM, AID_USB,
++                          "INIT_USB_TOPOLOGY_FAIL_GADGET_ROOT")) {
++        return false;
++    }
++    if (!Tb321fuEnsureDir("/config/usb_gadget/g1", 0770, AID_SYSTEM, AID_USB,
++                          "INIT_USB_TOPOLOGY_FAIL_G1")) {
++        return false;
++    }
++    if (!Tb321fuEnsureDir("/config/usb_gadget/g1/strings", 0770, AID_SYSTEM, AID_USB,
++                          "INIT_USB_TOPOLOGY_FAIL_STRINGS")) {
++        return false;
++    }
++    if (!Tb321fuEnsureDir("/config/usb_gadget/g1/strings/0x409", 0770, AID_SYSTEM, AID_USB,
++                          "INIT_USB_TOPOLOGY_FAIL_STRINGS_409")) {
++        return false;
++    }
++    if (!Tb321fuEnsureDir("/config/usb_gadget/g1/functions", 0770, AID_SYSTEM, AID_USB,
++                          "INIT_USB_TOPOLOGY_FAIL_FUNCTIONS")) {
++        return false;
++    }
++    if (!Tb321fuEnsureDir("/config/usb_gadget/g1/functions/ffs.adb", 0770, AID_SYSTEM, AID_USB,
++                          "INIT_USB_TOPOLOGY_FAIL_FFS_FUNC")) {
++        return false;
++    }
++    if (!Tb321fuEnsureDir("/config/usb_gadget/g1/configs", 0770, AID_SYSTEM, AID_USB,
++                          "INIT_USB_TOPOLOGY_FAIL_CONFIGS")) {
++        return false;
++    }
++    if (!Tb321fuEnsureDir("/config/usb_gadget/g1/configs/b.1", 0770, AID_SYSTEM, AID_USB,
++                          "INIT_USB_TOPOLOGY_FAIL_CONFIG_B1")) {
++        return false;
++    }
++    if (!Tb321fuEnsureDir("/config/usb_gadget/g1/configs/b.1/strings", 0770, AID_SYSTEM, AID_USB,
++                          "INIT_USB_TOPOLOGY_FAIL_CONFIG_STRINGS")) {
++        return false;
++    }
++    if (!Tb321fuEnsureDir("/config/usb_gadget/g1/configs/b.1/strings/0x409", 0770, AID_SYSTEM,
++                          AID_USB,
++                          "INIT_USB_TOPOLOGY_FAIL_CONFIG_STRINGS_409")) {
++        return false;
++    }
++    if (!Tb321fuWriteUsbConfigValue("/config/usb_gadget/g1/bcdUSB", "0x0200",
++                                    "INIT_USB_TOPOLOGY_FAIL_BCDUSB")) {
++        return false;
++    }
++    Tb321fuWriteUsbConfigValue("/config/usb_gadget/g1/idVendor", "0x18D1",
++                               "INIT_USB_TOPOLOGY_FAIL_VENDOR_ID");
++    Tb321fuWriteUsbConfigValue("/config/usb_gadget/g1/idProduct", "0xD001",
++                               "INIT_USB_TOPOLOGY_FAIL_PRODUCT_ID");
++    if (!Tb321fuWriteUsbConfigValue("/config/usb_gadget/g1/strings/0x409/serialnumber",
++                                    GetProperty("ro.serialno", ""),
++                                    "INIT_USB_TOPOLOGY_FAIL_SERIAL")) {
++        return false;
++    }
++    if (!Tb321fuWriteUsbConfigValue("/config/usb_gadget/g1/strings/0x409/manufacturer",
++                                    GetProperty("ro.product.manufacturer", ""),
++                                    "INIT_USB_TOPOLOGY_FAIL_MANUFACTURER")) {
++        return false;
++    }
++    if (!Tb321fuWriteUsbConfigValue("/config/usb_gadget/g1/strings/0x409/product",
++                                    GetProperty("vendor.usb.product_string", ""),
++                                    "INIT_USB_TOPOLOGY_FAIL_PRODUCT")) {
++        return false;
++    }
++    if (!Tb321fuWriteUsbConfigValue("/config/usb_gadget/g1/configs/b.1/MaxPower", "900",
++                                    "INIT_USB_TOPOLOGY_FAIL_MAXPOWER")) {
++        return false;
++    }
++    if (!Tb321fuEnsureFunctionFsMounted()) {
++        return false;
++    }
++    SetProperty("sys.usb.ffs.tb321fu.gadget_ready", "1");
++    WriteBootMarker("INIT_USB_TOPOLOGY_PREP_DONE");
++    return true;
++}
++
++[[maybe_unused]] static bool Tb321fuValidateEarlyUsbFunctionFs() {
++    constexpr char kUsbGadgetAdbFunction[] = "/config/usb_gadget/g1/functions/ffs.adb";
++    constexpr char kUsbFfsAdbDir[] = "/dev/usb-ffs/adb";
++    constexpr char kUsbFfsAdbEp0[] = "/dev/usb-ffs/adb/ep0";
++
++    struct stat st {};
++    if (lstat(kUsbGadgetAdbFunction, &st) != 0) {
++        const int saved_errno = errno;
++        WriteBootMarker("INIT_USB_POSTPREP_NO_FFS_FUNC");
++        WriteRawdumpProbeAtOffset(
++                StringPrintf("INIT_USB_POSTPREP_NO_FFS_FUNC errno=%d(%s)", saved_errno,
++                             strerror(saved_errno))
++                        .c_str(),
++                0x9c900);
++        return false;
++    }
++    WriteBootMarker("INIT_USB_POSTPREP_FFS_FUNC_PRESENT");
++
++    struct statfs sfs {};
++    if (statfs(kUsbFfsAdbDir, &sfs) != 0) {
++        const int saved_errno = errno;
++        WriteBootMarker("INIT_USB_POSTPREP_FFS_STATFS_FAIL");
++        WriteRawdumpProbeAtOffset(
++                StringPrintf("INIT_USB_POSTPREP_FFS_STATFS_FAIL errno=%d(%s)", saved_errno,
++                             strerror(saved_errno))
++                        .c_str(),
++                0x9c980);
++        return false;
++    }
++    if (static_cast<unsigned long>(sfs.f_type) != kTb321fuFunctionFsMagic) {
++        WriteBootMarker("INIT_USB_POSTPREP_BAD_FFS_MOUNT");
++        WriteRawdumpProbeAtOffset(
++                StringPrintf("INIT_USB_POSTPREP_BAD_FFS_MOUNT type=0x%lx",
++                             static_cast<unsigned long>(sfs.f_type))
++                        .c_str(),
++                0x9ca00);
++        return false;
++    }
++    WriteBootMarker("INIT_USB_POSTPREP_FFS_MOUNT_OK");
++
++    if (lstat(kUsbFfsAdbEp0, &st) != 0) {
++        const int saved_errno = errno;
++        WriteBootMarker("INIT_USB_POSTPREP_NO_EP0");
++        WriteRawdumpProbeAtOffset(
++                StringPrintf("INIT_USB_POSTPREP_NO_EP0 errno=%d(%s)", saved_errno,
++                             strerror(saved_errno))
++                        .c_str(),
++                0x9ca80);
++        if (saved_errno == EACCES || saved_errno == EPERM) {
++            WriteBootMarker("INIT_USB_POSTPREP_EP0_PERM_CONTINUE");
++            return true;
++        }
++        return false;
++    }
++    WriteBootMarker("INIT_USB_POSTPREP_EP0_PRESENT");
++    return true;
++}
++
++static std::string Tb321fuReadTrimmedFileForProbe(const std::string& path) {
++    std::string value;
++    if (!android::base::ReadFileToString(path, &value)) {
++        return StringPrintf("<read-fail:%d>", errno);
++    }
++    value = android::base::Trim(value);
++    return value.empty() ? "<empty>" : value;
++}
++
++static std::string Tb321fuReadlinkForProbe(const char* path) {
++    char buf[512];
++    ssize_t len = readlink(path, buf, sizeof(buf) - 1);
++    if (len < 0) {
++        return StringPrintf("<readlink-fail:%d>", errno);
++    }
++    buf[len] = '\0';
++    return std::string(buf);
++}
++
++static std::vector<std::string> Tb321fuUsbModePathCandidatesForController(
++        const std::string& controller) {
++    std::vector<std::string> candidates;
++    auto add_candidate = [&](const std::string& path) {
++        if (path.empty()) {
++            return;
++        }
++        if (std::find(candidates.begin(), candidates.end(), path) == candidates.end()) {
++            candidates.emplace_back(path);
++        }
++    };
++
++    const std::string dwc3_msm = GetProperty("ro.boot.usb.dwc3_msm", "");
++    if (!dwc3_msm.empty()) {
++        add_candidate("/sys/devices/platform/soc/" + dwc3_msm + "/mode");
++        add_candidate("/sys/bus/platform/devices/" + dwc3_msm + "/mode");
++    }
++
++    add_candidate("/sys/devices/platform/soc/a600000.ssusb/mode");
++    add_candidate("/sys/bus/platform/devices/a600000.ssusb/mode");
++
++    if (!controller.empty()) {
++        const std::string dwc3_suffix = ".dwc3";
++        if (android::base::EndsWith(controller, dwc3_suffix)) {
++            add_candidate("/sys/devices/platform/soc/" +
++                          controller.substr(0, controller.size() - dwc3_suffix.size()) +
++                          ".ssusb/mode");
++            add_candidate("/sys/bus/platform/devices/" +
++                          controller.substr(0, controller.size() - dwc3_suffix.size()) +
++                          ".ssusb/mode");
++        }
++
++        add_candidate("/sys/class/udc/" + controller + "/device/../mode");
++        add_candidate("/sys/class/udc/" + controller + "/../../../mode");
++    }
++
++    return candidates;
++}
++
++static std::string Tb321fuUsbModePathForController(const std::string& controller) {
++    const auto candidates = Tb321fuUsbModePathCandidatesForController(controller);
++    for (const auto& mode_path : candidates) {
++        if (access(mode_path.c_str(), F_OK) == 0) {
++            return mode_path;
++        }
++    }
++    return candidates.empty() ? "/sys/bus/platform/devices/a600000.ssusb/mode" : candidates[0];
++}
++
++static bool Tb321fuWriteExistingFile(const std::string& path, const std::string& value,
++                                     int* saved_errno) {
++    unique_fd fd(TEMP_FAILURE_RETRY(open(path.c_str(), O_WRONLY | O_CLOEXEC)));
++    if (fd < 0) {
++        *saved_errno = errno;
++        return false;
++    }
++    if (!android::base::WriteStringToFd(value, fd)) {
++        *saved_errno = errno;
++        return false;
++    }
++    return true;
++}
++
++enum class Tb321fuUsbPeripheralModeResult {
++    kSet,
++    kSkippedHost,
++    kFailed,
++};
++
++static bool Tb321fuSysfsCurrentTokenIs(const std::string& value, const char* token) {
++    const std::string trimmed = android::base::Trim(value);
++    if (trimmed == token) {
++        return true;
++    }
++    return trimmed.find(std::string("[") + token + "]") != std::string::npos;
++}
++
++static std::vector<std::string> Tb321fuTypecPortPathCandidates() {
++    return {
++            "/sys/class/typec/port0",
++            "/sys/class/typec/port1",
++    };
++}
++
++static bool Tb321fuFindActiveTypecPartnerPath(const std::string& port_path,
++                                              std::string* partner_path) {
++    const std::string candidate = port_path + "-partner";
++    if (access(candidate.c_str(), F_OK) == 0) {
++        *partner_path = candidate;
++        return true;
++    }
++    return false;
++}
++
++static bool Tb321fuTypecPortLooksLikeActiveHost(const std::string& port_path,
++                                                std::string* detail) {
++    // The controller can be left in host mode during early boot; require a live Type-C partner.
++    std::string partner_path;
++    if (!Tb321fuFindActiveTypecPartnerPath(port_path, &partner_path)) {
++        return false;
++    }
++
++    std::string data_role;
++    if (!android::base::ReadFileToString(port_path + "/data_role", &data_role) ||
++        !Tb321fuSysfsCurrentTokenIs(data_role, "host")) {
++        return false;
++    }
++
++    std::string power_role;
++    if (!android::base::ReadFileToString(port_path + "/power_role", &power_role)) {
++        power_role = "<read-fail>";
++    }
++    *detail = StringPrintf("typec=%s partner=%s data_role=%s power_role=%s",
++                           port_path.c_str(), partner_path.c_str(),
++                           android::base::Trim(data_role).c_str(),
++                           android::base::Trim(power_role).c_str());
++    return true;
++}
++
++static bool Tb321fuFindAnyActiveTypecPartner(std::string* detail) {
++    for (const auto& port_path : Tb321fuTypecPortPathCandidates()) {
++        std::string partner_path;
++        if (Tb321fuFindActiveTypecPartnerPath(port_path, &partner_path)) {
++            *detail = StringPrintf("typec=%s partner=%s", port_path.c_str(),
++                                   partner_path.c_str());
++            return true;
++        }
++    }
++    return false;
++}
++
++static bool Tb321fuUsbRoleSwitchLooksLikeActiveHost(std::string* detail) {
++    // The Type-C data_role file can lag the role switch during a fresh host
++    // transition. Prefer partner detail when available, but do not require it:
++    // the observed host window can be shorter than Type-C partner publication.
++    std::string partner_detail;
++    if (!Tb321fuFindAnyActiveTypecPartner(&partner_detail)) {
++        partner_detail = "typec_partner=<none>";
++    }
++
++    std::error_code ec;
++    const std::filesystem::path role_root("/sys/class/usb_role");
++    if (!std::filesystem::is_directory(role_root, ec)) {
++        return false;
++    }
++
++    for (const auto& entry : std::filesystem::directory_iterator(role_root, ec)) {
++        if (ec) {
++            return false;
++        }
++        const std::filesystem::path role_path = entry.path() / "role";
++        std::string role;
++        if (!android::base::ReadFileToString(role_path.string(), &role)) {
++            continue;
++        }
++        if (!Tb321fuSysfsCurrentTokenIs(role, "host")) {
++            continue;
++        }
++        const std::string role_dir = entry.path().string();
++        *detail = StringPrintf("usb_role=%s role=%s %s", role_dir.c_str(),
++                               android::base::Trim(role).c_str(), partner_detail.c_str());
++        return true;
++    }
++    return false;
++}
++
++static bool Tb321fuShouldPreserveUsbHostRole(std::string* detail) {
++    if (Tb321fuUsbRoleSwitchLooksLikeActiveHost(detail)) {
++        return true;
++    }
++    for (const auto& port_path : Tb321fuTypecPortPathCandidates()) {
++        if (Tb321fuTypecPortLooksLikeActiveHost(port_path, detail)) {
++            return true;
++        }
++    }
++    return false;
++}
++
++[[maybe_unused]] static Tb321fuUsbPeripheralModeResult Tb321fuTrySetUsbPeripheralMode(
++        const std::string& controller, off_t detail_offset, bool preserve_host_role) {
++    if (preserve_host_role) {
++        if (android::base::GetProperty("sys.boot_completed", "") == "1") {
++            WriteRawdumpProbeAtOffset("INIT_USB_DIRECT_MODE_PERIPHERAL_SKIP_HOST boot_completed=1",
++                                      detail_offset);
++            return Tb321fuUsbPeripheralModeResult::kSkippedHost;
++        }
++        std::string host_detail;
++        if (Tb321fuShouldPreserveUsbHostRole(&host_detail)) {
++            WriteRawdumpProbeAtOffset(
++                    StringPrintf("INIT_USB_DIRECT_MODE_PERIPHERAL_SKIP_HOST %s",
++                                 host_detail.c_str())
++                            .c_str(),
++                    detail_offset);
++            Tb321fuTryEnterUsbHostMode("try-set-peripheral-skip-host", host_detail);
++            return Tb321fuUsbPeripheralModeResult::kSkippedHost;
++        }
++    }
++
++    std::string failures;
++    for (const auto& mode_path : Tb321fuUsbModePathCandidatesForController(controller)) {
++        std::string mode;
++        if (android::base::ReadFileToString(mode_path, &mode) &&
++            android::base::Trim(mode) == "peripheral") {
++            WriteRawdumpProbeAtOffset(
++                    StringPrintf("INIT_USB_DIRECT_MODE_PERIPHERAL_ALREADY path=%s",
++                                 mode_path.c_str())
++                            .c_str(),
++                    detail_offset);
++            return Tb321fuUsbPeripheralModeResult::kSet;
++        }
++
++        int saved_errno = 0;
++        if (Tb321fuWriteExistingFile(mode_path, "peripheral", &saved_errno)) {
++            WriteRawdumpProbeAtOffset(
++                    StringPrintf("INIT_USB_DIRECT_MODE_PERIPHERAL_WRITE_OK path=%s",
++                                 mode_path.c_str())
++                            .c_str(),
++                    detail_offset);
++            return Tb321fuUsbPeripheralModeResult::kSet;
++        }
++
++        if (!failures.empty()) {
++            failures += ";";
++        }
++        failures += StringPrintf("%s=%d(%s)", mode_path.c_str(), saved_errno,
++                                 strerror(saved_errno));
++    }
++
++    WriteRawdumpProbeAtOffset(
++            StringPrintf("INIT_USB_DIRECT_MODE_PERIPHERAL_ALL_FAIL %s", failures.c_str()).c_str(),
++            detail_offset);
++    return Tb321fuUsbPeripheralModeResult::kFailed;
++}
++
++static constexpr char kTb321fuAdbFfsReadyMarkerPath[] = "/dev/.tb321fu_adb_ffs_ready";
++static constexpr char kTb321fuAdbFfsReadyMetadataMarkerPath[] =
++        "/metadata/tb321fu_adb_ffs_ready";
++
++[[maybe_unused]] static bool Tb321fuUsbGadgetBoundToController(const std::string& controller) {
++    std::string current_udc;
++    if (!android::base::ReadFileToString("/config/usb_gadget/g1/UDC", &current_udc)) {
++        return false;
++    }
++    current_udc = android::base::Trim(current_udc);
++    if (current_udc.empty()) {
++        return false;
++    }
++    return controller.empty() || current_udc == controller;
++}
++
++[[maybe_unused]] static void Tb321fuPersistAdbFfsReadyMarker(const char* stage) {
++    if (WriteStringToFile(stage, kTb321fuAdbFfsReadyMarkerPath, true)) {
++        WriteRawdumpProbeAtOffset(
++                StringPrintf("TB321FU_ADB_FFS_READY_MARKER_WRITE_OK stage=%s", stage).c_str(),
++                0xa2b00);
++    } else {
++        WriteRawdumpProbeAtOffset(
++                StringPrintf("TB321FU_ADB_FFS_READY_MARKER_WRITE_FAIL stage=%s errno=%d(%s)",
++                             stage, errno, strerror(errno))
++                        .c_str(),
++                0xa2b00);
++    }
++    if (WriteStringToFile(stage, kTb321fuAdbFfsReadyMetadataMarkerPath, true)) {
++        WriteRawdumpProbeAtOffset(
++                StringPrintf("TB321FU_ADB_FFS_READY_METADATA_MARKER_WRITE_OK stage=%s", stage)
++                        .c_str(),
++                0xa2b80);
++    } else {
++        WriteRawdumpProbeAtOffset(
++                StringPrintf("TB321FU_ADB_FFS_READY_METADATA_MARKER_WRITE_FAIL stage=%s errno=%d(%s)",
++                             stage, errno, strerror(errno))
++                        .c_str(),
++                0xa2b80);
++    }
++}
++
++[[maybe_unused]] static bool Tb321fuUsbAdbFfsReady() {
++    if (tb321fu_adb_ffs_ready_latched.load()) {
++        return true;
++    }
++    if (access(kTb321fuAdbFfsReadyMarkerPath, F_OK) == 0) {
++        return true;
++    }
++    if (access(kTb321fuAdbFfsReadyMetadataMarkerPath, F_OK) == 0) {
++        return true;
++    }
++    return GetProperty("sys.usb.ffs.ready", "") == "1" ||
++           GetProperty("sys.usb.ffs.tb321fu.marker", "") == "ADBD_USB_FFS_READY_SET";
++}
++
++[[maybe_unused]] static bool Tb321fuUsbConfigWantsAdb() {
++    return GetProperty("sys.usb.config", "").find("adb") != std::string::npos;
++}
++
++[[maybe_unused]] static bool Tb321fuUsbAdbTopologyReadyForDeferred() {
++    if (!Tb321fuUsbConfigWantsAdb()) {
++        return false;
++    }
++
++    struct stat st {};
++    if (lstat("/config/usb_gadget/g1/functions/ffs.adb", &st) != 0) {
++        return false;
++    }
++
++    struct statfs sfs {};
++    if (statfs("/dev/usb-ffs/adb", &sfs) != 0 ||
++        static_cast<unsigned long>(sfs.f_type) != kTb321fuFunctionFsMagic) {
++        return false;
++    }
++
++    return Tb321fuReadlinkForProbe("/config/usb_gadget/g1/configs/b.1/f1").find("ffs.adb") !=
++           std::string::npos;
++}
++
++[[maybe_unused]] static void Tb321fuForceUsbStateAdbIfBound(const char* stage,
++                                                           const std::string& controller) {
++#ifdef RECOVERY
++    (void)stage;
++    (void)controller;
++    return;
++#else
++    if (!Tb321fuUsbConfigWantsAdb() || !Tb321fuUsbAdbFfsReady() ||
++        !Tb321fuUsbGadgetBoundToController(controller)) {
++        return;
++    }
++
++    const std::string before = GetProperty("sys.usb.state", "");
++    if (before == "adb") {
++        return;
++    }
++
++    SetProperty("sys.usb.state", "adb");
++    WriteBootMarker("TB321FU_FORCE_USB_STATE_ADB");
++    WriteRawdumpProbeAtOffset(
++            StringPrintf("TB321FU_FORCE_USB_STATE_ADB stage=%s before=%s config=%s ready=%s "
++                         "marker=%s ctrl=%s udc=%s",
++                         stage, before.c_str(), GetProperty("sys.usb.config", "").c_str(),
++                         GetProperty("sys.usb.ffs.ready", "").c_str(),
++                         GetProperty("sys.usb.ffs.tb321fu.marker", "").c_str(),
++                         controller.c_str(),
++                         Tb321fuReadTrimmedFileForProbe("/config/usb_gadget/g1/UDC").c_str())
++                    .c_str(),
++            0xa2880);
++#endif
++}
++
++[[maybe_unused]] static bool Tb321fuQueueDeferredLateMountTrustFfs(const char* stage) {
++#ifdef RECOVERY
++    return false;
++#else
++    if (GetProperty("sys.tb321fu.deferred_late_mount", "false") != "false") {
++        WriteRawdumpProbeAtOffset(
++                StringPrintf("TB321FU_DEFERRED_LATE_MOUNT_SKIP stage=%s reason=latch prop=%s",
++                             stage, GetProperty("sys.tb321fu.deferred_late_mount", "").c_str())
++                        .c_str(),
++                0xa1a80);
++        return false;
++    }
++    if (!Tb321fuUsbConfigWantsAdb()) {
++        WriteRawdumpProbeAtOffset(
++                StringPrintf("TB321FU_DEFERRED_LATE_MOUNT_SKIP stage=%s reason=config ready=%d "
++                             "config=%s f1=%s",
++                             stage, Tb321fuUsbAdbFfsReady() ? 1 : 0,
++                             GetProperty("sys.usb.config", "").c_str(),
++                             Tb321fuReadlinkForProbe("/config/usb_gadget/g1/configs/b.1/f1")
++                                     .c_str())
++                        .c_str(),
++                0xa1b80);
++        return false;
++    }
++
++    bool expected = false;
++    if (!tb321fu_deferred_late_mount_queued.compare_exchange_strong(expected, true)) {
++        WriteRawdumpProbeAtOffset(
++                StringPrintf("TB321FU_DEFERRED_LATE_MOUNT_SKIP stage=%s reason=atomic", stage)
++                        .c_str(),
++                0xa1c00);
++        return false;
++    }
++
++    WriteBootMarker("TB321FU_DEFERRED_LATE_MOUNT_READY");
++    WriteRawdumpProbeAtOffset(
++            StringPrintf("TB321FU_DEFERRED_LATE_MOUNT_READY stage=%s trust_ffs=1 state=%s "
++                         "config=%s ready=%s marker=%s latch=%s udc=%s f1=%s",
++                         stage, GetProperty("sys.usb.state", "").c_str(),
++                         GetProperty("sys.usb.config", "").c_str(),
++                         GetProperty("sys.usb.ffs.ready", "").c_str(),
++                         GetProperty("sys.usb.ffs.tb321fu.marker", "").c_str(),
++                         GetProperty("sys.tb321fu.deferred_late_mount", "").c_str(),
++                         Tb321fuReadTrimmedFileForProbe("/config/usb_gadget/g1/UDC").c_str(),
++                         Tb321fuReadlinkForProbe("/config/usb_gadget/g1/configs/b.1/f1").c_str())
++                    .c_str(),
++            0xa1a00);
++    ActionManager::GetInstance().QueueEventTrigger("tb321fu-deferred-late-mount");
++    WriteRawdumpProbeAtOffset(
++            StringPrintf("TB321FU_DEFERRED_LATE_MOUNT_DIRECT_QUEUE_DONE stage=%s", stage).c_str(),
++            0xa1d80);
++    WakeMainInitThread();
++    return true;
++#endif
++}
++
++[[maybe_unused]] static void Tb321fuEmitDeferredQueueResult(const char* stage, bool queued) {
++    WriteBootMarker(queued ? "TB321FU_DEFERRED_LATE_MOUNT_QUEUE_OK"
++                           : "TB321FU_DEFERRED_LATE_MOUNT_QUEUE_SKIP");
++    WriteRawdumpProbeAtOffset(
++            StringPrintf("TB321FU_DEFERRED_LATE_MOUNT_QUEUE_RESULT stage=%s queued=%d "
++                         "latch=%s state=%s config=%s ready=%s marker=%s udc=%s",
++                         stage, queued ? 1 : 0,
++                         GetProperty("sys.tb321fu.deferred_late_mount", "").c_str(),
++                         GetProperty("sys.usb.state", "").c_str(),
++                         GetProperty("sys.usb.config", "").c_str(),
++                         GetProperty("sys.usb.ffs.ready", "").c_str(),
++                         GetProperty("sys.usb.ffs.tb321fu.marker", "").c_str(),
++                         Tb321fuReadTrimmedFileForProbe("/config/usb_gadget/g1/UDC").c_str())
++                    .c_str(),
++            0xa2900);
++}
++
++[[maybe_unused]] static bool Tb321fuQueueDeferredLateMountIfReady(const char* stage) {
++#ifdef RECOVERY
++    return false;
++#else
++    if (GetProperty("sys.tb321fu.deferred_late_mount", "false") != "false") {
++        WriteRawdumpProbeAtOffset(
++                StringPrintf("TB321FU_DEFERRED_LATE_MOUNT_SKIP stage=%s reason=latch prop=%s",
++                             stage, GetProperty("sys.tb321fu.deferred_late_mount", "").c_str())
++                        .c_str(),
++                0xa1a80);
++        return false;
++    }
++    if (!Tb321fuUsbGadgetBoundToController(GetProperty("sys.usb.controller", ""))) {
++        WriteRawdumpProbeAtOffset(
++                StringPrintf("TB321FU_DEFERRED_LATE_MOUNT_SKIP stage=%s reason=udc ctrl=%s udc=%s",
++                             stage, GetProperty("sys.usb.controller", "").c_str(),
++                             Tb321fuReadTrimmedFileForProbe("/config/usb_gadget/g1/UDC").c_str())
++                        .c_str(),
++                0xa1b80);
++        return false;
++    }
++
++    bool expected = false;
++    if (!tb321fu_deferred_late_mount_queued.compare_exchange_strong(expected, true)) {
++        WriteRawdumpProbeAtOffset(
++                StringPrintf("TB321FU_DEFERRED_LATE_MOUNT_SKIP stage=%s reason=atomic",
++                             stage)
++                        .c_str(),
++                0xa1c00);
++        return false;
++    }
++
++    SetProperty("sys.tb321fu.deferred_late_mount", "true");
++    SetProperty("sys.tb321fu.stage.deferred_late_mount", "queued");
++    WriteBootMarker("TB321FU_DEFERRED_LATE_MOUNT_READY");
++    WriteRawdumpProbeAtOffset(
++            StringPrintf("TB321FU_DEFERRED_LATE_MOUNT_READY stage=%s state=%s udc=%s",
++                          stage, GetProperty("sys.usb.state", "").c_str(),
++                          Tb321fuReadTrimmedFileForProbe("/config/usb_gadget/g1/UDC").c_str())
++                    .c_str(),
++            0xa1a00);
++    ActionManager::GetInstance().QueueEventTrigger("tb321fu-deferred-late-mount");
++    WakeMainInitThread();
++    return true;
++#endif
++}
++
++[[maybe_unused]] static void Tb321fuEmitUsbDirectState(const char* marker, off_t offset,
++                                                       const std::string& controller) {
++    const std::string mode_path = Tb321fuUsbModePathForController(controller);
++    WriteRawdumpProbeAtOffset(
++            StringPrintf("%s udc=%s ctrl=%s state=%s config=%s ready=%s f1=%s mode_path=%s mode=%s",
++                         marker,
++                         Tb321fuReadTrimmedFileForProbe("/config/usb_gadget/g1/UDC").c_str(),
++                         controller.c_str(), GetProperty("sys.usb.state", "").c_str(),
++                         GetProperty("sys.usb.config", "").c_str(),
++                         GetProperty("sys.usb.ffs.ready", "").c_str(),
++                         Tb321fuReadlinkForProbe("/config/usb_gadget/g1/configs/b.1/f1").c_str(),
++                         mode_path.c_str(),
++                         Tb321fuReadTrimmedFileForProbe(mode_path).c_str())
++                    .c_str(),
++            offset);
++}
++
++[[maybe_unused]] static void Tb321fuEmitUdcOwnerProbe(const char* stage,
++                                                      const std::string& controller) {
++    const std::string udc_dir = "/sys/class/udc/" + controller;
++    const std::string g1_udc = Tb321fuReadTrimmedFileForProbe("/config/usb_gadget/g1/UDC");
++    WriteRawdumpProbeAtOffset(
++            StringPrintf("INIT_USB_UDC_OWNER_PROBE stage=%s ctrl=%s g1_udc=%s udc_state=%s "
++                         "udc_speed=%s udc_function=%s soft_connect=%s driver=%s gadgets=%s",
++                         stage, controller.c_str(), g1_udc.c_str(),
++                         Tb321fuReadTrimmedFileForProbe(udc_dir + "/state").c_str(),
++                         Tb321fuReadTrimmedFileForProbe(udc_dir + "/current_speed").c_str(),
++                         Tb321fuReadTrimmedFileForProbe(udc_dir + "/function").c_str(),
++                         Tb321fuReadTrimmedFileForProbe(udc_dir + "/soft_connect").c_str(),
++                         Tb321fuReadlinkForProbe((udc_dir + "/device/driver").c_str()).c_str(),
++                         Tb321fuListDirEntriesForProbe("/config/usb_gadget").c_str())
++                    .c_str(),
++            0xa3000);
++    WriteRawdumpProbeAtOffset(
++            StringPrintf("INIT_USB_UDC_OWNER_PROBE_G1 stage=%s configs=%s funcs=%s f1=%s",
++                         stage,
++                         Tb321fuListDirEntriesForProbe("/config/usb_gadget/g1/configs/b.1")
++                                 .c_str(),
++                         Tb321fuListDirEntriesForProbe("/config/usb_gadget/g1/functions").c_str(),
++                         Tb321fuReadlinkForProbe("/config/usb_gadget/g1/configs/b.1/f1")
++                                 .c_str())
++                    .c_str(),
++            0xa3080);
++}
++
++void MaybeHandleTb321fuEarlyUsbBindFromMarker(const std::string& value) {
++    const bool direct_ffs_ready =
++            value == "TB321FU_DIRECT_FFS_READY" || value == "ADBD_USB_FFS_READY_SET";
++#ifdef RECOVERY
++    if (value == "ADBD_USB_EVENT_BIND_TIMEOUT" || value == "ADBD_MAIN_USB_ACCESS_FAIL" ||
++        direct_ffs_ready) {
++        WriteBootMarker("INIT_USB_RECOVERY_STANDARD_RC_ONLY");
++        WriteRawdumpProbeAtOffset(
++                StringPrintf("INIT_USB_RECOVERY_STANDARD_RC_ONLY value=%s state=%s config=%s "
++                             "ready=%s udc=%s f1=%s",
++                             value.c_str(), GetProperty("sys.usb.state", "").c_str(),
++                             GetProperty("sys.usb.config", "").c_str(),
++                             GetProperty("sys.usb.ffs.ready", "").c_str(),
++                             Tb321fuReadTrimmedFileForProbe("/config/usb_gadget/g1/UDC").c_str(),
++                             Tb321fuReadlinkForProbe("/config/usb_gadget/g1/configs/b.1/f1")
++                                     .c_str())
++                        .c_str(),
++                0xa3180);
++    }
++    return;
++#else
++    const bool recovery_mode = GetProperty("ro.bootmode", "") == "recovery" ||
++                               GetProperty("ro.boot.mode", "") == "recovery" ||
++                               GetProperty("sys.tb321fu.recovery_usb_boot", "") == "1" ||
++                               GetProperty("init.svc.recovery", "") == "running";
++    const bool direct_ffs_ready_readonly =
++            direct_ffs_ready && !recovery_mode;
++    if (value != "ADBD_USB_EVENT_BIND_TIMEOUT" && value != "ADBD_MAIN_USB_ACCESS_FAIL" &&
++        !direct_ffs_ready) {
++        return;
++    }
++    if (direct_ffs_ready) {
++        tb321fu_adb_ffs_ready_latched.store(true);
++        Tb321fuPersistAdbFfsReadyMarker(value.c_str());
++    }
++
++    static int bind_retry_count = 0;
++    static bool bind_finished = false;
++    static bool adbd_restart_issued = false;
++    static bool direct_pre_apex_attempted = false;
++    static bool direct_apex_attempted = false;
++    bool* direct_latch_to_consume = nullptr;
++
++    if (bind_finished || (!direct_ffs_ready && bind_retry_count >= 3)) {
++        return;
++    }
++    if (direct_ffs_ready_readonly) {
++        const std::string apexd_status = GetProperty("apexd.status", "");
++        const bool apex_ready = apexd_status == "ready";
++        direct_latch_to_consume = apex_ready ? &direct_apex_attempted : &direct_pre_apex_attempted;
++        if (*direct_latch_to_consume) {
++            WriteBootMarker("INIT_USB_DIRECT_REBIND_SKIP_LATCH");
++            WriteRawdumpProbeAtOffset(
++                    StringPrintf("INIT_USB_DIRECT_REBIND_SKIP_LATCH status=%s state=%s udc=%s",
++                                 apexd_status.c_str(), GetProperty("sys.usb.state", "").c_str(),
++                                 Tb321fuReadTrimmedFileForProbe("/config/usb_gadget/g1/UDC").c_str())
++                            .c_str(),
++                    0xa1d80);
++            return;
++        }
++    }
++
++    WriteBootMarker("INIT_USB_RETRY_REV_EP0LESS");
++    if (direct_ffs_ready) {
++        WriteBootMarker(direct_ffs_ready_readonly ? "INIT_USB_DIRECT_READONLY_ON"
++                                                  : "INIT_USB_DIRECT_READONLY_OFF");
++        WriteRawdumpProbeAtOffset(
++                StringPrintf("INIT_USB_DIRECT_GATE value=%s normal=%s recovery_prop=%s "
++                              "recovery_svc=%s recovery_mode=%d readonly=%d",
++                              value.c_str(), GetProperty("sys.tb321fu.normal_usb_boot", "").c_str(),
++                              GetProperty("sys.tb321fu.recovery_usb_boot", "").c_str(),
++                              GetProperty("init.svc.recovery", "").c_str(),
++                              recovery_mode ? 1 : 0,
++                              direct_ffs_ready_readonly ? 1 : 0)
++                        .c_str(),
++                0x9e800);
++    }
++    const bool direct_udc_bind_enabled =
++            !direct_ffs_ready_readonly ||
++            android::base::GetBoolProperty("ro.tb321fu.direct_udc_bind", false);
++    if (direct_ffs_ready_readonly) {
++        WriteBootMarker(direct_udc_bind_enabled ? "INIT_USB_DIRECT_BIND_ENABLED"
++                                                : "INIT_USB_DIRECT_BIND_DISABLED_OBSERVE_ONLY");
++    }
++
++    constexpr char kUsbGadgetUdcPath[] = "/config/usb_gadget/g1/UDC";
++    constexpr char kUsbGadgetAdbFunction[] = "/config/usb_gadget/g1/functions/ffs.adb";
++    struct stat st {};
++    bool skip_udc_probe_readback = false;
++    if (stat(kUsbGadgetUdcPath, &st) != 0) {
++        const int saved_errno = errno;
++        WriteBootMarker("INIT_USB_RETRY_NO_UDC");
++        WriteRawdumpProbeAtOffset(StringPrintf("INIT_USB_RETRY_NO_UDC errno=%d", saved_errno).c_str(),
++                                  0x9c200);
++        if (saved_errno == ENOENT) {
++            WriteBootMarker("INIT_USB_RETRY_NO_UDC_ENOENT_CONTINUE");
++            skip_udc_probe_readback = true;
++        } else if (!Tb321fuIsHardUsbErrno(saved_errno)) {
++            return;
++        } else {
++            WriteBootMarker("INIT_USB_RETRY_NO_UDC_HARDERR_CONTINUE");
++            skip_udc_probe_readback = true;
++        }
++    }
++    if (lstat(kUsbGadgetAdbFunction, &st) != 0) {
++        const int saved_errno = errno;
++        WriteBootMarker("INIT_USB_RETRY_NO_FFS");
++        WriteRawdumpProbeAtOffset(StringPrintf("INIT_USB_RETRY_NO_FFS errno=%d", saved_errno).c_str(),
++                                  0x9c280);
++        if (saved_errno == ENOENT) {
++            WriteBootMarker("INIT_USB_RETRY_NO_FFS_ENOENT_CONTINUE");
++        } else if (!Tb321fuIsHardUsbErrno(saved_errno)) {
++            return;
++        } else {
++            WriteBootMarker("INIT_USB_RETRY_NO_FFS_HARDERR_CONTINUE");
++        }
++    } else {
++        WriteBootMarker("INIT_USB_RETRY_FFS_PRESENT");
++    }
++    if (direct_ffs_ready_readonly) {
++        WriteBootMarker("INIT_USB_TOPOLOGY_SKIP_DIRECT_READY");
++        WriteBootMarker("INIT_USB_TOPOLOGY_PREP_DONE");
++    } else if (!Tb321fuEnsureEarlyUsbTopology()) {
++        WriteBootMarker("INIT_USB_TOPOLOGY_PREP_FAIL");
++        return;
++    }
++    if (!Tb321fuValidateEarlyUsbFunctionFs()) {
++        return;
++    }
++    if (!adbd_restart_issued && !direct_ffs_ready) {
++        auto* adbd = ServiceList::GetInstance().FindService("adbd");
++        if (adbd == nullptr) {
++            WriteBootMarker("INIT_USB_POSTPREP_ADBD_NO_SERVICE");
++            return;
++        }
++        WriteBootMarker("INIT_USB_POSTPREP_ADBD_RESTART");
++        if (!adbd->args().empty()) {
++            WriteRawdumpProbeAtOffset(
++                    StringPrintf("INIT_USB_POSTPREP_ADBD_EXEC=%s", adbd->args()[0].c_str())
++                            .c_str(),
++                    0x9cc00);
++        }
++        adbd->Restart();
++        adbd_restart_issued = true;
++        return;
++    }
++    WriteBootMarker("INIT_USB_POSTPREP_ADBD_RESTARTED_ALREADY");
++
++    std::string controller = GetProperty("sys.usb.controller", "");
++    if (!controller.empty()) {
++        WriteBootMarker("INIT_USB_CFGFS_CTRL_SYS");
++    } else {
++        controller = GetProperty("ro.boot.usbcontroller", "");
++        if (!controller.empty()) {
++            WriteBootMarker("INIT_USB_CFGFS_CTRL_BOOT");
++        } else {
++            controller = Tb321fuFindFirstUdcController();
++            if (controller.empty()) {
++                WriteBootMarker("INIT_USB_CFGFS_NO_CTRL");
++                bind_finished = true;
++                return;
++            }
++            WriteBootMarker("INIT_USB_RETRY_CTRL_SCAN");
++        }
++    }
++    if (!direct_ffs_ready_readonly) {
++        SetProperty("sys.usb.controller", controller);
++    }
++    if (direct_ffs_ready_readonly && !direct_udc_bind_enabled) {
++        const auto peripheral_mode_result =
++                Tb321fuTrySetUsbPeripheralMode(controller, 0xa1000, true);
++        if (peripheral_mode_result == Tb321fuUsbPeripheralModeResult::kSet) {
++            WriteBootMarker("INIT_USB_DIRECT_MODE_PERIPHERAL_SET");
++        } else if (peripheral_mode_result == Tb321fuUsbPeripheralModeResult::kSkippedHost) {
++            WriteBootMarker("INIT_USB_DIRECT_MODE_PERIPHERAL_SKIP_HOST");
++        } else {
++            WriteBootMarker("INIT_USB_DIRECT_MODE_PERIPHERAL_FAIL");
++        }
++        Tb321fuEmitUsbDirectState("INIT_USB_DIRECT_OBSERVE_STATE", 0xa0d80, controller);
++        Tb321fuEmitUdcOwnerProbe("direct-observe", controller);
++        return;
++    }
++
++    std::string current_udc;
++    bool have_current_udc = false;
++    if (!skip_udc_probe_readback && android::base::ReadFileToString(kUsbGadgetUdcPath, &current_udc)) {
++        have_current_udc = true;
++        current_udc = android::base::Trim(current_udc);
++        if (current_udc == controller) {
++            WriteBootMarker("INIT_USB_ALREADY_BOUND");
++            bind_finished = true;
++            WriteBootMarker("INIT_USB_CFGFS_STATE_SET_SKIPPED");
++            Tb321fuForceUsbStateAdbIfBound("usb-already-bound", controller);
++            const bool queued = Tb321fuQueueDeferredLateMountIfReady("usb-already-bound");
++            Tb321fuEmitDeferredQueueResult("usb-already-bound", queued);
++            return;
++        }
++    }
++    if (direct_ffs_ready_readonly && have_current_udc && !current_udc.empty()) {
++            WriteBootMarker("INIT_USB_DIRECT_UDC_NOT_BOUND");
++            WriteRawdumpProbeAtOffset(
++                    StringPrintf("INIT_USB_DIRECT_UDC_NOT_BOUND current=%s controller=%s",
++                                 current_udc.c_str(), controller.c_str())
++                            .c_str(),
++                    0x9e780);
++        return;
++    }
++    if (direct_ffs_ready_readonly && !have_current_udc) {
++        WriteBootMarker("INIT_USB_DIRECT_UDC_READ_UNAVAILABLE");
++        return;
++    }
++
++    ++bind_retry_count;
++    switch (bind_retry_count) {
++        case 1:
++            WriteBootMarker("INIT_USB_RETRY_BIND_1");
++            break;
++        case 2:
++            WriteBootMarker("INIT_USB_RETRY_BIND_2");
++            break;
++        default:
++            WriteBootMarker("INIT_USB_RETRY_BIND_3");
++            break;
++    }
++
++    WriteBootMarker("INIT_USB_CFGFS_BIND_START");
++    constexpr char kUsbGadgetConfigPath[] =
++            "/config/usb_gadget/g1/configs/b.1/strings/0x409/configuration";
++    constexpr char kUsbGadgetFunctionLinkPath[] = "/config/usb_gadget/g1/configs/b.1/f1";
++
++    int udc_write_errno = 0;
++    if (Tb321fuWriteExistingFile(kUsbGadgetUdcPath, "none", &udc_write_errno)) {
++        WriteBootMarker("INIT_USB_CFGFS_UDC_CLEAR_WRITE_OK");
++        usleep(50000);
++    } else {
++        const int saved_errno = udc_write_errno;
++        WriteBootMarker("INIT_USB_CFGFS_UDC_CLEAR_FAIL");
++        WriteRawdumpProbeAtOffset(
++                StringPrintf("INIT_USB_CFGFS_UDC_CLEAR_FAIL errno=%d(%s)", saved_errno,
++                             strerror(saved_errno))
++                        .c_str(),
++                0x9a980);
++        if (saved_errno == EINVAL) {
++            WriteBootMarker("INIT_USB_CFGFS_UDC_CLEAR_EINVAL_CONTINUE");
++        } else if (saved_errno != ENODEV && saved_errno != ENOENT) {
++            return;
++        }
++    }
++
++    if (!direct_ffs_ready_readonly && unlink(kUsbGadgetFunctionLinkPath) != 0 && errno != ENOENT) {
++        const int saved_errno = errno;
++        WriteBootMarker("INIT_USB_CFGFS_UNLINK_FAIL");
++        WriteRawdumpProbeAtOffset(
++                StringPrintf("INIT_USB_CFGFS_UNLINK_FAIL errno=%d(%s)", saved_errno,
++                             strerror(saved_errno))
++                        .c_str(),
++                0x9aa00);
++        return;
++    }
++
++    if (!direct_ffs_ready_readonly) {
++        if (!WriteStringToFile("adb", kUsbGadgetConfigPath, true)) {
++            const int saved_errno = errno;
++            WriteBootMarker("INIT_USB_CFGFS_CONFIG_FAIL");
++            WriteRawdumpProbeAtOffset(
++                    StringPrintf("INIT_USB_CFGFS_CONFIG_FAIL errno=%d(%s)", saved_errno,
++                                 strerror(saved_errno))
++                            .c_str(),
++                    0x9aa80);
++            return;
++        }
++        WriteStringToFile("0x18D1", "/config/usb_gadget/g1/idVendor", true);
++        WriteStringToFile("0xD001", "/config/usb_gadget/g1/idProduct", true);
++    }
++
++    if (symlink(kUsbGadgetAdbFunction, kUsbGadgetFunctionLinkPath) != 0 && errno != EEXIST) {
++        const int saved_errno = errno;
++        WriteBootMarker("INIT_USB_CFGFS_LINK_FAIL");
++        WriteRawdumpProbeAtOffset(
++                StringPrintf("INIT_USB_CFGFS_LINK_FAIL errno=%d(%s)", saved_errno,
++                             strerror(saved_errno))
++                        .c_str(),
++                0x9ab00);
++        return;
++    }
++
++    auto finish_bound = [&](const char* stage) {
++        WriteBootMarker("INIT_USB_CFGFS_BOUND");
++        bind_finished = true;
++        if (direct_latch_to_consume != nullptr) {
++            *direct_latch_to_consume = true;
++            WriteRawdumpProbeAtOffset(
++                    StringPrintf("INIT_USB_DIRECT_LATCH_CONSUMED stage=%s", stage).c_str(),
++                    0xa2d80);
++        }
++        WriteBootMarker("INIT_USB_CFGFS_STATE_SET_SKIPPED");
++        bool queued = false;
++        if (direct_ffs_ready_readonly && Tb321fuUsbConfigWantsAdb()) {
++            WriteBootMarker("TB321FU_DEFERRED_LATE_MOUNT_FFS_READY_NO_UDC");
++            queued = Tb321fuQueueDeferredLateMountTrustFfs(stage);
++        } else {
++            Tb321fuForceUsbStateAdbIfBound(stage, controller);
++            queued = Tb321fuQueueDeferredLateMountIfReady(stage);
++        }
++        Tb321fuEmitDeferredQueueResult(stage, queued);
++    };
++
++    if (!direct_ffs_ready_readonly) {
++        const auto peripheral_mode_result =
++                Tb321fuTrySetUsbPeripheralMode(controller, 0xa1000, true);
++        if (peripheral_mode_result == Tb321fuUsbPeripheralModeResult::kSet) {
++            WriteBootMarker("USB_BIND_HELPER_MODE_PERIPHERAL_SET");
++        } else if (peripheral_mode_result == Tb321fuUsbPeripheralModeResult::kSkippedHost) {
++            WriteBootMarker("INIT_USB_DIRECT_MODE_PERIPHERAL_SKIP_HOST");
++            Tb321fuEmitUsbDirectState("INIT_USB_DIRECT_OBSERVE_STATE", 0xa0d80, controller);
++            Tb321fuEmitUdcOwnerProbe("direct-host-skip", controller);
++            return;
++        } else {
++            WriteBootMarker("USB_BIND_HELPER_FAIL_MODE_PERIPHERAL");
++        }
++    } else {
++        const auto peripheral_mode_result =
++                Tb321fuTrySetUsbPeripheralMode(controller, 0xa1000, true);
++        if (peripheral_mode_result == Tb321fuUsbPeripheralModeResult::kSet) {
++            WriteBootMarker("INIT_USB_DIRECT_MODE_PERIPHERAL_SET");
++        } else if (peripheral_mode_result == Tb321fuUsbPeripheralModeResult::kSkippedHost) {
++            WriteBootMarker("INIT_USB_DIRECT_MODE_PERIPHERAL_SKIP_HOST");
++            Tb321fuEmitUsbDirectState("INIT_USB_DIRECT_OBSERVE_STATE", 0xa0d80, controller);
++            Tb321fuEmitUdcOwnerProbe("direct-host-skip", controller);
++            return;
++        } else {
++            WriteBootMarker("INIT_USB_DIRECT_MODE_PERIPHERAL_FAIL");
++        }
++    }
++
++    if (direct_ffs_ready_readonly) {
++        Tb321fuEmitUsbDirectState("INIT_USB_DIRECT_PRE_BIND_STATE", 0xa0d80, controller);
++        if (android::base::ReadFileToString(kUsbGadgetUdcPath, &current_udc)) {
++            current_udc = android::base::Trim(current_udc);
++            if (current_udc == controller) {
++                WriteBootMarker("INIT_USB_CFGFS_BOUND_VIA_RACE");
++                finish_bound("usb-bound-via-race");
++                return;
++            }
++            if (!current_udc.empty()) {
++                WriteBootMarker("INIT_USB_DIRECT_UDC_RACE_DEFER");
++                WriteRawdumpProbeAtOffset(
++                        StringPrintf("INIT_USB_DIRECT_UDC_RACE_DEFER current=%s controller=%s",
++                                     current_udc.c_str(), controller.c_str())
++                                .c_str(),
++                        0xa0e00);
++                return;
++            }
++        }
++    }
++
++    for (int attempt = 0; attempt < (direct_ffs_ready_readonly ? 5 : 1); ++attempt) {
++        udc_write_errno = 0;
++        if (Tb321fuWriteExistingFile(kUsbGadgetUdcPath, controller, &udc_write_errno)) {
++            finish_bound("usb-finish-bound");
++            return;
++        }
++        const int saved_errno = udc_write_errno;
++        if (direct_ffs_ready_readonly && saved_errno == EBUSY) {
++            Tb321fuEmitUsbDirectState("INIT_USB_DIRECT_POST_BUSY_STATE", 0xa0e80, controller);
++            if (android::base::ReadFileToString(kUsbGadgetUdcPath, &current_udc)) {
++                current_udc = android::base::Trim(current_udc);
++                if (current_udc == controller) {
++                    WriteBootMarker("INIT_USB_CFGFS_BOUND_VIA_RACE");
++                    finish_bound("usb-bound-via-race");
++                    return;
++                }
++                if (!current_udc.empty()) {
++                    WriteBootMarker("INIT_USB_DIRECT_UDC_RACE_DEFER");
++                    WriteRawdumpProbeAtOffset(
++                            StringPrintf("INIT_USB_DIRECT_UDC_RACE_DEFER current=%s controller=%s",
++                                         current_udc.c_str(), controller.c_str())
++                                    .c_str(),
++                            0xa0e00);
++                    return;
++                }
++            }
++            usleep(50000);
++            continue;
++        }
++        WriteBootMarker("INIT_USB_CFGFS_UDC_BIND_FAIL");
++        WriteRawdumpProbeAtOffset(
++                StringPrintf("INIT_USB_CFGFS_UDC_BIND_FAIL errno=%d(%s)", saved_errno,
++                             strerror(saved_errno))
++                        .c_str(),
++                0x9ab80);
++        return;
++    }
++    if (direct_ffs_ready_readonly && Tb321fuUsbConfigWantsAdb()) {
++        WriteBootMarker("INIT_USB_DIRECT_BIND_EBUSY_EMPTY_RETRY");
++        WriteRawdumpProbeAtOffset(
++                StringPrintf("INIT_USB_DIRECT_BIND_EBUSY_EMPTY_RETRY ctrl=%s udc=%s state=%s "
++                             "config=%s ready=%s f1=%s",
++                             controller.c_str(),
++                             Tb321fuReadTrimmedFileForProbe("/config/usb_gadget/g1/UDC").c_str(),
++                             GetProperty("sys.usb.state", "").c_str(),
++                             GetProperty("sys.usb.config", "").c_str(),
++                             GetProperty("sys.usb.ffs.ready", "").c_str(),
++                             Tb321fuReadlinkForProbe("/config/usb_gadget/g1/configs/b.1/f1")
++                                     .c_str())
++                        .c_str(),
++                0xa2e80);
++        return;
++    }
++    WriteBootMarker("INIT_USB_CFGFS_UDC_BIND_FAIL");
++    WriteRawdumpProbeAtOffset("INIT_USB_CFGFS_UDC_BIND_FAIL errno=16(Device or resource busy)",
++                              0x9ab80);
++#endif
++}
++
+ void PropertyChanged(const std::string& name, const std::string& value) {
+     // If the property is sys.powerctl, we bypass the event queue and immediately handle it.
+     // This is to ensure that init will always and immediately shutdown/reboot, regardless of
+@@ -371,6 +1852,9 @@ void PropertyChanged(const std::string& name, const std::string& value) {
+     // In non-thermal-shutdown case, 'shutdown' trigger will be fired to let device specific
+     // commands to be executed.
+     if (name == "sys.powerctl") {
++        WriteRawdumpProbeAtOffset("SHUTDOWN_CALLER=sys.powerctl", 0x7580);
++        const auto powerctl_detail = StringPrintf("SHUTDOWN_CONTEXT=%s", value.c_str());
++        WriteRawdumpProbeAtOffset(powerctl_detail.c_str(), 0x7680);
+         trigger_shutdown(value);
+     } else if (name == "sys.shutdown.requested") {
+         // Higher layers send "sys.shutdown.requested" before they're ready to ask the init
+@@ -380,6 +1864,80 @@ void PropertyChanged(const std::string& name, const std::string& value) {
+         HandleShutdownRequestedMessage(value);
+     }
+ 
++    if (name == "sys.usb.ffs.tb321fu.marker" && !value.empty()) {
++        WriteRawdumpProbeAtOffset(
++                StringPrintf("INIT_BRIDGE_PROPCHG_ENTER name=%s value=%s latch=%s state=%s udc=%s",
++                             name.c_str(), value.c_str(),
++                             GetProperty("sys.tb321fu.deferred_late_mount", "").c_str(),
++                             GetProperty("sys.usb.state", "").c_str(),
++                             Tb321fuReadTrimmedFileForProbe("/config/usb_gadget/g1/UDC").c_str())
++                        .c_str(),
++                0xa1800);
++        WriteBootMarker("INIT_USB_MARKER_PROPCHG");
++        if (value == "ADBD_USB_FFS_READY_SET") {
++            tb321fu_adb_ffs_ready_latched.store(true);
++            WriteBootMarker("INIT_USB_MARKER_READY");
++            WriteRawdumpProbeAtOffset(
++                    StringPrintf("INIT_BRIDGE_PROPCHG_MATCH latch=%s queued=%d state=%s udc=%s",
++                                 GetProperty("sys.tb321fu.deferred_late_mount", "").c_str(),
++                                 tb321fu_deferred_late_mount_queued.load() ? 1 : 0,
++                                 GetProperty("sys.usb.state", "").c_str(),
++                                 Tb321fuReadTrimmedFileForProbe("/config/usb_gadget/g1/UDC").c_str())
++                            .c_str(),
++                    0xa1880);
++        }
++        WriteBootMarker(value.c_str());
++        MaybeHandleTb321fuEarlyUsbBindFromMarker(value);
++    }
++
++    if (name == "sys.usb.ffs.ready" && value == "1") {
++        tb321fu_adb_ffs_ready_latched.store(true);
++        WriteBootMarker("INIT_USB_MARKER_READY");
++        MaybeHandleTb321fuEarlyUsbBindFromMarker("TB321FU_DIRECT_FFS_READY");
++    }
++
++    if (name == "sys.usb.config" && value.find("adb") != std::string::npos &&
++        android::base::GetProperty("sys.usb.ffs.ready", "") == "1") {
++        WriteBootMarker("INIT_USB_MARKER_READY");
++        MaybeHandleTb321fuEarlyUsbBindFromMarker("TB321FU_DIRECT_FFS_READY");
++    }
++
++    if (name == "sys.usb.state" && value == "adb") {
++        WriteBootMarker("INIT_USB_STATE_ADB_DEFERRED_CHECK");
++        WriteRawdumpProbeAtOffset(
++                StringPrintf("INIT_USB_STATE_ADB_DEFERRED_CHECK config=%s udc=%s",
++                             GetProperty("sys.usb.config", "").c_str(),
++                             Tb321fuReadTrimmedFileForProbe("/config/usb_gadget/g1/UDC").c_str())
++                        .c_str(),
++                0xa1e00);
++        if (GetProperty("sys.tb321fu.deferred_late_mount_timeout", "false") == "1") {
++            const bool queued = Tb321fuQueueDeferredLateMountTrustFfs("usb-state-adb-after-timeout");
++            Tb321fuEmitDeferredQueueResult("usb-state-adb-after-timeout", queued);
++        } else {
++            Tb321fuQueueDeferredLateMountIfReady("usb-state-adb");
++        }
++    }
++
++    if (name == "sys.tb321fu.deferred_late_mount_timeout" && value == "1" &&
++        GetProperty("sys.usb.state", "") == "adb") {
++        WriteBootMarker("TB321FU_DEFERRED_LATE_MOUNT_TIMEOUT_ADB_PROPCHG");
++        const bool queued = Tb321fuQueueDeferredLateMountTrustFfs("timeout-after-usb-state-adb");
++        Tb321fuEmitDeferredQueueResult("timeout-after-usb-state-adb", queued);
++    }
++
++    if (name == "apexd.status" && value == "ready" &&
++        android::base::GetProperty("sys.usb.ffs.ready", "") == "1" &&
++        android::base::GetProperty("sys.usb.config", "").find("adb") != std::string::npos) {
++        WriteBootMarker("INIT_USB_APEXD_READY_REBIND");
++        WriteRawdumpProbeAtOffset(
++                StringPrintf("INIT_USB_APEXD_REBIND status=%s state=%s udc=%s",
++                             value.c_str(), GetProperty("sys.usb.state", "").c_str(),
++                             Tb321fuReadTrimmedFileForProbe("/config/usb_gadget/g1/UDC").c_str())
++                        .c_str(),
++                0xa1d00);
++        MaybeHandleTb321fuEarlyUsbBindFromMarker("TB321FU_DIRECT_FFS_READY");
++    }
++
+     if (property_triggers_enabled) {
+         ActionManager::GetInstance().QueuePropertyChange(name, value);
+         WakeMainInitThread();
+@@ -1047,6 +2605,7 @@ static void StartSecondStageBootMonitor(int timeout_sec) {
+ }
+ 
+ int SecondStageMain(int argc, char** argv) {
++    WriteBootMarker("SECOND_STAGE_ENTRY");
+     if (REBOOT_BOOTLOADER_ON_PANIC) {
+         InstallRebootSignalHandlers();
+     }
+@@ -1060,16 +2619,20 @@ int SecondStageMain(int argc, char** argv) {
+     trigger_shutdown = [](const std::string& command) { shutdown_state.TriggerShutdown(command); };
+ 
+     SetStdioToDevNull(argv);
++    WriteBootMarker("SECOND_STAGE_STDIO");
+     InitKernelLogging(argv);
++    WriteBootMarker("SECOND_STAGE_KLOG");
+     LOG(INFO) << "init second stage started!";
+ 
+     SelinuxSetupKernelLogging();
++    WriteBootMarker("SECOND_STAGE_SELINUX_KLOG");
+ 
+     // Update $PATH in the case the second stage init is newer than first stage init, where it is
+     // first set.
+     if (setenv("PATH", _PATH_DEFPATH, 1) != 0) {
+         PLOG(FATAL) << "Could not set $PATH to '" << _PATH_DEFPATH << "' in second stage";
+     }
++    WriteBootMarker("SECOND_STAGE_PATH");
+ 
+     // Init should not crash because of a dependence on any other process, therefore we ignore
+     // SIGPIPE and handle EPIPE at the call site directly.  Note that setting a signal to SIG_IGN
+@@ -1093,6 +2656,7 @@ int SecondStageMain(int argc, char** argv) {
+     // will hold things like FBE encryption keys. No process should override
+     // its session keyring.
+     keyctl_get_keyring_ID(KEY_SPEC_SESSION_KEYRING, 1);
++    WriteBootMarker("SECOND_STAGE_KEYRING");
+ 
+     // Indicate that booting is in progress to background fw loaders, etc.
+     close(open("/dev/.booting", O_WRONLY | O_CREAT | O_CLOEXEC, 0000));
+@@ -1110,11 +2674,52 @@ int SecondStageMain(int argc, char** argv) {
+     if (!load_debug_prop) {
+         UmountDebugRamdisk();
+     }
++    WriteBootMarker("SECOND_STAGE_DEBUG_RAMDISK");
+ 
+     PropertyInit();
++    const auto tb321fu_probe_crash = GetTb321fuProbeCrashValueForDebug();
++    if (!tb321fu_probe_crash.empty()) {
++        WriteRawdumpProbeAtOffset(
++                StringPrintf("TB321FU_PROP_PROBE_CRASH=%s", tb321fu_probe_crash.c_str()).c_str(),
++                0x98c00);
++    }
++    const auto tb321fu_adbd_execveat = GetProperty("ro.boot.tb321fu.adbd_execveat", "");
++    WriteRawdumpProbeAtOffset(
++            StringPrintf("TB321FU_PROP_ADBD_EXECVEAT=%s", tb321fu_adbd_execveat.c_str()).c_str(),
++            0x98d00);
++    LOG(INFO) << "TB321FU_DEBUG_PROBE_CRASH='" << tb321fu_probe_crash << "'";
++    LOG(INFO) << "TB321FU_DEBUG_PROP_ADBD_EXECVEAT='" << tb321fu_adbd_execveat << "'";
++    if (tb321fu_adbd_execveat == "1") {
++        WriteBootMarkerNoCrash("TB321FU_DBG_PROP_ADBD_EXECVEAT_1");
++    } else if (tb321fu_adbd_execveat.empty()) {
++        WriteBootMarkerNoCrash("TB321FU_DBG_PROP_ADBD_EXECVEAT_EMPTY");
++    }
++    if (tb321fu_probe_crash.find("SECOND_STAGE_PROPERTY_INIT") != std::string::npos) {
++        WriteBootMarkerNoCrash("TB321FU_DBG_PROBE_HAS_SECOND_STAGE_PROPERTY_INIT");
++    }
++    if (tb321fu_probe_crash.find("TB321FU_PROP_ADBD_EXECVEAT_SEEN") != std::string::npos) {
++        WriteBootMarkerNoCrash("TB321FU_DBG_PROBE_HAS_PROP_ADBD_EXECVEAT_SEEN");
++    }
++    if (tb321fu_probe_crash.find("ADBD_TRACE_MAIN_EXECVEAT_TRACE_SENT") != std::string::npos) {
++        WriteBootMarkerNoCrash("TB321FU_DBG_PROBE_HAS_MAIN_EXECVEAT_TRACE_SENT");
++    }
++    WriteBootMarker("SECOND_STAGE_PROPERTY_INIT");
++    if (GetProperty("ro.boot.tb321fu.adbd_execveat", "") == "1") {
++        WriteBootMarker("TB321FU_PROP_ADBD_EXECVEAT_SEEN");
++    }
++    if (GetProperty("ro.boot.tb321fu.adbd_linker_execveat", "") == "1") {
++        WriteBootMarker("TB321FU_PROP_ADBD_LINKER_EXECVEAT_SEEN");
++    }
++    if (GetProperty("ro.boot.tb321fu.apexd_execveat", "") == "1") {
++        WriteBootMarker("TB321FU_PROP_APEXD_EXECVEAT_SEEN");
++    }
++    if (GetProperty("ro.boot.tb321fu.apexd_linker_execveat", "") == "1") {
++        WriteBootMarker("TB321FU_PROP_APEXD_LINKER_EXECVEAT_SEEN");
++    }
+ 
+     // Umount second stage resources after property service has read the .prop files.
+     UmountSecondStageRes();
++    WriteBootMarker("SECOND_STAGE_2SR_UMOUNT");
+ 
+     // Umount the debug ramdisk after property service has read the .prop files when it means to.
+     if (load_debug_prop) {
+@@ -1123,10 +2728,13 @@ int SecondStageMain(int argc, char** argv) {
+ 
+     // Mount extra filesystems required during second stage init
+     MountExtraFilesystems();
++    WriteBootMarker("SECOND_STAGE_EXTRA_FS");
+ 
+     // Now set up SELinux for second stage.
+     SelabelInitialize();
++    WriteBootMarker("SECOND_STAGE_SELABEL");
+     SelinuxRestoreContext();
++    WriteBootMarker("SECOND_STAGE_RESTORECON");
+ 
+     Epoll epoll;
+     if (auto result = epoll.Open(); !result.ok()) {
+@@ -1141,11 +2749,13 @@ int SecondStageMain(int argc, char** argv) {
+     InstallSignalFdHandler(&epoll);
+     InstallInitNotifier(&epoll);
+     StartPropertyService(&property_fd);
++    WriteBootMarker("SECOND_STAGE_PROPERTY_SERVICE");
+ 
+     // Initialize extra devices required during second stage init.
+     // This may spawn threads for background work. Hence, this should be after
+     // InstallSignalFdHandler() which needs to be called before spawning any threads.
+     InitExtraDevices();
++    WriteBootMarker("SECOND_STAGE_EXTRA_DEVICES");
+ 
+     // If boot_timeout property has been set in a debug build, start the boot monitor
+     if (GetBoolProperty("ro.debuggable", false)) {
+@@ -1169,20 +2779,91 @@ int SecondStageMain(int argc, char** argv) {
+     MountHandler mount_handler(&epoll);
+     SetUsbController();
+     SetKernelVersion();
++    WriteBootMarker("SECOND_STAGE_CORE_ENV");
+ 
+     const BuiltinFunctionMap& function_map = GetBuiltinFunctionMap();
+     Action::set_function_map(&function_map);
+ 
++    std::string root_link;
++    if (android::base::Readlink("/proc/self/root", &root_link)) {
++        if (root_link == "/") {
++            WriteBootMarker("SECOND_STAGE_PRE_NS_ROOTLINK_SLASH");
++        } else if (root_link == "/system") {
++            WriteBootMarker("SECOND_STAGE_PRE_NS_ROOTLINK_SYSTEM");
++        }
++    }
++    std::string cwd_link;
++    if (android::base::Readlink("/proc/self/cwd", &cwd_link)) {
++        if (cwd_link == "/") {
++            WriteBootMarker("SECOND_STAGE_PRE_NS_CWDLINK_SLASH");
++        } else if (cwd_link == "/system") {
++            WriteBootMarker("SECOND_STAGE_PRE_NS_CWDLINK_SYSTEM");
++        }
++    }
++    if (access("/init", F_OK) == 0) {
++        WriteBootMarker("SECOND_STAGE_PRE_NS_ROOT_INIT_PRESENT");
++    }
++    if (access("/system", F_OK) == 0) {
++        WriteBootMarker("SECOND_STAGE_PRE_NS_SYSTEM_DIR_PRESENT");
++    }
++    if (access("/system/bin", F_OK) == 0) {
++        WriteBootMarker("SECOND_STAGE_PRE_NS_SYSTEM_BIN_DIR_PRESENT");
++    }
++    if (access("/system/bin/apexd", F_OK) == 0) {
++        WriteBootMarker("SECOND_STAGE_PRE_NS_SYSTEM_APEXD_PRESENT");
++    }
++    struct stat init_stat {};
++    if (lstat("/system/bin/init", &init_stat) == 0) {
++        WriteBootMarker("SECOND_STAGE_PRE_NS_SYSTEM_INIT_LSTAT_OK");
++    }
++    int init_fd = TEMP_FAILURE_RETRY(open("/system/bin/init", O_RDONLY | O_CLOEXEC));
++    if (init_fd >= 0) {
++        close(init_fd);
++        WriteBootMarker("SECOND_STAGE_PRE_NS_SYSTEM_INIT_OPEN_OK");
++    }
++    if (access("/system/bin/init", F_OK) != 0 && errno == ENOENT) {
++        WriteBootMarker("SECOND_STAGE_PRE_NS_SYSTEM_INIT_ENOENT");
++    }
++    if (access("/bin/init", F_OK) != 0 && errno == ENOENT) {
++        WriteBootMarker("SECOND_STAGE_PRE_NS_BIN_INIT_ENOENT");
++    }
+     if (!SetupMountNamespaces()) {
+         PLOG(FATAL) << "SetupMountNamespaces failed";
+     }
++    struct stat apexd_post_ns_stat {};
++    if (lstat("/system/bin/apexd", &apexd_post_ns_stat) == 0) {
++        WriteBootMarker("SECOND_STAGE_POST_NS_APEXD_LSTAT_OK");
++    }
++    int apexd_post_ns_fd = TEMP_FAILURE_RETRY(open("/system/bin/apexd", O_RDONLY | O_CLOEXEC));
++    if (apexd_post_ns_fd >= 0) {
++        close(apexd_post_ns_fd);
++        WriteBootMarker("SECOND_STAGE_POST_NS_APEXD_OPEN_OK");
++    }
++    if (access("/system/bin/apexd", F_OK) != 0 && errno == ENOENT) {
++        WriteBootMarker("SECOND_STAGE_POST_NS_APEXD_ENOENT");
++    }
++    if (access("/system/bin/init", F_OK) != 0 && errno == ENOENT) {
++        WriteBootMarker("SECOND_STAGE_POST_NS_SYSTEM_INIT_ENOENT");
++    }
++    if (access("/bin/init", F_OK) != 0 && errno == ENOENT) {
++        WriteBootMarker("SECOND_STAGE_POST_NS_BIN_INIT_ENOENT");
++    }
++    WriteBootMarker("SECOND_STAGE_NAMESPACES");
+ 
+     InitializeSubcontext();
++    WriteBootMarker("SECOND_STAGE_SUBCONTEXT");
++    if (access("/system/bin/apexd", F_OK) != 0 && errno == ENOENT) {
++        WriteBootMarker("SECOND_STAGE_POST_SUBCONTEXT_APEXD_ENOENT");
++    }
+ 
+     ActionManager& am = ActionManager::GetInstance();
+     ServiceList& sm = ServiceList::GetInstance();
+ 
+     LoadBootScripts(am, sm);
++    WriteBootMarker("SECOND_STAGE_RC_PARSED");
++    if (access("/system/bin/apexd", F_OK) != 0 && errno == ENOENT) {
++        WriteBootMarker("SECOND_STAGE_POST_RC_PARSED_APEXD_ENOENT");
++    }
+ 
+     // Turning this on and letting the INFO logging be discarded adds 0.2s to
+     // Nexus 9 boot time, so it's disabled by default.
+@@ -1207,6 +2888,10 @@ int SecondStageMain(int argc, char** argv) {
+     // open file description) will then be remembered by the kernel for the rest
+     // of its lifetime, even after we raise the kptr_restrict.
+     Service::OpenAndSaveStaticKallsymsFd();
++    WriteBootMarker("SECOND_STAGE_KALLSYMS");
++    if (access("/system/bin/apexd", F_OK) != 0 && errno == ENOENT) {
++        WriteBootMarker("SECOND_STAGE_POST_KALLSYMS_APEXD_ENOENT");
++    }
+ 
+     am.QueueBuiltinAction(SetupCgroupsAction, "SetupCgroups");
+     am.QueueBuiltinAction(TestPerfEventSelinuxAction, "TestPerfEventSelinux");
+@@ -1234,6 +2919,62 @@ int SecondStageMain(int argc, char** argv) {
+     // Trigger all the boot actions to get us started.
+     am.QueueEventTrigger("init");
+ 
++#ifndef RECOVERY
++    am.QueueBuiltinAction(
++            [](const BuiltinArguments& args) -> Result<void> {
++                const bool charger_mode = GetProperty("ro.bootmode", "") == "charger" ||
++                                          GetProperty("ro.boot.mode", "") == "charger";
++                if (charger_mode) {
++                    WriteBootMarker("INIT_USB_FORCE_SKIP_CHARGER");
++                    return {};
++                }
++                WriteBootMarker("INIT_USB_FORCE_ACTION");
++                SetProperty("sys.tb321fu.normal_usb_boot", "1");
++                SetProperty("sys.usb.configfs", "1");
++                std::string controller = GetProperty("ro.boot.usbcontroller", "");
++                if (!controller.empty()) {
++                    WriteBootMarker("INIT_USB_FORCE_CTRL_BOOT");
++                } else {
++                    controller = Tb321fuFindFirstUdcController();
++                    if (!controller.empty()) {
++                        WriteBootMarker("INIT_USB_FORCE_CTRL_SCAN");
++                    }
++                }
++                if (controller.empty()) {
++                    WriteBootMarker("INIT_USB_FORCE_NO_CTRL");
++                } else {
++                    SetProperty("sys.usb.controller", controller);
++                }
++                if (Tb321fuEnsureEarlyUsbTopology()) {
++                    WriteBootMarker("INIT_USB_FORCE_TOPOLOGY_OK");
++                    WriteBootMarker(Tb321fuValidateEarlyUsbFunctionFs()
++                                            ? "INIT_USB_FORCE_VALIDATE_OK"
++                                            : "INIT_USB_FORCE_VALIDATE_FAIL");
++                } else {
++                    WriteBootMarker("INIT_USB_FORCE_TOPOLOGY_FAIL");
++                }
++                SetProperty("sys.usb.config", "adb");
++                WriteBootMarker("INIT_USB_FORCE_CONFIG_SET");
++                auto* adbd = ServiceList::GetInstance().FindService("adbd");
++                if (adbd == nullptr) {
++                    WriteBootMarker("INIT_USB_FORCE_ADBD_NO_SERVICE");
++                    return {};
++                }
++                if (auto result = adbd->Start(); result.ok()) {
++                    WriteBootMarker("INIT_USB_FORCE_ADBD_START_OK");
++                } else {
++                    WriteBootMarker("INIT_USB_FORCE_ADBD_START_FAIL");
++                    WriteRawdumpProbeAtOffset(
++                            StringPrintf("INIT_USB_FORCE_ADBD_START_FAIL error=%s",
++                                         result.error().message().c_str())
++                                    .c_str(),
++                            0x9e500);
++                }
++                return {};
++            },
++            "Tb321fuForceUsbAdb");
++#endif
++
+     // Copy logs captures from pstore. Flush the logs when boot completes
+     am.QueueBuiltinAction(SetCopyRollbackLogsAction, "CopyRollbackLogs");
+     // Don't mount filesystems or start core system services in charger mode.
+@@ -1246,6 +2987,21 @@ int SecondStageMain(int argc, char** argv) {
+ 
+     // Run all property triggers based on current state of the properties.
+     am.QueueBuiltinAction(queue_property_triggers_action, "queue_property_triggers");
++    am.QueueBuiltinAction(
++            [](const BuiltinArguments& args) -> Result<void> {
++                WriteBootMarker("INIT_USB_LATE_BIND_CHECK");
++                if (GetProperty("sys.usb.ffs.ready", "") == "1" ||
++                    GetProperty("sys.usb.ffs.tb321fu.marker", "") == "ADBD_USB_FFS_READY_SET") {
++                    WriteBootMarker("INIT_USB_LATE_BIND_READY");
++                    WriteBootMarker("INIT_USB_MARKER_READY");
++                    MaybeHandleTb321fuEarlyUsbBindFromMarker("TB321FU_DIRECT_FFS_READY");
++                    return {};
++                }
++                WriteBootMarker("INIT_USB_LATE_BIND_NOT_READY");
++                return {};
++            },
++            "Tb321fuLateUsbBindCheck");
++    WriteBootMarker("SECOND_STAGE_ACTIONS_QUEUED");
+ 
+     // Restore prio before main loop
+     setpriority(PRIO_PROCESS, 0, 0);
+@@ -1281,6 +3037,230 @@ int SecondStageMain(int argc, char** argv) {
+                 next_action_time = std::min(next_action_time, *next_process_action_time);
+             }
+         }
++#ifndef RECOVERY
++        static int tb321fu_usb_host_sync_count = 0;
++        static constexpr auto kTb321fuUsbHostRolePollInterval = 1000ms;
++        next_action_time =
++                std::min(next_action_time, boot_clock::now() + kTb321fuUsbHostRolePollInterval);
++        std::string tb321fu_usb_host_sync_detail;
++        if (Tb321fuShouldPreserveUsbHostRole(&tb321fu_usb_host_sync_detail)) {
++            ++tb321fu_usb_host_sync_count;
++            if (tb321fu_usb_host_sync_count == 1 || tb321fu_usb_host_sync_count % 5 == 0) {
++                WriteBootMarker("INIT_USB_HOST_MODE_ROLE_SEEN");
++                Tb321fuTryEnterUsbHostMode("main-loop-role-check", tb321fu_usb_host_sync_detail);
++            }
++        } else if (tb321fu_usb_host_sync_count != 0) {
++            tb321fu_usb_host_sync_count = 0;
++            WriteBootMarker("INIT_USB_HOST_MODE_ROLE_GONE");
++        }
++
++        static bool tb321fu_late_usb_poll_done = false;
++        static int tb321fu_late_usb_poll_count = 0;
++        static int tb321fu_bound_adb_stable_count = 0;
++        static int tb321fu_ffs_adb_stable_count = 0;
++        static int tb321fu_adb_state_stable_count = 0;
++        static constexpr int kTb321fuLateUsbPollMaxCount = 300;
++        static constexpr int kTb321fuLateUsbPollStableCount = 50;
++        if (!tb321fu_late_usb_poll_done &&
++            tb321fu_late_usb_poll_count < kTb321fuLateUsbPollMaxCount) {
++            ++tb321fu_late_usb_poll_count;
++            const std::string ffs_ready = GetProperty("sys.usb.ffs.ready", "");
++            const std::string ffs_marker = GetProperty("sys.usb.ffs.tb321fu.marker", "");
++            const Tb321fuUdcRead udc_read = Tb321fuReadUdcForLogic();
++            std::string controller_source;
++            const std::string controller =
++                    Tb321fuResolveUsbControllerForLogic("late-usb-poll", udc_read,
++                                                        &controller_source);
++            const std::string current_udc = udc_read.value;
++            const std::string current_udc_probe =
++                    udc_read.ok ? (current_udc.empty() ? "<empty>" : current_udc)
++                                : StringPrintf("<read-fail:%d>", udc_read.error);
++            const bool ffs_ready_seen = Tb321fuUsbAdbFfsReady();
++            const bool bound_to_controller =
++                    udc_read.ok && !current_udc.empty() && !controller.empty() &&
++                    current_udc == controller;
++            const bool ffs_topology_ready = Tb321fuUsbAdbTopologyReadyForDeferred();
++            const bool adb_state_ready = Tb321fuUsbConfigWantsAdb() &&
++                                         GetProperty("sys.usb.state", "") == "adb" &&
++                                         GetProperty("init.svc.adbd", "") == "running";
++            const std::string f1_link =
++                    Tb321fuReadlinkForProbe("/config/usb_gadget/g1/configs/b.1/f1");
++
++            if (tb321fu_late_usb_poll_count == 1 || tb321fu_late_usb_poll_count % 10 == 0) {
++                WriteRawdumpProbeAtOffset(
++                        StringPrintf("TB321FU_LATE_USB_POLL count=%d stable=%d ffs_stable=%d "
++                                     "adb_state_stable=%d stable_target=%d poll_max=%d ffs=%s "
++                                     "marker=%s ffs_latched=%d ffs_topology=%d "
++                                     "adb_state_ready=%d state=%s config=%s ctrl=%s udc=%s "
++                                     "bound=%d f1=%s marker_file=%d "
++                                     "metadata_marker=%d",
++                                     tb321fu_late_usb_poll_count, tb321fu_bound_adb_stable_count,
++                                     tb321fu_ffs_adb_stable_count,
++                                     tb321fu_adb_state_stable_count,
++                                     kTb321fuLateUsbPollStableCount,
++                                     kTb321fuLateUsbPollMaxCount, ffs_ready.c_str(),
++                                     ffs_marker.c_str(),
++                                     tb321fu_adb_ffs_ready_latched.load() ? 1 : 0,
++                                     ffs_topology_ready ? 1 : 0, adb_state_ready ? 1 : 0,
++                                     GetProperty("sys.usb.state", "").c_str(),
++                                     GetProperty("sys.usb.config", "").c_str(), controller.c_str(),
++                                     current_udc_probe.c_str(), bound_to_controller ? 1 : 0,
++                                     f1_link.c_str(),
++                                     access(kTb321fuAdbFfsReadyMarkerPath, F_OK) == 0 ? 1 : 0,
++                                     access(kTb321fuAdbFfsReadyMetadataMarkerPath, F_OK) == 0 ? 1
++                                                                                              : 0)
++                                .c_str(),
++                        0xa2980);
++                WriteRawdumpProbeAtOffset(
++                        StringPrintf("TB321FU_LATE_USB_POLL_UDC count=%d udc_ok=%d "
++                                     "udc_errno=%d udc=%s ctrl_source=%s ctrl=%s udc_list=%s",
++                                     tb321fu_late_usb_poll_count, udc_read.ok ? 1 : 0,
++                                     udc_read.error, current_udc_probe.c_str(),
++                                     controller_source.c_str(), controller.c_str(),
++                                     Tb321fuListUdcControllers().c_str())
++                                .c_str(),
++                        0xa2e00);
++                if (!controller.empty()) {
++                    Tb321fuEmitUdcOwnerProbe("late-usb-poll", controller);
++                }
++            }
++
++            if (ffs_ready_seen) {
++                WriteBootMarker("INIT_USB_LATE_BIND_READY");
++                WriteBootMarker("INIT_USB_MARKER_READY");
++                MaybeHandleTb321fuEarlyUsbBindFromMarker("TB321FU_DIRECT_FFS_READY");
++                if (bound_to_controller) {
++                    ++tb321fu_bound_adb_stable_count;
++                    if (tb321fu_bound_adb_stable_count == 1) {
++                        WriteBootMarker("TB321FU_DEFERRED_LATE_MOUNT_BOUND_UDC");
++                    }
++                    if (tb321fu_bound_adb_stable_count >= kTb321fuLateUsbPollStableCount) {
++                        Tb321fuForceUsbStateAdbIfBound("late-usb-poll-bound-adb-stable",
++                                                       controller);
++                        const bool queued = Tb321fuQueueDeferredLateMountIfReady(
++                                "late-usb-poll-bound-adb-stable");
++                        Tb321fuEmitDeferredQueueResult("late-usb-poll-bound-adb-stable", queued);
++                        if (queued) {
++                            tb321fu_late_usb_poll_done = true;
++                        } else {
++                            next_action_time = boot_clock::now() + 100ms;
++                        }
++                    } else {
++                        next_action_time = boot_clock::now() + 100ms;
++                    }
++                } else if (ffs_topology_ready ||
++                           (Tb321fuUsbConfigWantsAdb() &&
++                            (access(kTb321fuAdbFfsReadyMarkerPath, F_OK) == 0 ||
++                             access(kTb321fuAdbFfsReadyMetadataMarkerPath, F_OK) == 0))) {
++                    ++tb321fu_ffs_adb_stable_count;
++                    if (tb321fu_ffs_adb_stable_count == 1) {
++                        WriteBootMarker("TB321FU_DEFERRED_LATE_MOUNT_FFS_READY_NO_UDC");
++                    }
++                    if (adb_state_ready) {
++                        ++tb321fu_adb_state_stable_count;
++                        if (tb321fu_adb_state_stable_count == 1) {
++                            WriteBootMarker("TB321FU_DEFERRED_LATE_MOUNT_ADB_STATE_READY");
++                        }
++                    } else {
++                        tb321fu_adb_state_stable_count = 0;
++                    }
++                    if (tb321fu_ffs_adb_stable_count >= kTb321fuLateUsbPollStableCount) {
++                        if (adb_state_ready &&
++                            tb321fu_adb_state_stable_count >= kTb321fuLateUsbPollStableCount) {
++                            WriteBootMarker("TB321FU_DEFERRED_LATE_MOUNT_SYS_USB_STATE_ADB");
++                            const bool queued = Tb321fuQueueDeferredLateMountTrustFfs(
++                                    "late-usb-poll-ffs-ready-sys-usb-state-adb-stable");
++                            Tb321fuEmitDeferredQueueResult(
++                                    "late-usb-poll-ffs-ready-sys-usb-state-adb-stable", queued);
++                            if (queued) {
++                                tb321fu_late_usb_poll_done = true;
++                            } else {
++                                next_action_time = boot_clock::now() + 100ms;
++                            }
++                        } else {
++                            WriteBootMarker("TB321FU_DEFERRED_LATE_MOUNT_WAIT_UDC");
++                            WriteRawdumpProbeAtOffset(
++                                    StringPrintf("TB321FU_DEFERRED_LATE_MOUNT_WAIT_UDC "
++                                                 "count=%d ctrl=%s udc=%s state=%s config=%s "
++                                                 "ready=%s f1=%s",
++                                                 tb321fu_late_usb_poll_count, controller.c_str(),
++                                                 current_udc_probe.c_str(),
++                                                 GetProperty("sys.usb.state", "").c_str(),
++                                                 GetProperty("sys.usb.config", "").c_str(),
++                                                 GetProperty("sys.usb.ffs.ready", "").c_str(),
++                                                 f1_link.c_str())
++                                            .c_str(),
++                                    0xa2f00);
++                            next_action_time = boot_clock::now() + 100ms;
++                        }
++                    } else {
++                        next_action_time = boot_clock::now() + 100ms;
++                    }
++                } else {
++                    tb321fu_bound_adb_stable_count = 0;
++                    tb321fu_ffs_adb_stable_count = 0;
++                    if (adb_state_ready) {
++                        ++tb321fu_adb_state_stable_count;
++                        if (tb321fu_adb_state_stable_count == 1) {
++                            WriteBootMarker("TB321FU_DEFERRED_LATE_MOUNT_ADB_STATE_READY");
++                        }
++                        if (tb321fu_adb_state_stable_count >= kTb321fuLateUsbPollStableCount) {
++                            const bool queued = Tb321fuQueueDeferredLateMountTrustFfs(
++                                    "late-usb-poll-ffs-latched-adb-state-stable");
++                            Tb321fuEmitDeferredQueueResult(
++                                    "late-usb-poll-ffs-latched-adb-state-stable", queued);
++                            if (queued) {
++                                tb321fu_late_usb_poll_done = true;
++                            } else {
++                                next_action_time = boot_clock::now() + 100ms;
++                            }
++                        } else {
++                            next_action_time = boot_clock::now() + 100ms;
++                        }
++                    } else {
++                        tb321fu_adb_state_stable_count = 0;
++                        next_action_time = boot_clock::now() + 100ms;
++                    }
++                }
++            } else if (adb_state_ready) {
++                ++tb321fu_adb_state_stable_count;
++                if (tb321fu_adb_state_stable_count == 1) {
++                    WriteBootMarker("TB321FU_DEFERRED_LATE_MOUNT_ADB_STATE_READY");
++                }
++                if (tb321fu_adb_state_stable_count >= kTb321fuLateUsbPollStableCount) {
++                    const bool queued =
++                            Tb321fuQueueDeferredLateMountTrustFfs("late-usb-poll-adb-state-stable");
++                    Tb321fuEmitDeferredQueueResult("late-usb-poll-adb-state-stable", queued);
++                    if (queued) {
++                        tb321fu_late_usb_poll_done = true;
++                    } else {
++                        next_action_time = boot_clock::now() + 100ms;
++                    }
++                } else {
++                    next_action_time = boot_clock::now() + 100ms;
++                }
++            } else {
++                tb321fu_adb_state_stable_count = 0;
++                next_action_time = boot_clock::now() + 100ms;
++            }
++        } else if (!tb321fu_late_usb_poll_done) {
++            WriteBootMarker("INIT_USB_LATE_BIND_NOT_READY");
++            const std::string late_mount = GetProperty("sys.tb321fu.deferred_late_mount", "false");
++            if (late_mount == "false" &&
++                GetProperty("sys.tb321fu.deferred_late_mount_done", "false") != "true") {
++                SetProperty("sys.tb321fu.deferred_late_mount_timeout", "1");
++            } else {
++                WriteRawdumpProbeAtOffset(
++                        StringPrintf("TB321FU_DEFERRED_LATE_MOUNT_TIMEOUT_SKIP state=%s done=%s",
++                                     late_mount.c_str(),
++                                     GetProperty("sys.tb321fu.deferred_late_mount_done", "")
++                                             .c_str())
++                                .c_str(),
++                        0xa2c80);
++            }
++            tb321fu_late_usb_poll_done = true;
++        }
++#endif
+ 
+         std::optional<std::chrono::milliseconds> epoll_timeout;
+         if (next_action_time != far_future) {
+diff --git a/init/init.h b/init/init.h
+index 9c7e91879..fce471f4d 100644
+--- a/init/init.h
++++ b/init/init.h
+@@ -40,6 +40,7 @@ void ResetWaitForProp();
+ void SendLoadPersistentPropertiesMessage();
+ 
+ void PropertyChanged(const std::string& name, const std::string& value);
++void MaybeHandleTb321fuEarlyUsbBindFromMarker(const std::string& value);
+ bool QueueControlMessage(const std::string& message, const std::string& name, pid_t pid, int fd);
+ 
+ int SecondStageMain(int argc, char** argv);

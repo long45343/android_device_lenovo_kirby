@@ -58,11 +58,6 @@
 # OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN
 # IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
-
-#Import rc file
-import /vendor/etc/ueventd.qcom.userdebug.rc
-
-
 # Firmware directory Path
 # Below macro will be read by uevent and path will
 # be added to search path for firmware loading
@@ -442,13 +437,6 @@ subsystem mem_buf_vm
 
 # This is temporary while using SD card for initial bring-up
 /dev/block/platform/soc/8804000.sdhci/by-name/frp       0600   system     system
-
-# rawdump (TB321FU is UFS @ 1d84000.ufshc; keep alternate SM8650 debug paths
-# labelled so the init domain can write debug probes regardless of hardware
-# path).
-/dev/block/platform/soc/1d84000.ufshc/by-name/rawdump   0660   root       system
-/dev/block/platform/soc/7c4000.sdhci/by-name/rawdump    0660   root       system
-/dev/block/platform/soc/4804000.ufshc/by-name/rawdump   0600   root       system
 
 # Kmsg device
 /dev/kmsg                                               0620   root       system

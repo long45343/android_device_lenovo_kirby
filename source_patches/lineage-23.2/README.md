@@ -21,12 +21,13 @@ device/lenovo/kirby/tools/tb321fu_source_patch_stack.sh prepare-sync
 repo sync -c -d --no-tags --no-clone-bundle \
   bootable/recovery build/make build/soong external/libdrm frameworks/av \
   frameworks/base frameworks/native hardware/qcom-caf/common \
+  hardware/qcom-caf/sm8650/audio/graphservices \
   hardware/qcom-caf/sm8650/audio/pal \
   hardware/qcom-caf/sm8650/audio/primary-hal \
-  hardware/qcom-caf/sm8650/display packages/apps/Aperture \
-  packages/apps/SetupWizard \
-  packages/modules/Wifi packages/modules/adb packages/modules/Bluetooth \
-  system/core system/vold vendor/lineage \
+  hardware/qcom-caf/sm8650/display \
+  packages/apps/Glimpse packages/apps/SetupWizard \
+  packages/modules/Wifi packages/modules/Bluetooth \
+  system/core vendor/lineage \
   vendor/qcom/opensource/libvmmem \
   vendor/qcom/opensource/commonsys-intf/display \
   system/tools/hidl \
@@ -54,6 +55,35 @@ listed by the existing patch; unrelated untracked paths are not added. The
 leaves it clean. It uses `git reset --mixed` only when the worktree exactly
 matches the row's recorded base commit, never removes untracked files, and stops
 if any change remains outside the exported patch.
+
+Historical diagnostics retired from the production stack remain under
+`diagnostic/`. They are not listed in `manifest.tsv`, are not applied by the
+helper, and must be selected explicitly for a bounded investigation. The
+archive currently holds the pre-cleanup SurfaceFlinger trace patch, the
+pre-cleanup QTI display trace/experiment patch, the pre-M9.542 full
+`system/core` bring-up patch, and the retired KeyMint/FBE/rawdump vold patch.
+Production 070/090 retain only the selected protected-playback behavior.
+Production 120 has completed staged trace retirement while preserving its
+deferred-data/FBE/classpath sequencing. Peripheral call sites and the
+first-stage/fs_mgr/SELinux probes are excluded. Mount code retains only the
+logical-map, metadata-failure, and namespace-root fixes. `builtins.cpp` retains
+only the deferred-data/FBE/FunctionFS symlink behavior. Platform and Kirby init
+rc files no longer emit passive bring-up boot markers or persistent metadata
+trace files, and the stall/strict-KeyMint diagnostic shell programs are not
+packaged. `init/service*`, `init/init*`, `init/util*`, and
+`init/property_service.cpp` match their recorded bases; their service,
+rawdump, watcher, USB polling/rebind, and exec/panic experiment branches are
+diagnostic-only. The deferred real-userdata action is now triggered
+deterministically from Kirby `post-fs-data`, with USB state as a guarded
+fallback. Production vold stays at its recorded LineageOS base commit.
+Production frameworks/av row 050 no longer carries the obsolete exact
+`TB321FU` product-identity branch or the unused forced-OMX diagnostic
+property. Its retained changes are null safety, the compatible CCodec fallback,
+Codec2 fence compatibility, and the BufferQueue 2.0 bridge.
+The former Aperture row 100 is also retired from production: all functional
+branches required the obsolete exact `Build.DEVICE=TB321FU` identity, while
+the only remaining behavior was verbose finalize logging. The unchanged old
+patch is retained in `diagnostic/` for provenance only.
 
 Baseline:
 

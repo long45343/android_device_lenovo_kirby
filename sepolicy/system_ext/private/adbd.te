@@ -1,0 +1,4 @@
+recovery_only(`
+  get_prop(adbd, tb321fu_recovery_adb_prop)
+  allow adbd tb321fu_recovery_log_file:file r_file_perms;
+')

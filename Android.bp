@@ -4,6 +4,17 @@
 
 soong_namespace {}
 
+// Recovery init mounts modem firmware separately so ADSP and battery status
+// remain available. Keep that live mount out of recovery's install-volume
+// table; setup_install_mounts() otherwise tries to unmount it while firmware
+// consumers are active and aborts ADB sideload before package transfer.
+genrule {
+    name: "tb321fu_recovery_fstab",
+    srcs: ["init/fstab.qcom"],
+    out: ["tb321fu_recovery.fstab"],
+    cmd: "grep -v '[[:space:]]/vendor/firmware_mnt[[:space:]]' $(in) > $(out)",
+}
+
 cc_library {
     name: "librecovery_ui_tb321fu",
     recovery: true,
@@ -16,31 +27,6 @@ cc_library {
     shared_libs: [
         "libbase",
         "librecovery_ui",
-    ],
-}
-
-sh_binary {
-    name: "tb321fu_stall_watch.sh",
-    src: "debug/tb321fu_stall_watch.sh",
-}
-
-sh_binary {
-    name: "tb321fu_keymint_ready_gate.sh",
-    src: "debug/tb321fu_keymint_ready_gate.sh",
-}
-
-cc_binary {
-    name: "tb321fu_dolby_store_probe",
-    vendor: true,
-    srcs: ["tools/tb321fu_dolby_store_probe.cpp"],
-    shared_libs: [
-        "android.hardware.media.c2@1.0",
-        "libhidlbase",
-        "liblog",
-        "libutils",
-    ],
-    cflags: [
-        "-Wall",
-        "-Werror",
+        "libselinux",
     ],
 }

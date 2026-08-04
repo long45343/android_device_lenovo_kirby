@@ -1,3 +1,15 @@
+diff --git a/Android.bp b/Android.bp
+index 60b2cc6f..377e5329 100644
+--- a/Android.bp
++++ b/Android.bp
+@@ -309,6 +309,7 @@ cc_library_shared {
+         "libbase",
+         "liblog",
+         "librecovery_ui",
++        "libselinux",
+     ],
+     // TARGET_RECOVERY_UI_LIB should be one of librecovery_ui_{default,wear,vr,ethernet} or a
+     // device-specific module that defines make_device() and the exact RecoveryUI class for the
 diff --git a/minui/graphics_drm.cpp b/minui/graphics_drm.cpp
 index bc732119..6e2e4f99 100644
 --- a/minui/graphics_drm.cpp
@@ -59,7 +71,7 @@ index bc732119..6e2e4f99 100644
        perror("Failed to drmHandleEvent");
        break;
 diff --git a/minui/graphics_drm_qti.cpp b/minui/graphics_drm_qti.cpp
-index aa7dadb6..88c5e72c 100644
+index aa7dadb6..13d4120b 100644
 --- a/minui/graphics_drm_qti.cpp
 +++ b/minui/graphics_drm_qti.cpp
 @@ -47,11 +47,13 @@
@@ -76,19 +88,10 @@ index aa7dadb6..88c5e72c 100644
  
  #include <android-base/macros.h>
  #include <android-base/properties.h>
-@@ -164,6 +166,57 @@ static int find_plane_prop_id(uint32_t obj_id, const char* prop_name, Plane* pla
+@@ -164,6 +166,48 @@ static int find_plane_prop_id(uint32_t obj_id, const char* prop_name, Plane* pla
    return 0;
  }
  
-+static void append_debug_line(const std::string& line) {
-+  int fd = open("/tmp/tb321fu_qti_drm_status", O_WRONLY | O_CREAT | O_APPEND | O_CLOEXEC, 0644);
-+  if (fd < 0) {
-+    return;
-+  }
-+  write(fd, line.c_str(), line.size());
-+  close(fd);
-+}
-+
 +static int find_crtc_index(const drmModeRes* resources, uint32_t crtc_id) {
 +  for (int i = 0; i < resources->count_crtcs; ++i) {
 +    if (resources->crtcs[i] == crtc_id) {
@@ -134,7 +137,7 @@ index aa7dadb6..88c5e72c 100644
  static int atomic_add_prop_to_plane(Plane* plane_res, drmModeAtomicReq* req, uint32_t obj_id,
                                      const char* prop_name, uint64_t value) {
    uint32_t prop_id;
-@@ -283,13 +336,23 @@ int MinuiBackendDrmQti::AtomicPopulatePlane(int plane, drmModeAtomicReqPtr atomi
+@@ -283,13 +327,14 @@ int MinuiBackendDrmQti::AtomicPopulatePlane(int plane, drmModeAtomicReqPtr atomi
    int zpos = 0;
  
    src_y = 0;
@@ -150,19 +153,10 @@ index aa7dadb6..88c5e72c 100644
 +  src_w = (plane == static_cast<int>(number_of_lms) - 1) ? width - src_x
 +                                                         : width / number_of_lms;
 +  crtc_w = src_w;
-+
-+  const std::string split_axis = "horizontal";
-+  printf("QTI minui plane=%d split=%s fb=%u src=(%u,%u %ux%u) crtc=(%u,%u %ux%u)\n",
-+         plane, split_axis.c_str(), drm[index].GRSurfaceDrms[drm[index].current_buffer]->fb_id,
-+         src_x, src_y, src_w, src_h, crtc_x, crtc_y, crtc_w, crtc_h);
-+  append_debug_line(android::base::StringPrintf(
-+      "plane=%d split=%s fb=%u src=(%u,%u %ux%u) crtc=(%u,%u %ux%u)\n", plane,
-+      split_axis.c_str(), drm[index].GRSurfaceDrms[drm[index].current_buffer]->fb_id, src_x, src_y,
-+      src_w, src_h, crtc_x, crtc_y, crtc_w, crtc_h));
  
    /* populate z-order property required for 4 layer mixer */
    if (number_of_lms == 4) zpos = plane >> 1;
-@@ -555,9 +618,12 @@ void MinuiBackendDrmQti::Blank(bool blank, DrmConnector index) {
+@@ -555,8 +600,9 @@ void MinuiBackendDrmQti::Blank(bool blank, DrmConnector index) {
  
    if (!ret) ret = drmModeAtomicCommit(drm_fd, atomic_req, DRM_MODE_ATOMIC_ALLOW_MODESET, NULL);
  
@@ -170,14 +164,11 @@ index aa7dadb6..88c5e72c 100644
 -    printf("Atomic Commit failed, rc = %d\n", ret);
 +  if (ret) {
 +    fprintf(stderr, "Atomic commit failed in Blank(%d), rc=%d errno=%d\n", blank, ret, errno);
-+    append_debug_line(android::base::StringPrintf("Blank(%d) ret=%d errno=%d\n", blank, ret, errno));
 +  } else {
      current_blank_state = blank;
-+    append_debug_line(android::base::StringPrintf("Blank(%d) ret=0\n", blank));
    }
  
-   drmModeAtomicFree(atomic_req);
-@@ -702,7 +768,7 @@ void MinuiBackendDrmQti::DisableNonMainCrtcs(int fd, drmModeRes* resources,
+@@ -702,7 +748,7 @@ void MinuiBackendDrmQti::DisableNonMainCrtcs(int fd, drmModeRes* resources,
      drmModeFreeCrtc(crtc);
    }
  
@@ -186,7 +177,7 @@ index aa7dadb6..88c5e72c 100644
      printf("Atomic Commit failed in DisableNonMainCrtcs\n");
  
    drmModeAtomicFree(atomic_req);
-@@ -731,11 +797,21 @@ void MinuiBackendDrmQti::UpdatePlaneFB(DrmConnector index) {
+@@ -731,11 +777,14 @@ void MinuiBackendDrmQti::UpdatePlaneFB(DrmConnector index) {
  
    /* Commit changes */
    int32_t ret;
@@ -199,18 +190,11 @@ index aa7dadb6..88c5e72c 100644
 +  if (ret) {
 +    fprintf(stderr, "UpdatePlaneFB commit failed ret=%d errno=%d fb_id=%u\n", ret, errno,
 +            drm[index].GRSurfaceDrms[drm[index].current_buffer]->fb_id);
-+    append_debug_line(android::base::StringPrintf(
-+        "UpdatePlaneFB display=%d fb_id=%u ret=%d errno=%d\n", index,
-+        drm[index].GRSurfaceDrms[drm[index].current_buffer]->fb_id, ret, errno));
-+  } else {
-+    append_debug_line(android::base::StringPrintf("UpdatePlaneFB display=%d fb_id=%u ret=0\n",
-+                                                  index,
-+                                                  drm[index].GRSurfaceDrms[drm[index].current_buffer]->fb_id));
 +  }
  }
  
  GRSurface* MinuiBackendDrmQti::Init() {
-@@ -809,6 +885,14 @@ GRSurface* MinuiBackendDrmQti::Init() {
+@@ -809,6 +858,14 @@ GRSurface* MinuiBackendDrmQti::Init() {
      }
    }
  
@@ -225,7 +209,7 @@ index aa7dadb6..88c5e72c 100644
    DisableNonMainCrtcs(drm_fd, res, drm[DRM_MAIN].monitor_crtc);
  
    drmModeFreeResources(res);
-@@ -863,9 +947,87 @@ GRSurface* MinuiBackendDrmQti::Init() {
+@@ -863,9 +920,70 @@ GRSurface* MinuiBackendDrmQti::Init() {
      }
    }
  
@@ -269,7 +253,6 @@ index aa7dadb6..88c5e72c 100644
 +      !compatible_overlay_planes.empty()) {
 +    selected_plane_ids.push_back(compatible_primary_planes.front());
 +    selected_plane_ids.push_back(compatible_overlay_planes.front());
-+    append_debug_line("plane_selection=primary_overlay\n");
 +  } else {
 +    selected_plane_ids.insert(selected_plane_ids.end(), compatible_primary_planes.begin(),
 +                              compatible_primary_planes.end());
@@ -277,7 +260,6 @@ index aa7dadb6..88c5e72c 100644
 +                              compatible_overlay_planes.end());
 +    selected_plane_ids.insert(selected_plane_ids.end(), compatible_fallback_planes.begin(),
 +                              compatible_fallback_planes.end());
-+    append_debug_line("plane_selection=ordered_fallback\n");
 +  }
 +
 +  if (selected_plane_ids.empty()) {
@@ -292,21 +274,6 @@ index aa7dadb6..88c5e72c 100644
 +    number_of_lms = selected_plane_ids.size();
 +  }
 +
-+  append_debug_line(android::base::StringPrintf(
-+      "crtc_id=%u crtc_index=%d number_of_lms=%u compatible_primary=%zu compatible_overlay=%zu "
-+      "compatible_fallback=%zu\n",
-+      drm[DRM_MAIN].monitor_crtc->crtc_id, main_crtc_index, number_of_lms,
-+      compatible_primary_planes.size(), compatible_overlay_planes.size(),
-+      compatible_fallback_planes.size()));
-+  for (size_t i = 0; i < selected_plane_ids.size(); ++i) {
-+    bool type_found = false;
-+    uint64_t plane_type = get_plane_type(drm_fd, selected_plane_ids[i], &type_found);
-+    append_debug_line(android::base::StringPrintf("selected_plane[%zu]=%u type=%s%llu\n", i,
-+                                                  selected_plane_ids[i],
-+                                                  type_found ? "" : "unknown:",
-+                                                  static_cast<unsigned long long>(plane_type)));
-+  }
-+
    /* Set plane resources */
    for (uint32_t i = 0; i < number_of_lms; ++i) {
 -    plane_res[i].plane = drmModeGetPlane(drm_fd, plane_options->planes[i]);
@@ -314,3 +281,40 @@ index aa7dadb6..88c5e72c 100644
      if (!plane_res[i].plane) return NULL;
    }
  
+diff --git a/recovery.cpp b/recovery.cpp
+index 44c7261f..130e1fe0 100644
+--- a/recovery.cpp
++++ b/recovery.cpp
+@@ -650,6 +650,7 @@ change_menu:
+ 
+       case Device::ENABLE_ADB:
+         android::base::SetProperty("ro.adb.secure.recovery", "0");
++        android::base::SetProperty("sys.usb.config", "adb");
+         android::base::SetProperty("ctl.restart", "adbd");
+         device->RemoveMenuItemForAction(Device::ENABLE_ADB);
+         device->GoHome();
+diff --git a/recovery_main.cpp b/recovery_main.cpp
+index 3fdef4ea..123e574a 100644
+--- a/recovery_main.cpp
++++ b/recovery_main.cpp
+@@ -534,9 +534,17 @@ int main(int argc, char** argv) {
+ 
+   Device::BuiltinAction next_recovery_action = Device::NO_ACTION;
+   while (true) {
+-    // We start adbd in recovery for the device with userdebug build or a unlocked bootloader.
+-    std::string usb_config =
+-        fastboot ? "fastboot" : IsRoDebuggable() || IsDeviceUnlocked() ? "adb" : "none";
++    // Some devices expose an unlocked bootloader in normal operation. Allow
++    // those products to require an explicit physical menu action before
++    // exposing root recovery ADB, even on userdebug builds.
++    const bool require_physical_adb = android::base::GetBoolProperty(
++        "ro.recovery.adb.require_physical_enable", false);
++    const bool physical_adb_enabled =
++        !android::base::GetBoolProperty("ro.adb.secure.recovery", true);
++    const bool start_recovery_adb =
++        physical_adb_enabled ||
++        (!require_physical_adb && (IsRoDebuggable() || IsDeviceUnlocked()));
++    std::string usb_config = fastboot ? "fastboot" : start_recovery_adb ? "adb" : "none";
+     std::string usb_state = android::base::GetProperty("sys.usb.state", "none");
+     if (fastboot) {
+       device->PreFastboot();

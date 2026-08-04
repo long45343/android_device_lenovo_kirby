@@ -1,6 +1,3 @@
-ro.vendor.km.version.rel          u:object_r:vendor_public_vendor_default_prop:s0 exact string
-ro.vendor.km.security_patch____   u:object_r:vendor_public_vendor_default_prop:s0 exact string
-ro.vendor.km.vendor_security__    u:object_r:vendor_public_vendor_default_prop:s0 exact string
 vendor.main_front.otp_check       u:object_r:vendor_tb321fu_camera_prop:s0 exact string
 vendor.main_back.otp_check        u:object_r:vendor_tb321fu_camera_prop:s0 exact string
 vendor.main_macro.otp_check       u:object_r:vendor_tb321fu_camera_prop:s0 exact string

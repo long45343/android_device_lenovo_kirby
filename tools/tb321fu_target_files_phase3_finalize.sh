@@ -13,7 +13,7 @@ Create a new final target-files ZIP whose IMAGES/vbmeta.img,
 IMAGES/vbmeta_system.img, and META/vbmeta_digest.txt match the supplied
 flags-zero Phase3 set.
 
-The input target-files must already be fully APK/APEX/OTA-key signed. Its ten
+The input target-files must already be fully APK/APEX/OTA-key signed. Its twelve
 non-vbmeta A/B images, AVB algorithms, and AVB key paths must match the exact
 Phase3 source set. The input is never modified. The completed package is:
 
@@ -171,8 +171,10 @@ payload_partitions=(
   product
   recovery
   system
+  system_dlkm
   system_ext
   vendor
+  vendor_dlkm
   vendor_boot
 )
 all_partitions=(

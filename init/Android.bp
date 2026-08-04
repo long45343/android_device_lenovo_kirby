@@ -29,13 +29,6 @@ sh_binary {
 }
 
 prebuilt_etc {
-    name: "tb321fu_bluetooth_init.rc",
-    src: "tb321fu_bluetooth_init.rc",
-    sub_dir: "init",
-    system_ext_specific: true,
-}
-
-prebuilt_etc {
     name: "tb321fu_folio_init.rc",
     src: "tb321fu_folio_init.rc",
     sub_dir: "init",

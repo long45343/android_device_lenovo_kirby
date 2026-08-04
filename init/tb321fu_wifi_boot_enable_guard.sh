@@ -9,7 +9,6 @@ TAG=TB321FU_WIFI_BOOT_GUARD
 
 log_msg() {
     /system/bin/log -t "$TAG" "$*"
-    echo "<0>TB321FU_BOOTMARK:${TAG}:$*" > /dev/kmsg 2>/dev/null
 }
 
 wifi_on_setting() {

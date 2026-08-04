@@ -1,0 +1,189 @@
+diff --git a/app/src/main/java/org/lineageos/aperture/CameraActivity.kt b/app/src/main/java/org/lineageos/aperture/CameraActivity.kt
+index edae6e0..470c22d 100644
+--- a/app/src/main/java/org/lineageos/aperture/CameraActivity.kt
++++ b/app/src/main/java/org/lineageos/aperture/CameraActivity.kt
+@@ -46,6 +46,7 @@ import androidx.camera.core.MirrorMode
+ import androidx.camera.core.resolutionselector.AspectRatioStrategy
+ import androidx.camera.core.resolutionselector.ResolutionSelector
+ import androidx.camera.extensions.ExtensionMode
++import androidx.camera.video.FallbackStrategy
+ import androidx.camera.video.Quality
+ import androidx.camera.video.QualitySelector
+ import androidx.camera.video.VideoRecordEvent
+@@ -314,6 +315,8 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+         VideoEnd(R.drawable.avd_video_end),
+     }
+ 
++    private var tb321fuCameraThermallyReleased = false
++
+     enum class VideoRecordingStateAnimation(val resourceId: Int) {
+         Init(R.drawable.avd_video_recording_pause),
+         ResumeToPause(R.drawable.avd_video_recording_pause),
+@@ -1059,6 +1062,8 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+                         .show()
+                 }
+ 
++                handleTb321fuThermalCameraGuard(thermalStatus)
++
+                 when (thermalStatus) {
+                     ThermalStatus.NONE,
+                     ThermalStatus.LIGHT -> Unit
+@@ -1452,6 +1457,36 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+         }
+     }
+ 
++    private fun handleTb321fuThermalCameraGuard(thermalStatus: ThermalStatus) {
++        if (Build.DEVICE != "TB321FU" || tb321fuCameraThermallyReleased) {
++            return
++        }
++
++        val shouldReleaseCamera = when (thermalStatus) {
++            ThermalStatus.MODERATE -> viewModel.cameraState.value.isRecordingVideo
++            ThermalStatus.SEVERE,
++            ThermalStatus.CRITICAL,
++            ThermalStatus.EMERGENCY,
++            ThermalStatus.SHUTDOWN -> true
++            ThermalStatus.NONE,
++            ThermalStatus.LIGHT -> false
++        }
++        if (!shouldReleaseCamera) {
++            return
++        }
++
++        tb321fuCameraThermallyReleased = true
++        Log.w(
++            LOG_TAG,
++            "TB321FU thermal status $thermalStatus; releasing camera use cases",
++        )
++        if (viewModel.cameraState.value.isRecordingVideo) {
++            viewModel.captureVideo()
++        }
++        viewModel.cameraController.unbind()
++        finish()
++    }
++
+     /**
+      * Rebind cameraProvider use cases
+      */
+@@ -1563,7 +1598,19 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+ 
+                 // Set the quality
+                 viewModel.cameraController.videoCaptureQualitySelector =
+-                    QualitySelector.from(cameraConfiguration.videoQuality)
++                    if (Build.DEVICE == "TB321FU") {
++                        Log.i(
++                            LOG_TAG,
++                            "Using TB321FU HD-first video quality selector; requested " +
++                                cameraConfiguration.videoQuality,
++                        )
++                        QualitySelector.fromOrderedList(
++                            listOf(Quality.HD, Quality.SD),
++                            FallbackStrategy.lowerQualityOrHigherThan(Quality.HD),
++                        )
++                    } else {
++                        QualitySelector.from(cameraConfiguration.videoQuality)
++                    }
+ 
+                 // Set the dynamic range
+                 viewModel.cameraController.videoCaptureDynamicRange =
+diff --git a/app/src/main/java/org/lineageos/aperture/viewmodels/CameraViewModel.kt b/app/src/main/java/org/lineageos/aperture/viewmodels/CameraViewModel.kt
+index 9a59c3c..d62fd1e 100644
+--- a/app/src/main/java/org/lineageos/aperture/viewmodels/CameraViewModel.kt
++++ b/app/src/main/java/org/lineageos/aperture/viewmodels/CameraViewModel.kt
+@@ -1212,12 +1212,28 @@ class CameraViewModel(application: Application) : ApertureViewModel(application)
+ 
+                     is VideoRecordEvent.Finalize -> {
+                         cameraSoundsUtils.playStopVideoRecording()
+-                        if (it.error != VideoRecordEvent.Finalize.ERROR_NO_VALID_DATA) {
+-                            Log.d(
++                        when (it.error) {
++                            VideoRecordEvent.Finalize.ERROR_NONE -> Log.d(
+                                 LOG_TAG,
+                                 "Video capture succeeded: ${it.outputResults.outputUri}",
+                             )
+ 
++                            VideoRecordEvent.Finalize.ERROR_NO_VALID_DATA -> Log.w(
++                                LOG_TAG,
++                                "Video capture finalized with no valid data: " +
++                                    "uri=${it.outputResults.outputUri}, " +
++                                    "durationNanos=${videoRecordingDuration.value}",
++                            )
++
++                            else -> Log.w(
++                                LOG_TAG,
++                                "Video capture finalized with error=${it.error}: " +
++                                    "uri=${it.outputResults.outputUri}, " +
++                                    "durationNanos=${videoRecordingDuration.value}, " +
++                                    "cause=${it.cause}",
++                            )
++                        }
++                        if (it.error != VideoRecordEvent.Finalize.ERROR_NO_VALID_DATA) {
+                             if (!inSingleCaptureMode.value) {
+                                 mediaRepository.broadcastNewVideo(it.outputResults.outputUri)
+                             }
+@@ -1423,15 +1439,26 @@ class CameraViewModel(application: Application) : ApertureViewModel(application)
+      */
+     fun cycleVideoQuality() =
+         updateConfiguration<CameraConfiguration.Video> { cameraConfiguration ->
+-            val videoQuality =
+-                cameraConfiguration.camera.supportedVideoQualities.keys.toList()
+-                    .sortedWith { a, b ->
+-                        listOf(Quality.SD, Quality.HD, Quality.FHD, Quality.UHD).let {
+-                            it.indexOf(a) - it.indexOf(b)
+-                        }
+-                    }.next(cameraConfiguration.videoQuality) ?: error(
+-                    "No video quality supported by the camera"
+-                )
++            val orderedQualities = listOf(Quality.SD, Quality.HD, Quality.FHD, Quality.UHD).let {
++                if (Build.DEVICE == "TB321FU") {
++                    it.filter { quality -> quality == Quality.SD || quality == Quality.HD }
++                } else {
++                    it
++                }
++            }
++            val videoQualities = cameraConfiguration.camera.supportedVideoQualities.keys.toList()
++                .filter { orderedQualities.contains(it) }
++                .sortedWith { a, b ->
++                    orderedQualities.indexOf(a) - orderedQualities.indexOf(b)
++                }
++            val currentIndex = videoQualities.indexOf(cameraConfiguration.videoQuality)
++            val videoQuality = videoQualities.getOrNull(
++                if (currentIndex >= 0) {
++                    (currentIndex + 1) % videoQualities.size
++                } else {
++                    0
++                }
++            ) ?: error("No video quality supported by the camera")
+ 
+             val videoQualityInfo = cameraConfiguration.camera.supportedVideoQualities[
+                 videoQuality
+@@ -1696,11 +1723,28 @@ class CameraViewModel(application: Application) : ApertureViewModel(application)
+         }
+ 
+         CameraMode.VIDEO -> {
+-            val videoQuality = preferencesRepository.videoQuality.value.takeIf {
++            val preferredVideoQuality = preferencesRepository.videoQuality.value.takeIf {
+                 camera.supportedVideoQualities.contains(it)
+             } ?: camera.supportedVideoQualities.keys.firstOrNull() ?: error(
+                 "Camera ${camera.cameraId} does not support any video quality"
+             )
++            val videoQuality = preferredVideoQuality.let {
++                if (Build.DEVICE == "TB321FU") {
++                    listOf(Quality.HD, Quality.SD).firstOrNull { quality ->
++                        camera.supportedVideoQualities.contains(quality)
++                    } ?: it
++                } else {
++                    it
++                }
++            }
++            if (videoQuality != preferencesRepository.videoQuality.value) {
++                Log.i(
++                    LOG_TAG,
++                    "Using TB321FU video quality $videoQuality instead of " +
++                        preferencesRepository.videoQuality.value,
++                )
++                preferencesRepository.videoQuality.value = videoQuality
++            }
+ 
+             val videoQualityInfo = camera.supportedVideoQualities[videoQuality] ?: error(
+                 "Camera ${camera.cameraId} does not support video quality $videoQuality"

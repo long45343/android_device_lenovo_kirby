@@ -1,20 +1,14 @@
-/vendor/bin/tb321fu_usb_bind_helper_native                  u:object_r:vendor_qti_init_shell_exec:s0
 /vendor/bin/hw/android\.hardware\.audio\.service_64         u:object_r:hal_audio_default_exec:s0
 /vendor/bin/hw/vendor\.lenovo\.hardware\.battery-service    u:object_r:hal_lenovobattery_default_exec:s0
 /vendor/bin/hw/vendor\.lenovo\.hardware\.display-service    u:object_r:hal_graphics_composer_default_exec:s0
 /vendor/bin/hw/vendor\.dolby\.media\.c2@1\.0-service        u:object_r:mediacodec_exec:s0
 /vendor/bin/hw/vendor\.dolby\.media\.c2@1\.0-service-vision u:object_r:mediacodec_exec:s0
+/vendor/bin/tb321fu_wifi_boot_enable_guard\.sh              u:object_r:vendor_tb321fu_wifi_boot_guard_file:s0
 
-# TB321FU is UFS (1d84000.ufshc), not eMMC (7c4000.sdhci). The QTI base
-# sepolicy only labels the SDHCI rawdump path, leaving /dev/block/sda14 with
-# the default block_device label. Without this override, init's grant on
-# vendor_rawdump_block_device does not apply, so post-SELinux-enforcing
-# rawdump probe writes are silently denied (loss of debug visibility).
+# TB321FU is UFS (1d84000.ufshc), not the QTI reference eMMC path. Keep the
+# rawdump partition typed precisely for Recovery maintenance and crash-dump
+# handling without granting normal Android services direct write access.
 /dev/block/platform/soc/1d84000\.ufshc/by-name/rawdump      u:object_r:vendor_rawdump_block_device:s0
 /dev/block/sda14                                            u:object_r:vendor_rawdump_block_device:s0
 
-/dev/tb321fu_kmtrace\.log                                  u:object_r:vendor_tb321fu_kmtrace_file:s0
-/dev/tb321fu_qseecomd_trace\.log                           u:object_r:vendor_tb321fu_kmtrace_file:s0
 /mnt/vendor/persist/factory/audio(/.*)?                    u:object_r:vendor_awinic_audio_persist_file:s0
-/mnt/vendor/persist/kmlog(/.*)?                             u:object_r:vendor_tb321fu_kmtrace_file:s0
-/metadata/tb321fu_composer_signal(/.*)?                     u:object_r:vendor_tb321fu_composer_signal_file:s0

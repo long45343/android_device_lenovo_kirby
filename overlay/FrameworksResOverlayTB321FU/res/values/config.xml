@@ -35,6 +35,14 @@
     <bool name="config_lidControlsSleep">true</bool>
 
     <!--
+        Google SetupWizard is direct-boot-aware, but its user-unlock helper checks the current
+        state before registering for the non-sticky USER_UNLOCKED broadcast. Standard Stock-style
+        mount ordering can complete the transition inside that race window. Let the framework's
+        existing onUserUnlocked callback launch the initial home only after CE is ready.
+    -->
+    <bool name="config_delaySetupWizardUntilUserUnlocked">true</bool>
+
+    <!--
         POWER-002 practical indicator: TB321FU exposes PM8550 RGB LED sysfs
         nodes, but M9.471 proved that directly driving red/green/blue/white to
         max brightness is not externally visible to the operator.  Wake the

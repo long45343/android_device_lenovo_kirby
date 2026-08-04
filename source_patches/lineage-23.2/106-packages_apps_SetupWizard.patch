@@ -1,5 +1,5 @@
 diff --git a/src/org/lineageos/setupwizard/BaseSetupWizardActivity.java b/src/org/lineageos/setupwizard/BaseSetupWizardActivity.java
-index 828f12f..8424af5 100644
+index 828f12f..8821950 100644
 --- a/src/org/lineageos/setupwizard/BaseSetupWizardActivity.java
 +++ b/src/org/lineageos/setupwizard/BaseSetupWizardActivity.java
 @@ -12,10 +12,14 @@ import static androidx.activity.result.contract.ActivityResultContracts.StartAct
@@ -33,7 +33,7 @@ index 828f12f..8424af5 100644
      public static final int DEFAULT_TRANSITION = TransitionHelper.TRANSITION_FADE_THROUGH;
  
      private NavigationLayout mNavigationBar;
-@@ -256,8 +264,47 @@ public abstract class BaseSetupWizardActivity extends AppCompatActivity implemen
+@@ -256,8 +264,41 @@ public abstract class BaseSetupWizardActivity extends AppCompatActivity implemen
              throw new IllegalArgumentException("Cannot call nextAction with RESULT_CANCELED");
          }
          setResult(resultCode, data);
@@ -57,13 +57,7 @@ index 828f12f..8424af5 100644
 +        intent.setComponent(new ComponentName(GOOGLE_SETUPWIZARD_PACKAGE,
 +                GOOGLE_WIZARD_MANAGER_ACTIVITY));
 +        if (getPackageManager().resolveActivity(intent, 0) == null) {
-+            if (LOGV) {
-+                Log.v(TAG, "Google WizardManager unavailable; returning result only");
-+            }
 +            return false;
-+        }
-+        if (LOGV) {
-+            Log.v(TAG, "launchGoogleWizardNext resultCode=" + resultCode + " intent=" + intent);
 +        }
          mNextIntentResultLauncher.launch(intent);
 +        return true;

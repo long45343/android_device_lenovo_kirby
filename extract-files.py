@@ -45,6 +45,20 @@ lib_fixups: lib_fixups_user_type = {
 }
 
 blob_fixups: blob_fixups_user_type = {
+    (
+        'vendor/bin/hw/android.hardware.security.keymint-service-qti',
+        'vendor/bin/hw/android.hardware.security.keymint-service-spu-qti',
+        'vendor/lib64/android.hardware.security.keymint-V2-lnv.so',
+        'vendor/lib64/android.hardware.security.keymint-V3-lnv.so',
+        'vendor/lib64/android.hardware.security.rkp-V3-lnv.so',
+        'vendor/lib64/android.hardware.security.secureclock-V1-lnv.so',
+        'vendor/lib64/android.hardware.security.sharedsecret-V1-lnv.so',
+        'vendor/lib64/android.hardware.security.sharedsecret-V2-lnv.so',
+        'vendor/lib64/libqtikeymint.so',
+        'vendor/lib64/libspukeymint.so',
+        'vendor/lib64/libspukeymintprovision.so',
+    ): blob_fixup()
+        .binary_regex_replace(b'-ndk\\.so', b'-lnv.so'),
     'vendor/bin/hw/vendor.dolby.media.c2@1.0-service': blob_fixup()
         .replace_needed(
             'android.hardware.media.c2@1.0.so',
@@ -65,6 +79,12 @@ blob_fixups: blob_fixups_user_type = {
             'android.hardware.media.c2@1.0.dolby.so'
         )
         .replace_needed('libcodec2_hidl@1.0.so', 'libcodec2_hidl@1.0.dolby.so'),
+    'vendor/bin/hw/vendor.qti.media.c2@1.0-service': blob_fixup()
+        .replace_needed(
+            'android.hardware.media.c2@1.2.so',
+            'android.hardware.media.c2@1.2.qti.so'
+        )
+        .replace_needed('libcodec2_hidl@1.2.so', 'libcodec2_hidl@1.2.qti.so'),
     'vendor/bin/hw/vendor.qti.camera.provider-service_64': blob_fixup()
         .add_needed('libtb321fu_camera_sigpipe_guard.so'),
     (
@@ -92,6 +112,17 @@ blob_fixups: blob_fixups_user_type = {
             r'(service\s+vendor\.nicmd\s+/system/vendor/bin/nicmd\s*\n\s*class\s+main)',
             r'\1\n    user root\n    group root'
         ),
+    'vendor/etc/init/hw/init.qcom.rc': blob_fixup()
+        .regex_replace(
+            r'\nservice qti-testscripts /system/bin/sh /product/etc/init\.qcom\.testscripts\.sh\n'
+            r'    class late_start\n'
+            r'    user root\n'
+            r'    disabled\n'
+            r'    oneshot\n'
+            r'    seclabel u:r:qti-testscripts:s0\n\n',
+            '\n'
+        )
+        .regex_replace(r'\n    start qti-testscripts(?=\n)', ''),
     'vendor/etc/init/vendor.dolby.media.c2@1.0-service.rc': blob_fixup()
         .regex_replace(
             r'\n\s*interface android\.hardware\.media\.c2@1\.0::IComponentStore default9'
@@ -104,6 +135,24 @@ blob_fixups: blob_fixups_user_type = {
             r'\1\n        <fqname>@1.0::IComponentStore/dolby</fqname>\2'
         ),
     'vendor/lib64/android.hardware.media.c2@1.0.dolby.so': blob_fixup()
+        .fix_soname(),
+    'vendor/lib64/android.hardware.media.c2@1.0.qti.so': blob_fixup()
+        .fix_soname(),
+    'vendor/lib64/android.hardware.media.c2@1.1.qti.so': blob_fixup()
+        .replace_needed(
+            'android.hardware.media.c2@1.0.so',
+            'android.hardware.media.c2@1.0.qti.so'
+        )
+        .fix_soname(),
+    'vendor/lib64/android.hardware.media.c2@1.2.qti.so': blob_fixup()
+        .replace_needed(
+            'android.hardware.media.c2@1.0.so',
+            'android.hardware.media.c2@1.0.qti.so'
+        )
+        .replace_needed(
+            'android.hardware.media.c2@1.1.so',
+            'android.hardware.media.c2@1.1.qti.so'
+        )
         .fix_soname(),
     'vendor/lib64/c2.dolby.store.so': blob_fixup()
         .replace_needed(
@@ -128,6 +177,39 @@ blob_fixups: blob_fixups_user_type = {
             'android.hardware.media.c2@1.0.dolby.so'
         )
         .fix_soname(),
+    'vendor/lib64/libcodec2_hidl@1.0.qti.so': blob_fixup()
+        .replace_needed(
+            'android.hardware.media.c2@1.0.so',
+            'android.hardware.media.c2@1.0.qti.so'
+        )
+        .fix_soname(),
+    'vendor/lib64/libcodec2_hidl@1.1.qti.so': blob_fixup()
+        .replace_needed(
+            'android.hardware.media.c2@1.0.so',
+            'android.hardware.media.c2@1.0.qti.so'
+        )
+        .replace_needed(
+            'android.hardware.media.c2@1.1.so',
+            'android.hardware.media.c2@1.1.qti.so'
+        )
+        .replace_needed('libcodec2_hidl@1.0.so', 'libcodec2_hidl@1.0.qti.so')
+        .fix_soname(),
+    'vendor/lib64/libcodec2_hidl@1.2.qti.so': blob_fixup()
+        .replace_needed(
+            'android.hardware.media.c2@1.0.so',
+            'android.hardware.media.c2@1.0.qti.so'
+        )
+        .replace_needed(
+            'android.hardware.media.c2@1.1.so',
+            'android.hardware.media.c2@1.1.qti.so'
+        )
+        .replace_needed(
+            'android.hardware.media.c2@1.2.so',
+            'android.hardware.media.c2@1.2.qti.so'
+        )
+        .replace_needed('libcodec2_hidl@1.0.so', 'libcodec2_hidl@1.0.qti.so')
+        .replace_needed('libcodec2_hidl@1.1.so', 'libcodec2_hidl@1.1.qti.so')
+        .fix_soname(),
     'vendor/lib64/vendor.libdpmframework.so': blob_fixup()
         .add_needed('libbinder_shim.so')
         .add_needed('libhidlbase_shim.so'),
@@ -146,7 +228,7 @@ blob_fixups: blob_fixups_user_type = {
 }  # fmt: skip
 
 module = ExtractUtilsModule(
-    'TB321FU',
+    'kirby',
     'lenovo',
     blob_fixups=blob_fixups,
     lib_fixups=lib_fixups,

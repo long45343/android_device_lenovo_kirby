@@ -4,8 +4,6 @@
 #
 # Vendor properties for Lenovo LEGION Tab Y700 Gen3 (TB321FU)
 
-persist.sys.usb.config=adb
-
 # Audio
 aaudio.hw_burst_min_usec=2000
 aaudio.mmap_exclusive_policy=2
@@ -70,17 +68,12 @@ debug.sf.hw=0
 debug.sf.latch_unsignaled=1
 debug.sf.late.app.duration=13666666
 debug.sf.late.sf.duration=10500000
-debug.sf.client_target_trace=1
 debug.sf.always_send_client_target_buffer=1
-debug.sf.disable_hwc_overlays=0
 debug.sf.force_linear_client_target=1
-debug.sf.tb321fu_disable_protected_client_target=0
 debug.sf.enable_hwc_vds=0
-debug.sf.present_or_validate_trace=1
 debug.sf.predict_hwc_composition_strategy=0
 debug.sf.treat_170m_as_sRGB=1
 debug.sf.use_phase_offsets_as_durations=1
-debug.sf.validate_trace=1
 debug.display.tb321fu_present_fence_unreliable=1
 persist.sys.sf.color_mode=0
 persist.sys.sf.color_saturation=1.0
@@ -128,7 +121,6 @@ vendor.display.enable_fb_scaling=0
 vendor.display.enable_hdr10_gpu_target=0
 vendor.display.enable_inline_writeback=1
 vendor.display.enable_latch_media_content=1
-vendor.display.enable_metadata_dump=1
 vendor.display.enable_optimize_refresh=0
 vendor.display.enable_perf_hint_large_comp_cycle=1
 vendor.display.enable_posted_start_dyn=2
@@ -136,7 +128,6 @@ vendor.display.enable_rc_support=1
 vendor.display.enable_rotator_ui=1
 vendor.display.enable_rounded_corner=0
 vendor.display.enable_spec_fence=1
-vendor.display.enable_verbose_log=1
 vendor.display.gpu_rendering=true
 vendor.display.lcd_density=400
 vendor.display.target.version=4
@@ -150,14 +141,7 @@ vendor.display.disable_idle_time_hdr=1
 vendor.display.disable_idle_time_video=1
 vendor.display.enable_qsync_idle=0
 vendor.display.hwc_disable_hdr=1
-debug.tb321fu.drm_trace=0
-debug.display.tb321fu_buffer_trace=0
-debug.display.tb321fu_prepare_trace=0
-debug.display.tb321fu_client_target_trace=0
-debug.display.tb321fu_commit_trace=0
 debug.display.tb321fu_force_client_target_split=1
-debug.display.tb321fu_force_split_trace=0
-debug.display.tb321fu_resource_client_fallback=0
 debug.display.tb321fu_secure_video_fullscreen_only=0
 debug.display.tb321fu_secure_video_windowed_guard=1
 debug.display.tb321fu_secure_video_overlay_guard=1
@@ -172,16 +156,12 @@ debug.display.tb321fu_secure_video_exit_client_compose=1
 debug.display.tb321fu_secure_video_overlay_blocks_sde=1
 debug.display.tb321fu_secure_video_exempt_client_fallback=1
 debug.display.tb321fu_secure_video_exit_target_guard=1
-debug.display.tb321fu_suppress_protected_rgb_gpu_target=0
-debug.display.tb321fu_secure_video_gpu_only_sde_fallback=0
-debug.display.tb321fu_secure_video_rgb_hole_punch_hint=0
 debug.display.tb321fu_poweroff_preclear_sync=1
 debug.display.tb321fu_poweroff_nullcommit_sync=1
 debug.display.tb321fu_poweron_nullcommit_sync=1
 debug.display.tb321fu_poweron_protected_target_guard=1
 debug.display.tb321fu_poweron_guard_commit_admission=1
 debug.display.tb321fu_poweron_guard_max_suppressed_frames=18
-debug.display.tb321fu_identity_color_transform_no_latch=0
 vendor.gralloc.disable_ubwc=0
 vendor.gralloc.enable_logs=0
 vendor.gralloc.hw_supports_ubwcp=0
@@ -220,11 +200,6 @@ ro.vendor.qti.soc.name=pineapple
 ro.vendor.qti.soc.id=519
 ro.vendor.qti.soc.variant=SM8650P
 
-# KeyMint bring-up: expose the current slot-A version tuple through the
-# QTI-specific properties consumed by libqtikeymint.
-ro.vendor.km.version.rel=16
-ro.vendor.km.security_patch____=2026-04-01
-ro.vendor.km.vendor_security__=2025-11-05
 ro.hardware.keystore_desede=true
 
 # Radio — TB321FU is WiFi-only (APQ, no modem)

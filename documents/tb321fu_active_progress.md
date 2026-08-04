@@ -1,6 +1,6 @@
 # TB321FU Active Progress
 
-Last updated: 2026-07-26 JST
+Last updated: 2026-08-05 JST
 
 This is the short handoff log for new sessions. Read `AGENTS.md` first, then
 this file, then the referenced milestone documents and artifact directories.
@@ -26,6 +26,849 @@ pending_count=0
 fail_count=0
 first_blocking_item=none
 ```
+
+M9.628 makes the release-readiness decision. Freeze functional development at
+M9.627 and begin release engineering/documentation, but do not promote the
+saved M9.627 ZIP as final. Four gates remain: review/commit the dirty device and
+vendor repositories into an immutable source baseline; generate and owner-sign
+current target-files/OTA because the saved M9.627 OTA uses AOSP testkey;
+install and qualify that exact signed package; and classify the current-boot
+SPU KeyMint `SIGABRT` (`SB KM is unavailable`) seen after the Prime gate. The
+prior signing pipeline, clean-install path, 155/155 host gate, full clean build,
+and functional closure make this a release-preparation lane, not a reason for
+more feature development. Evidence:
+`device/lenovo/kirby/documents/20260805_m9.628_release_readiness_decision.md`.
+
+M9.627 closes `MEDIA-C2VIDEO-001`. The Stock QTI video service allocates 264
+bytes for its HIDL 1.2 `ComponentStore`, while the current Lineage constructor
+writes through byte 279, causing a 16-byte object overflow and corrupting the
+adjacent strong-reference state. The service and six private HIDL libraries are
+now kept as an exact Stock-generation `.qti.so` family without replacing the
+public Lineage or private Dolby families. The boot-ID/host-monotonic ten-boot
+gate, exact component ownership, official `default` VTS, local H.264/AAC,
+camera H.264/AAC, and final component enumeration pass. The user then confirmed
+both Prime Video streaming and downloaded playback on the same boot ID; QTI
+video PID 1908 remained unchanged, all seven hashes matched, and the scoped
+media crash-buffer count was zero. The subsequent empty-output,
+ccache-cleared/disabled full build passed in 4:15:31. Evidence:
+`device/lenovo/kirby/documents/20260805_m9.627_qti_c2video_stock_hidl_abi_closure.md`
+and
+`/mnt/ssd2/tb321fu_image_backups/m9627_media_c2video_fixed_candidate_20260803_7kZy5J`.
+
+M9.573 rejects the coherent M9.560 `user + enforcing` candidate after a
+post-boot-animation black screen and safely restores the promoted M9.518
+`userdebug + enforcing` runtime. Recovery evidence has no panic, Oops,
+watchdog, or FBE recurrence; QTI KeyMint PID 1300 and all expected security
+services progressed, so the M9.559 publication failure did not recur. The
+guarded rollback wrote only slot-A logical partitions plus their two matching
+AVB partitions and preserved physical boot images, slot-B Recovery, slot B,
+userdata, and metadata. Its transaction passed with zero failures, Android
+booted in about 75 seconds, and the user physically confirmed the lock screen.
+M9.560 is not promotable and the final unofficial profile remains
+`userdebug + enforcing`. Evidence:
+`device/lenovo/kirby/documents/20260726_m9.573_m9560_user_boot_blackout_rollback.md`
+and
+`/mnt/ssd2/tb321fu_image_backups/m9573_m9560_bootanimation_blackout_recovery_20260726_222900`.
+
+M9.576 rejects M9.575 after the user observed a boot-animation hang for about
+nine minutes. Read-only slot-A Recovery pmsg proves this is an audio-framework
+startup loop: AudioFlinger is created, the primary HAL enters `adev_open`, but
+AudioPolicy remains unavailable; AudioService blocks in
+`AudioSystem.isMicrophoneMuted()` for 65 seconds and Watchdog kills
+`system_server`. The replacement SystemServer reaches the same state and
+`sys.boot_completed` never appears. M9.577 therefore applies the exact
+M9.570-authorized fallback: one ADSP boot retry at
+`vendor.all.modules.ready=1`, with no fixed sleep, forced ADB, copied mount
+replay, or diagnostic marker. The userdebug vendor rebuild, twelve-image
+manifest, flags-zero AVB, and complete boot-chain check pass. M9.578 writes
+only `vendor_a` plus matching `vbmeta_a`, preserves all safe-path/data/system
+boundaries, and boots slot A. Normal ADB remains absent as designed. The user
+observed that M9.578 still remains at boot animation, rejecting the
+modules-ready retry as sufficient. The current frontier is a second read-only
+Recovery pmsg capture and comparison with M9.576 before another source change.
+Evidence:
+`device/lenovo/kirby/documents/20260727_m9.576_m9.578_audio_watchdog_adsp_ready_retry.md`,
+`/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/m9576_m9575_bootanimation_hang_recovery_20260727_013359`,
+and
+`/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/m9578_m9577_adsp_module_ready_vendor_flash_20260727_014800`.
+
+M9.579 captures M9.578 from slot-A Recovery and moves the failure frontier
+past audio: primary `adev_open` and input/output stream creation now complete,
+with no AudioService death or audio-thread Watchdog. The QTI USB gadget HAL
+instead repeatedly exits with `UDC name not defined`; the display thread
+blocks for 65 seconds in `UsbService$Lifecycle.onBootPhase()` and Watchdog
+kills `system_server` while completing boot. Source inspection proves that the
+HAL requires `vendor.usb.controller`, while Kirby supplies only the
+authoritative `ro.boot.usbcontroller=a600000.dwc3` after cleanup. The user
+subsequently wiped data in response to Recovery. M9.578 then reached
+SetupWizard, but touch was unresponsive and the display did not wake after
+power-button sleep, so it remains rejected. M9.580 restores only the
+bootloader-to-QTI controller property mapping; it does not restore forced ADB,
+configfs hand-assembly, a forced USB composition/role, or diagnostics. The
+vendor build, twelve-image manifest, flags-zero AVB, and full boot-chain check
+pass. M9.580 is unflashed; preserve the post-wipe pmsg before writing only
+`vendor_a` and matching `vbmeta_a`. Evidence:
+`device/lenovo/kirby/documents/20260727_m9.579_m9.580_usb_gadget_watchdog_controller_fix.md`,
+`/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/m9579_m9578_bootanimation_hang_recovery_20260727_020053`,
+and
+`/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/m9580_m9578_usb_controller_runtime_candidate_20260727_020700`.
+
+M9.581 independently confirms the same `UDC name not defined` and
+`IUsbGadget/default` wait loop in the post-wipe M9.578 boot, with no
+AudioService death. M9.582 then passes Recovery/fastbootd/bootloader
+preflights, writes only `vendor_a` and matching `vbmeta_a`, retains active slot
+A, and reboots Android. A normal-Android ADB transport now enumerates, proving
+the gadget HAL moved beyond its former immediate-exit point.
+`tradeinmode getstatus` succeeds and therefore proves `sys.boot_completed=1`.
+The ordinary shell closure is AOSP Trade-in mode foyer policy on an
+unconfigured `ro.debuggable=0` device, not an ADB transport or authorization
+failure. The physical gate then failed: SetupWizard was visible but touch was
+unresponsive, and after a power-button sleep the display did not wake. The
+restricted Trade-in ADB transport remained alive. M9.582 is rejected pending
+a read-only Recovery pmsg capture; no additional wipe is authorized. Evidence:
+`/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/m9581_m9578_post_wipe_touch_sleep_failure_recovery_20260727_021051`
+and
+`/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/m9582_m9580_usb_controller_vendor_flash_20260727_021144`.
+
+M9.583 is a host-only permission/DAC follow-up discovered while waiting for
+the M9.582 physical gate. It removes duplicate QCOM-common init USB/ADSP
+allows, the deleted init USB-role guard's custom type/read allows, and three
+rawdump debug-probe `ueventd` mode rules. Standard QTI FunctionFS, the proven
+USB-HAL Type-C read grant, exact Recovery rawdump labels, and all functional
+M9.580/M9.577 changes remain. The full userdebug SELinux graph and vendor image
+pass in 2m13s. Extracted comparison against M9.580 changes only compiled
+policy, `ueventd.rc`, and generated ODM-DLKM timestamps. M9.584 stages the
+result over the exact M9.580 set used by live M9.582; only vendor and matching
+flags-zero top-level vbmeta differ, all 13 manifest entries pass, and the full
+boot-chain checker reports failures 0 / warnings 0. Unchanged large images are
+explicit links to immutable M9.580 evidence because `/mnt/ssd2` lacks room for
+a duplicate set. Nothing is flashed; live slot A remains the rejected M9.582
+runtime. Keep M9.584 host-only until the M9.582 pmsg is captured and the UI
+failure is root-caused. Evidence:
+`device/lenovo/kirby/documents/20260727_m9.583_permission_and_rawdump_dac_cleanup.md`
+and
+`/mnt/ssd2/tb321fu_image_backups/m9583_permission_dac_cleanup_host_20260727_023326`.
+Candidate:
+`/mnt/ssd2/tb321fu_image_backups/m9584_m9583_permission_cleanup_runtime_candidate_20260727_024200`.
+The current queue reporter also passes all output modes after escaping the
+`UsbService$Lifecycle` literal in its expandable heredoc and replacing its
+stale “classify M9.582” operator note with the read-only Recovery pmsg path.
+
+M9.585 isolates the post-wipe SetupWizard tap failure to Google
+SetupWizard's user-unlock check/register race rather than the NVT input path.
+The retained M9.581/M9.578 pmsg shows user 0 becoming unlocked before Google
+registers its non-sticky `ACTION_USER_UNLOCKED` receiver, after which input
+continues reaching the stuck `CheckUserUnlock` fragment. Inspection of the
+official MindTheGapps APK confirms the check-then-register ordering; the APK is
+not modified. A default-off frameworks resource now lets only TB321FU defer the
+default-display primary Home while the device is unprovisioned and CE remains
+locked. Existing `onUserUnlocked()` scheduling supplies the retry; there is no
+fixed delay, copied mount/FBE replay, forced ADB, or package-specific component.
+The production `services.core` plus overlay build, diff checks, refreshed
+frameworks/base patch 060, and all 24 patch-stack status/check/reverse checks
+pass. Full `WmTests` remains red on five pre-existing errors in two clean,
+unmodified test files; history ties them to two Lineage commits that left
+tests behind production API changes at the clean manifest HEAD. The new test
+file emits no compile error, and no device-specific compile shim is added.
+Runtime is still pending the current M9.582 Recovery pmsg and a later coherent
+build.
+After the user's no-wake report, scoped `adb get-state` and the restricted
+`tradeinmode getstatus` still pass with exact Kirby/TB321FU/HA2C5K1V identity.
+This rules out complete device power or transport loss, but the Trade-in foyer
+cannot expose Hall/wake/display state. The older pmsg has no recoverable exact
+Hall-bridge or `SW_LID` record, so the current M9.582 pmsg remains
+authoritative. M9.582 remains rejected and unchanged; no wipe, flash, reboot,
+or device-state operation was performed for M9.585. Evidence:
+`device/lenovo/kirby/documents/20260727_m9.585_setupwizard_user_unlock_race_host_fix.md`.
+
+M9.586 prepares a fail-closed, read-only Recovery capture for the still-live
+M9.582 previous-boot record. The existing first-boot helper is deliberately
+not used because it may inspect userdata/metadata block prefixes and attempt a
+read-only metadata mount. The new helper requires exact scoped Kirby slot-A
+Recovery, pulls raw pstore before decoding previous-boot logcat, and then
+collects Recovery dmesg/log, properties, input enumeration, interrupts, and
+power/wakeup state. It cannot reboot, flash, wipe, format, mount, clear logs,
+restart adbd, or read userdata/metadata block contents. Syntax, ShellCheck,
+plan mode, and a live restricted-Android fail-closed negative all pass; the
+negative returns rc 10 with `not_recovery` and makes no device change. Physical
+Recovery ADB enable and the real capture remain pending. A bounded capacity
+check also removed only 6.6 GiB of regenerable old target-files packaging
+intermediates and 2.7 GiB of generated kernel objects from `out/`, increasing
+`/mnt/ssd2` free space from about 874 MiB to 11 GiB; frozen artifacts, source,
+the adopted source-GKI Image, image backups, and user data were preserved.
+Evidence:
+`device/lenovo/kirby/documents/20260727_m9.586_m9582_recovery_pmsg_capture_guard.md`.
+
+M9.587 closes the final static diagnostic-leakage audit against current
+evidence rather than milestone intent. All 24 production patches,
+device-owned production files, generated system/system_ext/product/vendor
+trees, generated property files, and an extracted exact M9.583 vendor image
+contain zero custom KeyMint trace, bootmark/rawdump/panic probe, generic
+SurfaceFlinger trace, or retired TB321FU display trace markers. The sole
+production ADB-related patch hit is the physical Recovery `Enable ADB` action;
+the same patch removes automatic Recovery adbd startup, and no normal-Android
+forced/insecure ADB path remains. Required Stock-named diagnostic libraries,
+functional display behavior, non-shipping diagnostic archives, and host
+collectors remain intentionally preserved. Static cleanup passes; runtime
+closure still requires the M9.582 pmsg and coherent candidate gate. Evidence:
+`device/lenovo/kirby/documents/20260727_m9.587_final_static_diagnostic_leakage_audit.md`.
+
+M9.588 corrects the apparent long `暫くお待ちください` interval after the user
+completed SetupWizard and reached Home on live M9.582. The epoch clock advanced
+4,761.263 seconds immediately after Wi-Fi time synchronization; elapsed-time
+records instead show the Google check-in retry after 2.574 seconds, success
+after 2.988 seconds, and a total `CompatCheckinAndEarlyUpdate` activity
+duration of 14.235 seconds. There was no 79-minute SetupWizard stall, so no
+retry property, timeout override, or package-specific source workaround is
+added. The same root capture attributes one earlier native crash to the
+proprietary GMS 25.15.32 `CronetDynamite.apk`. GMS automatically updated to
+26.26.34 at 10:55:23 JST and had no new native fatal, Cronet crash, or ANR
+through the 11:45:42 final check. `SETUPWIZARD-WAIT-001` and
+`GMS-CRONET-001` are closed; the latter is recurrence-monitor-only. The
+current official MindTheGapps arm64 package is already the latest published
+16.0.0 build. The successful provisioned runtime supersedes M9.586 Recovery
+pmsg capture as the immediate gate, but it does not validate the host-only
+M9.583/M9.585 changes or erase the earlier touch/no-wake observation. Next is
+a coherent, non-destructive candidate smoke test that preserves data and GApps;
+fresh-wipe SetupWizard validation remains a separate authorized-operator gate.
+Evidence:
+`device/lenovo/kirby/documents/20260727_m9.588_setupwizard_ntp_time_jump_and_gms_cronet_closure.md`
+and
+`/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/m9588_setup_complete_wait_triage_20260727_105747`.
+
+M9.613 promotes M9.605 as the active coherent slot-A hardening runtime.
+M9.589 completed the full Kirby target-files build with M9.583/M9.585,
+`userdebug`, `ro.debuggable=0`, SPL 2026-07-01, flags-zero AVB, ZIP integrity,
+and VINTF `COMPATIBLE`; M9.590 provisioned the unchanged official
+MindTheGapps package with signature/certificate, 37-file byte, filesystem, and
+AVB-graph checks all passing. M9.591 first proved 22-second ADB and 26-second
+boot-complete timing plus stable KeyMint, but exposed a Wi-Fi boot-guard
+read denial after the old broad shell/vendor-file permission was removed.
+M9.598 replaces it with one exact script type, path label, and read allow.
+M9.599 proved that vendor policy alone was insufficient because the active
+policy is ODM's `precompiled_sepolicy`; it is rejected as generation-
+incoherent. M9.605 includes the matching rebuilt ODM policy and fresh vbmeta.
+Its guarded flash wrote only slot-A logical/AVB partitions and preserved
+physical boot images, slot-B Recovery and slot B, userdata/metadata, DLKM, and
+PVMFW. Three M9.605 boots complete in 26/26/27 seconds; the Wi-Fi guard exits
+zero on attempt 1 with no AVC, the 95-second/20-sample KeyMint continuity gate
+passes, and component preflight passes with failure count zero. The device is
+left nonroot, Enforcing, provisioned, and on slot A with GMS/Play Store
+present. Current executable source/runtime hardening is complete for the
+unofficial `userdebug + enforcing` profile. Fresh-wipe physical SetupWizard
+observation and private release signing remain separate operator/release-owner
+gates; no sideload, wipe, format, or physical action was used. Evidence:
+`device/lenovo/kirby/documents/20260727_m9.613_m9605_coherent_hardening_runtime_closure.md`
+and
+`/mnt/ssd2/tb321fu_image_backups/m9605_m9598_wifi_guard_policy_coherent_runtime_candidate_20260727_133200`.
+
+M9.618 closes the M9.605 human non-destructive smoke and Recovery ADB
+hardening runtime gate. The user reports display/touch/rotation,
+power-button and folio sleep/wake, Wi-Fi, speaker, camera still/video, Play
+new-install, thermal, blackout, and reboot rows all positive. No app update
+was currently offered; this is `not_offered`, and prior real-update evidence
+keeps the row closed. The preserved M9.605 Recovery A then exposed a real
+generation gap: root ADB appeared automatically after 23 seconds and
+`ro.recovery.adb.require_physical_enable` was absent. Current source was
+rebuilt and verified to keep only the manual `Advanced -> Enable ADB` path,
+with zero device-rc automatic ADB commands, matching AVB chain key, flags
+zero, and targeted boot-chain/manifest passes. M9.617 wrote only
+`recovery_a`; userdata/metadata, slot B and Recovery B, logical partitions,
+and the Android boot chain were preserved. The new Recovery produced zero
+ADB states over 30 seconds before physical action. After the user selected
+Enable ADB, scoped root Recovery ADB appeared with the physical-enable
+property still 1, manual-enable property 0, USB `adb`, and Enforcing. Android
+then returned nonroot, Enforcing, provisioned, and boot-complete on slot A.
+Only the explicitly destructive fresh-wipe SetupWizard physical gate remains
+mandatory. Evidence:
+`device/lenovo/kirby/documents/20260727_m9.618_m9605_human_smoke_and_recovery_adb_runtime_closure.md`
+and
+`/mnt/ssd2/tb321fu_image_backups/m9617_m9616_recovery_a_flash_execute_20260727_azYFVy`.
+
+M9.620 closes the final mandatory fresh-wipe SetupWizard physical gate. With
+explicit authorization, Recovery formatted only `userdata` and `metadata`;
+its log ends with F2FS `format successful` and `Data wipe complete`. No
+sideload or partition flash was used. The fresh M9.605 boot showed Welcome,
+passed power sleep/wake and touch, connected Wi-Fi, skipped Google copy and
+the separate Lineage restore page, and never displayed the old
+SetupWizard/Android Settings resolver or restore loop. Google account and PIN
+were intentionally skipped. Lineage features, theme, navigation, and final
+logo pages advanced directly to Home with normal touch, no blackout, no long
+wait, and no SetupWizard return. A second power sleep/wake passed. After one
+normal power-menu reboot, Home/lock, touch, Wi-Fi reconnect, blackout/long-wait
+negatives, and SetupWizard non-reentry all passed. Developer Options/default
+ADB correctly remain off after fresh setup. No mandatory implementation or
+human-confirmation task remains for the unofficial profile. Evidence:
+`device/lenovo/kirby/documents/20260727_m9.620_m9605_fresh_wipe_setupwizard_physical_closure.md`
+and
+`/mnt/ssd2/tb321fu_image_backups/m9619_m9605_fresh_wipe_setupwizard_runtime_20260727_2ffDTz`.
+
+M9.574 completes the host side of the final `userdebug + enforcing` cleanup.
+The BP4A target-files build, ZIP integrity, direct final-property/init/KeyMint
+inspection, VINTF, generated-image sanity, flags-zero boot chain, 12/12 base
+OTA coherence, official MindTheGapps signature plus 37-file provisioning, and
+all 24 patch-stack forward/reverse checks pass. M9.575 then built a coherent
+runtime bundle using accepted M9.518 physical inputs, the cleaned logical
+images, official GApps, and fresh flags-zero AVB. Its guarded slot-A
+transaction passed with zero failures and wrote only five logical partitions
+plus two AVB partitions, preserving physical boot/Recovery, slot B,
+userdata/metadata, DLKM, and PVMFW. Boot was requested on slot A at 01:19:04
+JST and the device left fastboot, but M9.576 later rejects this candidate at
+the audio startup boundary. Do not claim M9.575 promotion. Evidence:
+`device/lenovo/kirby/documents/20260727_m9.574_final_userdebug_hardening_host_pass.md`,
+`device/lenovo/kirby/documents/20260727_m9.575_final_userdebug_hardening_runtime.md`,
+`/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/m9574_userdebug_hardening_host_20260727_005800`,
+and
+`/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/m9575_userdebug_hardened_slot_a_flash_execute_20260727_012300`.
+
+M9.571 classifies the remaining diagnostic-looking production hits before
+cleanup. The Stock `libsnsdiaglog.so` and `libnspdiag.so` blobs are
+byte-identical to selected ZUI and are direct ELF dependencies of the sensor
+and camera/NSP stacks; deleting them would break runtime linking. The three
+module-loader `stdio_to_kmsg` entries are also exact Stock service behavior.
+Current shipping display source has no old buffer/prepare/commit trace
+properties; those references remain only in the non-production diagnostic
+patch archive and host collectors. The active TB321FU display `debug.*`
+properties are functional gates backed by the accepted panel and protected
+playback evidence and remain required. The temporary KeyMint trace is the
+only confirmed packageable custom diagnostic left and remains scheduled for
+atomic removal after the authorized M9.560 continuity gate. No source, blob,
+image, or device state changed. Detailed record:
+`device/lenovo/kirby/documents/20260726_m9.571_diagnostic_false_positive_classification.md`.
+
+M9.570 corrects the remaining Stock-init cleanup assumptions. M9.536's custom
+post-fs ADSP-before-KeyMint action was an unproven hypothesis: M9.556
+invalidated the first runtime interpretation and M9.559 identified the absent
+Stock Gatekeeper property as the exact publication blocker. The selected ZUI
+Stock baseline starts KeyMint/QSEECom on init and boots ADSP later, so the
+first cleaned candidate will restore that ordering and remove the custom
+one-second sleep. Static comparison also finds ZUX-only memory early/post-boot
+services mixed into the ZUI vendor rc; the early service references an
+unpackaged script and deterministically cannot execute. Remove both services,
+the packaged ZUX post-boot memory script, the redundant PASR stop hook, and
+their generated modules. The four manual security mounts are already owned by
+fstab and `fs_mgr` creates their mount points. The post-cleanup system/core row
+should retain only logical mapping, mount-root re-anchoring, APEX directory
+fallback, and the optional empty-path `init_dev_config` guard. No source,
+image, or device state changed; secure ADB is still unauthorized and the
+M9.560 gate remains first. Detailed record:
+`device/lenovo/kirby/documents/20260726_m9.570_stock_init_order_and_cross_generation_cleanup_boundary.md`.
+
+M9.569 corrects the KeyMint cleanup boundary before any production mutation.
+The six OEM AIDL `*-lnv.so` aliases and five consumers are reproducible from
+Stock by the same-length `-ndk.so` to `-lnv.so` replacement and must remain.
+The KeyMint trace dependency must not remain. M1's separate
+`ro.vendor.km.*` property-name substitutions are unnecessary: platform and
+QCOM policy already permit the original reads, M1 recorded identical original
+and alias values, and the fixed alias now leaves KeyMint at the stale
+2026-04 SPL while BP4A is 2026-07. The final canonical blobs are Stock code
+plus only the required AIDL aliases, with the original dynamic release/SPL
+property names. No blob, source fixup, image, partition, or live property was
+changed. The device was booted from slot-A fastboot without a write and again
+exposes secure but unauthorized ADB; M9.560's 90-second gate remains first.
+Detailed record:
+`device/lenovo/kirby/documents/20260726_m9.569_keymint_blob_reproducibility_boundary.md`.
+
+M9.568 fixes the final unofficial profile at `userdebug + enforcing`; `user`
+is no longer a release blocker and permissive remains diagnostic-only. Local
+Lineage userdebug still builds debuggable modules and 39 debug packages, but
+its generated properties are `ro.secure=1`, `ro.debuggable=0`, and
+`ro.adb.secure=1`. Source hardening removes the old non-user
+`WITH_ADB_INSECURE`, deletes the fixed Recovery developer public key, and
+requires a physical `Enable ADB` action before root Recovery ADB is exposed.
+A userdebug `recoveryimage + selinux_policy` build passes in 6m20s; unpacked
+image inspection confirms secure ADB, the physical-enable property, zero
+device-init auto-ADB commands, and no embedded key content. No image was
+flashed. The development Recovery remains test-key signed, so private
+AVB/APEX/APK/OTA signing remains higher priority than converting userdebug to
+user. Detailed record:
+`device/lenovo/kirby/documents/20260726_m9.568_userdebug_enforcing_recovery_adb_hardening.md`.
+
+M9.567 statically defines the preferred final init cleanup without applying it.
+All three Stock generations use device `on fs`/`on late-fs` mount ordering and
+share byte-identical KeyMint, qseecomd, and QSEECom-AIDL init files. The
+current copies are old M1 variants that removed Stock `on init` starts, added
+`disabled` plus `stdio_to_kmsg`, and consequently require later manual-start
+compensation. After the M9.560 continuity gate, restore those Stock files and
+Stock KeyMint code with only the required `-lnv.so` AIDL aliases, keep only the
+proven early module-loader change, restore Stock-style mounts, and remove
+early/forced ADB plus the copied post-mount replay in one rollback-ready
+`userdebug + enforcing` candidate. M9.569 supersedes M9.567's original raw
+Stock-binary wording. No source, image, or device state changed in M9.567.
+Detailed record:
+`device/lenovo/kirby/documents/20260726_m9.567_stock_mount_security_rc_cleanup_plan.md`.
+
+M9.566 adds a serial-scoped, read-only M9.560 KeyMint/Keystore2 continuity
+gate. It requires authorized non-root Android, secure ADB, slot A,
+boot-complete, Enforcing, Stock Gatekeeper property value 0, four running
+security services, and four published Binder services, then holds boot ID and
+service PIDs fixed for at least 90 seconds while watching focused fatal/FBE
+signals. Its current negative smoke fails closed at the expected unauthorized
+ADB state with no device mutation. A static correction records that current
+production has both a deterministic device `post-fs-data` trigger and a
+redundant `sys.usb.state=adb` fallback; the deterministic route itself creates
+the ADB gadget and starts adbd before triggering the mount. USB is not a
+hardware or Stock dependency: Stock waits for `hwservicemanager.ready` in
+`late-fs`. Do not apply the replacement before the M9.560 gate, because the
+temporary KeyMint trace still defines that experiment. The final unofficial
+runtime profile is now `userdebug + enforcing`; permissive is diagnostic-only.
+Detailed record:
+`device/lenovo/kirby/documents/20260726_m9.566_keymint_continuity_gate_and_adb_mount_boundary.md`.
+
+M9.565 removes the unconditional production import of the nonexistent
+`/vendor/etc/ueventd.qcom.userdebug.rc`. The fragment exists in neither current
+inputs, retained Stock references, nor the built vendor image, so the import
+provided no policy in either `user` or `userdebug`. A `user` vendor build
+passes in 1m26s, both pre/post EROFS images pass, and a full lstat-based image
+manifest proves the only other changed file is generated
+`odm_dlkm/etc/build.prop` with timestamp/incremental churn only. All actual
+ueventd node rules are unchanged. No image was flashed; live slot A remains
+M9.560 and ADB remains unauthorized. Detailed record:
+`device/lenovo/kirby/documents/20260726_m9.565_dead_ueventd_userdebug_import_retirement.md`.
+
+M9.564 implements the host side of `GAPPS-SIDELOAD-003` without weakening
+shipping Recovery. The new host tool authenticates the unchanged official
+MindTheGapps ZIP by pinned SHA-256, AOSP whole-file signature, and embedded
+certificate; reproduces the upstream device-independent payload semantics in
+a coherent target-files tree; and uses AOSP releasetools to regenerate
+system/product/system_ext, both vbmeta levels, and flags-zero hashtrees. The
+M9.523 mechanism proof passes 37/37 final-image payload byte comparisons,
+3/3 read-only ext4 checks, the full AVB graph, and byte invariance for all
+seven unaffected images. It does not call adb/fastboot, modify the ZIP, execute
+the false-success updater, or copy private keys to the output. No image was
+flashed. Host items 1-5 are implemented; final cleaned target-files
+provisioning and runtime Google/SetupWizard/Play/reboot validation remain.
+Detailed record:
+`device/lenovo/kirby/documents/20260726_m9.564_official_gapps_target_files_host_provision.md`.
+
+M9.563 removes the remaining dead vendor diagnostic surface except the
+temporarily retained KeyMint trace. The M9.560 image carried an auto-started
+`ipacm-diag` consumer even though the accepted source IPACM build has no
+`DEBUG` sender, a GPS diagnostic config on this GPS-less product, and a sensor
+script/rc pair that copied absent diagnostic directories and created
+userdebug-only log paths with mode 0777. It also carried three imports and one
+UFS debug exec for absent files, ten dead diagnostic service definitions, a
+world-writable core-dump trigger, and a missing `check_keymaster` probe that
+was still triggered after boot. All are retired. A `user` vendor build passes
+in 3m11s, Soong removes all five packaged files, changed rc files pass isolated
+init verification, and direct EROFS comparison proves the paths present in
+M9.560 are absent in M9.563. No image was flashed; live slot A remains M9.560.
+Detailed record:
+`device/lenovo/kirby/documents/20260726_m9.563_vendor_dead_diagnostic_payload_retirement.md`.
+
+M9.562 retires the entire production Aperture row 100. Its functional
+camera branches required the obsolete exact `Build.DEVICE=TB321FU` identity,
+while accepted runtime identity is `kirby`; M9.468 camera still/video,
+portrait/landscape, and quick-edit evidence therefore already ran with those
+branches inactive. The only identity-independent delta was verbose
+`VideoRecordEvent.Finalize` logging, so it is diagnostic-only. Both Aperture
+source files now exactly match base, the exact old patch is preserved outside
+the production manifest in `diagnostic/`, and `lineage_kirby-bp4a-user`
+`m Aperture` passes in 2m08s. The production stack is now 24 rows / 82 paths /
++1,618 / -185 / 151,076 bytes and passes status/check/reverse-check. No image
+was flashed; live slot A remains M9.560 pending host-key authorization and the
+KeyMint/Keystore2 service-continuity gate. Detailed record:
+`device/lenovo/kirby/documents/20260726_m9.562_aperture_dead_identity_patch_retirement.md`.
+
+M9.561 removes the obsolete exact-`TB321FU` camera persistent-surface branch
+and unused forced-OMX diagnostic property from production `frameworks/av` row
+050. The accepted identity has reported both product and vendor device as
+`kirby` since M9.416, and M9.468 camera still/video tests passed with this
+branch inactive. The generic `debug.stagefright.c2inputsurface=-1` path,
+CCodec null safety, compatible fallback, Codec2 fence compatibility, and
+BufferQueue 2.0 bridge remain. `MediaCodec.cpp` and `CCodec.h` now match the
+recorded base. Row 050 shrinks from 9 files / +79 / -12 / 11,289 bytes to
+7 files / +45 / -3 / 7,851 bytes; the total stack is 25 rows / 84 paths /
++1,722 / -198 / 160,229 bytes. All rows pass status/check/reverse-check and
+the four relevant `user` media modules build in 147.14 seconds. No image was
+flashed. Detailed record:
+`device/lenovo/kirby/documents/20260726_m9.561_frameworks_av_dead_identity_branch_retirement.md`.
+
+M9.559's fresh M9.557 Recovery capture proves the coherent `user` candidate
+reaches second-stage init and locates `BOOT-KEYSTORE-001` exactly. QSEE,
+secureprocessor, SPU, and QTI KeyMint start in the intended order, and
+`/dev/smcinvoke` operations succeed. QTI KeyMint PID 1264 then repeatedly
+fails to find `vendor.gatekeeper.is_security_level_spu` and waits without
+publishing the default KeyMint service. Keystore2 aborts with signal 6 four
+times at approximately 61-second intervals and init takes the
+critical-service reboot path. All retained Stock generations define this
+property as `0`; the Lineage tree instead set it only when adbd started, which
+accidentally hid the omission on `userdebug` and failed on `user`. The capture
+used root Enforcing Recovery with metadata and persist read-only, preserved
+userdata/metadata and all partitions, and found unchanged bounded rawdump
+ranges. Detailed record:
+`device/lenovo/kirby/documents/20260726_m9.559_m9557_gatekeeper_property_root_cause.md`.
+
+M9.560 restores the exact Stock
+`vendor.gatekeeper.is_security_level_spu=0` vendor build property and removes
+the adbd-triggered setter. The `lineage_kirby-bp4a-user` vendor build passes in
+1m31s, its coherent flags-zero graph passes failures 0 / warnings 0, and the
+guarded slot-A five-logical plus AVB transaction passes while preserving
+physical/source-GKI images, Recovery, slot B, userdata, metadata, and firmware.
+After reboot Android now exposes authenticated adbd instead of the M9.557
+no-transport loop. A 95-second host-only continuity watch keeps the same USB
+instance and device number with 20/20 unauthorized-adbd samples and no
+disconnect or re-enumeration. The same node then reports more than 17 minutes
+of continuous active time, crossing both the old abort interval and
+approximately 278-second critical reboot boundary. The host is still
+`unauthorized`; accept the existing host key, then verify boot-complete,
+Enforcing, property value 0, published KeyMint/security services, non-root
+state, and stable KeyMint/Keystore2 PIDs across at least 90 seconds before
+retiring the remaining KeyMint trace.
+Detailed record:
+`device/lenovo/kirby/documents/20260726_m9.560_stock_gatekeeper_property_user_runtime.md`.
+
+M9.558 removes five obsolete `frameworks/base` Audio/SoundTrigger bring-up
+branches from the production patch stack. Every branch required the exact
+runtime condition `ro.product.device=TB321FU`, while the accepted official
+identity has reported `ro.product.device=kirby` since M9.416. The five Java
+paths now exactly match the recorded LineageOS base; accepted M9.416-and-later
+runtime evidence therefore already exercised the same effective code paths.
+Production row 060 shrinks from 8 files / +159 / -21 / 20,921 bytes to the
+three still-required BP4A APEX-test min-SDK changes, 3 files / +3 / -3 / 1,753
+bytes. The exact old patch is preserved in the diagnostic-only archive. All 25
+patch rows pass status/check/reverse-check, and a
+`lineage_kirby-bp4a-user` `services` build passes in 5m48s. No image was
+flashed. The KeyMint trace was retained and produced the decisive M9.559
+capture; retire it only after M9.560's authorized runtime gate passes.
+Detailed record:
+`device/lenovo/kirby/documents/20260726_m9.558_frameworks_base_bringup_bypass_retirement.md`.
+
+M9.557 implements the fail-closed correction required by M9.556. The new
+coherent logical flash helper requires exact 12-image candidate and rollback
+manifests, flags zero at both AVB levels, boot-chain failures 0 / warnings 0,
+slot-A root Recovery, metadata unmounted or read-only, and exact live hashes
+for boot, DTBO, init_boot, vendor_boot, and Recovery. Missing-manifest,
+wrong-hash, and flags-3 negative fixtures all stop before device access. The
+first real execution also stopped before mutation on the known pre-identity
+M9.413 fastbootd `TB321FU` versus bootloader `kirby` distinction; the
+mode-specific identity guard was corrected without broadening target matching.
+The second execution matched all physical hashes, wrote all five exact slot-A
+logical images plus their matching flags-zero AVB pair, preserved physical
+boot/source-GKI images, Recovery, slot B, userdata, metadata, and Stock DLKM,
+and left slot A active. The first valid M9.534-system/M9.536-vendor runtime
+then had no ADB, boot-completion, fastboot failback, USB enumeration, or known
+Wi-Fi response through 360 seconds. This crosses the old approximately
+277-second failback boundary but does not locate the new stop. The next
+physical action is bootloader then M9.413 Recovery A and a fresh metadata,
+pstore, dmesg, Recovery-log, and bounded-rawdump capture before another Android
+boot. Detailed record:
+`device/lenovo/kirby/documents/20260726_m9.557_coherent_m9536_retest_flash_runtime.md`.
+
+M9.556 completes the pending M9.536 Recovery capture and invalidates the
+M9.534 through M9.536 runtime interpretation. M9.413 Recovery A returned root
+ADB with SELinux Enforcing; `/metadata` was mounted read-only and metadata,
+pstore, dmesg, Recovery log, tombstones, and two bounded rawdump regions were
+captured without a partition write or data erase. Only the first-stage mount
+log changed since M9.533. Its old content is an exact prefix and all five new
+sequences stop at `FSM_MOUNT_DO_MOUNT_BEGIN:/system_ext`; the init, transport,
+Keystore2, KeyMint, and M3 traces are byte-identical stale data. Pstore is
+empty, tombstones predate M9.536, and both rawdump regions are byte-identical
+to M9.533. M9.534 had flashed only `system_a`, `vbmeta_system_a`, and
+`vbmeta_a`, but its new `vbmeta_system` authenticated different, unflashed
+`product` and `system_ext` generations. M9.536 then changed only vendor and
+top-level vbmeta, so neither candidate reached second-stage init or tested the
+KeyMint/ADSP source changes. The next gate is a fail-closed coherent
+five-logical-image plus matching flags-zero AVB transaction that preserves
+physical boot images, Recovery, slot B, userdata, and metadata. The device is
+left in M9.413 Recovery A with root ADB. Detailed record:
+`device/lenovo/kirby/documents/20260726_m9.556_m9536_incoherent_vbmeta_system_capture.md`.
+
+The following M9.535/M9.536 history is retained for source provenance only;
+M9.556 invalidates its runtime interpretation because the device never reached
+these source paths. M9.535/M9.536 refine the intended production
+KeyMint/module-measurement ordering.
+M9.535 moved ADSP boot from the deferred-mount timeout to `late-fs`; its vendor
+candidate differed from frozen M9.533 only in `init.target.rc`, and its
+flags-zero boot chain passed. Only slot-A `vendor` and `vbmeta` were written.
+The boot crossed the old approximately 277-second Keystore2 fatal-failback
+boundary but still had no Android, ADB, fastboot, or USB enumeration through
+479 seconds. Source ordering explains the miss: the platform `late-fs` action
+starts QTI KeyMint before the later-parsed device `late-fs` action boots ADSP.
+M9.536 moves the same ADSP start into the existing device `post-fs` action,
+after imported QTI kernel module readiness and before platform `late-fs`.
+Its frozen vendor content differs from M9.533 only in `init.target.rc`;
+symlinks, trace build property, camera blob, and `odm_dlkm` build property are
+identical. The coherent flags-zero graph passes with failures 0 / warnings 0.
+The operator returned the device to fastboot and the constrained test wrote
+only M9.536 `vendor_a` plus matching `vbmeta_a`; both writes and slot-A boot
+succeeded. All 721 one-second samples from 0 through 720 then had no ADB
+transport, and matching host checks had no USB enumeration. M9.556 later
+proved that this was a first-stage `system_ext` mount failure from the mixed
+logical/AVB graph, not a source-ordering result. M9.557 supersedes this device
+state with the first coherent source-candidate runtime.
+Detailed record:
+`device/lenovo/kirby/documents/20260726_m9.535_m9.536_adsp_keymint_ordering.md`.
+
+M9.537 begins the final source diagnostic cleanup without changing the pending
+M9.536 device experiment. The historical `system/vold` KeyMint/FBE/rawdump/
+metadata trace patch and two unused `vdc volume` convenience commands have no
+production consumer and are removed from the normal manifest. The unchanged
+patch is preserved behind an explicit-use diagnostic archive and backup ref.
+Production patch rows drop from 26 to 25; post-retirement
+`status/check/reverse-check` all pass, `system/vold` is clean at its recorded
+LineageOS base, and a `lineage_kirby-bp4a-user` `m vold vdc` build passes in
+1m22s. No image was flashed, so runtime/FBE validation remains pending in a
+later coherent cleaned-source candidate. Detailed record:
+`device/lenovo/kirby/documents/20260726_m9.537_vold_diagnostic_patch_retirement.md`.
+
+M9.538 excludes two dead vendor diagnostic libraries from normal builds:
+`libtb321fu_qseecomd_trace` and
+`libtb321fu_composer_crash_capture`. Neither target binary has a DT_NEEDED
+entry and no runtime loader consumer exists. A user build of `qseecomd` and the
+display composer service passes in 2m57s, and both diagnostic `.so` files are
+absent from product-out. KeyMint tracing is intentionally unchanged because
+the currently patched KeyMint ELF has a real DT_NEEDED dependency; it will be
+restored to the common Stock original only after M9.536 no longer needs the
+trace. No device image was changed. Detailed record:
+`device/lenovo/kirby/documents/20260726_m9.538_dead_vendor_diagnostic_packages_excluded.md`.
+
+M9.539 removes the always-enabled SurfaceFlinger client-target, validate, and
+present-or-validate diagnostics from both code and Kirby properties. The
+protected-video/client-target/PowerOn behavior is unchanged. Production row
+070 falls from 805 to 645 added lines; its exact pre-cleanup version is
+preserved in the explicit diagnostic archive. The 25-row stack still passes
+status/check/reverse-check, and a user `surfaceflinger` build passes in 1m53s
+with no trace property or `TB321FU_CTT` strings in the resulting binary. No
+device image was changed; later coherent runtime still requires the Prime and
+display regression gates. Detailed record:
+`device/lenovo/kirby/documents/20260726_m9.539_surfaceflinger_trace_cleanup.md`.
+
+M9.541 performs the matching QTI display cleanup. The exact pre-cleanup 090 is
+preserved in the explicit diagnostic archive, while production 090 falls from
+25 files / +2978 / -88 / 185561 bytes to 20 files / +703 / -86 / 57624 bytes.
+`strategy.cpp`, `comp_manager.cpp`, `display_base.cpp`, and
+`display_builtin.cpp` now match the recorded LineageOS base. Production code
+no longer contains prepare/buffer/client-target/commit/split traces, per-frame
+PowerOn/secure-exit logs, or the disabled GPU/RGB/zero-attempt/resource/
+identity/force-prepare experiments. Active protected-video transition,
+client-target split, secure-exit, bounded PowerOn guard, power-off sync, and
+present-fence behavior remain. The 25-row stack passes
+status/check/reverse-check and a final user build of the display composer,
+`libsdmcore`, and `libsdmdal` passes in 1m21s with zero removed-trace strings.
+No image was flashed; later coherent runtime still requires the Prime/display
+regression gates. Detailed record:
+`device/lenovo/kirby/documents/20260726_m9.541_qti_display_trace_experiment_cleanup.md`.
+
+M9.542 starts the low-risk row-120 `system/core` cleanup without changing the
+M9.536 boot-order experiment or the deferred-data/FBE/classpath/KeyMint/USB
+control paths. The exact 26-file / +8673 / 486343-byte pre-cleanup patch is in
+the diagnostic archive. Production 120 is now 17 files / +8249 /
+457296 bytes after removing rawdump reboot/subcontext writes, main/action/
+ueventd bootmarks, metadata tombstone redirection, marker-only ADB actions,
+and property-selectable ADB panic triggers. Nine files now match the recorded
+LineageOS base. The 25-row stack passes status/check/reverse-check and a user
+build of `init`, `tombstoned`, and `crash_dump` passes in 1m18s. Large
+`init.cpp`/`service.cpp`/`util.cpp` diagnostics remain for later phases. No
+image was flashed. Detailed record:
+`device/lenovo/kirby/documents/20260726_m9.542_system_core_peripheral_trace_cleanup.md`.
+
+M9.543 removes the matching pure first-stage observation from `fs_mgr.cpp`,
+`first_stage_init.cpp`, and `selinux.cpp`, returning all three exactly to the
+recorded LineageOS base. Production 120 falls again to 14 files / +7814 / -84
+/ 425748 bytes. The normal fail-fatal SELinux enforcing call remains.
+Functional logical-partition mapping in `first_stage_mount.cpp` and namespace
+root re-anchoring in `mount_namespace.cpp` remain because those are real
+behavior, not probes. The 25-row stack passes all three checks, and a user
+`init`/`libfs_mgr` build passes in 1m17s; the latter has zero TB321FU/rawdump/
+bootmark strings. No image was flashed. Detailed record:
+`device/lenovo/kirby/documents/20260726_m9.543_system_core_first_stage_trace_cleanup.md`.
+
+M9.544 minimizes the two mount files M9.543 retained. Production
+`first_stage_mount.cpp` is now only +55 lines for metadata fail-closed handling
+and unmapped logical-partition creation. `mount_namespace.cpp` is +61/-1 for
+the proven namespace-root re-anchor. All block-magic/file/bootmark/exec probes
+and boot-property test branches are removed. Row 120 is now 14 files / +7511
+/ -79 / 401585 bytes, all 25 rows pass, and a user `init` build passes in
+1m17s. No image was flashed. Detailed record:
+`device/lenovo/kirby/documents/20260726_m9.544_system_core_mount_trace_minimization.md`.
+
+M9.545 removes the remaining pure diagnostics and boot-property-selected
+bypasses from `init/builtins.cpp`. APEX/default-namespace boot markers and exec
+probes, BPF/KeyMint skip properties, the `ro.debuggable` Keystore module-wait
+bypass, M32B trace output, and lifecycle trace hooks are gone. The file now
+contains only 95 additions for the proven deferred-data/FBE and FunctionFS ADB
+symlink behavior. Row 120 is 14 files / +7221 / -78 / 383624 bytes. All 25
+rows pass and a user `init` build passes in 1m22s. Retired marker names that
+remain as data in `util.cpp`'s rawdump address map are a separate next cleanup
+phase. No image was flashed. Detailed record:
+`device/lenovo/kirby/documents/20260726_m9.545_system_core_builtins_trace_cleanup.md`.
+
+M9.546 removes the matching passive trace layer from platform and Kirby init
+rc while leaving its command ordering unchanged. Added `/dev/kmsg` markers,
+`/metadata/tb321fu_*` trace files, the 90-second background stall watcher, and
+the unused strict-only KeyMint gate are gone. Passive device lifecycle markers
+and the USB wrapper marker-only work are also removed; the Wi-Fi boot guard
+keeps logcat logging but no raw kmsg duplicate. Row 120 is 14 files / +7107 /
+-78 / 367644 bytes. The 25-row stack passes and a user `init` build passes
+after confirming both retired scripts are absent from product-out. No image
+was flashed. Detailed record:
+`device/lenovo/kirby/documents/20260726_m9.546_init_rc_device_diagnostic_retirement.md`.
+
+M9.547 restores `init/service.cpp` and `service.h` exactly to their recorded
+LineageOS base. The retired +3377/-49 service delta consisted of service
+lifecycle/exec markers, proc/fd/syscall/Binder watchers, rawdump and child
+trace collectors, panic injection, boot-property-selected exec/linker
+experiments, and their trace-FD API. Its exact patch is archived for bounded
+diagnostics. Row 120 drops to 12 files / +3729 / -28 / 196999 bytes. All 25
+rows pass and a user `init` build passes in 1m19s. No image was flashed.
+Detailed record:
+`device/lenovo/kirby/documents/20260726_m9.547_system_core_service_trace_retirement.md`.
+
+M9.548 restores `init/init.cpp`, `init.h`, `util.cpp`, `util.h`, and
+`property_service.cpp` exactly to their recorded LineageOS base. This retires
+the remaining platform-init USB polling/rebind loop, rawdump collectors,
+proc/fd/syscall watchers, marker maps, property trace hooks, and boot-property
+panic/exec experiments from production. The deferred real-userdata action is
+now triggered deterministically by Kirby `post-fs-data` after FunctionFS setup,
+with USB state retained only as a guarded fallback. Row 120 drops from 12 files
+/ +3729 / -28 / 196999 bytes to 7 files / +440 / -28 / 31086 bytes. All 25
+rows pass and a user `init` build passes in 1m26s. This runtime-sensitive host
+candidate was not flashed; the next device action remains the M9.536 Recovery
+capture. Detailed record:
+`device/lenovo/kirby/documents/20260726_m9.548_system_core_init_util_rawdump_retirement.md`.
+
+M9.549 deletes the unbuilt `tb321fu_usb_bind_helper.sh` and
+`tb321fu_usb_bind_helper_native.cpp` sources plus their unused file-context
+entry. Neither had a Soong/Make/product-package/init-service reference,
+product-out had no matching file, and M8.197 had already recorded that the
+helper was not packaged. This removes 488 dead lines without changing the
+active USB rc/HAL path. A user `selinux_policy` build passes all file-context,
+neverallow, compatibility, and aggregate policy tests in 1m33s; the 25-row
+source patch stack also still passes. No image was flashed. Detailed record:
+`device/lenovo/kirby/documents/20260726_m9.549_dead_usb_bind_helper_retirement.md`.
+
+M9.550 removes the orphaned policy and source left after earlier diagnostic
+retirement: normal init/servicemanager/keystore/vold rawdump write grants,
+platform metadata trace/tombstone labels, composer crash-signal types and
+grants, the broad M1 shell vendor-file read grant, QSEE/composer kmsg grants,
+QSEE trace-file creation, and the two already unbuilt QSEE/composer diagnostic
+sources. The precise rawdump partition label remains for Recovery maintenance,
+while normal Android services no longer receive direct write access. Both
+`userdebug` and `user` pass the complete SELinux policy graph and KeyMint ELF
+check in 4m43s and 4m30s respectively; source, compiled policy, and product-out
+retired-reference counts are all zero. The KeyMint trace dependency remains
+until the M9.536 Recovery capture. No image was flashed. Detailed record:
+`device/lenovo/kirby/documents/20260726_m9.550_orphan_diagnostic_policy_source_retirement.md`.
+
+M9.551 removes the remaining inactive SurfaceFlinger comparison experiments.
+Thirteen property branches had no active assignment; two more were explicitly
+zero and exactly reproduced the recorded LineageOS base path. The QTI
+composer3 extension dependency, alternate validate/present sequencing, and
+comparison logs are gone. Row 070 is now 4 files / +36 / -6 / 5792 bytes and
+contains only the two enabled linear/reused client-target compatibility
+properties plus two generic build/startup fixes. The exact old 17-property
+patch is archived. M9.551 also removes the Lineage-only
+`vendor.display.enable_metadata_dump=1` and
+`vendor.display.enable_verbose_log=1`; all three extracted Stock vendor trees
+omit both properties and therefore use QTI's zero defaults. A user
+SurfaceFlinger build and user vendor image build pass in 5m38s and 4m27s.
+The generated vendor build property has zero retired entries, the binary has
+no QTI composer3 dependency or retired strings, and all 25 patch rows pass.
+No image was flashed; M9.536 Recovery capture remains the next device action.
+Detailed record:
+`device/lenovo/kirby/documents/20260726_m9.551_surfaceflinger_inactive_experiment_retirement.md`.
+
+M9.552 removes the never-packaged `tb321fu_dolby_store_probe` command-line
+diagnostic and its 87-line source. Its only live references were its own
+`cc_binary` definition and source; there was no product package, init service,
+SELinux domain, consumer, or product-out binary. A user `m nothing` graph pass
+and explicit `m module-info` regeneration pass; the resulting module
+information, generated Make/Soong graph, and product output contain zero probe
+references. No Dolby Codec2 runtime component was changed and no image was
+flashed. Detailed record:
+`device/lenovo/kirby/documents/20260726_m9.552_dead_dolby_store_probe_retirement.md`.
+
+M9.553 removes the dead root `qti-testscripts` service and its unconditional
+boot-completed start from the product vendor init. Three byte-identical Stock
+generations contain the service but none of the three extractions or the
+Lineage product contains its `/product/etc/init.qcom.testscripts.sh` target.
+An exact two-part extraction fixup reproduces the cleaned file for all three
+generations. Eight unreferenced device-rootdir copies are also deleted,
+removing 2,767 dead lines while retaining the sole installed rootdir module,
+`ueventd.qcom.rc`, and all active vendor copies. A user vendor image build
+passes with zero generated testscripts references, and all 25 patch rows pass.
+No image was flashed. Detailed record:
+`device/lenovo/kirby/documents/20260726_m9.553_dead_qti_testscripts_and_duplicate_rootdir_retirement.md`.
+
+M9.554 removes the empty `libtb321fu_composer3_v2_vendor_anchor`, the
+composer3 V2 NDK library it alone pulled into vendor, and the orphaned QSEE
+trace version map. The active composer service depends on platform and QTI
+composer3 V3, not V2, and the rebuilt product has zero V2 needed-name users.
+A user vendor image build and explicit module-info regeneration pass; the
+anchor module and both installed V2 files are absent, and all 25 patch rows
+pass. The only custom compiled vendor source now remaining outside proprietary
+payloads is the intentionally retained M9.536 KeyMint trace. No image was
+flashed. Detailed record:
+`device/lenovo/kirby/documents/20260726_m9.554_dead_composer_v2_anchor_qsee_map_retirement.md`.
+
+M9.555 removes the Recovery QTI DRM `/tmp/tb321fu_qti_drm_status` writer,
+per-plane split line, and blank/framebuffer/plane-selection success traces.
+Compatible-plane/CRTC filtering, primary-plus-overlay selection, split
+geometry, and atomic commit fixes remain. Production row 010 is reduced to
+2 files / +136 / -22 / 9,586 bytes; its exact traced form is archived outside
+the manifest. A user Recovery image build passes with zero retired strings in
+source, patch, and binary, and all 25 patch rows pass. No image was flashed;
+the preserved M9.413 unattended Recovery remains the M9.536 capture image.
+Detailed record:
+`device/lenovo/kirby/documents/20260726_m9.555_recovery_qti_drm_trace_retirement.md`.
+
+M9.534 collects M9.533's metadata trace and identifies four deterministic
+Keystore2 exits at 61.05-second intervals:
+`si_code=CLD_KILLED`, `si_status=SIGABRT`. The mandatory TEE KeyMint connection
+performs six five-second Binder polls plus 1/2/4/8/16-second backoff, then
+Keystore2 panics because
+`android.hardware.security.keymint.IKeyMintDevice/default` was never
+registered. The production cycle was the pre-real-data synchronous
+`vdc keymaster earlyBootEnded` wait preventing init from advancing the vendor
+security path that Keystore2 itself needed. The Kirby-only fix defers only that
+pre-real-data call, retains the real post-mount call and module measurement,
+and restores the M9.377 `init_user0` one-shot under the current `kirby`
+identity. A production user `system.img` built in 24m41s; all 26 patch rows,
+flags-zero boot-chain checks, and 17 signature/hash/hashtree payloads pass.
+Only slot-A `system`, `vbmeta_system`, and `vbmeta` were written. The boot
+crossed the old approximately 277-second critical-failback boundary and
+remained out of fastboot for 1021 seconds, but USB/ADB, the known Wi-Fi address,
+and boot completion were not observable. This is a persistent next-stage wait,
+not merely a slow boot. Extracted Stock ZUI confirms that real
+`earlyBootEnded` belongs after the real `/data` mount, matching M9.534. The next
+capture must separate that call from the newer LineageOS
+`keystore.module_hash.sent` producer/wait. The device is left untouched while
+the operator is away. The next physical action is bootloader then the existing
+M9.413 unattended root Recovery to collect the new metadata/pstore/dmesg
+boundary before another Android boot. `BOOT-KEYSTORE-001` remains critical and
+open; sideload work remains deferred. Detailed record:
+`device/lenovo/kirby/documents/20260726_m9.534_production_keymint_ebe_defer_runtime.md`.
+
+M9.532 records a production-Recovery false success and the resulting
+`GAPPS-SIDELOAD-003` high-priority blocker. The unchanged official
+MindTheGapps ZIP passed the pinned whole-file certificate check and both host
+and Recovery reported success, but its updater emitted hundreds of
+`Permission denied`, `Bad file descriptor`, and `chcon` failures under the
+`user`/enforcing Recovery and still exited zero. The M9.523 GApps-free logical
+images and matching flags-zero metadata were restored without wiping
+userdata/metadata or changing slot B. Pstore is empty; rawdump's WLAN panic is
+byte-identical stale M9.482 evidence; the live physical boot chain and active
+8 KiB vbmeta payloads match M9.523. A second GApps-free boot started at
+10:44:15 and was confirmed to remain at the Lenovo logo. Do not retry GApps by merely
+broadening Recovery SELinux: post-build partition writes would still invalidate
+flags-zero hashtrees. Detailed record:
+`device/lenovo/kirby/documents/20260726_m9.532_post_gapps_false_success_boot_failure.md`.
+M9.564 now supplies the fail-closed coherent host path and passes its complete
+M9.523 mechanism proof; only final-cleaned-build application and runtime
+closure remain.
+
+M9.530 registers `PERF-002` for the newly reported Stock-relative boot-time
+gap. The earlier `PERF-001` physical package proved timestamp collection, not
+Stock parity. The current Lineage visual reference is 52 seconds from Lenovo
+logo to bootanimation and 60 seconds to home; the Stock report's 23-second
+`fastboot reboot` to `sys.boot_completed` sample uses different endpoints and
+cannot be compared directly. `PERF-002` is integrated with production
+source-tree cleanup: remove normal-build diagnostics first, then collect three
+matched Stock and cleaned-Lineage runs, attribute remaining fixed sleeps and
+readiness waits, and retain FBE/KeyMint/display/ADB/Wi-Fi/camera/audio
+regression gates. Cleanup alone is not closure. Detailed record:
+`device/lenovo/kirby/documents/20260726_m9.530_stock_relative_boot_latency_todo.md`.
 
 M9.518 closes the machine-verifiable Google product-policy regression found by
 the commercial-readiness review. The Kirby migration had retained three
@@ -21754,3 +22597,36 @@ artifact=/mnt/ssd2/tb321fu_image_backups/m9623_c2audio_stock_hidl_20260728_08250
 classification=m9623_media_c2audio_stock_hidl_abi_closure
 status=pass
 ```
+
+## 2026-08-02 M9.625/M9.626 clean install and DLKM-complete signed OTA
+
+M9.625 completed the authorized Recovery ZIP clean installation with LineageOS
+and unchanged official MindTheGapps as two separate packages. The old OTA
+contract omitted `system_dlkm` and `vendor_dlkm`, so update_engine removed both
+from the target slot. Recreating them with the exact Stock ZUI 16.1.11.187
+images restored boot; Setup reached Home, slot B became successful, encryption
+and Enforcing remained active, and live mapper hashes matched the sources.
+
+M9.626 adds both exact DLKM prebuilts to the device build and all fourteen-
+partition target-files/OTA/finalization gates. The empty-output,
+ccache-cleared/disabled build passes after retaining its output across transient
+ENOSPC failures. Owner signing, flags-zero AVB, whole-package and payload
+signatures, exact 14/14 OTA coherence, and the final production host gate pass
+155/155 with zero failures or warnings. The final GApps-free Recovery OTA is:
+
+```text
+document=device/lenovo/kirby/documents/20260802_m9.625_m9.626_clean_recovery_install_dlkm_ota_fix.md
+artifact=/mnt/ssd2/tb321fu_image_backups/m9625_m9624_clean_recovery_install_20260729_231444
+ota=lineage-23.2-20260802-UNOFFICIAL-kirby-owner-signed.zip
+ota_sha256=e70dab315b2377c9a9e76b965c48b40b14e8fe3f134ea1a554d6be32f9d137e6
+target_files_sha256=5a003683b6f6521b85e6dca7acadae308e96252d203b122bfd5f56dc19e0aa6f
+classification=tb321fu_user_build_host_gate_production_pass
+checks=155/155
+device_mutation_in_m9626_host_closure=none
+```
+
+M9.626 is host-qualified but not flashed. Live Android remains the accepted
+M9.625 runtime with the same exact restored DLKM pair and separately installed
+official GApps. `MEDIA-C2VIDEO-001` remains open; the QTI video Codec2 service
+crashed once during startup, recovered, and is not accepted as closed merely
+because init restarted it.

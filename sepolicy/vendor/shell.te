@@ -1,11 +1,4 @@
-allow shell vendor_tb321fu_kmtrace_file:file r_file_perms;
-allow shell vendor_tb321fu_composer_signal_file:dir r_dir_perms;
-allow shell vendor_tb321fu_composer_signal_file:file r_file_perms;
-
-userdebug_or_eng(`
-  # Temporary M1 identity probe: normal shell adb must be able to hash the
-  # running KeyMint binaries/libs without adb root, which drops transport.
-  allow shell vendor_hal_keymint_qti_exec:file r_file_perms;
-  allow shell vendor_hal_keymint_spu_qti_exec:file r_file_perms;
-  allow shell vendor_file:file r_file_perms;
-')
+# The post-boot Wi-Fi recovery guard is interpreted by /system/bin/sh in the
+# shell domain. Keep the interpreter input narrow instead of restoring the
+# retired userdebug grant over every vendor_file.
+allow shell vendor_tb321fu_wifi_boot_guard_file:file r_file_perms;

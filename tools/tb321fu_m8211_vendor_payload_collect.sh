@@ -49,13 +49,11 @@ shell vendor_payload_files "for f in \
   /vendor/etc/init/dms-service.rc \
   /vendor/etc/init/dvs-aidl-service.rc \
   /vendor/etc/init/ipacm.rc \
-  /vendor/etc/init/ipacm-diag.rc \
   /vendor/etc/init/vendor.dolby.media.c2@1.0-service.rc \
   /vendor/etc/init/vendor.dolby.media.c2@1.0-service-vision.rc \
   /vendor/etc/media_pineapple/video_system_specs.json \
   /vendor/etc/backend_conf.xml \
   /vendor/bin/ipacm \
-  /vendor/bin/ipacm-diag \
   /vendor/bin/hw/vendor.dolby.media.c2@1.0-service \
   /vendor/bin/hw/vendor.dolby.media.c2@1.0-service-vision \
   /vendor/bin/hw/vendor.dolby.dms.service \

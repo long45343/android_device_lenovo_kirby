@@ -17,10 +17,12 @@ AB_OTA_PARTITIONS += \
     product \
     recovery \
     system \
+    system_dlkm \
     system_ext \
     vbmeta \
     vbmeta_system \
     vendor \
+    vendor_dlkm \
     vendor_boot
 
 # Architecture
@@ -128,7 +130,7 @@ BOARD_KERNEL_SEPARATED_DTBO := false
 # Recovery — TB321FU has a dedicated recovery partition (unusual for A/B)
 BOARD_EXCLUDE_KERNEL_FROM_RECOVERY_IMAGE := true
 BOARD_RECOVERY_IMAGE_PREPARE += mkdir -p $(TARGET_RECOVERY_ROOT_OUT)/vendor/firmware_mnt
-TARGET_RECOVERY_FSTAB := $(DEVICE_PATH)/init/fstab.qcom
+TARGET_RECOVERY_FSTAB_GENRULE := tb321fu_recovery_fstab
 TARGET_RECOVERY_PIXEL_FORMAT := RGBX_8888
 TARGET_RECOVERY_USES_QTI_DRM := true
 TARGET_RECOVERY_UI_LIB := librecovery_ui_tb321fu
@@ -158,6 +160,13 @@ BOARD_QTI_DYNAMIC_PARTITIONS_SIZE := 13954449408    # SUPER_SIZE - 4 MiB overhea
 BOARD_SYSTEMIMAGE_PARTITION_SIZE := 1258291200      # 1200 MiB (0x4B000000)
 BOARD_PRODUCTIMAGE_PARTITION_SIZE := 1610612736     # 1536 MiB (0x60000000)
 BOARD_SYSTEM_EXTIMAGE_PARTITION_SIZE := 671088640   # 640 MiB  (0x28000000)
+
+# Preserve the exact ZUI 16.1.11.187 / Linux 6.1.68 DLKM pair in every
+# target-files package. Omitting these images makes releasetools remove both
+# logical partitions from super metadata during an A/B OTA, while the strict
+# Phase3 AVB graph and first-stage fstab still require them.
+BOARD_PREBUILT_SYSTEM_DLKMIMAGE := $(DEVICE_PATH)/prebuilt/system_dlkm_ZUI_16.1.11.187.img
+BOARD_PREBUILT_VENDOR_DLKMIMAGE := $(DEVICE_PATH)/prebuilt/vendor_dlkm_ZUI_16.1.11.187.img
 
 # Filesystem types (match stock: vendor/odm use erofs, system uses ext4)
 BOARD_ODMIMAGE_FILE_SYSTEM_TYPE := erofs

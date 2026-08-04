@@ -6,12 +6,12 @@
 vendor/apex/com.google.android.widevine.nonupdatable.apex
 vendor/bin/hdcp1prov
 vendor/bin/hdcp2p2prov
-vendor/bin/hw/android.hardware.drm-service.clearkey
+vendor/bin/hw/android.hardware.drm-service.clearkey;EXTRACT_ONLY
 vendor/bin/hw/android.hardware.cas-service.example
-vendor/etc/init/android.hardware.drm-service.clearkey.rc
+vendor/etc/init/android.hardware.drm-service.clearkey.rc;EXTRACT_ONLY
 vendor/etc/init/cas-default.rc
 vendor/etc/vintf/manifest/android.hardware.drm-service.xml
-vendor/etc/vintf/manifest/android.hardware.drm-service.clearkey.xml
+vendor/etc/vintf/manifest/android.hardware.drm-service.clearkey.xml;EXTRACT_ONLY
 vendor/etc/vintf/manifest/android.hardware.cas-service.xml
 vendor/lib64/android.hardware.cas-V1-ndk.so
 vendor/lib64/libhdcp1prov.so
@@ -19,7 +19,11 @@ vendor/lib64/libhdcp2p2prov.so
 vendor/lib64/libhdcpsrm.so
 vendor/lib64/libmm-hdcpmgr.so
 vendor/lib64/liboemcrypto.so
+vendor/lib64/libmmosal_vendor.so
+vendor/lib64/libwfdcommonutils_proprietary.so
+vendor/lib64/libwfdhdcpcp.so
 vendor/lib64/libwfdmodulehdcpsession.so
+vendor/lib64/libwfdutils_proprietary.so
 vendor/lib64/mediadrm/libdrmclearkeyplugin.so
 vendor/lib64/mediacas/libclearkeycasplugin.so
 
@@ -56,14 +60,14 @@ vendor/etc/public.libraries.txt
 # Display VINTF manifests
 vendor/etc/vintf/manifest/vendor.lenovo.hardware.display-service.xml
 vendor/etc/vintf/manifest/vendor.qti.hardware.display.allocator-service.xml
-vendor/etc/vintf/manifest/vendor.qti.hardware.display.composer-service.xml
+vendor/etc/vintf/manifest/vendor.qti.hardware.display.composer-service.xml;EXTRACT_ONLY
 vendor/etc/vintf/manifest/vendor.qti.hardware.display.demura-service.xml
 vendor/etc/vintf/manifest/android.hardware.graphics.mapper-impl-qti-display.xml
 
 # Display AIDL/HIDL libs
-vendor/lib64/android.hardware.graphics.allocator-V1-ndk.so
-vendor/lib64/android.hardware.graphics.allocator-V2-ndk.so
-vendor/lib64/android.hardware.graphics.common-V6-ndk.so
+vendor/lib64/android.hardware.graphics.allocator-V1-ndk.so;EXTRACT_ONLY
+vendor/lib64/android.hardware.graphics.allocator-V2-ndk.so;EXTRACT_ONLY
+vendor/lib64/android.hardware.graphics.common-V6-ndk.so;EXTRACT_ONLY
 vendor/lib64/android.hidl.allocator@1.0.so
 vendor/lib64/vendor.qti.hardware.qdutils_disp@1.0.so
 vendor/lib64/vendor.qti.hardware.display.allocator@1.0.so
@@ -91,7 +95,7 @@ vendor/lib64/vendor.qti.hardware.display.config-V8-ndk.so
 vendor/lib64/vendor.qti.hardware.display.config-V9-ndk.so
 vendor/lib64/vendor.qti.hardware.display.config-V10-ndk.so
 vendor/lib64/vendor.qti.hardware.display.config-V11-ndk.so
-vendor/lib64/vendor.qti.hardware.display.composer3-V1-ndk.so
+vendor/lib64/vendor.qti.hardware.display.composer3-V1-ndk.so;EXTRACT_ONLY
 vendor/lib64/vendor.qti.hardware.display.demura-V1-ndk.so
 vendor/lib64/vendor.qti.hardware.display.color-V1-ndk.so
 vendor/lib64/vendor.qti.hardware.display.postproc-V1-ndk.so
@@ -210,7 +214,15 @@ vendor/lib64/hw/sound_trigger.primary.pineapple.so
 # Audio service binaries
 vendor/bin/hw/android.hardware.audio.service_64
 vendor/bin/hw/vendor.qti.media.c2audio@1.0-service
+
+# QTI Codec2 video private Stock-generation HIDL ABI
 vendor/bin/hw/vendor.qti.media.c2@1.0-service
+vendor/lib64/android.hardware.media.c2@1.0.so:vendor/lib64/android.hardware.media.c2@1.0.qti.so;EXTRACT_ONLY
+vendor/lib64/android.hardware.media.c2@1.1.so:vendor/lib64/android.hardware.media.c2@1.1.qti.so;EXTRACT_ONLY
+vendor/lib64/android.hardware.media.c2@1.2.so:vendor/lib64/android.hardware.media.c2@1.2.qti.so;EXTRACT_ONLY
+vendor/lib64/libcodec2_hidl@1.0.so:vendor/lib64/libcodec2_hidl@1.0.qti.so;EXTRACT_ONLY
+vendor/lib64/libcodec2_hidl@1.1.so:vendor/lib64/libcodec2_hidl@1.1.qti.so;EXTRACT_ONLY
+vendor/lib64/libcodec2_hidl@1.2.so:vendor/lib64/libcodec2_hidl@1.2.qti.so;EXTRACT_ONLY
 
 # QTI Codec2 audio service libraries
 vendor/lib64/libqc2audio_base.so
@@ -260,7 +272,6 @@ vendor/etc/acdbdata
 vendor/etc/card-defs.xml
 vendor/etc/Hapticsconfig.xml
 vendor/etc/usecaseKvManager.xml
-vendor/etc/gps_diag.cfg
 vendor/etc/audio_policy_configuration.xml
 vendor/etc/audio_policy_volumes.xml
 vendor/etc/audio/sku_pineapple/audio_effects.conf
@@ -324,7 +335,6 @@ vendor/etc/powerhint.xml
 
 # ---- Thermal ---------------------------------------------------------------
 
--vendor/etc/thermal-engine.conf
 -vendor/etc/thermal-engine_battery_0.conf
 -vendor/etc/thermal-engine_cpu_0.conf
 -vendor/etc/thermal-engine_common_0.conf
@@ -408,6 +418,8 @@ vendor/lib64/hw/vendor.qti.hardware.capabilityconfigstore@1.0-impl.so
 # ---- Camera provider -------------------------------------------------------
 
 vendor/bin/hw/vendor.qti.camera.provider-service_64
+vendor/lib64/camx.device-impl.so
+vendor/lib64/camx.provider-impl.so
 
 # ---- Media codecs ----------------------------------------------------------
 
@@ -447,6 +459,12 @@ vendor/lib64/libqcodec2_base.so
 vendor/lib64/libqcodec2_basecodec.so
 vendor/lib64/libqcodec2_core.so
 vendor/lib64/libqcodec2_cvpfilter.so
+vendor/lib64/libcv_common.so
+vendor/lib64/libeva.so
+vendor/lib64/libcdsprpc.so
+vendor/lib64/libsynx.so
+vendor/lib64/libos.so
+vendor/lib64/libthreadutils.so
 vendor/lib64/libqcodec2_filterbase.so
 vendor/lib64/libqcodec2_hooks.so
 vendor/lib64/libqcodec2_imgtxrfilter.so
@@ -488,7 +506,6 @@ vendor/lib64/libllvm-glnext.so
 
 # ---- Shell scripts ---------------------------------------------------------
 
-vendor/bin/init.kernel.post_boot-memory.sh
 vendor/bin/system_dlkm_modprobe.sh
 
 # ---- Additional dependency libs --------------------------------------------
@@ -502,13 +519,27 @@ vendor/lib64/libbtnv.so
 vendor/lib64/libcert_parse.wpa_s.so
 vendor/lib64/libminksocket_vendor.so
 vendor/lib64/libqmiservices.so
-vendor/lib64/android.hardware.security.keymint-V2-ndk.so
-vendor/lib64/android.hardware.security.keymint-V3-ndk.so
-vendor/lib64/android.hardware.security.rkp-V3-ndk.so
-vendor/lib64/android.hardware.security.secureclock-V1-ndk.so
-vendor/lib64/android.hardware.security.sharedsecret-V1-ndk.so
-vendor/lib64/android.hardware.security.sharedsecret-V2-ndk.so
+
+# ---- KeyMint AIDL compatibility aliases and consumers ----------------------
+vendor/lib64/android.hardware.security.keymint-V2-ndk.so;EXTRACT_ONLY
+vendor/lib64/android.hardware.security.keymint-V2-ndk.so:vendor/lib64/android.hardware.security.keymint-V2-lnv.so
+vendor/lib64/android.hardware.security.keymint-V3-ndk.so;EXTRACT_ONLY
+vendor/lib64/android.hardware.security.keymint-V3-ndk.so:vendor/lib64/android.hardware.security.keymint-V3-lnv.so
+vendor/lib64/android.hardware.security.rkp-V3-ndk.so;EXTRACT_ONLY
+vendor/lib64/android.hardware.security.rkp-V3-ndk.so:vendor/lib64/android.hardware.security.rkp-V3-lnv.so
+vendor/lib64/android.hardware.security.secureclock-V1-ndk.so;EXTRACT_ONLY
+vendor/lib64/android.hardware.security.secureclock-V1-ndk.so:vendor/lib64/android.hardware.security.secureclock-V1-lnv.so
+vendor/lib64/android.hardware.security.sharedsecret-V1-ndk.so;EXTRACT_ONLY
+vendor/lib64/android.hardware.security.sharedsecret-V1-ndk.so:vendor/lib64/android.hardware.security.sharedsecret-V1-lnv.so
+vendor/lib64/android.hardware.security.sharedsecret-V2-ndk.so;EXTRACT_ONLY
+vendor/lib64/android.hardware.security.sharedsecret-V2-ndk.so:vendor/lib64/android.hardware.security.sharedsecret-V2-lnv.so
+vendor/bin/hw/android.hardware.security.keymint-service-qti
+vendor/bin/hw/android.hardware.security.keymint-service-spu-qti;EXTRACT_ONLY
 vendor/lib64/libqtikeymint.so
+vendor/lib64/libspukeymint.so
+vendor/lib64/libspukeymintprovision.so
+
+# ---- Remaining dependency libs --------------------------------------------
 vendor/lib64/libsoc_helper.so
 vendor/lib64/libidl.so
 vendor/lib64/libqrtr.so
@@ -546,15 +577,13 @@ vendor/lib64/libqmi_client_qmux.so
 vendor/lib64/libxml.so
 
 # ---- Thermal HAL -----------------------------------------------------------
-vendor/bin/hw/android.hardware.thermal-service.qti
-vendor/etc/init/android.hardware.thermal-service.qti.rc
+vendor/bin/hw/android.hardware.thermal-service.qti;EXTRACT_ONLY
+vendor/etc/init/android.hardware.thermal-service.qti.rc;EXTRACT_ONLY
 vendor/etc/thermal-engine.conf
 
 # ---- KeyMint / Gatekeeper / QSEECom ----------------------------------------
 vendor/bin/hw/android.hardware.gatekeeper-service-qti
 vendor/bin/hw/android.hardware.gatekeeper-service-spu-qti
-vendor/bin/hw/android.hardware.security.keymint-service-qti
-vendor/bin/hw/android.hardware.security.keymint-service-spu-qti
 vendor/bin/hw/vendor.qti.hardware.qseecom@1.0-service
 vendor/bin/hw/vendor.qti.hardware.secureprocessor
 vendor/bin/hw/vendor.qti.hardware.secureprocessor@1.0
@@ -564,28 +593,24 @@ vendor/bin/hw/vendor.qti.spu@2.0-service
 vendor/etc/init/android.hardware.gatekeeper-service-qti.rc
 vendor/etc/init/android.hardware.gatekeeper-service-spu-qti.rc
 vendor/etc/init/android.hardware.security.keymint-service-qti.rc
-vendor/etc/init/android.hardware.security.keymint-service-spu-qti.rc
+vendor/etc/init/android.hardware.security.keymint-service-spu-qti.rc;EXTRACT_ONLY
 vendor/etc/init/init.spuservice.rc
 vendor/etc/init/init.vendor.qti.hardware.spu.service.rc
 vendor/etc/init/init.vendor.qti.spu@1.1-service.rc
 vendor/etc/init/vendor.qti.hardware.qseecom@1.0-service.rc
 vendor/etc/init/vendor.qti.hardware.secureprocessor.rc
 vendor/etc/init/vendor.qti.hardware.secureprocessor@1.0.rc
-vendor/etc/init/qseecomd.rc
-vendor/lib64/libQSEEComAPI.so
 vendor/lib64/libkeymaster_messages.so
-vendor/lib64/libkeymasterdeviceutils.so
 vendor/lib64/libkeymasterprovision.so
-vendor/lib64/libkeymasterutils.so
 vendor/lib64/libqtikeymaster4.so
 vendor/lib64/hw/libspuqtigatekeeper.so
-vendor/lib64/libspukeymint.so
 vendor/lib64/libspukeymintdeviceutils.so
-vendor/lib64/libspukeymintprovision.so
 vendor/lib64/libspukeymintutils.so
 vendor/lib64/libspcom.so
 vendor/lib64/libqti-utils.so
 vendor/lib64/libvmmem.so
+vendor/lib64/vendor.qti.hardware.qseecom-V1-ndk.so
+vendor/lib64/hw/vendor.qti.hardware.qseecom@1.0-impl.so
 vendor/lib64/vendor.qti.hardware.secureprocessor.common-V1-ndk.so
 vendor/lib64/vendor.qti.hardware.secureprocessor.common-helper.so
 vendor/lib64/vendor.qti.hardware.secureprocessor.common@1.0-helper.so
@@ -600,8 +625,8 @@ vendor/lib64/vendor.qti.spu@1.1.so
 vendor/lib64/vendor.qti.spu@2.0.so
 
 # ---- Health HAL ------------------------------------------------------------
-vendor/bin/hw/android.hardware.health-service.qti
-vendor/etc/init/android.hardware.health-service.qti.rc
+vendor/bin/hw/android.hardware.health-service.qti;EXTRACT_ONLY
+vendor/etc/init/android.hardware.health-service.qti.rc;EXTRACT_ONLY
 
 # ---- USB HAL ---------------------------------------------------------------
 vendor/bin/hw/android.hardware.usb-service.qti
@@ -634,11 +659,13 @@ vendor/etc/perf/targetresourceconfigs.xml
 vendor/etc/perf/targetsysnodesconfigs.xml
 vendor/lib64/libq-perflog.so
 vendor/lib64/libqti-util.so
+vendor/lib64/libqti-perfd-client.so
+vendor/lib64/vendor.qti.hardware.perf2-V1-ndk.so
 vendor/lib64/libperfconfig.so
 vendor/lib64/libperfgluelayer.so
 
 # M8.219 DRM AIDL dependency for staged clearkey/DRM service
-vendor/lib64/android.hardware.drm-V1-ndk.so
+vendor/lib64/android.hardware.drm-V1-ndk.so;EXTRACT_ONLY
 
 # M8.220 thermal-engine-v2 service, direct HAL dependency, and stock user-case configs
 vendor/bin/thermal-engine-v2
@@ -657,6 +684,7 @@ vendor/etc/thermal-engine_gpu_1.conf
 vendor/etc/thermal-engine_sensor_0.conf
 vendor/lib64/android.hardware.thermal-V1-ndk.so
 vendor/lib64/liblmthermallistner.so
+vendor/lib64/libthermalclient.so
 
 # M8.221 USB HAL/gadget direct dependencies and stock composition configs
 vendor/etc/qvr/qvr_usb_device_list.txt
@@ -686,7 +714,7 @@ vendor/lib64/c2.dolby.hevc.dec.so
 vendor/lib64/c2.dolby.hevc.sec.dec.so
 vendor/lib64/c2.dolby.store.so
 vendor/lib64/libcodec2_hidl@1.0.so:vendor/lib64/libcodec2_hidl@1.0.dolby.so;EXTRACT_ONLY
-vendor/lib64/libcodec2_soft_common.so
+vendor/lib64/libcodec2_soft_common.so;EXTRACT_ONLY
 vendor/lib64/libcodec2_store_dolby.so
 vendor/lib64/libcodec2_soft_ac4dec.so
 vendor/lib64/libcodec2_soft_ddpdec.so
@@ -695,7 +723,8 @@ vendor/lib64/libdapparamstorage.so
 vendor/lib64/libdlbdsservice.so
 vendor/lib64/libdmshal.so
 vendor/lib64/libdolbydecoderprocessor.so
-vendor/lib64/libsensorndkbridge.so
+vendor/lib64/libdolbyottcameracontrol.so
+vendor/lib64/libsensorndkbridge.so;DISABLE_DEPS
 vendor/lib64/libstagefright_bufferpool@2.0.1.so
 vendor/lib64/vendor.dolby.dms-V1-ndk.so
 vendor/lib64/vendor.dolby.dvs-V1-ndk.so
@@ -708,23 +737,23 @@ vendor/lib64/libclstc_algorithm_adapter.so
 vendor/lib64/libclstc_gcp_adapter.so
 vendor/etc/IPACM_cfg.xml
 vendor/etc/IPACM_Filter_cfg.xml
-vendor/etc/init/ipacm.rc
-vendor/etc/init/ipacm-diag.rc
-vendor/bin/ipacm
-vendor/bin/ipacm-diag
+vendor/etc/init/ipacm.rc;EXTRACT_ONLY
+vendor/bin/ipacm;EXTRACT_ONLY
 vendor/lib64/android.hardware.tetheroffload-V1-ndk.so
 vendor/lib64/libipanat.so
 vendor/lib64/libnetfilter_conntrack.so
 vendor/lib64/libnfnetlink.so
-vendor/lib64/liboffloadhal.so
+vendor/lib64/liboffloadhal.so;EXTRACT_ONLY
 
 # ---- Missing direct vendor ELF dependencies -------------------------------
 vendor/lib64/libcpion.so
 vendor/lib64/libtrustedapploader.so
 vendor/lib64/libsdsprpc.so
+vendor/lib64/libmemutils.so
 vendor/lib64/libintervmipc.so
 vendor/lib64/libvmfilexfer.so
 vendor/lib64/libtestutils.so
+vendor/lib64/vendor.qti.hardware.dsp@1.0.so
 
 # ---- GNSS AIDL bring-up payloads (SM8650 reference, disabled service gate) -
 vendor/bin/hw/android.hardware.gnss-aidl-service-qti
@@ -768,6 +797,7 @@ vendor/lib64/liblocation_qesdk.so
 # GNSS companion daemons
 vendor/bin/mlid
 vendor/bin/slim_daemon
+vendor/lib64/libsnsapi.so
 vendor/bin/lowi-server
 vendor/bin/xtra-daemon
 vendor/lib64/libsys_info_cache.so

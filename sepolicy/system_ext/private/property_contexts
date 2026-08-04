@@ -1,0 +1,2 @@
+ro.adb.secure.recovery u:object_r:tb321fu_recovery_adb_prop:s0 exact bool
+ro.recovery.adb.require_physical_enable u:object_r:tb321fu_recovery_adb_prop:s0 exact bool

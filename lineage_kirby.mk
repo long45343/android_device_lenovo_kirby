@@ -22,6 +22,12 @@ PRODUCT_MODEL := TB321FU
 
 PRODUCT_GMS_CLIENTID_BASE := android-lenovo
 
+# Trust the certificate embedded in the official MindTheGapps package in
+# Recovery only. Production user builds intentionally do not offer the
+# unsigned-package "Install anyway" bypass.
+PRODUCT_EXTRA_RECOVERY_KEYS += \
+    device/lenovo/kirby/security/mindthegapps
+
 # M8.467: gen_build_prop derives ro.product.locale from ProductLocales[0].
 # Keep ja_JP first rather than adding a duplicate ro.product.locale property.
 PRODUCT_LOCALES := ja_JP $(filter-out ja_JP,$(PRODUCT_LOCALES))
@@ -32,10 +38,10 @@ PRODUCT_BUILD_PROP_OVERRIDES += \
     BuildDesc="TB321FU-user 14 UKQ1.240826.001 TB321FU_CN_OPEN_USER_Q00002.0_W_ZUI_17.5.10.106_ST_260113 release-keys" \
     BuildFingerprint=Lenovo/TB321FU_PRC/TB321FU:14/UKQ1.240826.001/TB321FU_CN_OPEN_USER_Q00002.0_W_ZUI_17.5.10.106_ST_260113:user/release-keys
 
-# M8.255: keep the development build userdebug/debuggable, but avoid exposing
-# test-keys through app-visible build tags when the fingerprint/description are
-# already stock release-key values. This targets protected-media app policy
-# checks without weakening ADB/failback access during bring-up.
+# Keep app-visible build tags consistent with the stock release-key identity
+# used above. The final unofficial profile remains userdebug, but Lineage's
+# secure-ADB policy intentionally emits ro.debuggable=0 and ro.adb.secure=1;
+# this block changes only identity-facing tags and does not reopen ADB.
 PRODUCT_SYSTEM_PROPERTIES += \
     ro.build.tags=release-keys \
     ro.system.build.tags=release-keys
@@ -49,7 +55,8 @@ PRODUCT_SYSTEM_EXT_PROPERTIES += \
     ro.system_ext.build.tags=release-keys
 
 PRODUCT_VENDOR_PROPERTIES += \
-    ro.vendor.build.tags=release-keys
+    ro.vendor.build.tags=release-keys \
+    vendor.gatekeeper.is_security_level_spu=0
 
 PRODUCT_ODM_PROPERTIES += \
     ro.odm.build.tags=release-keys

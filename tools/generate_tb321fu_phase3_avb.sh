@@ -24,10 +24,11 @@ Generate coherent Phase 3 AVB images for TB321FU slot-A development boots.
 The generated vbmeta images combine:
 - current build images for dtbo/vendor_boot/odm/vendor/product/system/system_ext
 - the selected init_boot image (current build by default, or a preserved live image)
-- stock-preserved images for pvmfw/system_dlkm/vendor_dlkm
+- stock-preserved pvmfw and the selected logical-source DLKM images
 
 logical-source modes:
-- current: phase-3 development set (current logical images + stock-preserved pvmfw/system_dlkm/vendor_dlkm)
+- current: phase-3 development set (current logical images, including the
+  device-packaged DLKM prebuilts, plus stock-preserved pvmfw)
 - stock: static-chain-only split (stock logical images + stock-preserved pvmfw/system_dlkm/vendor_dlkm)
 
 top-level-flags modes:
@@ -237,16 +238,18 @@ for image in "${required_current[@]}"; do
   fi
 done
 
-required_stock=(
-  pvmfw.img
-  super_2.img
-  super_3.img
-  super_4.img
-  super_5.img
-  super_6.img
-  super_7.img
-  super_8.img
-)
+required_stock=(pvmfw.img)
+if [[ "$logical_source" == "stock" ]]; then
+  required_stock+=(
+    super_2.img
+    super_3.img
+    super_4.img
+    super_5.img
+    super_6.img
+    super_7.img
+    super_8.img
+  )
+fi
 for image in "${required_stock[@]}"; do
   if [[ ! -f "$stock_work_dir/$image" ]]; then
     echo "Missing stock image for Phase 3 AVB generation: $stock_work_dir/$image" >&2
@@ -261,7 +264,9 @@ case "$logical_source" in
       vendor.img
       product.img
       system.img
+      system_dlkm.img
       system_ext.img
+      vendor_dlkm.img
     )
     for image in "${required_current_logicals[@]}"; do
       if [[ ! -f "$product_out/$image" ]]; then
@@ -273,13 +278,13 @@ case "$logical_source" in
       "$stock_work_dir/pvmfw.img"
       "$product_out/product.img"
       "$product_out/system.img"
-      "$stock_work_dir/super_5.img"
+      "$product_out/system_dlkm.img"
       "$product_out/system_ext.img"
     )
     vbmeta_descriptor_images=(
       "$product_out/odm.img"
       "$product_out/vendor.img"
-      "$stock_work_dir/super_8.img"
+      "$product_out/vendor_dlkm.img"
     )
     ;;
   stock)

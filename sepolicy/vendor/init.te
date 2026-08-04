@@ -1,41 +1,10 @@
-userdebug_or_eng(`
-  # TB321FU rawdump probe: file_contexts labels the UFS rawdump partition
-  # (and /dev/block/sda14) as vendor_rawdump_block_device. Without this rule
-  # init TB321FU_RAWDUMP_PROBE pwrite() is silently denied after
-  # setenforce(1), blinding every post-SELinux init probe.
-  allow init vendor_rawdump_block_device:blk_file rw_file_perms;
-  allow init vendor_rawdump_block_device:lnk_file r_file_perms;
-')
-
-# Normal boot also needs the same SSUSB mode sysfs access that QCOM grants only
-# to recovery, otherwise init cannot force a600000.ssusb into peripheral mode.
-allow init vendor_sysfs_usb_device:file rw_file_perms;
-
-# Rebinding configfs ADB can make init stat the existing FunctionFS endpoint
-# and DWC3 UDC state. Keep this to metadata access for FunctionFS; actual ADB
-# endpoint I/O remains owned by adbd.
+# Standard QTI USB init mounts the FunctionFS endpoints; endpoint I/O remains
+# owned by the individual USB functions.
 allow init functionfs:file getattr;
-# TB321FU mounts the adb/aoa FunctionFS endpoints from device init scripts.
 allow init functionfs:dir mounton;
-
-# TB321FU init's USB host-preservation guard reads role-switch and Type-C data
-# role state after boot. Label only those files and grant read-only access so the
-# guard does not flood audit logs while USB host/accessory use remains active.
-allow init vendor_tb321fu_sysfs_usb_role:file r_file_perms;
-allow init vendor_tb321fu_sysfs_typec_role:file r_file_perms;
-
-# Late ADSP boot is required before PMIC GLINK publishes battery/USB supplies.
-allow init vendor_sysfs_boot_adsp:file w_file_perms;
 
 recovery_only(`
   # Recovery must force firmware sysfs fallback so ueventd can serve modem
   # partition firmware that direct kernel reads reject with EACCES.
   allow init proc_firmware_config:file w_file_perms;
 ')
-
-allow init vendor_tb321fu_kmtrace_file:dir create_dir_perms;
-allow init vendor_tb321fu_kmtrace_file:file create_file_perms;
-
-type_transition init metadata_file:dir vendor_tb321fu_composer_signal_file "tb321fu_composer_signal";
-allow init vendor_tb321fu_composer_signal_file:dir create_dir_perms;
-allow init vendor_tb321fu_composer_signal_file:file create_file_perms;

@@ -492,9 +492,11 @@ expected_images=(
   vendor_boot.img
   dtbo.img
   system.img
+  system_dlkm.img
   system_ext.img
   product.img
   vendor.img
+  vendor_dlkm.img
   odm.img
   vbmeta.img
   vbmeta_system.img
@@ -727,7 +729,9 @@ else
     vendor
     product
     system
+    system_dlkm
     system_ext
+    vendor_dlkm
     vbmeta
     vbmeta_system
   )
@@ -1963,12 +1967,6 @@ elif python3 "$checker" --product-out "$phase3_product_images_dir" --avb-dir "$p
         pvmfw)
           source_image="$stock_work_dir/pvmfw.img"
           ;;
-        system_dlkm)
-          source_image="$stock_work_dir/super_5.img"
-          ;;
-        vendor_dlkm)
-          source_image="$stock_work_dir/super_8.img"
-          ;;
         *)
           source_image="$phase3_product_images_dir/$name.img"
           ;;
@@ -1990,12 +1988,6 @@ elif python3 "$checker" --product-out "$phase3_product_images_dir" --avb-dir "$p
             ;;
           pvmfw)
             source_image="$stock_work_dir/pvmfw.img"
-            ;;
-          system_dlkm)
-            source_image="$stock_work_dir/super_5.img"
-            ;;
-          vendor_dlkm)
-            source_image="$stock_work_dir/super_8.img"
             ;;
           *)
             source_image="$phase3_product_images_dir/$name.img"
@@ -2103,7 +2095,7 @@ else
       > "$output_dir/ota_target_files_coherence.console.txt" 2>&1; then
     ota_target_files_coherence_status="pass"
     record_check "ota_target_files_coherence" "pass" \
-      "exact_full_payload_partition_hashes_12"
+      "exact_full_payload_partition_hashes_14"
   else
     ota_status="fail"
     ota_target_files_coherence_status="fail"

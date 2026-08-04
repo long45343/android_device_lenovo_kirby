@@ -1,0 +1,7 @@
+recovery_only(`
+  set_prop(recovery, tb321fu_recovery_adb_prop)
+  set_prop(recovery, ctl_adbd_prop)
+
+  type_transition recovery tmpfs:file tb321fu_recovery_log_file "recovery.log";
+  allow recovery tb321fu_recovery_log_file:file create_file_perms;
+')

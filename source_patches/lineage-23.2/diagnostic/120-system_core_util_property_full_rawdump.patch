@@ -1,0 +1,1375 @@
+diff --git a/init/property_service.cpp b/init/property_service.cpp
+index 3c78e761a..78a409f9b 100644
+--- a/init/property_service.cpp
++++ b/init/property_service.cpp
+@@ -1356,11 +1356,14 @@ static void ProcessKernelDt() {
+ }
+ 
+ constexpr auto ANDROIDBOOT_PREFIX = "androidboot."sv;
++constexpr auto TB321FU_PREFIX = "tb321fu."sv;
+ 
+ static void ProcessKernelCmdline() {
+     android::fs_mgr::ImportKernelCmdline([&](const std::string& key, const std::string& value) {
+         if (StartsWith(key, ANDROIDBOOT_PREFIX)) {
+             InitPropertySet("ro.boot." + key.substr(ANDROIDBOOT_PREFIX.size()), value);
++        } else if (StartsWith(key, TB321FU_PREFIX)) {
++            InitPropertySet("ro.boot." + key, value);
+         }
+     });
+ }
+@@ -1370,6 +1373,8 @@ static void ProcessBootconfig() {
+     android::fs_mgr::ImportBootconfig([&](const std::string& key, const std::string& value) {
+         if (StartsWith(key, ANDROIDBOOT_PREFIX)) {
+             InitPropertySet("ro.boot." + key.substr(ANDROIDBOOT_PREFIX.size()), value);
++        } else if (StartsWith(key, TB321FU_PREFIX)) {
++            InitPropertySet("ro.boot." + key, value);
+         }
+     });
+ }
+diff --git a/init/util.cpp b/init/util.cpp
+index c9d20dbc3..f9493d19e 100644
+--- a/init/util.cpp
++++ b/init/util.cpp
+@@ -16,21 +16,29 @@
+ 
+ #include "util.h"
+ 
++#include <dirent.h>
+ #include <ctype.h>
+ #include <errno.h>
+ #include <fcntl.h>
+ #include <pwd.h>
+ #include <signal.h>
++#include <limits>
+ #include <stdarg.h>
+ #include <stdio.h>
+ #include <stdlib.h>
+ #include <string.h>
++#include <sys/ioctl.h>
+ #include <sys/socket.h>
++#include <sys/stat.h>
++#include <sys/sysmacros.h>
+ #include <sys/un.h>
+ #include <sys/wait.h>
+ #include <time.h>
+ #include <unistd.h>
+ 
++#include <linux/fs.h>
++
++#include <algorithm>
+ #include <format>
+ #include <map>
+ #include <thread>
+@@ -39,6 +47,7 @@
+ #include <android-base/logging.h>
+ #include <android-base/properties.h>
+ #include <android-base/scopeguard.h>
++#include <android-base/stringprintf.h>
+ #include <android-base/strings.h>
+ #include <android-base/unique_fd.h>
+ #include <cutils/sockets.h>
+@@ -215,6 +224,1284 @@ Result<void> WriteFile(const std::string& path, const std::string& content) {
+     return {};
+ }
+ 
++static void BestEffortWriteKmsgProbe(const char* checkpoint) {
++    std::string msg = android::base::StringPrintf("<3>TB321FU_PERSIST_PROBE: %s\n", checkpoint);
++    int fd = TEMP_FAILURE_RETRY(open("/dev/kmsg", O_WRONLY | O_CLOEXEC));
++    if (fd < 0) {
++        return;
++    }
++    TEMP_FAILURE_RETRY(write(fd, msg.data(), msg.size()));
++    close(fd);
++}
++
++static void BestEffortWritePmsgProbe(const char* checkpoint) {
++    std::string msg = android::base::StringPrintf("TB321FU_BOOTMARK:%s\n", checkpoint);
++    int fd = TEMP_FAILURE_RETRY(open("/dev/pmsg0", O_WRONLY | O_CLOEXEC));
++    if (fd < 0) {
++        return;
++    }
++    TEMP_FAILURE_RETRY(write(fd, msg.data(), msg.size()));
++    close(fd);
++}
++
++bool BestEffortAppendFile(const char* path, const std::string& payload) {
++    int fd = TEMP_FAILURE_RETRY(open(path, O_WRONLY | O_CREAT | O_APPEND | O_CLOEXEC, 0600));
++    if (fd < 0) {
++        return false;
++    }
++
++    const bool ok = TEMP_FAILURE_RETRY(write(fd, payload.data(), payload.size())) ==
++                    static_cast<ssize_t>(payload.size());
++    fsync(fd);
++    close(fd);
++    return ok;
++}
++
++static constexpr int kTb321fuRawdumpPersistentFd = 1023;
++
++static std::string TrimAsciiWhitespace(std::string value) {
++    auto is_space = [](unsigned char ch) { return std::isspace(ch) != 0; };
++    value.erase(value.begin(),
++                std::find_if(value.begin(), value.end(),
++                             [&](unsigned char ch) { return !is_space(ch); }));
++    value.erase(std::find_if(value.rbegin(), value.rend(),
++                             [&](unsigned char ch) { return !is_space(ch); })
++                        .base(),
++                value.end());
++    return value;
++}
++
++static std::string ParseTb321fuProbeValueForKey(const std::string& content, bool split_by_line,
++                                                const char* key) {
++    if (key == nullptr || *key == '\0') {
++        return {};
++    }
++    const auto entries = split_by_line ? android::base::Split(content, "\n")
++                                       : android::base::Split(content, " ");
++    for (const auto& raw_entry : entries) {
++        std::string entry = TrimAsciiWhitespace(raw_entry);
++        if (!StartsWith(entry, key)) {
++            continue;
++        }
++        entry.erase(0, strlen(key));
++        entry = TrimAsciiWhitespace(entry);
++        if (entry.empty() || entry[0] != '=') {
++            continue;
++        }
++        entry.erase(0, 1);
++        entry = TrimAsciiWhitespace(entry);
++        if (entry.size() >= 2 && entry.front() == '"' && entry.back() == '"') {
++            entry = entry.substr(1, entry.size() - 2);
++        }
++        entry = TrimAsciiWhitespace(entry);
++        if (!entry.empty()) {
++            return entry;
++        }
++    }
++    return {};
++}
++
++static std::string GetTb321fuProbeCrashValue() {
++    [[clang::no_destroy]] static std::string cached_value;
++    static constexpr char kPrimaryKey[] = "tb321fu.probe_crash";
++    static constexpr char kFallbackKey[] = "tb321fu.probe_crash_fallback";
++    static bool initialized = false;
++    if (initialized) {
++        return cached_value;
++    }
++    initialized = true;
++
++    std::string content;
++    if (android::base::ReadFileToString("/proc/bootconfig", &content)) {
++        cached_value = ParseTb321fuProbeValueForKey(content, true, kPrimaryKey);
++        const std::string fallback_value =
++                ParseTb321fuProbeValueForKey(content, true, kFallbackKey);
++        if (!fallback_value.empty()) {
++            if (!cached_value.empty()) {
++                cached_value += ",";
++            }
++            cached_value += fallback_value;
++        }
++        if (!cached_value.empty()) {
++            return cached_value;
++        }
++    }
++    if (android::base::ReadFileToString("/proc/cmdline", &content)) {
++        cached_value = ParseTb321fuProbeValueForKey(content, false, kPrimaryKey);
++        const std::string fallback_value =
++                ParseTb321fuProbeValueForKey(content, false, kFallbackKey);
++        if (!fallback_value.empty()) {
++            if (!cached_value.empty()) {
++                cached_value += ",";
++            }
++            cached_value += fallback_value;
++        }
++    }
++    return cached_value;
++}
++
++std::string GetTb321fuProbeCrashValueForDebug() {
++    return GetTb321fuProbeCrashValue();
++}
++
++bool ShouldTriggerTb321fuProbeCrash(const char* marker) {
++    if (marker == nullptr) {
++        return false;
++    }
++
++    const std::string crash_value = GetTb321fuProbeCrashValue();
++    if (crash_value.empty()) {
++        return false;
++    }
++
++    for (auto token : android::base::Split(crash_value, ",")) {
++        token = TrimAsciiWhitespace(token);
++        if (token == marker) {
++            return true;
++        }
++    }
++    return false;
++}
++
++[[noreturn]] void ForcePersistentProbePanic(const char* checkpoint) {
++    LOG(ERROR) << "TB321FU_PERSIST_PROBE: " << checkpoint;
++    BestEffortWriteKmsgProbe(checkpoint);
++    WriteRawdumpProbe(checkpoint);
++
++    int fd = TEMP_FAILURE_RETRY(open("/proc/sysrq-trigger", O_WRONLY | O_CLOEXEC));
++    if (fd < 0) {
++        PLOG(FATAL) << "TB321FU_PERSIST_PROBE: open(/proc/sysrq-trigger) failed at "
++                    << checkpoint;
++    }
++
++    if (TEMP_FAILURE_RETRY(write(fd, "c", 1)) != 1) {
++        int saved_errno = errno;
++        close(fd);
++        errno = saved_errno;
++        PLOG(FATAL) << "TB321FU_PERSIST_PROBE: write(/proc/sysrq-trigger) failed at "
++                    << checkpoint;
++    }
++
++    close(fd);
++    pause();
++    abort();
++}
++
++static off_t GetTb321fuBootMarkerOffset(const char* marker) {
++    if (marker == nullptr) {
++        return 0x1000;
++    }
++
++    static constexpr struct {
++        const char* marker;
++        off_t offset;
++    } kMarkerOffsets[] = {
++            {"FIRST_STAGE_ENTRY", 0x1000},
++            {"FIRST_STAGE_DEV_MOUNTED", 0x1080},
++            {"FIRST_STAGE_KMSG_NODE", 0x1100},
++            {"FIRST_STAGE_STDIO_NULL", 0x1180},
++            {"FIRST_STAGE_KLOG_READY", 0x1200},
++            {"FIRST_STAGE_PRE_MODULES", 0x1280},
++            {"FIRST_STAGE_MODULES_FAILED", 0x1300},
++            {"FIRST_STAGE_MODULES_READY", 0x1380},
++            {"FIRST_STAGE_RESUME_DONE", 0x1400},
++            {"FIRST_STAGE_PRE_FSM", 0x1480},
++            {"FIRST_STAGE_FORCE_NORMAL_BOOT", 0x1500},
++            {"FIRST_STAGE_MODE_RECOVERY", 0x1580},
++            {"FIRST_STAGE_MODE_NORMAL", 0x1600},
++            {"FIRST_STAGE_RECOVERY_SKIP_MOUNT", 0x1680},
++            {"FIRST_STAGE_BEFORE_CREATE_DEVICES", 0x1700},
++            {"FIRST_STAGE_POST_FSM", 0x1780},
++            {"FIRST_STAGE_PRE_EXEC", 0x1800},
++            {"FIRST_STAGE_EXEC_SELINUX", 0x1880},
++            {"FIRST_STAGE_EXECV_FAILED", 0x1900},
++            {"FSM_CREATE_DEVICES_BEGIN", 0x1980},
++            {"FSM_CREATE_DEVICES_INIT_OK", 0x1a00},
++            {"FSM_CREATE_DEVICES_DSU_KEYS_OK", 0x1a80},
++            {"FSM_CREATE_DEVICES_LOGICAL_BEGIN", 0x1b00},
++            {"FSM_CREATE_DEVICES_LOGICAL_FAIL", 0x1b80},
++            {"FSM_CREATE_DEVICES_LOGICAL_OK", 0x1c00},
++            {"FSM_CREATE_DEVICES_DONE", 0x1c80},
++            {"FSM_FIRST_STAGE_BEGIN", 0x1d00},
++            {"FSM_FIRST_STAGE_SKIP_EMPTY", 0x1d80},
++            {"FSM_FIRST_STAGE_MOUNT_BEGIN", 0x1e00},
++            {"FSM_FIRST_STAGE_MOUNT_OK", 0x1e80},
++            {"FSM_LOGICAL_BEGIN", 0x1f00},
++            {"FSM_LOGICAL_NOT_DM_LINEAR", 0x1f80},
++            {"FSM_LOGICAL_NO_SUPER", 0x2000},
++            {"FSM_LOGICAL_SNAPSHOT_BEGIN", 0x2080},
++            {"FSM_LOGICAL_SNAPSHOT_NO_SM", 0x2100},
++            {"FSM_LOGICAL_SNAPSHOT_CREATE", 0x2180},
++            {"FSM_LOGICAL_SNAPSHOT_SKIP", 0x2200},
++            {"FSM_LOGICAL_READ_METADATA_FAIL", 0x2280},
++            {"FSM_LOGICAL_READ_METADATA_OK", 0x2300},
++            {"FSM_LOGICAL_BACKING_DEVICES_FAIL", 0x2380},
++            {"FSM_LOGICAL_BACKING_DEVICES_OK", 0x2400},
++            {"FSM_LOGICAL_CREATE_FAIL", 0x2480},
++            {"FSM_LOGICAL_CREATE_OK", 0x2500},
++            {"FSM_SYSTEM_AS_ROOT_BEGIN", 0x2580},
++            {"FSM_SYSTEM_AS_ROOT_NO_SYSTEM", 0x2600},
++            {"FSM_MOUNT_PARTITIONS_BEGIN", 0x2680},
++            {"FSM_MOUNT_PARTITIONS_AFTER_SYSTEM", 0x2700},
++            {"FSM_MOUNT_PARTITIONS_DICE_FAIL", 0x2780},
++            {"FSM_MOUNT_PARTITIONS_SKIP_FAIL", 0x2800},
++            {"FSM_MOUNT_PARTITIONS_SKIP_OK", 0x2880},
++            {"FSM_MOUNT_PARTITIONS_OK", 0x2900},
++            {"FSM_SYSTEM_DO_MOUNT_CALL_ENTER", 0x9bb00},
++            {"FSM_SYSTEM_DO_MOUNT_CALL_OK", 0x9bb80},
++            {"FSM_SYSTEM_DO_MOUNT_CALL_FAIL", 0x9bc00},
++            {"FSM_SYSTEM_RETRY_OK", 0x9bc80},
++            {"FSM_SYSTEM_RETRY_FAIL", 0x9bd00},
++            {"FSM_DO_MOUNT_SYSTEM_WAIT_BEGIN", 0x9bd80},
++            {"FSM_DO_MOUNT_SYSTEM_WAIT_OK", 0x9be00},
++            {"FSM_DO_MOUNT_SYSTEM_WAIT_FAIL", 0x9be80},
++            {"FSM_DO_MOUNT_SYSTEM_PREPARE_BEGIN", 0x9bf00},
++            {"FSM_DO_MOUNT_SYSTEM_PREPARE_OK", 0x9bf80},
++            {"FSM_DO_MOUNT_SYSTEM_PREPARE_INVALID_MAGIC", 0x9c000},
++            {"FSM_DO_MOUNT_SYSTEM_SYSCALL_BEGIN", 0x9c080},
++            {"FSM_DO_MOUNT_SYSTEM_SYSCALL_OK", 0x9c100},
++            {"FSM_DO_MOUNT_SYSTEM_SYSCALL_FAIL", 0x9c180},
++            {"FSM_VENDOR_DO_MOUNT_BEGIN", 0x9b880},
++            {"FSM_VENDOR_DO_MOUNT_OK", 0x9b900},
++            {"FSM_VENDOR_DO_MOUNT_FAIL", 0x9b980},
++            {"FSM_VENDOR_RETRY_OK", 0x9ba00},
++            {"FSM_VENDOR_RETRY_FAIL", 0x9ba80},
++            {"SECOND_STAGE_ENTRY", 0x2980},
++            {"SECOND_STAGE_STDIO", 0x2a00},
++            {"SECOND_STAGE_KLOG", 0x2a80},
++            {"SECOND_STAGE_SELINUX_KLOG", 0x2b00},
++            {"SECOND_STAGE_PATH", 0x2b80},
++            {"SECOND_STAGE_KEYRING", 0x2c00},
++            {"SECOND_STAGE_DEBUG_RAMDISK", 0x2c80},
++            {"SECOND_STAGE_PROPERTY_INIT", 0x2d00},
++            {"SECOND_STAGE_2SR_UMOUNT", 0x2d80},
++            {"SECOND_STAGE_EXTRA_FS", 0x2e00},
++            {"SECOND_STAGE_SELABEL", 0x2e80},
++            {"SECOND_STAGE_RESTORECON", 0x2f00},
++            {"SECOND_STAGE_PROPERTY_SERVICE", 0x2f80},
++            {"SECOND_STAGE_EXTRA_DEVICES", 0x3000},
++            {"SECOND_STAGE_CORE_ENV", 0x3080},
++            {"SECOND_STAGE_NAMESPACES", 0x3100},
++            {"SECOND_STAGE_SUBCONTEXT", 0x3180},
++            {"SECOND_STAGE_RC_PARSED", 0x3200},
++            {"SECOND_STAGE_KALLSYMS", 0x3280},
++            {"SECOND_STAGE_ACTIONS_QUEUED", 0x3300},
++            {"MAIN_PREINIT", 0x3380},
++            {"MAIN_CONSTRUCTOR", 0x3400},
++            {"MAIN_ENTRY", 0x3480},
++            {"MAIN_SELINUX_SETUP", 0x3500},
++            {"MAIN_SECOND_STAGE", 0x3580},
++            {"MAIN_FIRST_STAGE", 0x3600},
++            {"SELINUX_SETUP_KLOG", 0x3680},
++            {"SELINUX_OVERLAYS_ON", 0x3700},
++            {"SELINUX_OVERLAYS_OFF", 0x3780},
++            {"SELINUX_LOAD_MICRODROID", 0x3800},
++            {"SELINUX_LOAD_ANDROID", 0x3880},
++            {"SELINUX_POLICY_LOADED", 0x3900},
++            {"SELINUX_SETENFORCE_BEGIN", 0x3940},
++            {"SELINUX_ENFORCING", 0x3980},
++            {"SELINUX_SETENFORCE_STATE_READY", 0x39c0},
++            {"SELINUX_PRE_RESTORECON_INIT", 0x3a00},
++            {"SELINUX_SETENFORCE_SKIP", 0x3a40},
++            {"SELINUX_RESTORECON_INIT", 0x3a80},
++            {"SELINUX_SETENFORCE_CALL", 0x3ac0},
++            {"SELINUX_PRE_EXEC_SECOND", 0x3b00},
++            {"SELINUX_SETENFORCE_OK", 0x3b40},
++            {"SELINUX_EXEC_SECOND", 0x3b80},
++            {"SECOND_STAGE_APEXD_BOOTSTRAP_BEGIN", 0x3c00},
++            {"SECOND_STAGE_APEXD_BOOTSTRAP_DONE", 0x3c80},
++            {"SECOND_STAGE_APEX_CONFIG_DONE", 0x3d00},
++            {"SECOND_STAGE_EARLY_ADBD_READY", 0x3d80},
++            {"POST_FS_DATA_EARLY_ADBD_START", 0x3dc0},
++            {"POST_FS_DATA_EARLY_USB_PREP_START", 0x97200},
++            {"POST_FS_DATA_EARLY_USB_PREP_DONE", 0x97280},
++            {"SECOND_STAGE_APEXD_ACTIVATED", 0x3e00},
++            {"APEXD_SVC_EXECSTART", 0x3e80},
++            {"APEXD_SVC_START", 0x3f00},
++            {"APEXD_SVC_CHILD", 0x3f80},
++            {"APEXD_SVC_PRE_EXEC", 0x4000},
++            {"APEXD_SVC_PRE_EXEC_FILE_PROBE_GATE_V1", 0x97400},
++            {"APEXD_SVC_EXEC_FAILED", 0x4080},
++            {"APEXD_BUILTIN_EXEC_START_ENTER", 0x4100},
++            {"APEXD_BUILTIN_EXEC_START_NOT_FOUND", 0x4180},
++            {"APEXD_BUILTIN_EXEC_START_FOUND", 0x4200},
++            {"APEXD_BUILTIN_EXEC_START_CALL", 0x4280},
++            {"APEXD_BUILTIN_EXEC_START_FAILED", 0x4300},
++            {"APEXD_BUILTIN_EXEC_START_DONE", 0x4380},
++            {"APEXD_ACTION_EXEC_START_INVOKE", 0x4400},
++            {"APEXD_ACTION_EXEC_START_DONE", 0x4480},
++            {"APEXD_ACTION_EXEC_START_FAILED", 0x4500},
++            {"APEX_CONFIG_BUILTIN_ENTER", 0x4540},
++            {"UEVENTD_MAIN_ENTRY", 0x4580},
++            {"UEVENTD_PRE_COLDBOOT", 0x4600},
++            {"UEVENTD_COLDBOOT_DONE", 0x4680},
++            {"UEVENTD_HANDLERS_DONE", 0x4700},
++            {"UEVENTD_SVC_START", 0x4780},
++            {"UEVENTD_SVC_CHILD", 0x4800},
++            {"UEVENTD_SVC_PRE_EXEC", 0x4880},
++            {"UEVENTD_SVC_EXEC_FAILED", 0x4900},
++            {"SHUTDOWN_TRIGGER_ENTER", 0x4980},
++            {"SHUTDOWN_TRIGGER_BOOTSTRAP_APEXD_FAILED", 0x4a00},
++            {"SHUTDOWN_TRIGGER_APEXD_FAILED", 0x4a80},
++            {"SHUTDOWN_TRIGGER_REBOOT_BOOTLOADER", 0x4b00},
++            {"SHUTDOWN_TRIGGER_REBOOT", 0x4b80},
++            {"SHUTDOWN_TRIGGER_SHUTDOWN", 0x4c00},
++            {"UEVENTD_CRITICAL_FATAL", 0x4c80},
++            {"APEXD_BEGIN_WRITE_ENTER", 0x4d00},
++            {"APEXD_BEGIN_WRITE_FILE_DONE", 0x4d80},
++            {"APEXD_BEGIN_WRITE_MARKER_DONE", 0x4e00},
++            {"APEXD_ACTION_BEGIN_WRITE_INVOKE", 0x4e80},
++            {"APEXD_ACTION_BEGIN_WRITE_DONE", 0x4f00},
++            {"APEXD_ACTION_BEGIN_WRITE_FAILED", 0x4f80},
++            {"APEXD_BEGIN_UTIL_ENTRY", 0x5000},
++            {"APEXD_BEGIN_UTIL_RAWDUMP_DONE", 0x5080},
++            {"APEXD_BEGIN_UTIL_CRASHCHECK", 0x5100},
++            {"APEXD_BEGIN_UTIL_PRECHECK", 0x5180},
++            {"APEXD_SVC_REAP_FAILURE", 0x5200},
++            {"APEXD_SVC_REAP_EXIT_NONZERO", 0x5280},
++            {"APEXD_SVC_REAP_SIGNALED", 0x5300},
++            {"APEXD_SVC_REAP_ENTER", 0x5380},
++            {"APEXD_SVC_REAP_CALLBACKS_DONE", 0x5400},
++            {"SECOND_STAGE_PRE_APEXD_WAIT", 0x5480},
++            {"SECOND_STAGE_APEXD_RESTART_BEGIN", 0x5500},
++            {"SECOND_STAGE_APEXD_RESTART_DONE", 0x5580},
++            {"APEXD_RESTART_BUILTIN_ENTER", 0x5600},
++            {"APEXD_RESTART_BUILTIN_CALL", 0x5680},
++            {"APEXD_RESTART_BUILTIN_DONE", 0x5700},
++            {"APEXD_NORMAL_RESTART_ENTER", 0x5780},
++            {"APEXD_NORMAL_RESTART_RUNNING", 0x5800},
++            {"APEXD_NORMAL_RESTART_START", 0x5880},
++            {"APEXD_NORMAL_RESTART_ALREADY", 0x5900},
++            {"APEXD_NORMAL_SVC_START", 0x5980},
++            {"APEXD_NORMAL_SVC_CHILD", 0x5a00},
++            {"APEXD_NORMAL_SVC_PRE_EXEC", 0x5a80},
++            {"APEXD_NORMAL_SVC_EXEC_FAILED", 0x5b00},
++            {"APEXD_NORMAL_SVC_REAP_ENTER", 0x5b80},
++            {"APEXD_NORMAL_SVC_REAP_CALLBACKS_DONE", 0x5c00},
++            {"APEXD_NORMAL_SVC_REAP_FAILURE", 0x5c80},
++            {"APEXD_NORMAL_SVC_REAP_EXIT_NONZERO", 0x5d00},
++            {"APEXD_NORMAL_SVC_REAP_SIGNALED", 0x5d80},
++            {"ACTION_QUEUE_EVENT_LATE_INIT", 0x5e00},
++            {"ACTION_QUEUE_EVENT_LATE_INIT_APEXD_ENOENT", 0x91580},
++            {"ACTION_EXEC_LATE_INIT", 0x5e80},
++            {"ACTION_EXEC_LATE_INIT_APEXD_ENOENT", 0x91600},
++            {"LATE_INIT_TRIGGER_LATE_FS_APEXD_ENOENT", 0x91400},
++            {"ACTION_QUEUE_EVENT_LATE_FS_APEXD_ENOENT", 0x91480},
++            {"ACTION_EXEC_LATE_FS_APEXD_ENOENT", 0x91500},
++            {"ACTION_QUEUE_EVENT_POST_FS_DATA", 0x5f00},
++            {"ACTION_QUEUE_EVENT_POST_FS_DATA_APEXD_ENOENT", 0x91380},
++            {"ACTION_EXEC_POST_FS_DATA", 0x5f80},
++            {"ACTION_EXEC_POST_FS_DATA_APEXD_ENOENT", 0x91300},
++            {"POST_FS_DATA_CHECKPOINT_APEXD_ENOENT", 0x91280},
++            {"POST_FS_DATA_BOOTCHART_APEXD_ENOENT", 0x91200},
++            {"POST_FS_DATA_TOMBSTONED_APEXD_ENOENT", 0x91080},
++            {"APEXD_NORMAL_SVC_EXEC_ERR_ENOENT", 0x6000},
++            {"APEXD_NORMAL_SVC_EXEC_ERR_EACCES", 0x6080},
++            {"APEXD_NORMAL_SVC_EXEC_ERR_ENOEXEC", 0x6100},
++            {"APEXD_NORMAL_SVC_EXEC_ERR_ENOMEM", 0x6180},
++            {"APEXD_NORMAL_SVC_EXEC_ERR_ETXTBSY", 0x6200},
++            {"APEXD_NORMAL_SVC_EXEC_ERR_EPERM", 0x6280},
++            {"APEXD_NORMAL_SVC_EXEC_ERR_OTHER", 0x6400},
++            {"VDC_EBE_EXEC_BUILTIN_ENTER", 0x6500},
++            {"VDC_EBE_EXEC_BUILTIN_CREATE_FAILED", 0x6580},
++            {"VDC_EBE_EXEC_SERVICE_CREATED", 0x6600},
++            {"VDC_EBE_EXECSTART_CALL", 0x6680},
++            {"VDC_EBE_EXECSTART_FAILED", 0x6700},
++            {"VDC_EBE_EXECSTART_OK", 0x6780},
++            {"VDC_EBE_SVC_START", 0x6800},
++            {"VDC_EBE_SVC_CHILD", 0x6880},
++            {"VDC_EBE_SVC_PRE_EXEC", 0x6900},
++            {"VDC_EBE_SVC_EXEC_FAILED", 0x6980},
++            {"VDC_EBE_SVC_REAP_ENTER", 0x6a00},
++            {"VDC_EBE_SVC_REAP_CALLBACKS_DONE", 0x6a80},
++            {"VDC_EBE_SVC_REAP_EXIT_0", 0x6b00},
++            {"VDC_EBE_SVC_REAP_EXIT_NONZERO", 0x6b80},
++            {"VDC_EBE_SVC_REAP_SIGNALED", 0x6c00},
++            {"VDC_EBE_EXEC_BYPASS", 0x6c80},
++            {"SECOND_STAGE_KEYSTORE_MODULE_WAIT_BYPASS", 0x6d00},
++            {"BORINGSSL_SVC_START", 0x6d80},
++            {"BORINGSSL_SVC_CHILD", 0x6e00},
++            {"BORINGSSL_SVC_PRE_EXEC", 0x6e80},
++            {"BORINGSSL_SVC_EXEC_FAILED", 0x6f00},
++            {"BORINGSSL_SVC_REAP_ENTER", 0x6f80},
++            {"BORINGSSL_SVC_REAP_CALLBACKS_DONE", 0x7000},
++            {"BORINGSSL_SVC_REAP_FAILURE", 0x7080},
++            {"BORINGSSL_SVC_REAP_EXIT_NONZERO", 0x7100},
++            {"BORINGSSL_SVC_REAP_SIGNALED", 0x7180},
++            {"CRITICAL_SVC_FATAL", 0x7380},
++            {"UPDATABLE_SVC_FATAL", 0x7400},
++            {"KEYSTORE2_SVC_START", 0x7900},
++            {"KEYSTORE2_SVC_CHILD", 0x7980},
++            {"KEYSTORE2_SVC_PRE_EXEC", 0x7a00},
++            {"KEYSTORE2_SVC_EXEC_FAILED", 0x7b00},
++            {"KEYSTORE2_SVC_REAP_ENTER", 0x7b80},
++            {"KEYSTORE2_SVC_REAP_CALLBACKS_DONE", 0x7c00},
++            {"KEYSTORE2_SVC_REAP_EXIT_0", 0x7c80},
++            {"KEYSTORE2_SVC_REAP_EXIT_NONZERO", 0x7d00},
++            {"KEYSTORE2_SVC_REAP_SIGNALED", 0x7d80},
++            {"KEYSTORE2_PRE_EXEC_INTERP_OPEN_OK", 0x7e00},
++            {"KEYSTORE2_PRE_EXEC_INTERP_OPEN_FAIL", 0x7e80},
++            {"KEYSTORE2_PRE_EXEC_BINARY_OPEN_OK", 0x7f00},
++            {"KEYSTORE2_PRE_EXEC_BINARY_OPEN_FAIL", 0x7f80},
++            {"KEYMINT_QTI_SVC_START", 0x8300},
++            {"KEYMINT_QTI_SVC_CHILD", 0x8380},
++            {"KEYMINT_QTI_SVC_PRE_EXEC", 0x8400},
++            {"KEYMINT_QTI_SVC_EXEC_FAILED", 0x8480},
++            {"KEYMINT_QTI_SVC_REAP_ENTER", 0x8500},
++            {"KEYMINT_QTI_SVC_REAP_CALLBACKS_DONE", 0x8700},
++            {"KEYMINT_QTI_SVC_REAP_EXIT_0", 0x8780},
++            {"KEYMINT_QTI_SVC_REAP_EXIT_NONZERO", 0x8800},
++            {"KEYMINT_QTI_SVC_REAP_SIGNALED", 0x8880},
++            {"LOAD_VENDOR_RC_EARLY_OK", 0x8b00},
++            {"LOAD_VENDOR_RC_LATE_IMPORT", 0x8b80},
++            {"LATE_IMPORT_VENDOR_RC_BEGIN", 0x8c00},
++            {"LATE_IMPORT_VENDOR_RC_DONE", 0x8c80},
++            {"KEYMINT_QTI_ACTION_START_INVOKE", 0x8d00},
++            {"KEYMINT_QTI_ACTION_START_DONE", 0x8d80},
++            {"KEYMINT_QTI_ACTION_START_FAILED", 0x8e00},
++            {"QSEECOMD_ACTION_START_INVOKE", 0x8e80},
++            {"QSEECOMD_ACTION_START_DONE", 0x8f00},
++            {"QSEECOMD_ACTION_START_FAILED", 0x8f80},
++            {"KEYMASTER_READY_FALSE", 0x9d000},
++            {"KEYMASTER_READY_TRUE", 0x9d080},
++            {"SM_KEYMINT_REGISTERED", 0x9d100},
++            {"SM_SECURECLOCK_REGISTERED", 0x9d180},
++            {"SM_SHAREDSECRET_REGISTERED", 0x9d200},
++            {"SM_RKP_REGISTERED", 0x9d280},
++            {"HWSM_QSEECOM_REGISTERED", 0x9d300},
++            {"SM_READY_SEEN", 0x9d380},
++            {"BPFLOADER_EXEC_START_BYPASS", 0x7a80},
++            {"APEXD_NORMAL_SVC_EXEC_ERRNO_CHILD_EXIT", 0x90000},
++            {"APEXD_NORMAL_SVC_REAP_EXEC_ERRNO_PARENT", 0x90080},
++            {"APEXD_NORMAL_SVC_REAP_EXEC_ERR_ENOENT", 0x90100},
++            {"APEXD_NORMAL_SVC_REAP_EXEC_ERR_EACCES", 0x90180},
++            {"APEXD_NORMAL_SVC_REAP_EXEC_ERR_ENOEXEC", 0x90200},
++            {"APEXD_NORMAL_SVC_REAP_EXEC_ERR_ENOMEM", 0x90280},
++            {"APEXD_NORMAL_SVC_REAP_EXEC_ERR_ETXTBSY", 0x90300},
++            {"APEXD_NORMAL_SVC_REAP_EXEC_ERR_EPERM", 0x90400},
++            {"APEXD_NORMAL_SVC_REAP_EXEC_ERR_OTHER", 0x90480},
++            {"APEXD_NORMAL_SVC_INTERP_ENOENT", 0x90500},
++            {"APEXD_NORMAL_SVC_BINARY_ENOENT", 0x90580},
++            {"APEXD_NORMAL_SVC_INTERP_LSTAT_OK", 0x91a00},
++            {"APEXD_NORMAL_SVC_INTERP_OPEN_OK", 0x91a80},
++            {"APEXD_NORMAL_SVC_BINARY_LSTAT_OK", 0x91b00},
++            {"APEXD_NORMAL_SVC_BINARY_OPEN_OK", 0x91b80},
++            {"APEXD_NORMAL_SVC_EXECVEAT_ATTEMPT", 0x91c00},
++            {"APEXD_NORMAL_SVC_EXECVEAT_OPEN_FAILED", 0x91c80},
++            {"APEXD_NORMAL_SVC_LINKER_EXECVEAT_ATTEMPT", 0x91d00},
++            {"APEXD_NORMAL_SVC_LINKER_EXECVEAT_OPEN_FAILED", 0x91d80},
++            {"APEXD_NORMAL_SVC_LINKER_EXECV_ATTEMPT", 0x91e00},
++            {"APEXD_NORMAL_SVC_TEST_SH_EXEC_ATTEMPT", 0x91e80},
++            {"APEXD_NORMAL_SVC_TEST_SH_PRE_ATTR_ATTEMPT", 0x91f00},
++            {"APEXD_NORMAL_SVC_TEST_SH_PRE_ATTR_FAILED", 0x91f80},
++            {"APEXD_NORMAL_SVC_TEST_SH_POST_NS_ATTEMPT", 0x92000},
++            {"APEXD_NORMAL_SVC_TEST_SH_POST_NS_FAILED", 0x92080},
++            {"APEXD_NORMAL_SVC_TEST_SH_POST_CGROUPS_ATTEMPT", 0x92100},
++            {"APEXD_NORMAL_SVC_TEST_SH_POST_CGROUPS_FAILED", 0x92180},
++            {"APEXD_NORMAL_SVC_TEST_SH_CHILD_ATTEMPT", 0x92200},
++            {"APEXD_NORMAL_SVC_TEST_SH_CHILD_FAILED", 0x92280},
++            {"APEXD_NORMAL_PARENT_TEST_SH_ATTEMPT", 0x92300},
++            {"APEXD_NORMAL_PARENT_TEST_SH_OK", 0x92380},
++            {"APEXD_NORMAL_PARENT_TEST_SH_FAILED", 0x92400},
++            {"APEXD_NORMAL_PARENT_TEST_LINKER_ATTEMPT", 0x92980},
++            {"APEXD_NORMAL_PARENT_TEST_LINKER_OK", 0x92A00},
++            {"APEXD_NORMAL_PARENT_TEST_LINKER_FAILED", 0x92A80},
++            {"APEXD_NORMAL_PARENT_TEST_MAIN_EXECVEAT_ATTEMPT", 0x92C00},
++            {"APEXD_NORMAL_PARENT_TEST_MAIN_EXECVEAT_OK", 0x92C80},
++            {"APEXD_NORMAL_PARENT_TEST_MAIN_EXECVEAT_FAILED", 0x92D00},
++            {"DEFAULT_NS_EXEC_SH_PRE_ATTEMPT", 0x92D80},
++            {"DEFAULT_NS_EXEC_SH_PRE_OK", 0x92E00},
++            {"DEFAULT_NS_EXEC_SH_PRE_FAILED", 0x92E80},
++            {"DEFAULT_NS_EXEC_BOOTSTRAP_LINKER_PRE_ATTEMPT", 0x92F00},
++            {"DEFAULT_NS_EXEC_BOOTSTRAP_LINKER_PRE_OK", 0x92F80},
++            {"DEFAULT_NS_EXEC_BOOTSTRAP_LINKER_PRE_FAILED", 0x93000},
++            {"DEFAULT_NS_EXEC_SH_POST_SWITCH_ATTEMPT", 0x93020},
++            {"DEFAULT_NS_EXEC_SH_POST_SWITCH_OK", 0x93040},
++            {"DEFAULT_NS_EXEC_SH_POST_SWITCH_FAILED", 0x93060},
++            {"DEFAULT_NS_EXEC_SH_POST_ATTEMPT", 0x93080},
++            {"DEFAULT_NS_EXEC_SH_POST_OK", 0x93100},
++            {"DEFAULT_NS_EXEC_SH_POST_FAILED", 0x93180},
++            {"DEFAULT_NS_EXEC_BOOTSTRAP_LINKER_POST_SWITCH_ATTEMPT", 0x931a0},
++            {"DEFAULT_NS_EXEC_BOOTSTRAP_LINKER_POST_SWITCH_OK", 0x931c0},
++            {"DEFAULT_NS_EXEC_BOOTSTRAP_LINKER_POST_SWITCH_FAILED", 0x931e0},
++            {"DEFAULT_NS_EXEC_BOOTSTRAP_LINKER_POST_ATTEMPT", 0x93200},
++            {"DEFAULT_NS_EXEC_BOOTSTRAP_LINKER_POST_OK", 0x93280},
++            {"DEFAULT_NS_EXEC_BOOTSTRAP_LINKER_POST_FAILED", 0x93300},
++            {"DEFAULT_NS_SWITCH_SH_POST_SETNS_ATTEMPT", 0x93380},
++            {"DEFAULT_NS_SWITCH_SH_POST_SETNS_OK", 0x93400},
++            {"DEFAULT_NS_SWITCH_SH_POST_SETNS_FAILED", 0x93480},
++            {"DEFAULT_NS_SWITCH_SH_POST_RESTORE_ATTEMPT", 0x93500},
++            {"DEFAULT_NS_SWITCH_SH_POST_RESTORE_OK", 0x93580},
++            {"DEFAULT_NS_SWITCH_SH_POST_RESTORE_FAILED", 0x93600},
++            {"DEFAULT_NS_SETUP_SH_NEW_NS_ATTEMPT", 0x93680},
++            {"DEFAULT_NS_SETUP_SH_NEW_NS_OK", 0x93700},
++            {"DEFAULT_NS_SETUP_SH_NEW_NS_FAILED", 0x93780},
++            {"DEFAULT_NS_SETUP_BOOTSTRAP_LINKER_NEW_NS_ATTEMPT", 0x93a00},
++            {"DEFAULT_NS_SETUP_BOOTSTRAP_LINKER_NEW_NS_OK", 0x93a80},
++            {"DEFAULT_NS_SETUP_BOOTSTRAP_LINKER_NEW_NS_FAILED", 0x93b00},
++            {"APEXD_NORMAL_SVC_CHILD_ROOT_REANCHOR_ATTEMPT", 0x93b80},
++            {"APEXD_NORMAL_SVC_CHILD_ROOT_REANCHOR_OK", 0x93c00},
++            {"APEXD_NORMAL_SVC_CHILD_ROOT_REANCHOR_FAILED", 0x93c80},
++            {"APEXD_NORMAL_SVC_CHILD_FORCE_DEFAULT_NS_ATTEMPT", 0x93d00},
++            {"APEXD_NORMAL_SVC_CHILD_FORCE_DEFAULT_NS_OK", 0x93d80},
++            {"APEXD_NORMAL_SVC_CHILD_FORCE_DEFAULT_NS_FAILED", 0x93e00},
++            {"APEXD_NORMAL_SVC_TEST_INTERP_OPEN_CHILD_ATTEMPT", 0x93e80},
++            {"APEXD_NORMAL_SVC_TEST_INTERP_OPEN_CHILD_OK", 0x93f00},
++            {"APEXD_NORMAL_SVC_TEST_INTERP_OPEN_CHILD_FAILED", 0x93f80},
++            {"APEXD_NORMAL_SVC_REAP_CHILD_FORCE_DEFAULT_NS", 0x94000},
++            {"APEXD_NORMAL_SVC_REAP_CHILD_ROOT_REANCHOR", 0x94080},
++            {"APEXD_NORMAL_SVC_REAP_CHILD_INTERP_OPEN", 0x94100},
++            {"APEXD_NORMAL_SVC_REAP_CHILD_MAIN_EXECVEAT", 0x94180},
++            {"APEXD_NORMAL_SVC_REAP_CHILD_LINKER_EXEC", 0x94200},
++            {"APEXD_NORMAL_SVC_REAP_CHILD_SH_EXEC", 0x94280},
++            {"APEXD_TRACE_CHILD_FORK", 0x94700},
++            {"APEXD_TRACE_CHILD_FORCE_DEFAULT_NS_OK", 0x94780},
++            {"APEXD_TRACE_CHILD_FORCE_DEFAULT_NS_FAILED", 0x94800},
++            {"APEXD_TRACE_CHILD_ROOT_REANCHOR_OK", 0x94880},
++            {"APEXD_TRACE_CHILD_ROOT_REANCHOR_FAILED", 0x94900},
++            {"APEXD_TRACE_CHILD_INTERP_OPEN_OK", 0x94980},
++            {"APEXD_TRACE_CHILD_INTERP_OPEN_FAILED", 0x94a00},
++            {"APEXD_TRACE_CHILD_MAIN_EXECVEAT_FAILED", 0x94a80},
++            {"APEXD_TRACE_RUNSERVICE_ENTER", 0x94b00},
++            {"APEXD_TRACE_ENTER_NAMESPACES_OK", 0x94b80},
++            {"APEXD_TRACE_CGROUPS_ACTIVATED", 0x94c00},
++            {"APEXD_TRACE_PROC_ATTRS_OK", 0x94c80},
++            {"APEXD_TRACE_PRE_EXEC", 0x94d00},
++            {"APEXD_TRACE_EXEC_FAILED", 0x94d80},
++            {"ADBD_BUILTIN_START_ENTER", 0x96000},
++            {"ADBD_BUILTIN_START_NOT_FOUND", 0x96080},
++            {"ADBD_BUILTIN_START_FOUND", 0x96100},
++            {"ADBD_BUILTIN_START_CALL", 0x96180},
++            {"ADBD_BUILTIN_START_FAILED", 0x96200},
++            {"ADBD_BUILTIN_START_DONE", 0x96280},
++            {"ADBD_SVC_START_ENTER", 0x96300},
++            {"ADBD_SVC_START_DELAYED", 0x96380},
++            {"ADBD_SVC_START_ALREADY_RUNNING", 0x96400},
++            {"ADBD_SVC_START_CHECKCONSOLE_FAIL", 0x96480},
++            {"ADBD_SVC_START_EXPAND_FAIL", 0x96500},
++            {"ADBD_SVC_START_STAT_FAIL", 0x96580},
++            {"ADBD_SVC_START_SECLABEL_FAIL", 0x96600},
++            {"ADBD_SVC_START_PREFLIGHT_OK", 0x96680},
++            {"ADBD_SVC_START", 0x96880},
++            {"ADBD_SVC_CHILD", 0x96900},
++            {"ADBD_SVC_PRE_EXEC", 0x96980},
++            {"ADBD_SVC_EXEC_FAILED", 0x96a00},
++            {"ADBD_SVC_START_FORK_FAIL", 0x96a80},
++            {"ADBD_SVC_FORK_PARENT", 0x96b00},
++            {"ADBD_SVC_RUNNING", 0x96b80},
++            {"ADBD_SVC_REAP_ENTER", 0x96c00},
++            {"ADBD_SVC_REAP_CALLBACKS_DONE", 0x96c80},
++            {"ADBD_SVC_REAP_EXIT_0", 0x96d00},
++            {"ADBD_SVC_REAP_EXIT_NONZERO", 0x96d80},
++            {"ADBD_SVC_REAP_SIGNALED", 0x96e00},
++            {"ADBD_SVC_REAP_SIGSEGV", 0x99200},
++            {"ADBD_SVC_REAP_SIGSYS", 0x99280},
++            {"ADBD_SVC_REAP_SIGILL", 0x99300},
++            {"ADBD_SVC_REAP_SIGABRT", 0x99380},
++            {"ADBD_SVC_REAP_SIGKILL", 0x99400},
++            {"ADBD_TRACE_CHILD_FORK", 0x96e80},
++            {"ADBD_TRACE_RUNSERVICE_ENTER", 0x96f00},
++            {"ADBD_TRACE_ENTER_NAMESPACES_OK", 0x96f80},
++            {"ADBD_TRACE_CGROUPS_ACTIVATED", 0x97000},
++            {"ADBD_TRACE_PROC_ATTRS_OK", 0x97080},
++            {"ADBD_TRACE_PRE_EXEC", 0x97100},
++            {"ADBD_TRACE_EXEC_FAILED", 0x97180},
++            {"TB321FU_DBG_PROP_ADBD_EXECVEAT_1", 0xa1000},
++            {"TB321FU_DBG_PROP_ADBD_EXECVEAT_EMPTY", 0xa1080},
++            {"ADBD_EARLYTRACE_FD_INSTALL_OK", 0xa1100},
++            {"ADBD_EARLYTRACE_FD_INSTALL_FAILED", 0x99480},
++            {"ADBD_EARLYTRACE_BEGIN_ENTRY", 0x99500},
++            {"ADBD_EARLYTRACE_BEGIN_BEFORE_LINKER_INIT", 0x99580},
++            {"ADBD_EARLYTRACE_BEGIN_AFTER_LINKER_INIT", 0x99600},
++            {"ADBD_EARLYTRACE_LINKER_INIT_ENTRY", 0x99680},
++            {"ADBD_EARLYTRACE_AFTER_ARGS", 0x99700},
++            {"ADBD_EARLYTRACE_TLS_EARLY_OK", 0x99780},
++            {"ADBD_EARLYTRACE_PRE_EXEC_FIXEDFD", 0x99800},
++            {"ADBD_EARLYTRACE_FD_CHECK_FAILED", 0x99880},
++            {"ADBD_EARLYTRACE_FD_CLOEXEC", 0x99900},
++            {"ADBD_EARLYTRACE_FD_READY", 0x99980},
++            {"ADBD_EARLYTRACE_BEFORE_ARGS_CTOR", 0x9a640},
++            {"ADBD_EARLYTRACE_AFTER_ARGS_CTOR", 0x9a6c0},
++            {"ADBD_EARLYTRACE_AFTER_FD1022_SNAPSHOT", 0x9a740},
++            {"ADBD_PARENT_EXE_ADBD", 0x99a00},
++            {"ADBD_PARENT_SCON_ADBD", 0x99a80},
++            {"ADBD_PARENT_PROC_GONE", 0x99b00},
++            {"ADBD_PARENT_WAITID_EXITED", 0x99b80},
++            {"ADBD_PARENT_WAITID_SIGKILL", 0x99c00},
++            {"ADBD_PARENT_WAITID_SIGSEGV", 0x99c80},
++            {"ADBD_PARENT_WAITID_SIGABRT", 0x99d00},
++            {"ADBD_PARENT_WAITID_SIGSYS", 0x99d80},
++            {"ADBD_PARENT_WAITID_SIGILL", 0x99e00},
++            {"ADBD_PARENT_WAITID_OTHER", 0x99e80},
++            {"ADBD_PARENT_WAITID_SEEN", 0x99ec0},
++            {"ADBD_PARENT_WATCH_START", 0x99f00},
++            {"ADBD_PARENT_PIDFD_OPEN_OK", 0x99f80},
++            {"ADBD_PARENT_PIDFD_OPEN_FAIL", 0x9a000},
++            {"ADBD_PARENT_EXE_SEEN", 0x9a080},
++            {"ADBD_PARENT_SCON_SEEN", 0x9a100},
++            {"ADBD_PARENT_WATCH_TIMEOUT", 0x9a180},
++            {"ADBD_PARENT_WATCH_5S", 0x9a1c0},
++            {"ADBD_PARENT_WATCH_10S", 0x9a1e0},
++            {"ADBD_PARENT_EXE_INIT_5S", 0x9a220},
++            {"ADBD_PARENT_EXE_ADBD_5S", 0x9a240},
++            {"ADBD_PARENT_EXE_LINKER64_5S", 0x9a260},
++            {"ADBD_PARENT_EXE_OTHER_5S", 0x9a280},
++            {"ADBD_PARENT_EXE_INIT_10S", 0x9a2a0},
++            {"ADBD_PARENT_EXE_ADBD_10S", 0x9a2c0},
++            {"ADBD_PARENT_EXE_LINKER64_10S", 0x9a2e0},
++            {"ADBD_PARENT_EXE_OTHER_10S", 0x9a300},
++            {"ADBD_PARENT_SYSCALL_SEEN", 0x9a340},
++            {"ADBD_PARENT_SYSCALL_EXECVEAT", 0x9a380},
++            {"ADBD_PARENT_FD1022_PIPE_10S", 0x9a3c0},
++            {"ADBD_PARENT_FD1022_MISSING_10S", 0x9a400},
++            {"ADBD_PARENT_FD1022_OTHER_10S", 0x9a440},
++            {"ADBD_PARENT_FD1022_PIPE_SEEN", 0x9a480},
++            {"ADBD_PARENT_FD1022_OTHER_SEEN", 0x9a4c0},
++            {"ADBD_PARENT_FD1022_MISSING_SEEN", 0x9a500},
++            {"ADBD_PARENT_FD1022_PIPE_LOST", 0x9a540},
++            {"ADBD_EARLYTRACE_COLLECTOR_START", 0x9a580},
++            {"ADBD_EARLYTRACE_PIPE_EOF", 0x9a5c0},
++            {"ADBD_EARLYTRACE_PIPE_READ_ERR", 0x9a600},
++            {"INIT_USB_MARKER_PROPCHG", 0x9a680},
++            {"INIT_USB_MARKER_READY", 0x9a700},
++            {"INIT_USB_CFGFS_BIND_START", 0x9a780},
++            {"INIT_USB_CFGFS_CTRL_SYS", 0x9a800},
++            {"INIT_USB_CFGFS_CTRL_BOOT", 0x9a880},
++            {"INIT_USB_CFGFS_NO_CTRL", 0x9a900},
++            {"INIT_USB_CFGFS_UDC_NONE_FAIL", 0x9a980},
++            {"INIT_USB_CFGFS_UNLINK_FAIL", 0x9aa00},
++            {"INIT_USB_CFGFS_CONFIG_FAIL", 0x9aa80},
++            {"INIT_USB_CFGFS_LINK_FAIL", 0x9ab00},
++            {"INIT_USB_CFGFS_UDC_BIND_FAIL", 0x9ab80},
++            {"INIT_USB_CFGFS_BOUND", 0x9ac00},
++            {"INIT_USB_CFGFS_STATE_SET_OK", 0x9ac80},
++            {"INIT_USB_CFGFS_STATE_SET_FAIL", 0x9ad00},
++            {"INIT_USB_CFGFS_STATE_SET_SKIPPED", 0x9ad80},
++            {"INIT_USB_RETRY_BIND_1", 0x9ae80},
++            {"INIT_USB_RETRY_BIND_2", 0x9af00},
++            {"INIT_USB_RETRY_BIND_3", 0x9af80},
++            {"INIT_USB_RETRY_NO_UDC", 0x9b000},
++            {"INIT_USB_RETRY_NO_FFS", 0x9b080},
++            {"INIT_USB_RETRY_NO_EP0", 0x9b100},
++            {"INIT_USB_RETRY_UDC_NONE_ENOENT", 0x9b180},
++            {"INIT_USB_HARDFAIL_UDC_NONE_PERM", 0x9b200},
++            {"INIT_USB_HARDFAIL_UDC_NONE_OTHER", 0x9b280},
++            {"INIT_USB_ALREADY_BOUND", 0x9b300},
++            {"INIT_USB_RETRY_CTRL_SCAN", 0x9b380},
++            {"INIT_USB_CFGFS_UDC_NONE_OPEN_OK", 0x9b400},
++            {"INIT_USB_CFGFS_UDC_NONE_OPEN_FAIL", 0x9b480},
++            {"INIT_USB_CFGFS_UDC_NONE_WRITE_OK", 0x9b500},
++            {"INIT_USB_CFGFS_UDC_NONE_WRITE_FAIL", 0x9b580},
++            {"INIT_USB_CFGFS_UDC_NONE_READBACK_OK", 0x9b600},
++            {"INIT_USB_CFGFS_UDC_NONE_READBACK_FAIL", 0x9b680},
++            {"INIT_USB_CFGFS_UDC_NONE_READBACK_MISMATCH", 0x9b700},
++            {"INIT_USB_RETRY_REV_EP0LESS", 0x9b780},
++            {"INIT_USB_RETRY_FFS_PRESENT", 0x9b800},
++            {"INIT_USB_TOPOLOGY_PREP_START", 0x9f400},
++            {"INIT_USB_TOPOLOGY_FAIL_GADGET_ROOT", 0x9f480},
++            {"INIT_USB_TOPOLOGY_FAIL_G1", 0x9f500},
++            {"INIT_USB_TOPOLOGY_FAIL_STRINGS", 0x9f580},
++            {"INIT_USB_TOPOLOGY_FAIL_STRINGS_409", 0x9f600},
++            {"INIT_USB_TOPOLOGY_FAIL_FUNCTIONS", 0x9f680},
++            {"INIT_USB_TOPOLOGY_FAIL_FFS_FUNC", 0x9f700},
++            {"INIT_USB_TOPOLOGY_FAIL_CONFIGS", 0x9f780},
++            {"INIT_USB_TOPOLOGY_FAIL_CONFIG_B1", 0x9f800},
++            {"INIT_USB_TOPOLOGY_FAIL_CONFIG_STRINGS", 0x9f880},
++            {"INIT_USB_TOPOLOGY_FAIL_CONFIG_STRINGS_409", 0x9f900},
++            {"INIT_USB_TOPOLOGY_FAIL_BCDUSB", 0x9f980},
++            {"INIT_USB_TOPOLOGY_FAIL_SERIAL", 0x9fa00},
++            {"INIT_USB_TOPOLOGY_FAIL_MANUFACTURER", 0x9fa80},
++            {"INIT_USB_TOPOLOGY_FAIL_PRODUCT", 0x9fb00},
++            {"INIT_USB_TOPOLOGY_FAIL_MAXPOWER", 0x9fb80},
++            {"INIT_USB_TOPOLOGY_FAIL_DEV_USB_FFS", 0x9fc00},
++            {"INIT_USB_TOPOLOGY_FAIL_DEV_USB_FFS_ADB", 0x9fc80},
++            {"INIT_USB_TOPOLOGY_FAIL_FFS_MOUNT", 0x9fd00},
++            {"INIT_USB_TOPOLOGY_PREP_DONE", 0x9fd80},
++            {"INIT_USB_TOPOLOGY_PREP_FAIL", 0x9fe00},
++            {"INIT_USB_POSTPREP_FFS_FUNC_PRESENT", 0x9c480},
++            {"INIT_USB_POSTPREP_NO_FFS_FUNC", 0x9c500},
++            {"INIT_USB_POSTPREP_FFS_MOUNT_OK", 0x9c580},
++            {"INIT_USB_POSTPREP_FFS_STATFS_FAIL", 0x9c600},
++            {"INIT_USB_POSTPREP_BAD_FFS_MOUNT", 0x9c680},
++            {"INIT_USB_POSTPREP_EP0_PRESENT", 0x9c700},
++            {"INIT_USB_POSTPREP_NO_EP0", 0x9c780},
++            {"INIT_USB_POSTPREP_ADBD_RESTART", 0x9c800},
++            {"INIT_USB_POSTPREP_ADBD_NO_SERVICE", 0x9c880},
++            {"INIT_USB_POSTPREP_ADBD_RESTARTED_ALREADY", 0x9cb00},
++            {"INIT_USB_POSTPREP_EP0_PERM_CONTINUE", 0x9cb80},
++            {"USB_BIND_HELPER_TRACE_CHILD_FORK", 0xa0000},
++            {"USB_BIND_HELPER_TRACE_PROC_ATTRS_OK", 0xa0080},
++            {"USB_BIND_HELPER_TRACE_PRE_EXEC", 0xa0100},
++            {"USB_BIND_HELPER_SVC_EXEC_FAILED", 0xa0180},
++            {"USB_BIND_HELPER_NATIVE_BAD_ARGS", 0xa0200},
++            {"USB_BIND_HELPER_NATIVE_START", 0xa0280},
++            {"USB_BIND_HELPER_PRE_UDC_NONE", 0xa0300},
++            {"USB_BIND_HELPER_POST_UDC_NONE", 0xa0380},
++            {"USB_BIND_HELPER_PRE_RM_F1", 0xa0400},
++            {"USB_BIND_HELPER_POST_RM_F1", 0xa0480},
++            {"USB_BIND_HELPER_PRE_CONFIG", 0xa0500},
++            {"USB_BIND_HELPER_POST_CONFIG", 0xa0580},
++            {"USB_BIND_HELPER_PRE_LINK", 0xa0600},
++            {"USB_BIND_HELPER_POST_LINK", 0xa0680},
++            {"USB_BIND_HELPER_PRE_UDC_BIND", 0xa0700},
++            {"USB_BIND_HELPER_MODE_PERIPHERAL_SET", 0xa0780},
++            {"USB_BIND_HELPER_POST_UDC_BIND", 0xa0800},
++            {"USB_BIND_HELPER_BOUND", 0xa0880},
++            {"USB_BIND_HELPER_FAIL_UDC_NONE", 0xa0900},
++            {"USB_BIND_HELPER_FAIL_RM_F1", 0xa0980},
++            {"USB_BIND_HELPER_FAIL_CONFIG", 0xa0a00},
++            {"USB_BIND_HELPER_FAIL_LINK", 0xa0a80},
++            {"USB_BIND_HELPER_FAIL_MODE_PERIPHERAL", 0xa0b00},
++            {"USB_BIND_HELPER_FAIL_UDC_BIND", 0xa0b80},
++            {"INIT_USB_FORCE_ACTION", 0x9e000},
++            {"INIT_USB_FORCE_TOPOLOGY_OK", 0x9e080},
++            {"INIT_USB_FORCE_TOPOLOGY_FAIL", 0x9e100},
++            {"INIT_USB_FORCE_CTRL_BOOT", 0x9e180},
++            {"INIT_USB_FORCE_CTRL_SCAN", 0x9e200},
++            {"INIT_USB_FORCE_NO_CTRL", 0x9e280},
++            {"INIT_USB_FORCE_CONFIG_SET", 0x9e300},
++            {"INIT_USB_FORCE_ADBD_START_OK", 0x9e380},
++            {"INIT_USB_FORCE_ADBD_START_FAIL", 0x9e400},
++            {"INIT_USB_FORCE_ADBD_NO_SERVICE", 0x9e480},
++            {"INIT_USB_TOPOLOGY_SKIP_DIRECT_READY", 0x9e600},
++            {"INIT_USB_DIRECT_UDC_NOT_BOUND", 0x9e680},
++            {"INIT_USB_DIRECT_UDC_READ_UNAVAILABLE", 0x9e700},
++            {"INIT_USB_DIRECT_READONLY_ON", 0x9e880},
++            {"INIT_USB_DIRECT_READONLY_OFF", 0x9e900},
++            {"INIT_USB_FORCE_VALIDATE_OK", 0x9e980},
++            {"INIT_USB_FORCE_VALIDATE_FAIL", 0x9ea00},
++            {"INIT_USB_DIRECT_BIND_ENABLED", 0x9eb00},
++            {"INIT_USB_DIRECT_BIND_DISABLED_OBSERVE_ONLY", 0x9eb80},
++            {"INIT_USB_DIRECT_OBSERVE_STATE", 0x9ec00},
++            {"INIT_USB_LATE_BIND_CHECK", 0xa0c00},
++            {"INIT_USB_LATE_BIND_READY", 0xa0c80},
++            {"INIT_USB_LATE_BIND_NOT_READY", 0xa0d00},
++            {"INIT_USB_DIRECT_MODE_PERIPHERAL_SET", 0xa0f00},
++            {"INIT_USB_DIRECT_MODE_PERIPHERAL_SKIP_HOST", 0xa0f40},
++            {"INIT_USB_DIRECT_MODE_PERIPHERAL_FAIL", 0xa0f80},
++            {"INIT_USB_DIRECT_UDC_RACE_DEFER", 0xa1000},
++            {"INIT_USB_CFGFS_BOUND_VIA_RACE", 0xa1080},
++            {"ADBD_EARLYTRACE_MAIN_ENTRY", 0xfc000},
++            {"ADBD_EARLYTRACE_ADBD_MAIN_ENTRY", 0xfc080},
++            {"ADBD_EARLYTRACE_PRE_DROP_PRIVS", 0xfc100},
++            {"ADBD_EARLYTRACE_POST_DROP_PRIVS", 0xfc180},
++            {"ADBD_EARLYTRACE_PRE_WATCHDOG", 0xfc200},
++            {"ADBD_EARLYTRACE_POST_WATCHDOG", 0xfc280},
++            {"ADBD_EARLYTRACE_PRE_AUTH_INIT", 0xfc300},
++            {"ADBD_EARLYTRACE_POST_AUTH_INIT", 0xfc380},
++            {"ADBD_EARLYTRACE_PRE_USB_CHECK", 0xfc400},
++            {"ADBD_EARLYTRACE_USB_ACCESS_OK", 0xfc480},
++            {"ADBD_EARLYTRACE_USB_ACCESS_FAIL", 0xfc500},
++            {"ADBD_EARLYTRACE_USBINIT", 0xfc580},
++            {"ADBD_EARLYTRACE_POST_USBINIT", 0xfc600},
++            {"ADBD_EARLYTRACE_USB_INIT_CALL", 0xfc680},
++            {"ADBD_EARLYTRACE_USB_INIT_DETACHED", 0xfc700},
++            {"ADBD_EARLYTRACE_USB_THREAD_ENTER", 0xfc780},
++            {"ADBD_EARLYTRACE_FFS_OPEN_ENTRY", 0xfc800},
++            {"ADBD_EARLYTRACE_FFS_EP0_OPEN_OK", 0xfc880},
++            {"ADBD_EARLYTRACE_FFS_DESCRIPTORS_OK", 0xfc900},
++            {"ADBD_EARLYTRACE_FFS_READY_PROP_DONE", 0xfc980},
++            {"ADBD_EARLYTRACE_FFS_READY_STATE_OK", 0xfca00},
++            {"ADBD_EARLYTRACE_FFS_READY_STATE_TIMEOUT", 0xfca80},
++            {"ADBD_EARLYTRACE_FFS_BULK_OUT_OK", 0xfcb00},
++            {"ADBD_EARLYTRACE_FFS_BULK_IN_OK", 0xfcb80},
++            {"ADBD_EARLYTRACE_USB_TRANSPORT_REGISTERED", 0xfcc00},
++            {"ADBD_EARLYTRACE_FFS_EP0_OPEN_FAIL", 0xfcc80},
++            {"ADBD_EARLYTRACE_FFS_DESC_FAIL", 0xfcd00},
++            {"ADBD_EARLYTRACE_FFS_STRINGS_FAIL", 0xfcd80},
++            {"ADBD_EARLYTRACE_FFS_BULK_OUT_FAIL", 0xfce00},
++            {"ADBD_EARLYTRACE_FFS_BULK_IN_FAIL", 0xfce80},
++            {"ADBD_EARLYTRACE_USB_BIND_TIMEOUT", 0xfcf00},
++            {"ADBD_EARLYTRACE_USB_EVENT_BIND", 0xfcf80},
++            {"ADBD_EARLYTRACE_USB_EVENT_ENABLE", 0xfd000},
++            {"ADBD_EARLYTRACE_USB_EVENT_DISABLE", 0xfd080},
++            {"ADBD_EARLYTRACE_USB_EVENT_UNBIND", 0xfd100},
++            {"ADBD_EARLYTRACE_USB_MONITOR_FINISHED", 0xfd180},
++            {"ADBD_TRACE_MAIN_EXECVEAT_ATTEMPT", 0x98400},
++            {"ADBD_TRACE_MAIN_EXECVEAT_OPEN_FAILED", 0x98480},
++            {"ADBD_TRACE_MAIN_EXECVEAT_OPEN_OK", 0x98200},
++            {"ADBD_TRACE_MAIN_EXECVEAT_TRACE_SENT", 0x98280},
++            {"ADBD_TRACE_MAIN_EXECVEAT_FAILED", 0x98500},
++            {"ADBD_TRACE_MAIN_EXECVEAT_ERR_ENOENT", 0x98f80},
++            {"ADBD_TRACE_MAIN_EXECVEAT_ERR_EACCES", 0x99000},
++            {"ADBD_TRACE_MAIN_EXECVEAT_ERR_ENOEXEC", 0x99080},
++            {"ADBD_TRACE_MAIN_EXECVEAT_ERR_ENOMEM", 0x99100},
++            {"ADBD_TRACE_MAIN_EXECVEAT_ERR_OTHER", 0x99180},
++            {"ADBD_TRACE_LINKER_EXECVEAT_ATTEMPT", 0x98580},
++            {"ADBD_TRACE_LINKER_EXECVEAT_OPEN_FAILED", 0x98600},
++            {"ADBD_TRACE_LINKER_EXECVEAT_FAILED", 0x98680},
++            {"ADBD_TRACE_LINKER_EXECVEAT_ERR_ENOENT", 0x98d00},
++            {"ADBD_TRACE_LINKER_EXECVEAT_ERR_EACCES", 0x98d80},
++            {"ADBD_TRACE_LINKER_EXECVEAT_ERR_ENOEXEC", 0x98e00},
++            {"ADBD_TRACE_LINKER_EXECVEAT_ERR_ENOMEM", 0x98e80},
++            {"ADBD_TRACE_LINKER_EXECVEAT_ERR_OTHER", 0x98f00},
++            {"ADBD_EXECVEAT_OVERRIDE_SEEN", 0x98900},
++            {"ADBD_LINKER_EXECVEAT_OVERRIDE_SEEN", 0x98980},
++            {"TB321FU_PROP_ADBD_EXECVEAT_SEEN", 0x98a00},
++            {"TB321FU_PROP_ADBD_LINKER_EXECVEAT_SEEN", 0x98a80},
++            {"TB321FU_PROP_APEXD_EXECVEAT_SEEN", 0x98b00},
++            {"TB321FU_PROP_APEXD_LINKER_EXECVEAT_SEEN", 0x98b80},
++            {"TB321FU_DBG_PROBE_HAS_SECOND_STAGE_PROPERTY_INIT", 0x98c00},
++            {"TB321FU_DBG_PROBE_HAS_PROP_ADBD_EXECVEAT_SEEN", 0x98c80},
++            {"TB321FU_DBG_PROBE_HAS_MAIN_EXECVEAT_TRACE_SENT", 0xa1180},
++            {"INIT_DOREBOOT_ENTER", 0xfd200},
++            {"INIT_REBOOTSYSTEM_ENTER", 0xfd280},
++            {"INIT_FATAL_REBOOT_ENTER", 0xfd300},
++            {"INIT_REBOOT_REASON_APEXD_FAILED", 0xfd380},
++            {"INIT_REBOOT_REASON_BOOTLOADER", 0xfd400},
++            {"INIT_REBOOT_REASON_RECOVERY", 0xfd480},
++            {"INIT_REBOOT_REASON_USERREQUESTED", 0xfd500},
++            {"INIT_REBOOT_REASON_SHUTDOWN", 0xfd580},
++            {"INIT_REBOOT_REASON_THERMAL", 0xfd680},
++            {"INIT_REBOOT_REASON_INIT_USER1", 0xfd700},
++            {"INIT_REBOOT_REASON_FACTORY_RESET", 0xfd780},
++            {"INIT_REBOOT_REASON_DM_VERITY", 0xfd800},
++            {"INIT_REBOOT_REASON_OTHER", 0xfd880},
++            {"INIT_FATAL_SIGABRT", 0xfd900},
++            {"INIT_FATAL_SIGBUS", 0xfd980},
++            {"INIT_FATAL_SIGFPE", 0xfda00},
++            {"INIT_FATAL_SIGILL", 0xfda80},
++            {"INIT_FATAL_SIGSEGV", 0xfdb00},
++            {"INIT_FATAL_SIGSTKFLT", 0xfdb80},
++            {"INIT_FATAL_SIGSYS", 0xfdc00},
++            {"INIT_FATAL_SIGTRAP", 0xfdc80},
++            {"INIT_FATAL_SIGOTHER", 0xfdd00},
++            {"ADBD_KILLPG_SIGTERM", 0xfdd80},
++            {"ADBD_KILLPG_SIGKILL", 0xfde00},
++            {"ADBD_KILLPG_OTHER", 0xfde80},
++            {"ADBD_SVC_RESET_CALLED", 0xfdf00},
++            {"ADBD_SVC_STOP_CALLED", 0xfdf80},
++            {"ADBD_SVC_TERMINATE_CALLED", 0xfe000},
++            {"ADBD_SVC_TIMEOUT_CALLED", 0xfe080},
++            {"ADBD_SVC_STOPORRESET_DISABLED", 0xfe100},
++            {"ADBD_SVC_STOPORRESET_RESET", 0xfe180},
++            {"ADBD_SVC_STOPORRESET_RESTART", 0xfe200},
++            {"ADBD_SVC_STOPORRESET_OTHER", 0xfe280},
++            {"ADBD_ACTION_STOP_INVOKE", 0xfe300},
++            {"ADBD_ACTION_RESTART_INVOKE", 0xfe380},
++            {"ADBD_ACTION_START_INVOKE", 0xfe400},
++            {"ADBD_ACTION_RESET_INVOKE", 0xfe480},
++            {"ADBD_PRE_EXEC_INTERP_OPEN_OK", 0x98000},
++            {"ADBD_PRE_EXEC_INTERP_OPEN_FAIL", 0x98080},
++            {"ADBD_PRE_EXEC_BINARY_OPEN_OK", 0x98100},
++            {"ADBD_PRE_EXEC_BINARY_OPEN_FAIL", 0x98180},
++            {"EARLY_ADBD_PROP_RUNNING", 0x97300},
++            {"EARLY_USB_FFS_READY", 0x97380},
++            {"EARLY_USB_STATE_ADB", 0xa1200},
++            {"EARLY_USB_CONFIGFS_ONE", 0x97480},
++            {"EARLY_USB_CONFIGFS_TWO", 0x97500},
++            {"EARLY_USB_MARKER_BIND", 0xa1280},
++            {"TB321FU_DEFERRED_LATE_MOUNT_TRIGGER", 0xa1300},
++            {"TB321FU_DEFERRED_LATE_MOUNT_WAIT_BEGIN", 0xa1380},
++            {"TB321FU_DEFERRED_LATE_MOUNT_NO_WAIT", 0xa13c0},
++            {"TB321FU_DEFERRED_LATE_MOUNT_READY", 0xa1400},
++            {"TB321FU_DEFERRED_LATE_MOUNT_BEGIN", 0xa1480},
++            {"TB321FU_DEFERRED_LATE_MOUNT_EARLY_PRE", 0xa1500},
++            {"TB321FU_DEFERRED_LATE_MOUNT_EARLY_DONE", 0xa1580},
++            {"TB321FU_DEFERRED_LATE_MOUNT_LATE_PRE", 0xa1600},
++            {"TB321FU_DEFERRED_LATE_MOUNT_LATE_DONE", 0xa1680},
++            {"TB321FU_DEFERRED_LATE_MOUNT_DONE", 0xa1700},
++            {"TB321FU_DEFERRED_LATE_MOUNT_USB_STATE_TRIGGER", 0xa2180},
++            {"TB321FU_TOMBSTONE_METADATA_SETUP_BEGIN", 0xa2188},
++            {"TB321FU_TOMBSTONE_METADATA_RESTORECON_DONE", 0xa2190},
++            {"TB321FU_TOMBSTONED_METADATA_START_REQUESTED", 0xa2198},
++            {"TB321FU_CLASSPATH_REPLAY_BEGIN", 0xa2200},
++            {"TB321FU_CLASSPATH_REPLAY_DONE", 0xa2280},
++            {"TB321FU_POST_MOUNT_ODSIGN_START", 0xa2300},
++            {"TB321FU_POST_MOUNT_ODSIGN_KEY_DONE", 0xa2380},
++            {"TB321FU_POST_MOUNT_APEXD_SNAPSHOTDE_BEGIN", 0xa2400},
++            {"TB321FU_POST_MOUNT_APEXD_SNAPSHOTDE_DONE", 0xa2480},
++            {"TB321FU_BEFORE_DEFERRED_CLASS_START_HAL", 0xa2500},
++            {"TB321FU_AFTER_DEFERRED_CLASS_START_HAL", 0xa2580},
++            {"TB321FU_BEFORE_DEFERRED_CLASS_START_CORE", 0xa2600},
++            {"TB321FU_AFTER_DEFERRED_CLASS_START_CORE", 0xa2680},
++            {"SECOND_STAGE_ODSIGN_DEFERRED_UNTIL_DATA", 0xa2700},
++            {"SECOND_STAGE_CLASS_START_DEFERRED_UNTIL_DATA", 0xa2780},
++            {"TB321FU_DEFERRED_LATE_MOUNT_TIMEOUT", 0xa2800},
++            {"TB321FU_FORCE_USB_STATE_ADB", 0xa2880},
++            {"TB321FU_DEFERRED_LATE_MOUNT_QUEUE_OK", 0xa2900},
++            {"TB321FU_DEFERRED_LATE_MOUNT_QUEUE_SKIP", 0xa2940},
++            {"TB321FU_DEFERRED_LATE_MOUNT_BOUND_UDC", 0xa2a00},
++            {"TB321FU_DEFERRED_LATE_MOUNT_FFS_READY_NO_UDC", 0xa2a80},
++            {"TB321FU_DEFERRED_LATE_MOUNT_DIRECT_QUEUE_DONE", 0xa2c00},
++            {"EARLY_USB_MARKER_UDC_NONE", 0x97600},
++            {"EARLY_USB_MARKER_CONFIG_SET", 0x97680},
++            {"EARLY_USB_MARKER_LINKED", 0x97700},
++            {"EARLY_USB_MARKER_STATE_SET", 0x97780},
++            {"EARLY_USB_MARKER_BOUND", 0x97800},
++            {"DEFAULT_NS_SETUP_RESTORE_ERROR", 0x93800},
++            {"DEFAULT_NS_SETUP_SH_POST_RESTORE_ATTEMPT", 0x93880},
++            {"DEFAULT_NS_SETUP_SH_POST_RESTORE_OK", 0x93900},
++            {"DEFAULT_NS_SETUP_SH_POST_RESTORE_FAILED", 0x93980},
++            {"APEXD_NORMAL_SVC_TEST_MAIN_EXECVEAT_CHILD_ATTEMPT", 0x92B00},
++            {"APEXD_NORMAL_SVC_TEST_MAIN_EXECVEAT_CHILD_FAILED", 0x92B80},
++            {"APEXD_NORMAL_SVC_TEST_LINKER_CHILD_ATTEMPT", 0x92880},
++            {"APEXD_NORMAL_SVC_TEST_LINKER_CHILD_FAILED", 0x92900},
++            {"APEXD_NORMAL_SVC_TEST_LINKER_PRE_PROC_ATTR_ATTEMPT", 0x92440},
++            {"APEXD_NORMAL_SVC_TEST_LINKER_PRE_PROC_ATTR_FAILED", 0x92460},
++            {"APEXD_NORMAL_SVC_TEST_LINKER_POST_PROC_ATTR_ATTEMPT", 0x92480},
++            {"APEXD_NORMAL_SVC_TEST_LINKER_POST_PROC_ATTR_FAILED", 0x92500},
++            {"APEXD_NORMAL_SVC_TEST_LINKER_POST_EXECCON_ATTEMPT", 0x92580},
++            {"APEXD_NORMAL_SVC_TEST_LINKER_POST_EXECCON_FAILED", 0x92600},
++            {"APEXD_NORMAL_SVC_TEST_LINKER_POST_NS_ATTEMPT", 0x92680},
++            {"APEXD_NORMAL_SVC_TEST_LINKER_POST_NS_FAILED", 0x92700},
++            {"APEXD_NORMAL_SVC_TEST_LINKER_POST_CGROUPS_ATTEMPT", 0x92780},
++            {"APEXD_NORMAL_SVC_TEST_LINKER_POST_CGROUPS_FAILED", 0x92800},
++            {"DEFAULT_NS_SYSTEM_INIT_ENOENT", 0x90600},
++            {"DEFAULT_NS_SYSTEM_APEXD_ENOENT", 0x90680},
++            {"DEFAULT_NS_BIN_INIT_ENOENT", 0x90700},
++            {"DEFAULT_NS_BIN_APEXD_ENOENT", 0x90780},
++            {"SINGLE_MOUNT_NS_OVERRIDE_SEEN", 0x90800},
++            {"SETUP_MOUNT_NS_SINGLE_SELECTED", 0x90880},
++            {"SETUP_MOUNT_NS_TWO_SELECTED", 0x90900},
++            {"DEFAULT_NS_PRE_SWITCH_APEXD_ENOENT", 0x90980},
++            {"DEFAULT_NS_POST_SWITCH_APEXD_ENOENT", 0x90a00},
++            {"SECOND_STAGE_PRE_NS_ROOTLINK_SLASH", 0x90a80},
++            {"SECOND_STAGE_PRE_NS_ROOTLINK_SYSTEM", 0x90b00},
++            {"SECOND_STAGE_PRE_NS_CWDLINK_SLASH", 0x90b80},
++            {"SECOND_STAGE_PRE_NS_CWDLINK_SYSTEM", 0x90c00},
++            {"SECOND_STAGE_PRE_NS_ROOT_INIT_PRESENT", 0x90c80},
++            {"SECOND_STAGE_PRE_NS_SYSTEM_INIT_ENOENT", 0x90d00},
++            {"SECOND_STAGE_PRE_NS_SYSTEM_DIR_PRESENT", 0x90d80},
++            {"SECOND_STAGE_POST_NS_SYSTEM_INIT_ENOENT", 0x90e00},
++            {"SECOND_STAGE_POST_NS_APEXD_ENOENT", 0x91800},
++            {"SECOND_STAGE_POST_NS_APEXD_LSTAT_OK", 0x91900},
++            {"SECOND_STAGE_PRE_NS_SYSTEM_BIN_DIR_PRESENT", 0x90e80},
++            {"SECOND_STAGE_PRE_NS_BIN_INIT_ENOENT", 0x90f00},
++            {"SECOND_STAGE_PRE_NS_SYSTEM_APEXD_PRESENT", 0x90f80},
++            {"SECOND_STAGE_POST_NS_BIN_INIT_ENOENT", 0x91000},
++            {"SECOND_STAGE_PRE_NS_SYSTEM_INIT_LSTAT_OK", 0x91100},
++            {"SECOND_STAGE_PRE_NS_SYSTEM_INIT_OPEN_OK", 0x91180},
++            {"SECOND_STAGE_POST_RC_PARSED_APEXD_ENOENT", 0x91700},
++            {"SECOND_STAGE_POST_KALLSYMS_APEXD_ENOENT", 0x91780},
++            {"SECOND_STAGE_POST_SUBCONTEXT_APEXD_ENOENT", 0x91880},
++            {"SECOND_STAGE_POST_NS_APEXD_OPEN_OK", 0x91980},
++            {"VDC_EBE_EXEC_BYPASS_BY_SKIP", 0xa3000},
++            {"VDC_EBE_EXEC_BYPASS_BY_DEBUGGABLE", 0xa3080},
++            {"VDC_EBE_EXEC_STRICT_ENABLED", 0xa3100},
++            {"VDC_EBE_EXEC_REAL_ENTER", 0xa3180},
++            {"VDC_EBE_EXEC_REAL_OK", 0xa3200},
++            {"SECOND_STAGE_KEYSTORE_MODULE_WAIT_BYPASS_BY_SKIP", 0xa3280},
++            {"SECOND_STAGE_KEYSTORE_MODULE_WAIT_BYPASS_BY_DEBUGGABLE", 0xa3300},
++            {"SECOND_STAGE_KEYSTORE_MODULE_WAIT_STRICT_ENABLED", 0xa3380},
++            {"SECOND_STAGE_KEYSTORE_MODULE_WAIT_REAL_ENTER", 0xa3400},
++            {"SECOND_STAGE_KEYSTORE_MODULE_READY", 0xa3480},
++    };
++
++    for (const auto& entry : kMarkerOffsets) {
++        if (strcmp(marker, entry.marker) == 0) {
++            return entry.offset;
++        }
++    }
++    return 0x1000;
++}
++
++static void HandleTb321fuBootMarker(const char* marker, bool emit_kmsg, bool allow_probe_crash) {
++    if (marker == nullptr) {
++        return;
++    }
++    const bool is_apexd_begin =
++            strcmp(marker, "SECOND_STAGE_APEXD_BOOTSTRAP_BEGIN") == 0;
++    if (emit_kmsg) {
++        std::string msg = android::base::StringPrintf("<3>TB321FU_BOOTMARK:%s\n", marker);
++        int fd = TEMP_FAILURE_RETRY(open("/dev/kmsg", O_WRONLY | O_CLOEXEC));
++        if (fd >= 0) {
++            TEMP_FAILURE_RETRY(write(fd, msg.data(), msg.size()));
++            close(fd);
++        }
++    }
++    BestEffortWritePmsgProbe(marker);
++    BestEffortWritePmsgProbe("APEXD_BEGIN_UTIL_PRECHECK");
++    if (allow_probe_crash && ShouldTriggerTb321fuProbeCrash("APEXD_BEGIN_UTIL_PRECHECK")) {
++        ForcePersistentProbePanic("APEXD_BEGIN_UTIL_PRECHECK");
++    }
++    if (is_apexd_begin) {
++        BestEffortWritePmsgProbe("APEXD_BEGIN_UTIL_ENTRY");
++        if (allow_probe_crash && ShouldTriggerTb321fuProbeCrash("APEXD_BEGIN_UTIL_ENTRY")) {
++            ForcePersistentProbePanic("APEXD_BEGIN_UTIL_ENTRY");
++        }
++    }
++    WriteRawdumpProbeAtOffset(marker, GetTb321fuBootMarkerOffset(marker));
++    if (is_apexd_begin) {
++        BestEffortWritePmsgProbe("APEXD_BEGIN_UTIL_RAWDUMP_DONE");
++        if (allow_probe_crash && ShouldTriggerTb321fuProbeCrash("APEXD_BEGIN_UTIL_RAWDUMP_DONE")) {
++            ForcePersistentProbePanic("APEXD_BEGIN_UTIL_RAWDUMP_DONE");
++        }
++    }
++    BestEffortWritePmsgProbe("TB321FU_CRASHCHECK_ENTER");
++    if (is_apexd_begin) {
++        BestEffortWritePmsgProbe("APEXD_BEGIN_UTIL_CRASHCHECK");
++        if (allow_probe_crash && ShouldTriggerTb321fuProbeCrash("APEXD_BEGIN_UTIL_CRASHCHECK")) {
++            ForcePersistentProbePanic("APEXD_BEGIN_UTIL_CRASHCHECK");
++        }
++    }
++    if (allow_probe_crash && ShouldTriggerTb321fuProbeCrash(marker)) {
++        ForcePersistentProbePanic(marker);
++    }
++}
++
++void WriteBootMarker(const char* marker) {
++    HandleTb321fuBootMarker(marker, true, true);
++}
++
++void WriteBootMarkerFromKmsg(const char* marker) {
++    HandleTb321fuBootMarker(marker, false, true);
++}
++
++void WriteBootMarkerNoCrash(const char* marker) {
++    HandleTb321fuBootMarker(marker, true, false);
++}
++
++void WriteRawdumpProbe(const char* marker) {
++    WriteRawdumpProbeAtOffset(marker, 0x1000);
++}
++
++static std::string ResolveTb321fuRawdumpDevicePath() {
++    static constexpr char kSysClassBlock[] = "/sys/class/block";
++    static constexpr char kProbeNode[] = "/dev/block/tb321fu_rawdump";
++    static constexpr char kRawdumpFileContextPath[] =
++            "/dev/block/platform/soc/7c4000.sdhci/by-name/rawdump";
++    static constexpr char kRawdumpFallbackContext[] = "u:object_r:vendor_rawdump_block_device:s0";
++
++    auto dir = std::unique_ptr<DIR, decltype(&closedir)>{opendir(kSysClassBlock), closedir};
++    if (!dir) {
++        return {};
++    }
++
++    for (dirent* ent = readdir(dir.get()); ent != nullptr; ent = readdir(dir.get())) {
++        if (ent->d_name[0] == '.') {
++            continue;
++        }
++
++        std::string uevent;
++        if (!android::base::ReadFileToString(
++                    android::base::StringPrintf("%s/%s/uevent", kSysClassBlock, ent->d_name),
++                    &uevent)) {
++            continue;
++        }
++
++        bool is_rawdump = false;
++        for (const auto& line : android::base::Split(uevent, "\n")) {
++            if (line == "PARTNAME=rawdump") {
++                is_rawdump = true;
++                break;
++            }
++        }
++        if (!is_rawdump) {
++            continue;
++        }
++
++        std::string device_path = android::base::StringPrintf("/dev/block/%s", ent->d_name);
++        struct stat device_stat {};
++        if (stat(device_path.c_str(), &device_stat) == 0 && S_ISBLK(device_stat.st_mode)) {
++            return device_path;
++        }
++
++        std::string dev_numbers;
++        if (!android::base::ReadFileToString(
++                    android::base::StringPrintf("%s/%s/dev", kSysClassBlock, ent->d_name),
++                    &dev_numbers)) {
++            continue;
++        }
++        dev_numbers = android::base::Trim(dev_numbers);
++        const auto parts = android::base::Split(dev_numbers, ":");
++        if (parts.size() != 2) {
++            continue;
++        }
++
++        errno = 0;
++        char* major_end = nullptr;
++        const unsigned long major_num = strtoul(parts[0].c_str(), &major_end, 10);
++        if (errno != 0 || major_end == parts[0].c_str() || *major_end != '\0') {
++            continue;
++        }
++        errno = 0;
++        char* minor_end = nullptr;
++        const unsigned long minor_num = strtoul(parts[1].c_str(), &minor_end, 10);
++        if (errno != 0 || minor_end == parts[1].c_str() || *minor_end != '\0') {
++            continue;
++        }
++
++        std::string secontext;
++        if (!SelabelLookupFileContext(kRawdumpFileContextPath, S_IFBLK, &secontext) ||
++            secontext.empty()) {
++            secontext = kRawdumpFallbackContext;
++        }
++        if (!secontext.empty()) {
++            setfscreatecon(secontext.c_str());
++        }
++        if (mknod(kProbeNode, S_IFBLK | 0600, makedev(major_num, minor_num)) != 0 &&
++            errno != EEXIST) {
++            int saved_errno = errno;
++            if (!secontext.empty()) {
++                setfscreatecon(nullptr);
++            }
++            errno = saved_errno;
++            continue;
++        }
++        if (!secontext.empty()) {
++            int saved_errno = errno;
++            setfscreatecon(nullptr);
++            errno = saved_errno;
++        }
++        if (stat(kProbeNode, &device_stat) == 0 && S_ISBLK(device_stat.st_mode)) {
++            return kProbeNode;
++        }
++    }
++
++    return {};
++}
++
++static bool PrepareTb321fuPersistentRawdumpFd(int fd) {
++    if (fd < 0) {
++        return false;
++    }
++    if (fd != kTb321fuRawdumpPersistentFd &&
++        TEMP_FAILURE_RETRY(dup2(fd, kTb321fuRawdumpPersistentFd)) < 0) {
++        return false;
++    }
++
++    const int flags = TEMP_FAILURE_RETRY(fcntl(kTb321fuRawdumpPersistentFd, F_GETFD));
++    if (flags < 0) {
++        return false;
++    }
++    if (TEMP_FAILURE_RETRY(fcntl(kTb321fuRawdumpPersistentFd, F_SETFD, flags | FD_CLOEXEC)) != 0) {
++        return false;
++    }
++    return true;
++}
++
++static bool TryWriteTb321fuRawdumpProbe(int fd, const char* path, const std::string& payload,
++                                        off_t offset, std::string* last_failure) {
++#if defined(__ANDROID_RECOVERY__)
++    static constexpr off_t kProbeWindowSize = 0x200000;
++    static constexpr off_t kProbeWindowBase = 0x100000;
++#else
++    static constexpr off_t kProbeWindowSize = 0x100000;
++#endif
++
++    auto note_failure = [&](const char* step, int error) {
++        const char* error_text = (error == 0) ? "none" : strerror(error);
++        *last_failure = android::base::StringPrintf("TB321FU_RAWDUMP_FAIL:%s:%s:%d:%s:%s\n",
++                                                    payload.c_str(), path, error, error_text, step);
++    };
++
++    uint64_t device_size = 0;
++    const int ioctl_result = ioctl(fd, BLKGETSIZE64, &device_size);
++    const int ioctl_errno = errno;
++    if (ioctl_result != 0) {
++        note_failure("blkgetsize64", ioctl_errno);
++        return false;
++    }
++    if (device_size < static_cast<uint64_t>(kProbeWindowSize)) {
++        note_failure("blkgetsize64_size_check", 0);
++        return false;
++    }
++    if (device_size > static_cast<uint64_t>(std::numeric_limits<off_t>::max())) {
++        note_failure("blkgetsize64_offt_range", 0);
++        return false;
++    }
++
++    bool wrote = false;
++#if defined(__ANDROID_RECOVERY__)
++    const off_t head_probe_offset = std::max<off_t>(0, kProbeWindowBase + offset);
++#else
++    const off_t head_probe_offset = std::max<off_t>(0, offset);
++#endif
++    if (TEMP_FAILURE_RETRY(pwrite(fd, payload.data(), payload.size(), head_probe_offset)) ==
++        static_cast<ssize_t>(payload.size())) {
++        wrote = true;
++    } else {
++        note_failure("head_pwrite", errno);
++    }
++
++    off_t probe_offset = static_cast<off_t>(device_size - kProbeWindowSize) + offset;
++    const off_t max_offset = static_cast<off_t>(device_size) - payload.size();
++    if (probe_offset > max_offset) {
++        probe_offset = max_offset;
++    }
++
++    if (TEMP_FAILURE_RETRY(pwrite(fd, payload.data(), payload.size(), probe_offset)) ==
++        static_cast<ssize_t>(payload.size())) {
++        wrote = true;
++    } else if (!wrote) {
++        note_failure("tail_pwrite", errno);
++    }
++
++    if (wrote) {
++        fsync(fd);
++    }
++    return wrote;
++}
++
++void WriteRawdumpProbeAtOffset(const char* marker, off_t offset) {
++    if (marker == nullptr) {
++        return;
++    }
++
++    if (!android::base::GetBoolProperty("persist.vendor.tb321fu.rawdump_probe.enabled", false) &&
++        !android::base::GetBoolProperty("persist.sys.tb321fu.rawdump_probe.enabled", false)) {
++        return;
++    }
++
++    const std::string payload = android::base::StringPrintf("TB321FU_RAWDUMP_PROBE:%s\n", marker);
++    std::vector<std::string> rawdump_paths = {
++            "/dev/block/by-name/rawdump",
++            "/dev/block/sda14",
++    };
++    const std::string resolved_rawdump_path = ResolveTb321fuRawdumpDevicePath();
++    if (!resolved_rawdump_path.empty() &&
++        std::find(rawdump_paths.begin(), rawdump_paths.end(), resolved_rawdump_path) ==
++                rawdump_paths.end()) {
++        rawdump_paths.emplace_back(resolved_rawdump_path);
++    }
++    std::string last_failure;
++    auto note_open_failure = [&](const char* path, const char* step, int error) {
++        const char* error_text = (error == 0) ? "none" : strerror(error);
++        last_failure = android::base::StringPrintf("TB321FU_RAWDUMP_FAIL:%s:%s:%d:%s:%s\n", marker,
++                                                   path, error, error_text, step);
++    };
++
++    const int persistent_fd_flags =
++            TEMP_FAILURE_RETRY(fcntl(kTb321fuRawdumpPersistentFd, F_GETFD));
++    if (persistent_fd_flags >= 0 &&
++        TryWriteTb321fuRawdumpProbe(kTb321fuRawdumpPersistentFd, "persistent-fd", payload, offset,
++                                    &last_failure)) {
++        return;
++    }
++
++    for (const auto& path_string : rawdump_paths) {
++        const char* path = path_string.c_str();
++        const int fd = TEMP_FAILURE_RETRY(open(path, O_WRONLY | O_CLOEXEC));
++        if (fd < 0) {
++            note_open_failure(path, "open", errno);
++            continue;
++        }
++
++        int write_fd = fd;
++        if (PrepareTb321fuPersistentRawdumpFd(fd)) {
++            write_fd = kTb321fuRawdumpPersistentFd;
++        }
++        const bool wrote =
++                TryWriteTb321fuRawdumpProbe(write_fd, path, payload, offset, &last_failure);
++        if (fd != write_fd) {
++            close(fd);
++        }
++        if (wrote) {
++            return;
++        }
++        if (fd == write_fd) {
++            close(fd);
++        }
++    }
++
++    static constexpr const char* kMetadataProbeLog = "/metadata/tb321fu_first_stage_probes.log";
++    if (!last_failure.empty()) {
++        (void)BestEffortAppendFile(kMetadataProbeLog, last_failure);
++    }
++    (void)BestEffortAppendFile(kMetadataProbeLog, payload);
++}
++
+ bool mkdir_recursive(const std::string& path, mode_t mode) {
+     std::string::size_type slash = 0;
+     while ((slash = path.find('/', slash + 1)) != std::string::npos) {
+diff --git a/init/util.h b/init/util.h
+index e41b804b4..19e6e1847 100644
+--- a/init/util.h
++++ b/init/util.h
+@@ -49,6 +49,15 @@ Result<int> CreateSocket(const std::string& name, int type, bool passcred, bool
+ 
+ Result<std::string> ReadFile(const std::string& path);
+ Result<void> WriteFile(const std::string& path, const std::string& content);
++[[noreturn]] void ForcePersistentProbePanic(const char* checkpoint);
++bool ShouldTriggerTb321fuProbeCrash(const char* marker);
++void WriteBootMarker(const char* marker);
++void WriteBootMarkerFromKmsg(const char* marker);
++void WriteBootMarkerNoCrash(const char* marker);
++void WriteRawdumpProbe(const char* marker);
++void WriteRawdumpProbeAtOffset(const char* marker, off_t offset);
++std::string GetTb321fuProbeCrashValueForDebug();
++bool BestEffortAppendFile(const char* path, const std::string& payload);
+ 
+ Result<uid_t> DecodeUid(const std::string& name);
+ 

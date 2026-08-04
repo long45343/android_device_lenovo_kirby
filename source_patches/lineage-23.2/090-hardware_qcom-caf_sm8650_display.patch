@@ -50,7 +50,7 @@ index 64feaa32b8..52a1ec2e5b 100644
  
  prebuilt_etc {
 diff --git a/composer/hwc_display.cpp b/composer/hwc_display.cpp
-index 52d0426245..6e962eb7d9 100644
+index 52d0426245..1a2e400a51 100644
 --- a/composer/hwc_display.cpp
 +++ b/composer/hwc_display.cpp
 @@ -26,6 +26,7 @@
@@ -61,26 +61,20 @@ index 52d0426245..6e962eb7d9 100644
  #include <math.h>
  #include <sync/sync.h>
  #include <sys/types.h>
-@@ -686,6 +687,18 @@ void HWCDisplay::BuildLayerStack() {
+@@ -686,6 +687,12 @@ void HWCDisplay::BuildLayerStack() {
    layer_stack_.flags.layer_id_support = true;
    layer_stack_.solid_fill_enabled = solid_fill_enable_;
    layer_stack_.tonemapper_active = tone_mapper_ && tone_mapper_->IsActive();
 +  const bool tb321fu_secure_video_transition_validate =
 +      id_ == HWC_DISPLAY_PRIMARY &&
 +      property_get_bool("debug.display.tb321fu_secure_video_transition_validate", false);
-+  const bool tb321fu_secure_video_transition_trace =
-+      tb321fu_secure_video_transition_validate &&
-+      property_get_bool("debug.display.tb321fu_buffer_trace", false);
-+  const bool tb321fu_layer_trace =
-+      id_ == HWC_DISPLAY_PRIMARY &&
-+      property_get_bool("debug.display.tb321fu_buffer_trace", false);
 +  bool tb321fu_secure_video_present = false;
 +  bool tb321fu_secure_video_prepare_guard = false;
 +  bool tb321fu_secure_video_overlay_blocks_sde = false;
  
    DTRACE_SCOPED();
    // Add one layer for fb target
-@@ -718,7 +731,19 @@ void HWCDisplay::BuildLayerStack() {
+@@ -718,7 +725,19 @@ void HWCDisplay::BuildLayerStack() {
      }
  
      bool is_secure = false;
@@ -101,7 +95,7 @@ index 52d0426245..6e962eb7d9 100644
      void *hdl = reinterpret_cast<native_handle_t *>(layer->input_buffer.buffer_id);
      if (hdl) {
        int buffer_type;
-@@ -746,6 +771,184 @@ void HWCDisplay::BuildLayerStack() {
+@@ -746,6 +765,134 @@ void HWCDisplay::BuildLayerStack() {
        is_secure = true;
      }
  
@@ -109,8 +103,6 @@ index 52d0426245..6e962eb7d9 100644
 +      tb321fu_secure_video_present = true;
 +      tb321fu_secure_video_prepare_guard =
 +          property_get_bool("debug.display.tb321fu_secure_video_prepare_guard", true);
-+      const bool tb321fu_buffer_trace =
-+          property_get_bool("debug.display.tb321fu_buffer_trace", false);
 +      const bool tb321fu_fullscreen_only =
 +          property_get_bool("debug.display.tb321fu_secure_video_fullscreen_only", true);
 +      const bool tb321fu_windowed_guard =
@@ -202,8 +194,6 @@ index 52d0426245..6e962eb7d9 100644
 +        tb321fu_secure_video_overlay_blocks_sde = true;
 +      }
 +      if (tb321fu_overlay_blocks_sde && !tb321fu_secure_video_overlay_blocks_sde_prev_) {
-+        const int tb321fu_overlay_hold_previous =
-+            tb321fu_secure_video_overlay_hold_frames_;
 +        int tb321fu_overlay_hold_frames =
 +            property_get_int32("debug.display.tb321fu_secure_video_overlay_hold_frames", 45);
 +        if (tb321fu_overlay_hold_frames < 0) {
@@ -213,15 +203,6 @@ index 52d0426245..6e962eb7d9 100644
 +        }
 +        if (tb321fu_overlay_hold_frames > tb321fu_secure_video_overlay_hold_frames_) {
 +          tb321fu_secure_video_overlay_hold_frames_ = tb321fu_overlay_hold_frames;
-+        }
-+        if (tb321fu_buffer_trace) {
-+          DLOGW("TB321FU_SECURE_VIDEO overlay_hold_set layer=%" PRIu64
-+                " requested_frames=%d previous_frames=%d new_frames=%d"
-+                " overlay_area=%.1f cover_percent=%d blocks_sde=%d prev_blocks=%d",
-+                layer->layer_id, tb321fu_overlay_hold_frames,
-+                tb321fu_overlay_hold_previous, tb321fu_secure_video_overlay_hold_frames_,
-+                tb321fu_overlay_area, tb321fu_overlay_cover_percent,
-+                tb321fu_overlay_blocks_sde, tb321fu_secure_video_overlay_blocks_sde_prev_);
 +        }
 +      }
 +      const bool tb321fu_overlay_hold_blocks_sde =
@@ -237,82 +218,19 @@ index 52d0426245..6e962eb7d9 100644
 +          (geometry_fullscreenish || (!tb321fu_fullscreen_only && !tb321fu_windowed_guard)) &&
 +          !tb321fu_legacy_overlay_blocks_sde;
 +      if (fullscreenish) {
-+        if (layer->flags.skip && tb321fu_buffer_trace) {
-+          DLOGW("TB321FU_SECURE_VIDEO forcing protected video layer %" PRIu64
-+                " to SDE preferred composition",
-+                layer->layer_id);
-+        }
 +        layer->flags.skip = false;
 +        layer->flags.sde_preferred = true;
 +      } else {
 +        layer->flags.skip = true;
 +        layer->flags.sde_preferred = false;
 +        layer_stack_.flags.skip_present = true;
-+        if (tb321fu_buffer_trace) {
-+          DLOGW("TB321FU_SECURE_VIDEO windowed fallback layer=%" PRIu64
-+                " dst=[%.1f,%.1f,%.1f,%.1f] fb=%.1fx%.1f usage=0x%" PRIx64
-+                " secure=%d protected=%d video=%d",
-+                layer->layer_id, layer->dst_rect.left, layer->dst_rect.top,
-+                layer->dst_rect.right, layer->dst_rect.bottom, display_width, display_height,
-+                layer->input_buffer.usage, layer->input_buffer.flags.secure, protected_usage,
-+                is_video);
-+        }
-+      }
-+      if (tb321fu_buffer_trace) {
-+        DLOGW("TB321FU_SECURE_VIDEO preferred layer=%" PRIu64
-+              " skip=%d sde_preferred=%d usage=0x%" PRIx64
-+              " secure=%d secure_display=%d secure_camera=%d protected=%d video=%d"
-+              " composition=%d format=%d fullscreenish=%d geometry_fullscreenish=%d"
-+              " covers_display=%d large_video=%d large_inline_video=%d"
-+              " windowed_guard=%d overlay_guard=%d overlay_area=%.1f"
-+              " overlay_cover_percent=%d overlay_blocks_sde=%d overlay_hold_frames=%d"
-+              " overlay_edge_blocks_sde=%d overlay_guard_settle_pending=%d"
-+              " legacy_overlay_blocks_sde=%d overlay_blocks_prev=%d prepare_guard=%d",
-+              layer->layer_id, layer->flags.skip, layer->flags.sde_preferred,
-+              layer->input_buffer.usage, layer->input_buffer.flags.secure,
-+              layer->input_buffer.flags.secure_display, layer->input_buffer.flags.secure_camera,
-+              protected_usage, is_video, static_cast<int>(layer->composition),
-+              static_cast<int>(layer->input_buffer.format), fullscreenish,
-+              geometry_fullscreenish, geometry_covers_display, geometry_large_video,
-+              geometry_large_inline_video, tb321fu_windowed_guard, tb321fu_overlay_guard,
-+              tb321fu_overlay_area, tb321fu_overlay_cover_percent, tb321fu_overlay_blocks_sde,
-+              tb321fu_secure_video_overlay_hold_frames_, tb321fu_overlay_edge_blocks_sde,
-+              tb321fu_overlay_guard_settle_pending, tb321fu_legacy_overlay_blocks_sde,
-+              tb321fu_secure_video_overlay_blocks_sde_prev_,
-+              tb321fu_secure_video_prepare_guard);
 +      }
 +    }
 +
      if (IS_RGB_FORMAT(layer->input_buffer.format) && hwc_layer->IsScalingPresent()) {
        layer_stack_.flags.scaling_rgb_layer_present = true;
      }
-@@ -849,13 +1052,151 @@ void HWCDisplay::BuildLayerStack() {
-     layer->layer_id = hwc_layer->GetId();
-     layer->layer_name = hwc_layer->GetName();
-     layer->geometry_changes = hwc_layer->GetGeometryChanges();
-+    if (tb321fu_layer_trace) {
-+      const LayerBuffer &trace_buffer = layer->input_buffer;
-+      const bool trace_protected_usage =
-+          (trace_buffer.usage & GRALLOC_USAGE_PROTECTED) != 0;
-+      const bool trace_secure =
-+          trace_buffer.flags.secure || trace_buffer.flags.secure_display ||
-+          trace_buffer.flags.secure_camera || trace_protected_usage;
-+      DLOGW("TB321FU_LAYER_TRACE layer=%" PRIu64 " name=%s requested=%d comp=%d"
-+            " skip=%d sde_preferred=%d usage=0x%" PRIx64
-+            " fmt=%d secure=%d secure_display=%d secure_camera=%d protected=%d"
-+            " video=%d buffer_id=0x%" PRIx64
-+            " src=[%.1f,%.1f,%.1f,%.1f] dst=[%.1f,%.1f,%.1f,%.1f]",
-+            layer->layer_id, layer->layer_name.c_str(),
-+            static_cast<int>(hwc_layer->GetClientRequestedCompositionType()),
-+            static_cast<int>(layer->composition), layer->flags.skip,
-+            layer->flags.sde_preferred, trace_buffer.usage,
-+            static_cast<int>(trace_buffer.format), trace_secure,
-+            trace_buffer.flags.secure_display, trace_buffer.flags.secure_camera,
-+            trace_protected_usage, trace_buffer.flags.video, trace_buffer.buffer_id,
-+            layer->src_rect.left, layer->src_rect.top, layer->src_rect.right,
-+            layer->src_rect.bottom, layer->dst_rect.left, layer->dst_rect.top,
-+            layer->dst_rect.right, layer->dst_rect.bottom);
-+    }
+@@ -852,10 +999,91 @@ void HWCDisplay::BuildLayerStack() {
      layer_stack_.layers.push_back(layer);
    }
  
@@ -355,40 +273,13 @@ index 52d0426245..6e962eb7d9 100644
 +    }
 +    tb321fu_secure_video_overlay_hold_pending_ =
 +        tb321fu_secure_video_overlay_hold_frames_ > 0 && tb321fu_secure_video_present;
-+    const int tb321fu_overlay_hold_before = tb321fu_secure_video_overlay_hold_frames_;
 +    if (tb321fu_secure_video_overlay_hold_pending_) {
 +      tb321fu_secure_video_overlay_hold_frames_--;
 +    }
-+    if (tb321fu_secure_video_overlay_hold_pending_ &&
-+        tb321fu_secure_video_transition_trace) {
-+      DLOGW("TB321FU_SECURE_VIDEO overlay_hold_pending frames_before=%d frames_after=%d"
-+            " present=%d blocks_prev=%d",
-+            tb321fu_overlay_hold_before, tb321fu_secure_video_overlay_hold_frames_,
-+            tb321fu_secure_video_present, tb321fu_secure_video_overlay_blocks_sde_prev_);
-+    }
 +    if (!tb321fu_secure_video_present) {
-+      if ((tb321fu_overlay_hold_before > 0 || tb321fu_secure_video_overlay_blocks_sde_prev_) &&
-+          tb321fu_secure_video_transition_trace) {
-+        DLOGW("TB321FU_SECURE_VIDEO overlay_hold_clear reason=no_secure_video"
-+              " frames_before=%d blocks_prev=%d",
-+              tb321fu_overlay_hold_before, tb321fu_secure_video_overlay_blocks_sde_prev_);
-+      }
 +      tb321fu_secure_video_overlay_hold_pending_ = false;
 +      tb321fu_secure_video_overlay_hold_frames_ = 0;
 +      tb321fu_secure_video_overlay_blocks_sde_prev_ = false;
-+    }
-+    if (tb321fu_secure_video_transition && tb321fu_secure_video_transition_trace) {
-+      DLOGW("TB321FU_SECURE_VIDEO transition present=%d previous=%d, forcing full prepare",
-+            tb321fu_secure_video_present, tb321fu_secure_video_present_prev_);
-+    } else if (tb321fu_secure_video_transition_pending_ &&
-+               tb321fu_secure_video_transition_trace) {
-+      DLOGW("TB321FU_SECURE_VIDEO transition settle frame, forcing full prepare");
-+    }
-+    if (tb321fu_secure_video_exit_client_pending_ && tb321fu_secure_video_transition_trace) {
-+      DLOGW("TB321FU_SECURE_VIDEO exit settle frame, forcing client composition when safe");
-+    }
-+    if (tb321fu_secure_video_overlay_hold_pending_ && tb321fu_secure_video_transition_trace) {
-+      DLOGW("TB321FU_SECURE_VIDEO overlay hold frame, avoiding protected SDE handoff");
 +    }
 +    if (tb321fu_secure_video_transition && !tb321fu_secure_video_present &&
 +        property_get_bool("debug.display.tb321fu_secure_video_exit_target_guard", false)) {
@@ -425,137 +316,19 @@ index 52d0426245..6e962eb7d9 100644
 +          "debug.display.tb321fu_secure_video_exit_client_compose", false);
 +      if (tb321fu_exit_client_compose) {
 +        MarkLayersForClientComposition();
-+        if (tb321fu_secure_video_transition_trace) {
-+          DLOGW("TB321FU_SECURE_VIDEO legacy exit client composition applied");
-+        }
-+      } else if (tb321fu_secure_video_transition_trace) {
-+        DLOGW("TB321FU_SECURE_VIDEO exit client composition disabled; keeping SDM prepare guard");
 +      }
-+    } else if (tb321fu_secure_video_transition_trace) {
-+      DLOGW("TB321FU_SECURE_VIDEO exit client composition skipped for secure layer stack");
 +    }
 +  }
    layer_stack_.flags.advance_fb_present = client_target_3_1_set_;
    // Append client target to the layer stack
    Layer *sdm_client_target = client_target_->GetSDMLayer();
-@@ -1285,11 +1626,17 @@ HWC3::Error HWCDisplay::GetActiveConfig(Config *out_config) {
- HWC3::Error HWCDisplay::SetClientTarget(buffer_handle_t target, shared_ptr<Fence> acquire_fence,
-                                         int32_t dataspace, Region damage) {
-   DTRACE_SCOPED();
-+  const bool tb321fu_client_target_trace =
-+      property_get_bool("debug.display.tb321fu_client_target_trace", false);
-   // TODO(user): SurfaceFlinger gives us a null pointer here when doing full SDE composition
-   // The error is problematic for layer caching as it would overwrite our cached client target.
-   // Reported bug 28569722 to resolve this.
-   // For now, continue to use the last valid buffer reported to us for layer caching.
-   if (target == nullptr) {
-+    if (tb321fu_client_target_trace) {
-+      DLOGW("TB321FU_CLIENT_TARGET null target cached=%p acquire_fence_null=%d dataspace=%d",
-+            static_cast<const void *>(client_target_handle_), acquire_fence == nullptr, dataspace);
-+    }
-     return HWC3::Error::None;
-   }
- 
-@@ -1297,6 +1644,13 @@ HWC3::Error HWCDisplay::SetClientTarget(buffer_handle_t target, shared_ptr<Fence
-     DLOGV_IF(kTagClient, "Re-using cached buffer");
-   }
- 
-+  if (tb321fu_client_target_trace) {
-+    DLOGW("TB321FU_CLIENT_TARGET set target=%p cached_before=%p acquire_fence_null=%d "
-+          "dataspace=%d",
-+          static_cast<const void *>(target), static_cast<const void *>(client_target_handle_),
-+          acquire_fence == nullptr, dataspace);
-+  }
-+
-   Layer *sdm_layer = client_target_->GetSDMLayer();
-   sdm_layer->frame_rate = std::min(current_refresh_rate_, HWCDisplay::GetThrottlingRefreshRate());
- 
-@@ -1596,6 +1950,33 @@ HWC3::Error HWCDisplay::HandlePrepareError(DisplayError error) {
-     WaitOnPreviousFence();
-     MarkLayersForGPUBypass();
-     geometry_changes_on_doze_suspend_ |= geometry_changes_;
-+  } else if (error == kErrorResources &&
-+             property_get_bool("debug.display.tb321fu_resource_client_fallback", false)) {
-+    bool secure_stack = layer_stack_.flags.secure_present;
-+    if (!secure_stack) {
-+      for (auto hwc_layer : layer_set_) {
-+        Layer *layer = hwc_layer->GetSDMLayer();
-+        const LayerBuffer &buffer = layer->input_buffer;
-+        if (buffer.flags.secure || buffer.flags.secure_display || buffer.flags.secure_camera) {
-+          secure_stack = true;
-+          break;
-+        }
-+      }
-+    }
-+    if (secure_stack) {
-+      DLOGW("TB321FU_RESFALLBACK skipped for secure/protected layer stack");
-+      callbacks_->Refresh(id_);
-+      return HWC3::Error::BadDisplay;
-+    }
-+    DLOGW("TB321FU_RESFALLBACK Prepare resources exhausted, requesting client composition");
-+    WaitOnPreviousFence();
-+    for (auto hwc_layer : layer_set_) {
-+      Layer *layer = hwc_layer->GetSDMLayer();
-+      layer->composition = kCompositionGPU;
-+      layer->flags.skip = true;
-+    }
-+    layer_stack_.flags.skip_present = true;
-+    geometry_changes_on_doze_suspend_ |= geometry_changes_;
-   } else {
-     DLOGW("Prepare failed. Error = %d", error);
-     // Prepare cycle can fail on a newly connected display if insufficient pipes
-@@ -1628,6 +2009,25 @@ HWC3::Error HWCDisplay::PostPrepareLayerStack(uint32_t *out_num_types, uint32_t
-     // Set SDM composition to HWC3 type in HWCLayer
-     hwc_layer->SetComposition(composition);
-     Composition device_composition = hwc_layer->GetDeviceSelectedCompositionType();
-+    if (property_get_bool("debug.display.tb321fu_prepare_trace", false)) {
-+      const LayerBuffer &buffer = layer->input_buffer;
-+      const bool protected_usage = (buffer.usage & GRALLOC_USAGE_PROTECTED) != 0;
-+      const bool secure_video =
-+          buffer.flags.video &&
-+          (buffer.flags.secure || buffer.flags.secure_display || buffer.flags.secure_camera ||
-+           protected_usage);
-+      if (secure_video) {
-+        DLOGW("TB321FU_SECURE_VIDEO postprepare layer=%" PRIu64
-+              " requested=%d device=%d sdm_comp=%d skip=%d sde_preferred=%d"
-+              " secure=%d secure_display=%d secure_camera=%d protected_usage=%d"
-+              " fmt=%d usage=0x%" PRIx64,
-+              layer->layer_id, static_cast<int>(requested_composition),
-+              static_cast<int>(device_composition), static_cast<int>(composition),
-+              layer->flags.skip, layer->flags.sde_preferred, buffer.flags.secure,
-+              buffer.flags.secure_display, buffer.flags.secure_camera, protected_usage,
-+              static_cast<int>(buffer.format), buffer.usage);
-+      }
-+    }
-     if (device_composition == Composition::CLIENT) {
-       has_client_composition_ = true;
-     }
-@@ -2283,6 +2683,17 @@ int HWCDisplay::SetFrameBufferResolution(uint32_t x_pixels, uint32_t y_pixels) {
-   client_target_layer->input_buffer.unaligned_height = y_pixels;
-   client_target_layer->plane_alpha = 255;
- 
-+  int tb321fu_buffer_trace = 0;
-+  HWCDebugHandler::Get()->GetProperty("debug.display.tb321fu_buffer_trace",
-+                                      &tb321fu_buffer_trace);
-+  if (tb321fu_buffer_trace) {
-+    DLOGW("TB321FU_BUFTRACE fb_config display=%" PRIu64
-+          " requested=%ux%u ubwc_disabled=%d usage=0x%x flags=0x%x"
-+          " aligned=%dx%d sdm_fmt=%s",
-+          id_, x_pixels, y_pixels, ubwc_disabled, usage, flags, aligned_width, aligned_height,
-+          GetFormatString(client_target_layer->input_buffer.format));
-+  }
-+
-   return 0;
- }
- 
-@@ -2425,11 +2836,31 @@ void HWCDisplay::MarkLayersForClientComposition() {
+@@ -2425,11 +2653,25 @@ void HWCDisplay::MarkLayersForClientComposition() {
    // SDM does not handle this layer and hwc_layer composition will be
    // set correctly at the end of Prepare.
    DLOGV_IF(kTagClient, "HWC Layers marked for GPU comp");
 +  const bool tb321fu_exempt_secure_video =
 +      id_ == HWC_DISPLAY_PRIMARY &&
 +      property_get_bool("debug.display.tb321fu_secure_video_exempt_client_fallback", false);
-+  bool tb321fu_secure_video_exempted = false;
 +  bool any_layer_skipped = false;
    for (auto hwc_layer : layer_set_) {
      Layer *layer = hwc_layer->GetSDMLayer();
@@ -564,15 +337,10 @@ index 52d0426245..6e962eb7d9 100644
 +    const bool secure = buffer.flags.secure || buffer.flags.secure_display ||
 +                        buffer.flags.secure_camera || protected_usage;
 +    if (tb321fu_exempt_secure_video && secure && buffer.flags.video) {
-+      tb321fu_secure_video_exempted = true;
 +      continue;
 +    }
      layer->flags.skip = true;
 +    any_layer_skipped = true;
-+  }
-+  if (tb321fu_secure_video_exempted &&
-+      property_get_bool("debug.display.tb321fu_buffer_trace", false)) {
-+    DLOGW("TB321FU_SECURE_VIDEO exempted from client fallback");
 +  }
 +  if (any_layer_skipped) {
 +    layer_stack_.flags.skip_present = true;
@@ -581,7 +349,7 @@ index 52d0426245..6e962eb7d9 100644
  }
  
  void HWCDisplay::ApplyScanAdjustment(Rect *display_frame) {}
-@@ -2751,6 +3182,16 @@ bool HWCDisplay::CanSkipSdmPrepare(uint32_t *num_types, uint32_t *num_requests)
+@@ -2751,6 +2993,13 @@ bool HWCDisplay::CanSkipSdmPrepare(uint32_t *num_types, uint32_t *num_requests)
      return false;
    }
  
@@ -589,9 +357,6 @@ index 52d0426245..6e962eb7d9 100644
 +      tb321fu_secure_video_transition_pending_ ||
 +      tb321fu_secure_video_exit_client_pending_ ||
 +      tb321fu_secure_video_overlay_hold_pending_) {
-+    if (property_get_bool("debug.display.tb321fu_buffer_trace", false)) {
-+      DLOGW("TB321FU_SECURE_VIDEO prepare/transition/client/overlay guard blocks CanSkipSdmPrepare");
-+    }
 +    return false;
 +  }
 +
@@ -618,31 +383,8 @@ index 69e918ccb8..637016b90e 100644
    bool solid_fill_enable_ = false;
    Layer *solid_fill_layer_ = NULL;
    LayerRect solid_fill_rect_ = {};
-diff --git a/composer/hwc_display_builtin.cpp b/composer/hwc_display_builtin.cpp
-index b7ff24b5b2..9e6b966b19 100644
---- a/composer/hwc_display_builtin.cpp
-+++ b/composer/hwc_display_builtin.cpp
-@@ -537,6 +537,18 @@ HWC3::Error HWCDisplayBuiltIn::SetColorTransform(const float *matrix,
- 
-   auto status = color_mode_->SetColorTransform(matrix, hint);
-   if (status != HWC3::Error::None) {
-+    const bool identity_failure_no_latch =
-+        hint == HAL_COLOR_TRANSFORM_IDENTITY &&
-+        property_get_bool("debug.display.tb321fu_identity_color_transform_no_latch", false);
-+    if (identity_failure_no_latch) {
-+      // Identity restores the neutral transform; do not preserve a stale GPU fallback latch.
-+      DLOGW("TB321FU_COLOR_TRANSFORM identity failure not latched, status = %d",
-+            static_cast<int32_t>(status));
-+      callbacks_->Refresh(id_);
-+      color_tranform_failed_ = false;
-+      return status;
-+    }
-+
-     DLOGE("failed for hint = %d", hint);
-     color_tranform_failed_ = true;
-     return status;
 diff --git a/composer/hwc_layers.cpp b/composer/hwc_layers.cpp
-index 1d06a7cbcd..b67668398c 100644
+index 1d06a7cbcd..b718f16050 100644
 --- a/composer/hwc_layers.cpp
 +++ b/composer/hwc_layers.cpp
 @@ -27,6 +27,8 @@
@@ -676,31 +418,17 @@ index 1d06a7cbcd..b67668398c 100644
    bool secure_camera = secure_ && (flag & qtigralloc::PRIV_FLAGS_CAMERA_WRITE);
    bool secure_display = (flag & qtigralloc::PRIV_FLAGS_SECURE_DISPLAY);
    if (secure_ != layer_buffer->flags.secure || secure_camera != layer_buffer->flags.secure_camera ||
-@@ -452,9 +465,21 @@ HWC3::Error HWCLayer::SetLayerBuffer(buffer_handle_t buffer, shared_ptr<Fence> a
+@@ -452,10 +465,6 @@ HWC3::Error HWCLayer::SetLayerBuffer(buffer_handle_t buffer, shared_ptr<Fence> a
    if (err != gralloc::Error::NONE) {
      DLOGW("Failed to retrieve buffer id");
    }
 -  err = gralloc::GetMetaDataValue(hnd, (int64_t)StandardMetadataType::USAGE, &layer_buffer->usage);
 -  if (err != gralloc::Error::NONE) {
 -    DLOGW("Failed to retrieve handle usage");
-+  int tb321fu_buffer_trace = 0;
-+  HWCDebugHandler::Get()->GetProperty("debug.display.tb321fu_buffer_trace",
-+                                      &tb321fu_buffer_trace);
-+  if (tb321fu_buffer_trace) {
-+    DLOGW("TB321FU_BUFTRACE import display=%" PRIu64 " layer=%" PRIu64
-+          " comp=%d handle=0x%" PRIx64 " handle_id=%" PRIu64
-+          " fd=%d fmt=%d priv=0x%x ubwc=%d sdm_fmt=%s"
-+          " aligned=%dx%d unaligned=%ux%u qti_stride_px=%u size=%u usage=0x%" PRIx64
-+          " buffer_type=%d",
-+          display_id_, id_, layer_->composition, reinterpret_cast<uint64_t>(handle),
-+          layer_buffer->handle_id, buffer_fd_, fmt, flag,
-+          (flag & qtigralloc::PRIV_FLAGS_UBWC_ALIGNED) ? 1 : 0, GetFormatString(format),
-+          aligned_width, aligned_height, layer_buffer->unaligned_width,
-+          layer_buffer->unaligned_height, layer_buffer->planes[0].stride, layer_buffer->size,
-+          layer_buffer->usage, buffer_type);
-   }
+-  }
    return HWC3::Error::None;
  }
+ 
 diff --git a/composer/hwc_session.cpp b/composer/hwc_session.cpp
 index 99bb461dc5..7d3ee008b4 100644
 --- a/composer/hwc_session.cpp
@@ -949,1843 +677,6 @@ index 38f4e5a66b..8b11f64404 100644
      ],
      cflags: [
          "-fno-operator-names",
-diff --git a/sdm/libs/core/comp_manager.cpp b/sdm/libs/core/comp_manager.cpp
-index 745d6d25a9..a636eb7fba 100644
---- a/sdm/libs/core/comp_manager.cpp
-+++ b/sdm/libs/core/comp_manager.cpp
-@@ -32,6 +32,8 @@
- #include <core/buffer_allocator.h>
- #include <utils/constants.h>
- #include <utils/debug.h>
-+#include <hardware/gralloc.h>
-+#include <inttypes.h>
- #include <set>
- #include <string>
- #include <vector>
-@@ -45,6 +47,1056 @@
- 
- namespace sdm {
- 
-+namespace {
-+
-+bool Tb321fuPropertyEnabled(const char *property_name) {
-+  int value = 0;
-+  return Debug::GetProperty(property_name, &value) == 0 && value == 1;
-+}
-+
-+bool Tb321fuLayerUsesProtectedMemory(const LayerBuffer &buffer) {
-+  return buffer.flags.secure || buffer.flags.secure_display || buffer.flags.secure_camera ||
-+         ((buffer.usage & GRALLOC_USAGE_PROTECTED) != 0);
-+}
-+
-+bool Tb321fuIsSecureVideoLayer(const Layer *layer) {
-+  if (!layer) {
-+    return false;
-+  }
-+
-+  const LayerBuffer &buffer = layer->input_buffer;
-+  return buffer.flags.video && Tb321fuLayerUsesProtectedMemory(buffer);
-+}
-+
-+bool Tb321fuIsNonProtectedRgbLayer(const Layer *layer) {
-+  if (!layer) {
-+    return false;
-+  }
-+
-+  const LayerBuffer &buffer = layer->input_buffer;
-+  return !Tb321fuLayerUsesProtectedMemory(buffer) && !buffer.flags.video &&
-+         IS_RGB_FORMAT(buffer.format);
-+}
-+
-+float Tb321fuRectArea(const LayerRect &rect) {
-+  const float width = rect.right - rect.left;
-+  const float height = rect.bottom - rect.top;
-+  return (width > 0.0f && height > 0.0f) ? width * height : 0.0f;
-+}
-+
-+float Tb321fuRectOverlapArea(const LayerRect &a, const LayerRect &b) {
-+  const float left = (a.left > b.left) ? a.left : b.left;
-+  const float top = (a.top > b.top) ? a.top : b.top;
-+  const float right = (a.right < b.right) ? a.right : b.right;
-+  const float bottom = (a.bottom < b.bottom) ? a.bottom : b.bottom;
-+  const float width = right - left;
-+  const float height = bottom - top;
-+  return (width > 0.0f && height > 0.0f) ? width * height : 0.0f;
-+}
-+
-+bool Tb321fuRectCoversBuiltInPanel(const LayerRect &rect) {
-+  const float kPanelWidth = 1600.0f;
-+  const float kPanelHeight = 2560.0f;
-+  const float kPanelArea = kPanelWidth * kPanelHeight;
-+  const float kEdgeSlop = 1.0f;
-+
-+  return rect.left <= kEdgeSlop && rect.top <= kEdgeSlop &&
-+         rect.right >= kPanelWidth - kEdgeSlop && rect.bottom >= kPanelHeight - kEdgeSlop &&
-+         Tb321fuRectArea(rect) >= kPanelArea * 0.95f;
-+}
-+
-+bool Tb321fuMapDstRectToSrcRect(const Layer &layer, const LayerRect &dst_rect,
-+                                LayerRect *src_rect) {
-+  if (!src_rect || layer.transform.rotation != 0.0f ||
-+      layer.transform.flip_horizontal || layer.transform.flip_vertical) {
-+    return false;
-+  }
-+
-+  const float dst_width = layer.dst_rect.right - layer.dst_rect.left;
-+  const float dst_height = layer.dst_rect.bottom - layer.dst_rect.top;
-+  const float src_width = layer.src_rect.right - layer.src_rect.left;
-+  const float src_height = layer.src_rect.bottom - layer.src_rect.top;
-+  if (dst_width <= 0.0f || dst_height <= 0.0f ||
-+      src_width <= 0.0f || src_height <= 0.0f ||
-+      Tb321fuRectArea(dst_rect) <= 0.0f) {
-+    return false;
-+  }
-+
-+  const float x_scale = src_width / dst_width;
-+  const float y_scale = src_height / dst_height;
-+  src_rect->left = layer.src_rect.left + ((dst_rect.left - layer.dst_rect.left) * x_scale);
-+  src_rect->right = layer.src_rect.left + ((dst_rect.right - layer.dst_rect.left) * x_scale);
-+  src_rect->top = layer.src_rect.top + ((dst_rect.top - layer.dst_rect.top) * y_scale);
-+  src_rect->bottom = layer.src_rect.top + ((dst_rect.bottom - layer.dst_rect.top) * y_scale);
-+  return Tb321fuRectArea(*src_rect) > 0.0f;
-+}
-+
-+LayerRect Tb321fuIntersectRect(const LayerRect &a, const LayerRect &b) {
-+  LayerRect rect = {};
-+  rect.left = (a.left > b.left) ? a.left : b.left;
-+  rect.top = (a.top > b.top) ? a.top : b.top;
-+  rect.right = (a.right < b.right) ? a.right : b.right;
-+  rect.bottom = (a.bottom < b.bottom) ? a.bottom : b.bottom;
-+  if (Tb321fuRectArea(rect) <= 0.0f) {
-+    return {};
-+  }
-+  return rect;
-+}
-+
-+void Tb321fuAppendPositiveRect(std::vector<LayerRect> *rects, const LayerRect &rect) {
-+  if (rects && Tb321fuRectArea(rect) > 0.0f) {
-+    rects->push_back(rect);
-+  }
-+}
-+
-+std::vector<LayerRect> Tb321fuSubtractRect(const LayerRect &source,
-+                                           const LayerRect &hole) {
-+  std::vector<LayerRect> rects;
-+  const LayerRect clipped_hole = Tb321fuIntersectRect(source, hole);
-+  if (Tb321fuRectArea(source) <= 0.0f) {
-+    return rects;
-+  }
-+  if (Tb321fuRectArea(clipped_hole) <= 0.0f) {
-+    rects.push_back(source);
-+    return rects;
-+  }
-+
-+  LayerRect top = source;
-+  top.bottom = clipped_hole.top;
-+  Tb321fuAppendPositiveRect(&rects, top);
-+
-+  LayerRect bottom = source;
-+  bottom.top = clipped_hole.bottom;
-+  Tb321fuAppendPositiveRect(&rects, bottom);
-+
-+  LayerRect left = source;
-+  left.top = clipped_hole.top;
-+  left.right = clipped_hole.left;
-+  left.bottom = clipped_hole.bottom;
-+  Tb321fuAppendPositiveRect(&rects, left);
-+
-+  LayerRect right = source;
-+  right.left = clipped_hole.right;
-+  right.top = clipped_hole.top;
-+  right.bottom = clipped_hole.bottom;
-+  Tb321fuAppendPositiveRect(&rects, right);
-+
-+  return rects;
-+}
-+
-+std::string Tb321fuBoolVectorString(const std::vector<bool> &values) {
-+  std::string result;
-+  for (size_t i = 0; i < values.size(); i++) {
-+    if (!result.empty()) {
-+      result += ",";
-+    }
-+    result += values.at(i) ? "1" : "0";
-+  }
-+  return result.empty() ? "none" : result;
-+}
-+
-+std::string Tb321fuUint8VectorString(const std::vector<uint8_t> &values) {
-+  std::string result;
-+  for (size_t i = 0; i < values.size(); i++) {
-+    if (!result.empty()) {
-+      result += ",";
-+    }
-+    result += std::to_string(static_cast<uint32_t>(values.at(i)));
-+  }
-+  return result.empty() ? "none" : result;
-+}
-+
-+const char *Tb321fuCompositionName(LayerComposition composition) {
-+  switch (composition) {
-+    case kCompositionGPU:
-+      return "GPU";
-+    case kCompositionStitch:
-+      return "STITCH";
-+    case kCompositionDemura:
-+      return "DEMURA";
-+    case kCompositionSDE:
-+      return "SDE";
-+    case kCompositionCursor:
-+      return "CURSOR";
-+    case kCompositionNone:
-+      return "NONE";
-+    case kCompositionGPUTarget:
-+      return "GPU_TARGET";
-+    case kCompositionStitchTarget:
-+      return "STITCH_TARGET";
-+    case kCompositionCWBTarget:
-+      return "CWB_TARGET";
-+    case kCompositionIWE:
-+      return "IWE";
-+  }
-+  return "UNKNOWN";
-+}
-+
-+void Tb321fuDumpHwLayerTrace(const char *stage, const HWResourceInfo &hw_res_info,
-+                             const DispLayerStack *disp_layer_stack, int32_t display_id,
-+                             int32_t display_type, uint32_t attempt, DisplayError error) {
-+  if (!Tb321fuPropertyEnabled("debug.display.tb321fu_prepare_trace")) {
-+    return;
-+  }
-+
-+  const HWLayersInfo *info = disp_layer_stack ? &disp_layer_stack->info : nullptr;
-+  const LayerStack *stack = disp_layer_stack ? disp_layer_stack->stack : nullptr;
-+  const uint32_t total_source_pipes =
-+      hw_res_info.num_vig_pipe + hw_res_info.num_rgb_pipe + hw_res_info.num_dma_pipe;
-+  DLOGW("TB321FU_CMPTRACE_HW stage=%s display %d-%d attempt=%u error=%d "
-+        "hw_layers=%zu index=%zu roi=%zu layer_exts=%zu app=%u gpu_index=%d do_hw_validate=%d "
-+        "total_source_pipes=%u vig=%u rgb=%u dma=%u cursor=%u blend_stages=%u "
-+        "max_pipe_width=%u max_scaler_pipe_width=%u secure_blend_stage=%d",
-+        stage ? stage : "unknown", display_id, display_type, attempt, error,
-+        info ? info->hw_layers.size() : 0, info ? info->index.size() : 0,
-+        info ? info->roi_index.size() : 0, info ? info->layer_exts.size() : 0,
-+        info ? info->app_layer_count : 0, info ? info->gpu_target_index : -1,
-+        info ? info->do_hw_validate : 0,
-+        total_source_pipes, hw_res_info.num_vig_pipe, hw_res_info.num_rgb_pipe,
-+        hw_res_info.num_dma_pipe, hw_res_info.num_cursor_pipe, hw_res_info.num_blending_stages,
-+        hw_res_info.max_pipe_width, hw_res_info.max_scaler_pipe_width,
-+        hw_res_info.secure_disp_blend_stage);
-+
-+  if (!info) {
-+    return;
-+  }
-+
-+  for (size_t i = 0; i < info->hw_layers.size() && i < kMaxSDELayers; i++) {
-+    const Layer &hw_layer = info->hw_layers.at(i);
-+    const HWLayerConfig &config = info->config[i];
-+    const uint32_t sdm_index =
-+        (i < info->index.size()) ? info->index.at(i) : UINT32_MAX;
-+    const Layer *stack_layer =
-+        (stack && sdm_index < stack->layers.size()) ? stack->layers.at(sdm_index) : nullptr;
-+    const size_t excl_count =
-+        (i < info->layer_exts.size()) ? info->layer_exts.at(i).excl_rects.size() : 0;
-+    const LayerBuffer &buffer = hw_layer.input_buffer;
-+    const bool protected_memory = Tb321fuLayerUsesProtectedMemory(buffer);
-+    const bool secure_video = buffer.flags.video && protected_memory;
-+
-+    DLOGW("TB321FU_CMPTRACE_HW_LAYER stage=%s display %d-%d attempt=%u hw=%zu "
-+          "sdm_index=%u stack_layer=%" PRIu64 " stack_name=%s comp=%s(%d)"
-+          " secure_video=%d usage=0x%" PRIx64 " fmt=%d blend=%d alpha=%u excl_count=%zu"
-+          " left_valid=%d left_pipe=%u left_block=%d left_z=%u left_flags=0x%x"
-+          " left_src=[%.1f,%.1f,%.1f,%.1f] left_dst=[%.1f,%.1f,%.1f,%.1f]"
-+          " right_valid=%d right_pipe=%u right_block=%d right_z=%u right_flags=0x%x"
-+          " right_src=[%.1f,%.1f,%.1f,%.1f] right_dst=[%.1f,%.1f,%.1f,%.1f]",
-+          stage ? stage : "unknown", display_id, display_type, attempt, i, sdm_index,
-+          stack_layer ? stack_layer->layer_id : 0,
-+          stack_layer ? stack_layer->layer_name.c_str() : "unknown",
-+          Tb321fuCompositionName(hw_layer.composition), static_cast<int>(hw_layer.composition),
-+          secure_video, buffer.usage, static_cast<int>(buffer.format),
-+          static_cast<int>(hw_layer.blending), hw_layer.plane_alpha, excl_count,
-+          config.left_pipe.valid, config.left_pipe.pipe_id,
-+          static_cast<int>(config.left_pipe.sub_block_type), config.left_pipe.z_order,
-+          config.left_pipe.flags, config.left_pipe.src_roi.left, config.left_pipe.src_roi.top,
-+          config.left_pipe.src_roi.right, config.left_pipe.src_roi.bottom,
-+          config.left_pipe.dst_roi.left, config.left_pipe.dst_roi.top,
-+          config.left_pipe.dst_roi.right, config.left_pipe.dst_roi.bottom,
-+          config.right_pipe.valid, config.right_pipe.pipe_id,
-+          static_cast<int>(config.right_pipe.sub_block_type), config.right_pipe.z_order,
-+          config.right_pipe.flags, config.right_pipe.src_roi.left, config.right_pipe.src_roi.top,
-+          config.right_pipe.src_roi.right, config.right_pipe.src_roi.bottom,
-+          config.right_pipe.dst_roi.left, config.right_pipe.dst_roi.top,
-+          config.right_pipe.dst_roi.right, config.right_pipe.dst_roi.bottom);
-+  }
-+}
-+
-+bool Tb321fuIsGpuTargetOnlyStrategy(const DispLayerStack *disp_layer_stack,
-+                                    bool *gpu_target_is_protected) {
-+  if (gpu_target_is_protected) {
-+    *gpu_target_is_protected = false;
-+  }
-+
-+  if (!disp_layer_stack || !disp_layer_stack->stack ||
-+      disp_layer_stack->info.gpu_target_index < 0 ||
-+      disp_layer_stack->info.hw_layers.size() != 1 ||
-+      disp_layer_stack->info.index.size() != 1) {
-+    return false;
-+  }
-+
-+  const uint32_t gpu_target_index = UINT32(disp_layer_stack->info.gpu_target_index);
-+  if (disp_layer_stack->info.index.at(0) != gpu_target_index ||
-+      disp_layer_stack->info.hw_layers.at(0).composition != kCompositionGPUTarget ||
-+      gpu_target_index >= disp_layer_stack->stack->layers.size()) {
-+    return false;
-+  }
-+
-+  if (gpu_target_is_protected) {
-+    *gpu_target_is_protected = Tb321fuLayerUsesProtectedMemory(
-+        disp_layer_stack->stack->layers.at(gpu_target_index)->input_buffer);
-+  }
-+  return true;
-+}
-+
-+struct Tb321fuForcedHwLayer {
-+  Layer layer = {};
-+  uint32_t sdm_index = 0;
-+  LayerExt layer_ext = {};
-+};
-+
-+void Tb321fuSetForcedHwLayerList(HWLayersInfo *info,
-+                                 const std::vector<Tb321fuForcedHwLayer> &layers) {
-+  if (!info) {
-+    return;
-+  }
-+
-+  info->hw_layers.clear();
-+  info->index.clear();
-+  info->roi_index.clear();
-+  info->layer_exts.clear();
-+
-+  for (const Tb321fuForcedHwLayer &entry : layers) {
-+    info->hw_layers.push_back(entry.layer);
-+    info->index.push_back(entry.sdm_index);
-+    info->roi_index.push_back(0);
-+    info->layer_exts.push_back(entry.layer_ext);
-+  }
-+}
-+
-+void Tb321fuSetForcedHwLayers(HWLayersInfo *info, const Layer &first_layer,
-+                              uint32_t first_index, const LayerExt &first_ext,
-+                              const Layer *second_layer, uint32_t second_index,
-+                              const LayerExt *second_ext) {
-+  std::vector<Tb321fuForcedHwLayer> forced_layers;
-+  Tb321fuForcedHwLayer first = {};
-+  first.layer = first_layer;
-+  first.sdm_index = first_index;
-+  first.layer_ext = first_ext;
-+  forced_layers.push_back(first);
-+
-+  if (second_layer) {
-+    Tb321fuForcedHwLayer second = {};
-+    second.layer = *second_layer;
-+    second.sdm_index = second_index;
-+    second.layer_ext = second_ext ? *second_ext : LayerExt{};
-+    forced_layers.push_back(second);
-+  }
-+
-+  Tb321fuSetForcedHwLayerList(info, forced_layers);
-+}
-+
-+bool Tb321fuForceSecureVideoOnlySdeFallback(DispLayerStack *disp_layer_stack,
-+                                            int32_t display_id,
-+                                            int32_t display_type,
-+                                            uint32_t attempt) {
-+  bool gpu_target_is_protected = false;
-+  if (!Tb321fuPropertyEnabled("debug.display.tb321fu_secure_video_gpu_only_sde_fallback") ||
-+      !disp_layer_stack || !disp_layer_stack->stack ||
-+      !disp_layer_stack->stack->flags.reserved1 ||
-+      !Tb321fuIsGpuTargetOnlyStrategy(disp_layer_stack, &gpu_target_is_protected)) {
-+    return false;
-+  }
-+
-+  LayerStack *layer_stack = disp_layer_stack->stack;
-+  uint32_t secure_video_index = UINT32_MAX;
-+  for (uint32_t i = 0; i < disp_layer_stack->info.app_layer_count &&
-+                       i < layer_stack->layers.size(); i++) {
-+    Layer *candidate = layer_stack->layers.at(i);
-+    if (Tb321fuIsSecureVideoLayer(candidate) && candidate->flags.sde_preferred &&
-+        !candidate->flags.skip) {
-+      secure_video_index = i;
-+      break;
-+    }
-+  }
-+
-+  if (secure_video_index == UINT32_MAX) {
-+    if (Tb321fuPropertyEnabled("debug.display.tb321fu_prepare_trace")) {
-+      DLOGW("TB321FU_SECURE_VIDEO gpu-only fallback skipped display %d-%d attempt=%u "
-+            "reason=no_sde_preferred_secure_video gpu_target_protected=%d",
-+            display_id, display_type, attempt, gpu_target_is_protected);
-+    }
-+    return false;
-+  }
-+
-+  for (uint32_t i = 0; i < disp_layer_stack->info.app_layer_count &&
-+                       i < layer_stack->layers.size(); i++) {
-+    layer_stack->layers.at(i)->composition = kCompositionGPU;
-+    layer_stack->layers.at(i)->request.flags.request_flags = 0;
-+  }
-+
-+  Layer *secure_video_layer = layer_stack->layers.at(secure_video_index);
-+  secure_video_layer->composition = kCompositionSDE;
-+  secure_video_layer->flags.skip = false;
-+  secure_video_layer->flags.sde_preferred = true;
-+  secure_video_layer->request.flags.request_flags = 0;
-+
-+  Layer hw_layer = *secure_video_layer;
-+  hw_layer.composition = kCompositionSDE;
-+  hw_layer.flags.skip = false;
-+  hw_layer.flags.sde_preferred = true;
-+  hw_layer.request.flags.request_flags = 0;
-+
-+  Tb321fuSetForcedHwLayers(&disp_layer_stack->info, hw_layer, secure_video_index,
-+                           LayerExt{}, nullptr, 0, nullptr);
-+
-+  const LayerBuffer &buffer = secure_video_layer->input_buffer;
-+  DLOGW("TB321FU_SECURE_VIDEO gpu-only fallback display %d-%d attempt=%u "
-+        "video_index=%u layer=%" PRIu64 " usage=0x%" PRIx64
-+        " fmt=%d gpu_target_protected=%d dst=[%.1f,%.1f,%.1f,%.1f]",
-+        display_id, display_type, attempt, secure_video_index, secure_video_layer->layer_id,
-+        buffer.usage, static_cast<int>(buffer.format), gpu_target_is_protected,
-+        secure_video_layer->dst_rect.left, secure_video_layer->dst_rect.top,
-+        secure_video_layer->dst_rect.right, secure_video_layer->dst_rect.bottom);
-+  return true;
-+}
-+
-+bool Tb321fuApplySecureVideoRgbHolePunchHint(DispLayerStack *disp_layer_stack,
-+                                             int32_t display_id,
-+                                             int32_t display_type) {
-+  if (!Tb321fuPropertyEnabled("debug.display.tb321fu_secure_video_rgb_hole_punch_hint") ||
-+      display_type != kBuiltIn || !disp_layer_stack || !disp_layer_stack->stack ||
-+      !disp_layer_stack->stack->flags.reserved1 ||
-+      disp_layer_stack->stack->flags.skip_present ||
-+      disp_layer_stack->info.app_layer_count != 2) {
-+    return false;
-+  }
-+
-+  LayerStack *layer_stack = disp_layer_stack->stack;
-+  uint32_t secure_video_index = UINT32_MAX;
-+  for (uint32_t i = 0; i < disp_layer_stack->info.app_layer_count &&
-+                       i < layer_stack->layers.size(); i++) {
-+    Layer *candidate = layer_stack->layers.at(i);
-+    if (Tb321fuIsSecureVideoLayer(candidate) && candidate->flags.sde_preferred &&
-+        !candidate->flags.skip) {
-+      secure_video_index = i;
-+      break;
-+    }
-+  }
-+
-+  if (secure_video_index == UINT32_MAX ||
-+      secure_video_index + 1 >= disp_layer_stack->info.app_layer_count ||
-+      secure_video_index + 1 >= layer_stack->layers.size()) {
-+    return false;
-+  }
-+
-+  Layer *secure_video_layer = layer_stack->layers.at(secure_video_index);
-+  Layer *rgb_layer = layer_stack->layers.at(secure_video_index + 1);
-+  if (!secure_video_layer || !rgb_layer || !Tb321fuIsNonProtectedRgbLayer(rgb_layer) ||
-+      rgb_layer->flags.skip || rgb_layer->plane_alpha != 0xff ||
-+      rgb_layer->blending != kBlendingPremultiplied ||
-+      !Tb321fuRectCoversBuiltInPanel(rgb_layer->dst_rect)) {
-+    return false;
-+  }
-+
-+  const float secure_video_area = Tb321fuRectArea(secure_video_layer->dst_rect);
-+  const float rgb_overlap_area =
-+      Tb321fuRectOverlapArea(rgb_layer->dst_rect, secure_video_layer->dst_rect);
-+  const float secure_overlap_percent =
-+      (secure_video_area > 0.0f) ? ((rgb_overlap_area * 100.0f) / secure_video_area) : 0.0f;
-+  if (secure_overlap_percent < 95.0f) {
-+    return false;
-+  }
-+
-+  std::vector<LayerRect> source_regions =
-+      rgb_layer->visible_regions.empty() ? std::vector<LayerRect>{rgb_layer->dst_rect}
-+                                         : rgb_layer->visible_regions;
-+  std::vector<LayerRect> hole_punched_regions;
-+  for (const LayerRect &source_region : source_regions) {
-+    std::vector<LayerRect> subtracted =
-+        Tb321fuSubtractRect(source_region, secure_video_layer->dst_rect);
-+    hole_punched_regions.insert(hole_punched_regions.end(),
-+                                subtracted.begin(), subtracted.end());
-+  }
-+
-+  if (hole_punched_regions.empty()) {
-+    return false;
-+  }
-+
-+  const size_t old_visible_count = rgb_layer->visible_regions.size();
-+  rgb_layer->visible_regions = hole_punched_regions;
-+  rgb_layer->update_mask.set(kSurfaceInvalidate);
-+  rgb_layer->geometry_changes |= GeometryChanges::kDisplayFrame;
-+
-+  const LayerBuffer &video_buffer = secure_video_layer->input_buffer;
-+  const LayerBuffer &rgb_buffer = rgb_layer->input_buffer;
-+  DLOGW("TB321FU_SECURE_VIDEO rgb-hole-punch hint display %d-%d "
-+        "video_index=%u rgb_index=%u video_layer=%" PRIu64 " rgb_layer=%" PRIu64
-+        " video_usage=0x%" PRIx64 " video_fmt=%d rgb_usage=0x%" PRIx64
-+        " rgb_fmt=%d old_visible=%zu new_visible=%zu overlap=%.1f "
-+        "video=[%.1f,%.1f,%.1f,%.1f] rgb=[%.1f,%.1f,%.1f,%.1f]",
-+        display_id, display_type, secure_video_index, secure_video_index + 1,
-+        secure_video_layer->layer_id, rgb_layer->layer_id, video_buffer.usage,
-+        static_cast<int>(video_buffer.format), rgb_buffer.usage,
-+        static_cast<int>(rgb_buffer.format), old_visible_count,
-+        rgb_layer->visible_regions.size(), secure_overlap_percent,
-+        secure_video_layer->dst_rect.left, secure_video_layer->dst_rect.top,
-+        secure_video_layer->dst_rect.right, secure_video_layer->dst_rect.bottom,
-+        rgb_layer->dst_rect.left, rgb_layer->dst_rect.top,
-+        rgb_layer->dst_rect.right, rgb_layer->dst_rect.bottom);
-+  return true;
-+}
-+
-+bool Tb321fuForceSecureVideoGpuTargetPairFallback(DispLayerStack *disp_layer_stack,
-+                                                  const HWResourceInfo &hw_res_info,
-+                                                  int32_t display_id,
-+                                                  int32_t display_type,
-+                                                  uint32_t attempt) {
-+  bool gpu_target_is_protected = false;
-+  const uint32_t total_source_pipes =
-+      hw_res_info.num_vig_pipe + hw_res_info.num_rgb_pipe + hw_res_info.num_dma_pipe;
-+  if (!Tb321fuPropertyEnabled("debug.display.tb321fu_secure_video_gpu_target_pair_fallback") ||
-+      Tb321fuPropertyEnabled("debug.display.tb321fu_secure_video_gpu_only_sde_fallback") ||
-+      display_type != kBuiltIn ||
-+      !disp_layer_stack || !disp_layer_stack->stack ||
-+      !disp_layer_stack->stack->flags.reserved1 ||
-+      disp_layer_stack->stack->flags.skip_present ||
-+      disp_layer_stack->info.app_layer_count != 2 ||
-+      total_source_pipes < 2 ||
-+      hw_res_info.num_blending_stages < 2 ||
-+      !Tb321fuIsGpuTargetOnlyStrategy(disp_layer_stack, &gpu_target_is_protected)) {
-+    return false;
-+  }
-+
-+  LayerStack *layer_stack = disp_layer_stack->stack;
-+  if (disp_layer_stack->info.gpu_target_index < 0 ||
-+      UINT32(disp_layer_stack->info.gpu_target_index) >= layer_stack->layers.size()) {
-+    return false;
-+  }
-+
-+  uint32_t secure_video_index = UINT32_MAX;
-+  for (uint32_t i = 0; i < disp_layer_stack->info.app_layer_count &&
-+                       i < layer_stack->layers.size(); i++) {
-+    Layer *candidate = layer_stack->layers.at(i);
-+    if (Tb321fuIsSecureVideoLayer(candidate) && candidate->flags.sde_preferred &&
-+        !candidate->flags.skip) {
-+      secure_video_index = i;
-+      break;
-+    }
-+  }
-+
-+  if (secure_video_index == UINT32_MAX ||
-+      secure_video_index + 1 >= disp_layer_stack->info.app_layer_count ||
-+      secure_video_index + 1 >= layer_stack->layers.size()) {
-+    if (Tb321fuPropertyEnabled("debug.display.tb321fu_prepare_trace")) {
-+      DLOGW("TB321FU_SECURE_VIDEO gpu-target-pair fallback skipped display %d-%d attempt=%u "
-+            "reason=no_sde_preferred_secure_video_pair gpu_target_protected=%d",
-+            display_id, display_type, attempt, gpu_target_is_protected);
-+    }
-+    return false;
-+  }
-+
-+  Layer *secure_video_layer = layer_stack->layers.at(secure_video_index);
-+  Layer *rgb_layer = layer_stack->layers.at(secure_video_index + 1);
-+  if (!secure_video_layer || !rgb_layer) {
-+    return false;
-+  }
-+
-+  const LayerBuffer &rgb_buffer = rgb_layer->input_buffer;
-+  const float secure_video_area = Tb321fuRectArea(secure_video_layer->dst_rect);
-+  const float secure_overlap_area =
-+      Tb321fuRectOverlapArea(rgb_layer->dst_rect, secure_video_layer->dst_rect);
-+  const float secure_overlap_percent =
-+      (secure_video_area > 0.0f) ? ((secure_overlap_area * 100.0f) / secure_video_area) : 0.0f;
-+  if (Tb321fuLayerUsesProtectedMemory(rgb_buffer) || rgb_buffer.flags.video ||
-+      rgb_layer->flags.skip || rgb_layer->plane_alpha != 0xff ||
-+      rgb_layer->blending != kBlendingPremultiplied ||
-+      secure_overlap_percent < 95.0f ||
-+      !Tb321fuRectCoversBuiltInPanel(rgb_layer->dst_rect)) {
-+    if (Tb321fuPropertyEnabled("debug.display.tb321fu_prepare_trace")) {
-+      DLOGW("TB321FU_SECURE_VIDEO gpu-target-pair fallback skipped display %d-%d attempt=%u "
-+            "reason=rgb_guard rgb_idx=%u protected=%d video=%d skip=%d blend=%d "
-+            "alpha=%u overlap=%.1f",
-+            display_id, display_type, attempt, secure_video_index + 1,
-+            Tb321fuLayerUsesProtectedMemory(rgb_buffer), rgb_buffer.flags.video,
-+            rgb_layer->flags.skip, static_cast<int>(rgb_layer->blending),
-+            rgb_layer->plane_alpha, secure_overlap_percent);
-+    }
-+    return false;
-+  }
-+
-+  const uint32_t gpu_target_stack_index = UINT32(disp_layer_stack->info.gpu_target_index);
-+  Layer gpu_target_hw_layer = disp_layer_stack->info.hw_layers.at(0);
-+  LayerExt gpu_target_layer_ext =
-+      !disp_layer_stack->info.layer_exts.empty() ? disp_layer_stack->info.layer_exts.at(0)
-+                                                 : LayerExt{};
-+  const bool target_excl_rect =
-+      Tb321fuPropertyEnabled("debug.display.tb321fu_secure_video_gpu_target_excl_rect");
-+  if (target_excl_rect) {
-+    gpu_target_layer_ext.excl_rects.push_back(secure_video_layer->dst_rect);
-+  }
-+  if (disp_layer_stack->info.index.at(0) != gpu_target_stack_index ||
-+      gpu_target_hw_layer.composition != kCompositionGPUTarget) {
-+    return false;
-+  }
-+
-+  secure_video_layer->composition = kCompositionSDE;
-+  rgb_layer->composition = kCompositionGPU;
-+
-+  Layer secure_video_hw_layer = *secure_video_layer;
-+  secure_video_hw_layer.composition = kCompositionSDE;
-+
-+  Tb321fuSetForcedHwLayers(&disp_layer_stack->info, secure_video_hw_layer, secure_video_index,
-+                           LayerExt{}, &gpu_target_hw_layer, gpu_target_stack_index,
-+                           &gpu_target_layer_ext);
-+
-+  const LayerBuffer &video_buffer = secure_video_layer->input_buffer;
-+  const LayerBuffer &target_buffer = gpu_target_hw_layer.input_buffer;
-+  DLOGW("TB321FU_SECURE_VIDEO gpu-target-pair fallback display %d-%d attempt=%u "
-+        "video_index=%u gpu_target_stack_index=%u video_layer=%" PRIu64
-+        " rgb_layer=%" PRIu64 " video_usage=0x%" PRIx64 " video_fmt=%d "
-+        "target_usage=0x%" PRIx64 " target_fmt=%d target_protected=%d "
-+        "target_excl_rect=%d target_excl_count=%zu target_excl=[%.1f,%.1f,%.1f,%.1f] "
-+        "overlap=%.1f pipes_total=%u vig=%u rgb=%u dma=%u blend_stages=%u "
-+        "secure_blend_stage=%d",
-+        display_id, display_type, attempt, secure_video_index, gpu_target_stack_index,
-+        secure_video_layer->layer_id, rgb_layer->layer_id, video_buffer.usage,
-+        static_cast<int>(video_buffer.format), target_buffer.usage,
-+        static_cast<int>(target_buffer.format), gpu_target_is_protected,
-+        target_excl_rect, gpu_target_layer_ext.excl_rects.size(),
-+        secure_video_layer->dst_rect.left, secure_video_layer->dst_rect.top,
-+        secure_video_layer->dst_rect.right, secure_video_layer->dst_rect.bottom,
-+        secure_overlap_percent, total_source_pipes, hw_res_info.num_vig_pipe,
-+        hw_res_info.num_rgb_pipe, hw_res_info.num_dma_pipe,
-+        hw_res_info.num_blending_stages, hw_res_info.secure_disp_blend_stage);
-+  return true;
-+}
-+
-+bool Tb321fuForceSecureVideoRgbSdePairFallback(DispLayerStack *disp_layer_stack,
-+                                               const HWResourceInfo &hw_res_info,
-+                                               int32_t display_id,
-+                                               int32_t display_type,
-+                                               uint32_t attempt) {
-+  bool gpu_target_is_protected = false;
-+  const uint32_t total_source_pipes =
-+      hw_res_info.num_vig_pipe + hw_res_info.num_rgb_pipe + hw_res_info.num_dma_pipe;
-+  if (!Tb321fuPropertyEnabled("debug.display.tb321fu_secure_video_rgb_sde_pair_fallback") ||
-+      Tb321fuPropertyEnabled("debug.display.tb321fu_secure_video_gpu_only_sde_fallback") ||
-+      Tb321fuPropertyEnabled("debug.display.tb321fu_secure_video_gpu_target_pair_fallback") ||
-+      display_type != kBuiltIn ||
-+      !disp_layer_stack || !disp_layer_stack->stack ||
-+      !disp_layer_stack->stack->flags.reserved1 ||
-+      disp_layer_stack->stack->flags.skip_present ||
-+      disp_layer_stack->info.app_layer_count != 2 ||
-+      total_source_pipes < 2 ||
-+      hw_res_info.num_blending_stages < 2 ||
-+      !Tb321fuIsGpuTargetOnlyStrategy(disp_layer_stack, &gpu_target_is_protected)) {
-+    return false;
-+  }
-+
-+  LayerStack *layer_stack = disp_layer_stack->stack;
-+  uint32_t secure_video_index = UINT32_MAX;
-+  for (uint32_t i = 0; i < disp_layer_stack->info.app_layer_count &&
-+                       i < layer_stack->layers.size(); i++) {
-+    Layer *candidate = layer_stack->layers.at(i);
-+    if (Tb321fuIsSecureVideoLayer(candidate) && candidate->flags.sde_preferred &&
-+        !candidate->flags.skip) {
-+      secure_video_index = i;
-+      break;
-+    }
-+  }
-+
-+  if (secure_video_index == UINT32_MAX ||
-+      secure_video_index + 1 >= disp_layer_stack->info.app_layer_count ||
-+      secure_video_index + 1 >= layer_stack->layers.size()) {
-+    if (Tb321fuPropertyEnabled("debug.display.tb321fu_prepare_trace")) {
-+      DLOGW("TB321FU_SECURE_VIDEO rgb-sde-pair fallback skipped display %d-%d attempt=%u "
-+            "reason=no_sde_preferred_secure_video_pair gpu_target_protected=%d",
-+            display_id, display_type, attempt, gpu_target_is_protected);
-+    }
-+    return false;
-+  }
-+
-+  Layer *secure_video_layer = layer_stack->layers.at(secure_video_index);
-+  Layer *rgb_layer = layer_stack->layers.at(secure_video_index + 1);
-+  if (!secure_video_layer || !rgb_layer) {
-+    return false;
-+  }
-+
-+  const LayerBuffer &rgb_buffer = rgb_layer->input_buffer;
-+  const float secure_video_area = Tb321fuRectArea(secure_video_layer->dst_rect);
-+  const float secure_overlap_area =
-+      Tb321fuRectOverlapArea(rgb_layer->dst_rect, secure_video_layer->dst_rect);
-+  const float secure_overlap_percent =
-+      (secure_video_area > 0.0f) ? ((secure_overlap_area * 100.0f) / secure_video_area) : 0.0f;
-+  if (Tb321fuLayerUsesProtectedMemory(rgb_buffer) || rgb_buffer.flags.video ||
-+      rgb_layer->flags.skip || rgb_layer->plane_alpha != 0xff ||
-+      rgb_layer->blending != kBlendingPremultiplied ||
-+      secure_overlap_percent < 95.0f ||
-+      !Tb321fuRectCoversBuiltInPanel(rgb_layer->dst_rect)) {
-+    if (Tb321fuPropertyEnabled("debug.display.tb321fu_prepare_trace")) {
-+      DLOGW("TB321FU_SECURE_VIDEO rgb-sde-pair fallback skipped display %d-%d attempt=%u "
-+            "reason=rgb_guard rgb_idx=%u protected=%d video=%d skip=%d blend=%d "
-+            "alpha=%u overlap=%.1f",
-+            display_id, display_type, attempt, secure_video_index + 1,
-+            Tb321fuLayerUsesProtectedMemory(rgb_buffer), rgb_buffer.flags.video,
-+            rgb_layer->flags.skip, static_cast<int>(rgb_layer->blending),
-+            rgb_layer->plane_alpha, secure_overlap_percent);
-+    }
-+    return false;
-+  }
-+
-+  secure_video_layer->composition = kCompositionSDE;
-+  secure_video_layer->flags.skip = false;
-+  secure_video_layer->flags.sde_preferred = true;
-+  secure_video_layer->request.flags.request_flags = 0;
-+
-+  rgb_layer->composition = kCompositionSDE;
-+  rgb_layer->flags.skip = false;
-+  rgb_layer->flags.sde_preferred = true;
-+  rgb_layer->request.flags.request_flags = 0;
-+
-+  Layer secure_video_hw_layer = *secure_video_layer;
-+  secure_video_hw_layer.composition = kCompositionSDE;
-+  Layer rgb_hw_layer = *rgb_layer;
-+  rgb_hw_layer.composition = kCompositionSDE;
-+
-+  Tb321fuSetForcedHwLayers(&disp_layer_stack->info, secure_video_hw_layer, secure_video_index,
-+                           LayerExt{}, &rgb_hw_layer, secure_video_index + 1, nullptr);
-+
-+  const LayerBuffer &video_buffer = secure_video_layer->input_buffer;
-+  DLOGW("TB321FU_SECURE_VIDEO rgb-sde-pair fallback display %d-%d attempt=%u "
-+        "video_index=%u rgb_index=%u video_layer=%" PRIu64 " rgb_layer=%" PRIu64
-+        " video_usage=0x%" PRIx64 " video_fmt=%d rgb_usage=0x%" PRIx64
-+        " rgb_fmt=%d rgb_name=%s rgb_blend=%d rgb_alpha=%u overlap=%.1f "
-+        "gpu_target_protected=%d pipes_total=%u vig=%u rgb=%u dma=%u blend_stages=%u "
-+        "secure_blend_stage=%d",
-+        display_id, display_type, attempt, secure_video_index, secure_video_index + 1,
-+        secure_video_layer->layer_id, rgb_layer->layer_id, video_buffer.usage,
-+        static_cast<int>(video_buffer.format), rgb_buffer.usage,
-+        static_cast<int>(rgb_buffer.format), rgb_layer->layer_name.c_str(),
-+        static_cast<int>(rgb_layer->blending), rgb_layer->plane_alpha, secure_overlap_percent,
-+        gpu_target_is_protected, total_source_pipes, hw_res_info.num_vig_pipe,
-+        hw_res_info.num_rgb_pipe, hw_res_info.num_dma_pipe, hw_res_info.num_blending_stages,
-+        hw_res_info.secure_disp_blend_stage);
-+  return true;
-+}
-+
-+bool Tb321fuForceSecureVideoRgbAnchorSdeFallback(DispLayerStack *disp_layer_stack,
-+                                                 const HWResourceInfo &hw_res_info,
-+                                                 int32_t display_id,
-+                                                 int32_t display_type,
-+                                                 uint32_t attempt) {
-+  bool gpu_target_is_protected = false;
-+  const uint32_t total_source_pipes =
-+      hw_res_info.num_vig_pipe + hw_res_info.num_rgb_pipe + hw_res_info.num_dma_pipe;
-+  if (!Tb321fuPropertyEnabled("debug.display.tb321fu_secure_video_rgb_sde_anchor_fallback") ||
-+      Tb321fuPropertyEnabled("debug.display.tb321fu_secure_video_gpu_only_sde_fallback") ||
-+      Tb321fuPropertyEnabled("debug.display.tb321fu_secure_video_gpu_target_pair_fallback") ||
-+      Tb321fuPropertyEnabled("debug.display.tb321fu_secure_video_rgb_sde_pair_fallback") ||
-+      Tb321fuPropertyEnabled("debug.display.tb321fu_secure_video_rgb_band_sde_fallback") ||
-+      display_type != kBuiltIn ||
-+      !disp_layer_stack || !disp_layer_stack->stack ||
-+      !disp_layer_stack->stack->flags.reserved1 ||
-+      disp_layer_stack->stack->flags.skip_present ||
-+      disp_layer_stack->info.app_layer_count != 2 ||
-+      total_source_pipes < 3 ||
-+      hw_res_info.num_blending_stages < 2 ||
-+      !Tb321fuIsGpuTargetOnlyStrategy(disp_layer_stack, &gpu_target_is_protected)) {
-+    return false;
-+  }
-+
-+  LayerStack *layer_stack = disp_layer_stack->stack;
-+  uint32_t secure_video_index = UINT32_MAX;
-+  for (uint32_t i = 0; i < disp_layer_stack->info.app_layer_count &&
-+                       i < layer_stack->layers.size(); i++) {
-+    Layer *candidate = layer_stack->layers.at(i);
-+    if (Tb321fuIsSecureVideoLayer(candidate) && candidate->flags.sde_preferred &&
-+        !candidate->flags.skip) {
-+      secure_video_index = i;
-+      break;
-+    }
-+  }
-+
-+  if (secure_video_index == UINT32_MAX ||
-+      secure_video_index + 1 >= disp_layer_stack->info.app_layer_count ||
-+      secure_video_index + 1 >= layer_stack->layers.size()) {
-+    if (Tb321fuPropertyEnabled("debug.display.tb321fu_prepare_trace")) {
-+      DLOGW("TB321FU_SECURE_VIDEO rgb-anchor fallback skipped display %d-%d attempt=%u "
-+            "reason=no_sde_preferred_secure_video_pair gpu_target_protected=%d",
-+            display_id, display_type, attempt, gpu_target_is_protected);
-+    }
-+    return false;
-+  }
-+
-+  Layer *secure_video_layer = layer_stack->layers.at(secure_video_index);
-+  Layer *rgb_layer = layer_stack->layers.at(secure_video_index + 1);
-+  if (!secure_video_layer || !rgb_layer) {
-+    return false;
-+  }
-+
-+  const LayerBuffer &rgb_buffer = rgb_layer->input_buffer;
-+  const float secure_video_area = Tb321fuRectArea(secure_video_layer->dst_rect);
-+  const float secure_overlap_area =
-+      Tb321fuRectOverlapArea(rgb_layer->dst_rect, secure_video_layer->dst_rect);
-+  const float secure_overlap_percent =
-+      (secure_video_area > 0.0f) ? ((secure_overlap_area * 100.0f) / secure_video_area) : 0.0f;
-+  if (Tb321fuLayerUsesProtectedMemory(rgb_buffer) || rgb_buffer.flags.video ||
-+      rgb_layer->flags.skip || rgb_layer->plane_alpha != 0xff ||
-+      rgb_layer->blending != kBlendingPremultiplied ||
-+      secure_overlap_percent < 95.0f ||
-+      !Tb321fuRectCoversBuiltInPanel(rgb_layer->dst_rect) ||
-+      rgb_layer->transform.rotation != 0.0f ||
-+      rgb_layer->transform.flip_horizontal || rgb_layer->transform.flip_vertical) {
-+    if (Tb321fuPropertyEnabled("debug.display.tb321fu_prepare_trace")) {
-+      DLOGW("TB321FU_SECURE_VIDEO rgb-anchor fallback skipped display %d-%d attempt=%u "
-+            "reason=rgb_guard rgb_idx=%u protected=%d video=%d skip=%d blend=%d "
-+            "alpha=%u overlap=%.1f rot=%.1f flip_h=%d flip_v=%d",
-+            display_id, display_type, attempt, secure_video_index + 1,
-+            Tb321fuLayerUsesProtectedMemory(rgb_buffer), rgb_buffer.flags.video,
-+            rgb_layer->flags.skip, static_cast<int>(rgb_layer->blending),
-+            rgb_layer->plane_alpha, secure_overlap_percent, rgb_layer->transform.rotation,
-+            rgb_layer->transform.flip_horizontal, rgb_layer->transform.flip_vertical);
-+    }
-+    return false;
-+  }
-+
-+  const LayerRect &panel = rgb_layer->dst_rect;
-+  const LayerRect &video = secure_video_layer->dst_rect;
-+  constexpr float kAnchorSize = 128.0f;
-+  const LayerRect anchors[] = {
-+      {panel.left, panel.top, panel.left + kAnchorSize, panel.top + kAnchorSize},
-+      {panel.right - kAnchorSize, panel.top, panel.right, panel.top + kAnchorSize},
-+      {panel.left, panel.bottom - kAnchorSize, panel.left + kAnchorSize, panel.bottom},
-+      {panel.right - kAnchorSize, panel.bottom - kAnchorSize, panel.right, panel.bottom},
-+  };
-+
-+  LayerRect anchor_dst = {};
-+  LayerRect anchor_src = {};
-+  bool found_anchor = false;
-+  for (const LayerRect &candidate : anchors) {
-+    if (candidate.left < panel.left || candidate.top < panel.top ||
-+        candidate.right > panel.right || candidate.bottom > panel.bottom ||
-+        Tb321fuRectOverlapArea(candidate, video) > 0.0f ||
-+        !Tb321fuMapDstRectToSrcRect(*rgb_layer, candidate, &anchor_src)) {
-+      continue;
-+    }
-+    anchor_dst = candidate;
-+    found_anchor = true;
-+    break;
-+  }
-+
-+  if (!found_anchor) {
-+    if (Tb321fuPropertyEnabled("debug.display.tb321fu_prepare_trace")) {
-+      DLOGW("TB321FU_SECURE_VIDEO rgb-anchor fallback skipped display %d-%d attempt=%u "
-+            "reason=no_nonoverlap_anchor panel=[%.1f,%.1f,%.1f,%.1f] "
-+            "video=[%.1f,%.1f,%.1f,%.1f]",
-+            display_id, display_type, attempt, panel.left, panel.top, panel.right, panel.bottom,
-+            video.left, video.top, video.right, video.bottom);
-+    }
-+    return false;
-+  }
-+
-+  secure_video_layer->composition = kCompositionSDE;
-+  secure_video_layer->flags.skip = false;
-+  secure_video_layer->flags.sde_preferred = true;
-+  secure_video_layer->request.flags.request_flags = 0;
-+
-+  rgb_layer->composition = kCompositionSDE;
-+  rgb_layer->flags.skip = false;
-+  rgb_layer->flags.sde_preferred = true;
-+  rgb_layer->request.flags.request_flags = 0;
-+
-+  Layer secure_video_hw_layer = *secure_video_layer;
-+  secure_video_hw_layer.composition = kCompositionSDE;
-+
-+  Layer anchor_hw_layer = *rgb_layer;
-+  anchor_hw_layer.composition = kCompositionSDE;
-+  anchor_hw_layer.src_rect = anchor_src;
-+  anchor_hw_layer.dst_rect = anchor_dst;
-+  anchor_hw_layer.visible_regions.clear();
-+  anchor_hw_layer.visible_regions.push_back(anchor_dst);
-+
-+  Tb321fuSetForcedHwLayers(&disp_layer_stack->info, secure_video_hw_layer, secure_video_index,
-+                           LayerExt{}, &anchor_hw_layer, secure_video_index + 1, nullptr);
-+
-+  const LayerBuffer &video_buffer = secure_video_layer->input_buffer;
-+  DLOGW("TB321FU_SECURE_VIDEO rgb-anchor fallback display %d-%d attempt=%u "
-+        "video_index=%u rgb_index=%u video_layer=%" PRIu64 " rgb_layer=%" PRIu64
-+        " video_usage=0x%" PRIx64 " video_fmt=%d rgb_usage=0x%" PRIx64
-+        " rgb_fmt=%d rgb_name=%s overlap=%.1f anchor_src=[%.1f,%.1f,%.1f,%.1f] "
-+        "anchor_dst=[%.1f,%.1f,%.1f,%.1f] gpu_target_protected=%d "
-+        "pipes_total=%u vig=%u rgb=%u dma=%u blend_stages=%u secure_blend_stage=%d",
-+        display_id, display_type, attempt, secure_video_index, secure_video_index + 1,
-+        secure_video_layer->layer_id, rgb_layer->layer_id, video_buffer.usage,
-+        static_cast<int>(video_buffer.format), rgb_buffer.usage,
-+        static_cast<int>(rgb_buffer.format), rgb_layer->layer_name.c_str(),
-+        secure_overlap_percent, anchor_src.left, anchor_src.top, anchor_src.right,
-+        anchor_src.bottom, anchor_dst.left, anchor_dst.top, anchor_dst.right, anchor_dst.bottom,
-+        gpu_target_is_protected, total_source_pipes, hw_res_info.num_vig_pipe,
-+        hw_res_info.num_rgb_pipe, hw_res_info.num_dma_pipe, hw_res_info.num_blending_stages,
-+        hw_res_info.secure_disp_blend_stage);
-+  return true;
-+}
-+
-+bool Tb321fuForceSecureVideoRgbBandSdeFallback(DispLayerStack *disp_layer_stack,
-+                                               const HWResourceInfo &hw_res_info,
-+                                               int32_t display_id,
-+                                               int32_t display_type,
-+                                               uint32_t attempt) {
-+  bool gpu_target_is_protected = false;
-+  const uint32_t total_source_pipes =
-+      hw_res_info.num_vig_pipe + hw_res_info.num_rgb_pipe + hw_res_info.num_dma_pipe;
-+  if (!Tb321fuPropertyEnabled("debug.display.tb321fu_secure_video_rgb_band_sde_fallback") ||
-+      Tb321fuPropertyEnabled("debug.display.tb321fu_secure_video_gpu_only_sde_fallback") ||
-+      Tb321fuPropertyEnabled("debug.display.tb321fu_secure_video_gpu_target_pair_fallback") ||
-+      Tb321fuPropertyEnabled("debug.display.tb321fu_secure_video_rgb_sde_pair_fallback") ||
-+      display_type != kBuiltIn ||
-+      !disp_layer_stack || !disp_layer_stack->stack ||
-+      !disp_layer_stack->stack->flags.reserved1 ||
-+      disp_layer_stack->stack->flags.skip_present ||
-+      disp_layer_stack->info.app_layer_count != 2 ||
-+      total_source_pipes < 6 ||
-+      hw_res_info.num_blending_stages < 5 ||
-+      !Tb321fuIsGpuTargetOnlyStrategy(disp_layer_stack, &gpu_target_is_protected)) {
-+    return false;
-+  }
-+
-+  LayerStack *layer_stack = disp_layer_stack->stack;
-+  uint32_t secure_video_index = UINT32_MAX;
-+  for (uint32_t i = 0; i < disp_layer_stack->info.app_layer_count &&
-+                       i < layer_stack->layers.size(); i++) {
-+    Layer *candidate = layer_stack->layers.at(i);
-+    if (Tb321fuIsSecureVideoLayer(candidate) && candidate->flags.sde_preferred &&
-+        !candidate->flags.skip) {
-+      secure_video_index = i;
-+      break;
-+    }
-+  }
-+
-+  if (secure_video_index == UINT32_MAX ||
-+      secure_video_index + 1 >= disp_layer_stack->info.app_layer_count ||
-+      secure_video_index + 1 >= layer_stack->layers.size()) {
-+    if (Tb321fuPropertyEnabled("debug.display.tb321fu_prepare_trace")) {
-+      DLOGW("TB321FU_SECURE_VIDEO rgb-band fallback skipped display %d-%d attempt=%u "
-+            "reason=no_sde_preferred_secure_video_pair gpu_target_protected=%d",
-+            display_id, display_type, attempt, gpu_target_is_protected);
-+    }
-+    return false;
-+  }
-+
-+  Layer *secure_video_layer = layer_stack->layers.at(secure_video_index);
-+  Layer *rgb_layer = layer_stack->layers.at(secure_video_index + 1);
-+  if (!secure_video_layer || !rgb_layer) {
-+    return false;
-+  }
-+
-+  const LayerBuffer &rgb_buffer = rgb_layer->input_buffer;
-+  const float secure_video_area = Tb321fuRectArea(secure_video_layer->dst_rect);
-+  const float secure_overlap_area =
-+      Tb321fuRectOverlapArea(rgb_layer->dst_rect, secure_video_layer->dst_rect);
-+  const float secure_overlap_percent =
-+      (secure_video_area > 0.0f) ? ((secure_overlap_area * 100.0f) / secure_video_area) : 0.0f;
-+  if (Tb321fuLayerUsesProtectedMemory(rgb_buffer) || rgb_buffer.flags.video ||
-+      rgb_layer->flags.skip || rgb_layer->plane_alpha != 0xff ||
-+      rgb_layer->blending != kBlendingPremultiplied ||
-+      secure_overlap_percent < 95.0f ||
-+      !Tb321fuRectCoversBuiltInPanel(rgb_layer->dst_rect) ||
-+      rgb_layer->transform.rotation != 0.0f ||
-+      rgb_layer->transform.flip_horizontal || rgb_layer->transform.flip_vertical) {
-+    if (Tb321fuPropertyEnabled("debug.display.tb321fu_prepare_trace")) {
-+      DLOGW("TB321FU_SECURE_VIDEO rgb-band fallback skipped display %d-%d attempt=%u "
-+            "reason=rgb_guard rgb_idx=%u protected=%d video=%d skip=%d blend=%d "
-+            "alpha=%u overlap=%.1f rot=%.1f flip_h=%d flip_v=%d",
-+            display_id, display_type, attempt, secure_video_index + 1,
-+            Tb321fuLayerUsesProtectedMemory(rgb_buffer), rgb_buffer.flags.video,
-+            rgb_layer->flags.skip, static_cast<int>(rgb_layer->blending),
-+            rgb_layer->plane_alpha, secure_overlap_percent, rgb_layer->transform.rotation,
-+            rgb_layer->transform.flip_horizontal, rgb_layer->transform.flip_vertical);
-+    }
-+    return false;
-+  }
-+
-+  const LayerRect &panel = rgb_layer->dst_rect;
-+  const LayerRect &video = secure_video_layer->dst_rect;
-+  if (video.left <= panel.left || video.top <= panel.top ||
-+      video.right >= panel.right || video.bottom >= panel.bottom) {
-+    if (Tb321fuPropertyEnabled("debug.display.tb321fu_prepare_trace")) {
-+      DLOGW("TB321FU_SECURE_VIDEO rgb-band fallback skipped display %d-%d attempt=%u "
-+            "reason=video_not_inside_rgb panel=[%.1f,%.1f,%.1f,%.1f] "
-+            "video=[%.1f,%.1f,%.1f,%.1f]",
-+            display_id, display_type, attempt, panel.left, panel.top, panel.right, panel.bottom,
-+            video.left, video.top, video.right, video.bottom);
-+    }
-+    return false;
-+  }
-+
-+  secure_video_layer->composition = kCompositionSDE;
-+  secure_video_layer->flags.skip = false;
-+  secure_video_layer->flags.sde_preferred = true;
-+  secure_video_layer->request.flags.request_flags = 0;
-+
-+  rgb_layer->composition = kCompositionSDE;
-+  rgb_layer->flags.skip = false;
-+  rgb_layer->flags.sde_preferred = true;
-+  rgb_layer->request.flags.request_flags = 0;
-+
-+  std::vector<Tb321fuForcedHwLayer> forced_layers;
-+  Tb321fuForcedHwLayer video_entry = {};
-+  video_entry.layer = *secure_video_layer;
-+  video_entry.layer.composition = kCompositionSDE;
-+  video_entry.sdm_index = secure_video_index;
-+  forced_layers.push_back(video_entry);
-+
-+  const LayerRect candidate_bands[] = {
-+      {panel.left, panel.top, panel.right, video.top},
-+      {panel.left, video.bottom, panel.right, panel.bottom},
-+      {panel.left, video.top, video.left, video.bottom},
-+      {video.right, video.top, panel.right, video.bottom},
-+  };
-+
-+  uint32_t band_count = 0;
-+  float band_area = 0.0f;
-+  for (const LayerRect &band_dst : candidate_bands) {
-+    if (Tb321fuRectArea(band_dst) <= 0.0f) {
-+      continue;
-+    }
-+
-+    Layer band_layer = *rgb_layer;
-+    LayerRect band_src = {};
-+    if (!Tb321fuMapDstRectToSrcRect(*rgb_layer, band_dst, &band_src)) {
-+      continue;
-+    }
-+
-+    band_layer.composition = kCompositionSDE;
-+    band_layer.flags.skip = false;
-+    band_layer.flags.sde_preferred = true;
-+    band_layer.request.flags.request_flags = 0;
-+    band_layer.src_rect = band_src;
-+    band_layer.dst_rect = band_dst;
-+    band_layer.visible_regions.clear();
-+    band_layer.visible_regions.push_back(band_dst);
-+
-+    Tb321fuForcedHwLayer band_entry = {};
-+    band_entry.layer = band_layer;
-+    band_entry.sdm_index = secure_video_index + 1;
-+    forced_layers.push_back(band_entry);
-+    band_count++;
-+    band_area += Tb321fuRectArea(band_dst);
-+  }
-+
-+  if (band_count < 2) {
-+    if (Tb321fuPropertyEnabled("debug.display.tb321fu_prepare_trace")) {
-+      DLOGW("TB321FU_SECURE_VIDEO rgb-band fallback skipped display %d-%d attempt=%u "
-+            "reason=insufficient_bands band_count=%u",
-+            display_id, display_type, attempt, band_count);
-+    }
-+    return false;
-+  }
-+
-+  Tb321fuSetForcedHwLayerList(&disp_layer_stack->info, forced_layers);
-+
-+  const LayerBuffer &video_buffer = secure_video_layer->input_buffer;
-+  DLOGW("TB321FU_SECURE_VIDEO rgb-band fallback display %d-%d attempt=%u "
-+        "video_index=%u rgb_index=%u video_layer=%" PRIu64 " rgb_layer=%" PRIu64
-+        " video_usage=0x%" PRIx64 " video_fmt=%d rgb_usage=0x%" PRIx64
-+        " rgb_fmt=%d rgb_name=%s overlap=%.1f band_count=%u band_area=%.1f "
-+        "rgb_area=%.1f video=[%.1f,%.1f,%.1f,%.1f] gpu_target_protected=%d "
-+        "pipes_total=%u vig=%u rgb=%u dma=%u blend_stages=%u secure_blend_stage=%d",
-+        display_id, display_type, attempt, secure_video_index, secure_video_index + 1,
-+        secure_video_layer->layer_id, rgb_layer->layer_id, video_buffer.usage,
-+        static_cast<int>(video_buffer.format), rgb_buffer.usage,
-+        static_cast<int>(rgb_buffer.format), rgb_layer->layer_name.c_str(),
-+        secure_overlap_percent, band_count, band_area, Tb321fuRectArea(rgb_layer->dst_rect),
-+        video.left, video.top, video.right, video.bottom, gpu_target_is_protected,
-+        total_source_pipes, hw_res_info.num_vig_pipe, hw_res_info.num_rgb_pipe,
-+        hw_res_info.num_dma_pipe, hw_res_info.num_blending_stages,
-+        hw_res_info.secure_disp_blend_stage);
-+  return true;
-+}
-+
-+}  // namespace
-+
- DisplayError CompManager::Init(const HWResourceInfo &hw_res_info,
-                                ExtensionInterface *extension_intf,
-                                BufferAllocator *buffer_allocator,
-@@ -303,6 +1355,40 @@ void CompManager::PrepareStrategyConstraints(Handle comp_handle,
-                              reinterpret_cast<DisplayCompositionContext *>(comp_handle);
-   StrategyConstraints *constraints = &display_comp_ctx->constraints;
-   Handle &display_resource_ctx = display_comp_ctx->display_resource_ctx;
-+  const bool prepare_trace = Tb321fuPropertyEnabled("debug.display.tb321fu_prepare_trace");
-+
-+  auto log_constraints = [&](const char *stage, const char *reason) {
-+    if (!prepare_trace) {
-+      return;
-+    }
-+
-+    const bool has_stack = disp_layer_stack && disp_layer_stack->stack;
-+    const size_t layer_count = has_stack ? disp_layer_stack->stack->layers.size() : 0;
-+    DLOGW("TB321FU_CMPTRACE_CONSTRAINT stage=%s reason=%s display %d-%d "
-+          "safe=%d max_layers=%u idle=%d gpu_fb=%d tone=%d "
-+          "safe_mode_global=%d force_gpu=%d secure_event=%d "
-+          "remaining=%u max=%u first=%d idle_fb=%d primary=%d "
-+          "layers=%zu app=%u gpu_index=%d do_hw_validate=%d "
-+          "skip_present=%d secure_video=%d default_strategy=%d "
-+          "pipes_total=%u vig=%u rgb=%u dma=%u cursor=%u blend_stages=%u",
-+          stage ? stage : "unknown", reason ? reason : "none",
-+          display_comp_ctx->display_id, display_comp_ctx->display_type,
-+          constraints->safe_mode, constraints->max_layers,
-+          constraints->idle_timeout, constraints->gpu_fallback_mode,
-+          constraints->tonemapping_query_mandatory, safe_mode_, force_gpu_comp_,
-+          secure_event_, display_comp_ctx->remaining_strategies,
-+          display_comp_ctx->max_strategies, display_comp_ctx->first_cycle_,
-+          display_comp_ctx->idle_fallback, display_comp_ctx->is_primary_panel,
-+          layer_count, disp_layer_stack ? disp_layer_stack->info.app_layer_count : 0,
-+          disp_layer_stack ? disp_layer_stack->info.gpu_target_index : -1,
-+          disp_layer_stack ? disp_layer_stack->info.do_hw_validate : 0,
-+          has_stack ? disp_layer_stack->stack->flags.skip_present : 0,
-+          has_stack ? disp_layer_stack->stack->flags.reserved1 : 0,
-+          has_stack ? disp_layer_stack->stack->flags.default_strategy : 0,
-+          hw_res_info_.num_vig_pipe + hw_res_info_.num_rgb_pipe + hw_res_info_.num_dma_pipe,
-+          hw_res_info_.num_vig_pipe, hw_res_info_.num_rgb_pipe, hw_res_info_.num_dma_pipe,
-+          hw_res_info_.num_cursor_pipe, hw_res_info_.num_blending_stages);
-+  };
- 
-   // Call Layer Precheck to get feedback
-   LayerFeedback feedback(disp_layer_stack->info.app_layer_count);
-@@ -312,6 +1398,7 @@ void CompManager::PrepareStrategyConstraints(Handle comp_handle,
-   constraints->safe_mode = safe_mode_;
-   constraints->max_layers = hw_res_info_.num_blending_stages;
-   constraints->feedback = feedback;
-+  log_constraints("initial", "global_safe_mode_and_pipe_limit");
- 
-   // Limit 2 layer SDE Comp if its not a Primary Display.
-   // Safe mode is the policy for External display on a low end device.
-@@ -321,15 +1408,18 @@ void CompManager::PrepareStrategyConstraints(Handle comp_handle,
-     constraints->max_layers = display_comp_ctx->display_type == kBuiltIn ?
-                               max_sde_builtin_fetch_layers_ : max_sde_secondary_fetch_layers_;
-     constraints->safe_mode = (low_end_hw && !hw_res_info_.separate_rotator) ? true : safe_mode_;
-+    log_constraints("non_primary", low_end_hw ? "low_end_hw" : "non_primary_limit");
-   }
- 
-   // If a strategy fails after successfully allocating resources, then set safe mode
-   if (display_comp_ctx->remaining_strategies != display_comp_ctx->max_strategies) {
-     constraints->safe_mode = true;
-+    log_constraints("strategy_retry", "remaining_less_than_max");
-   }
- 
-   if (secure_event_ == kTUITransitionStart) {
-     constraints->max_layers = 1;
-+    log_constraints("secure_event", "tui_transition_start");
-   }
- 
-   uint32_t size_ff = 1;  // gpu target layer always present
-@@ -343,16 +1433,22 @@ void CompManager::PrepareStrategyConstraints(Handle comp_handle,
-   if (display_comp_ctx->idle_fallback) {
-     // Handle the GPU based idle timeout by falling back
-     constraints->safe_mode = true;
-+    log_constraints("idle_fallback", "set_safe_mode");
-   }
- 
-   // Avoid safe mode, if there is only one app layer.
-   if (app_layer_count == 1) {
-      constraints->safe_mode = false;
-+     log_constraints("single_app_layer", "clear_safe_mode");
-   }
- 
-   if (force_gpu_comp_) {
-+    log_constraints("force_gpu_before", "force_gpu_comp_set");
-     DoGpuFallback(comp_handle);
-+    log_constraints("force_gpu_after", "gpu_fallback_mode_set");
-   }
-+
-+  log_constraints("final", "prepared");
- }
- 
- void CompManager::GenerateROI(Handle display_ctx, DispLayerStack *disp_layer_stack) {
-@@ -397,15 +1493,106 @@ DisplayError CompManager::Prepare(Handle display_ctx, DispLayerStack *disp_layer
-                              reinterpret_cast<DisplayCompositionContext *>(display_ctx);
-   Handle &display_resource_ctx = display_comp_ctx->display_resource_ctx;
-   DisplayError error = kErrorUndefined;
-+  int tb321fu_prepare_trace = 0;
-+  const bool prepare_trace =
-+      (Debug::GetProperty("debug.display.tb321fu_prepare_trace", &tb321fu_prepare_trace) == 0) &&
-+      (tb321fu_prepare_trace == 1);
-+  const size_t layer_count =
-+      (disp_layer_stack && disp_layer_stack->stack) ? disp_layer_stack->stack->layers.size() : 0;
- 
-   PrepareStrategyConstraints(display_ctx, disp_layer_stack);
-+  if (prepare_trace) {
-+    DLOGW("TB321FU_CMPTRACE entry display %d-%d max=%u remaining=%u first=%d idle_fb=%d "
-+          "safe=%d max_layers=%u idle=%d gpu_fb=%d tone=%d layers=%zu app=%u gpu_index=%d "
-+          "do_hw_validate=%d",
-+          display_comp_ctx->display_id, display_comp_ctx->display_type,
-+          display_comp_ctx->max_strategies, display_comp_ctx->remaining_strategies,
-+          display_comp_ctx->first_cycle_, display_comp_ctx->idle_fallback,
-+          display_comp_ctx->constraints.safe_mode, display_comp_ctx->constraints.max_layers,
-+          display_comp_ctx->constraints.idle_timeout,
-+          display_comp_ctx->constraints.gpu_fallback_mode,
-+          display_comp_ctx->constraints.tonemapping_query_mandatory, layer_count,
-+          disp_layer_stack ? disp_layer_stack->info.app_layer_count : 0,
-+          disp_layer_stack ? disp_layer_stack->info.gpu_target_index : -1,
-+          disp_layer_stack ? disp_layer_stack->info.do_hw_validate : 0);
-+  }
-+
-+  const bool tb321fu_secure_video_rgb_hole_punch_hint =
-+      Tb321fuApplySecureVideoRgbHolePunchHint(disp_layer_stack,
-+                                              display_comp_ctx->display_id,
-+                                              display_comp_ctx->display_type);
-+  if (prepare_trace) {
-+    DLOGW("TB321FU_CMPTRACE pre_strategy display %d-%d "
-+          "tb321fu_rgb_hole_punch_hint=%d",
-+          display_comp_ctx->display_id, display_comp_ctx->display_type,
-+          tb321fu_secure_video_rgb_hole_punch_hint);
-+  }
-+
-   // Select a composition strategy, and try to allocate resources for it.
-   resource_intf_->Start(display_resource_ctx, disp_layer_stack->stack);
- 
-   bool exit = false;
-   uint32_t &count = display_comp_ctx->remaining_strategies;
-+  uint32_t attempt = 0;
-   for (; !exit && count > 0; count--) {
-+    attempt++;
-+    const uint32_t count_before = count;
-     error = display_comp_ctx->strategy->GetNextStrategy();
-+    const bool tb321fu_secure_video_rgb_anchor_sde_fallback =
-+        error == kErrorNone &&
-+        Tb321fuForceSecureVideoRgbAnchorSdeFallback(disp_layer_stack, hw_res_info_,
-+                                                    display_comp_ctx->display_id,
-+                                                    display_comp_ctx->display_type,
-+                                                    attempt);
-+    const bool tb321fu_secure_video_rgb_band_sde_fallback =
-+        error == kErrorNone && !tb321fu_secure_video_rgb_anchor_sde_fallback &&
-+        Tb321fuForceSecureVideoRgbBandSdeFallback(disp_layer_stack, hw_res_info_,
-+                                                  display_comp_ctx->display_id,
-+                                                  display_comp_ctx->display_type,
-+                                                  attempt);
-+    const bool tb321fu_secure_video_rgb_sde_pair_fallback =
-+        error == kErrorNone && !tb321fu_secure_video_rgb_anchor_sde_fallback &&
-+        !tb321fu_secure_video_rgb_band_sde_fallback &&
-+        Tb321fuForceSecureVideoRgbSdePairFallback(disp_layer_stack, hw_res_info_,
-+                                                  display_comp_ctx->display_id,
-+                                                  display_comp_ctx->display_type,
-+                                                  attempt);
-+    const bool tb321fu_secure_video_gpu_target_pair_fallback =
-+        error == kErrorNone && !tb321fu_secure_video_rgb_anchor_sde_fallback &&
-+        !tb321fu_secure_video_rgb_band_sde_fallback &&
-+        !tb321fu_secure_video_rgb_sde_pair_fallback &&
-+        Tb321fuForceSecureVideoGpuTargetPairFallback(disp_layer_stack, hw_res_info_,
-+                                                     display_comp_ctx->display_id,
-+                                                     display_comp_ctx->display_type,
-+                                                     attempt);
-+    const bool tb321fu_secure_video_gpu_only_fallback =
-+        error == kErrorNone && !tb321fu_secure_video_rgb_anchor_sde_fallback &&
-+        !tb321fu_secure_video_rgb_band_sde_fallback &&
-+        !tb321fu_secure_video_rgb_sde_pair_fallback &&
-+        !tb321fu_secure_video_gpu_target_pair_fallback &&
-+        Tb321fuForceSecureVideoOnlySdeFallback(disp_layer_stack,
-+                                               display_comp_ctx->display_id,
-+                                               display_comp_ctx->display_type,
-+                                               attempt);
-+    Tb321fuDumpHwLayerTrace("after_get_next", hw_res_info_, disp_layer_stack,
-+                            display_comp_ctx->display_id, display_comp_ctx->display_type,
-+                            attempt, error);
-+    if (prepare_trace) {
-+      DLOGW("TB321FU_CMPTRACE attempt %u GetNextStrategy display %d-%d count_before=%u "
-+            "error=%d hw_layers=%zu index=%zu roi=%zu gpu_index=%d do_hw_validate=%d"
-+            " tb321fu_rgb_anchor_sde_fallback=%d tb321fu_rgb_band_sde_fallback=%d "
-+            "tb321fu_rgb_sde_pair_fallback=%d tb321fu_gpu_target_pair_fallback=%d "
-+            "tb321fu_gpu_only_fallback=%d",
-+            attempt, display_comp_ctx->display_id, display_comp_ctx->display_type, count_before,
-+            error, disp_layer_stack->info.hw_layers.size(), disp_layer_stack->info.index.size(),
-+            disp_layer_stack->info.roi_index.size(), disp_layer_stack->info.gpu_target_index,
-+            disp_layer_stack->info.do_hw_validate,
-+            tb321fu_secure_video_rgb_anchor_sde_fallback,
-+            tb321fu_secure_video_rgb_band_sde_fallback,
-+            tb321fu_secure_video_rgb_sde_pair_fallback,
-+            tb321fu_secure_video_gpu_target_pair_fallback,
-+            tb321fu_secure_video_gpu_only_fallback);
-+    }
-     if (error != kErrorNone) {
-       // Composition strategies exhausted. Resource Manager could not allocate resources even for
-       // GPU composition. This will never happen.
-@@ -415,6 +1602,33 @@ DisplayError CompManager::Prepare(Handle display_ctx, DispLayerStack *disp_layer
-     if (!exit) {
-       LayerFeedback updated_feedback(disp_layer_stack->info.app_layer_count);
-       error = resource_intf_->Prepare(display_resource_ctx, disp_layer_stack, &updated_feedback);
-+      Tb321fuDumpHwLayerTrace("after_resource_prepare", hw_res_info_, disp_layer_stack,
-+                              display_comp_ctx->display_id, display_comp_ctx->display_type,
-+                              attempt, error);
-+      if (prepare_trace) {
-+        DLOGW("TB321FU_CMPTRACE attempt %u ResourcePrepare display %d-%d error=%d "
-+              "hw_layers=%zu index=%zu roi=%zu do_hw_validate=%d trigger_async_commit=%d",
-+              attempt, display_comp_ctx->display_id, display_comp_ctx->display_type, error,
-+              disp_layer_stack->info.hw_layers.size(), disp_layer_stack->info.index.size(),
-+              disp_layer_stack->info.roi_index.size(), disp_layer_stack->info.do_hw_validate,
-+              disp_layer_stack->info.trigger_async_commit);
-+        if (error == kErrorPerfValidation) {
-+          const HWQosData &qos = disp_layer_stack->info.qos_data;
-+          DLOGW("TB321FU_CMPTRACE_FEEDBACK attempt %u display %d-%d error=%d "
-+                "unsupported=%s contention=%s contention_count=%u wfd_in_use=%d cwb_in_use=%d "
-+                "qos_valid=%d core_ab=%" PRIu64 " core_ib=%" PRIu64
-+                " llcc_ab=%" PRIu64 " llcc_ib=%" PRIu64
-+                " dram_ab=%" PRIu64 " dram_ib=%" PRIu64
-+                " rot_prefill=%" PRIu64 " clock_hz=%u rot_clock_hz=%u",
-+                attempt, display_comp_ctx->display_id, display_comp_ctx->display_type, error,
-+                Tb321fuBoolVectorString(updated_feedback.unsupported_list_).c_str(),
-+                Tb321fuUint8VectorString(updated_feedback.contention_list_).c_str(),
-+                updated_feedback.contention_count_, updated_feedback.wfd_in_use_,
-+                updated_feedback.cwb_in_use_, qos.valid, qos.core_ab_bps, qos.core_ib_bps,
-+                qos.llcc_ab_bps, qos.llcc_ib_bps, qos.dram_ab_bps, qos.dram_ib_bps,
-+                qos.rot_prefill_bw_bps, qos.clock_hz, qos.rot_clock_hz);
-+        }
-+      }
-       // Exit if successfully prepared resource, else try next strategy.
-       exit = (error == kErrorNone);
-       if (!exit)
-@@ -424,6 +1638,11 @@ DisplayError CompManager::Prepare(Handle display_ctx, DispLayerStack *disp_layer
- 
-   if (error != kErrorNone) {
-     resource_intf_->Stop(display_resource_ctx, disp_layer_stack);
-+    if (prepare_trace) {
-+      DLOGW("TB321FU_CMPTRACE exhausted display %d-%d error=%d attempts=%u remaining=%u max=%u",
-+            display_comp_ctx->display_id, display_comp_ctx->display_type, error, attempt,
-+            display_comp_ctx->remaining_strategies, display_comp_ctx->max_strategies);
-+    }
-     DLOGE("Composition strategies exhausted for display = %d-%d. (first frame = %s)",
-           display_comp_ctx->display_id, display_comp_ctx->display_type,
-           display_comp_ctx->first_cycle_ ? "True" : "False");
-diff --git a/sdm/libs/core/display_base.cpp b/sdm/libs/core/display_base.cpp
-index 066eb8e4d6..b62831b67c 100644
---- a/sdm/libs/core/display_base.cpp
-+++ b/sdm/libs/core/display_base.cpp
-@@ -901,10 +901,17 @@ DisplayError DisplayBase::Prepare(LayerStack *layer_stack) {
-   ClientLock lock(disp_mutex_);
-   DisplayError error = kErrorNone;
-   needs_validate_ = true;
-+  int tb321fu_prepare_trace = 0;
-+  const bool prepare_trace =
-+      (Debug::GetProperty("debug.display.tb321fu_prepare_trace", &tb321fu_prepare_trace) == 0) &&
-+      (tb321fu_prepare_trace == 1);
- 
-   ResetDispLayerStack();
- 
-   if (!layer_stack) {
-+    if (prepare_trace) {
-+      DLOGW("TB321FU_PTRACE null layer_stack display %d-%d", display_id_, display_type_);
-+    }
-     return kErrorParameters;
-   }
- 
-@@ -923,11 +930,19 @@ DisplayError DisplayBase::Prepare(LayerStack *layer_stack) {
-   DLOGI_IF(kTagDisplay, "Entering Prepare for display: %d-%d", display_id_, display_type_);
-   error = BuildLayerStackStats(layer_stack);
-   if (error != kErrorNone) {
-+    if (prepare_trace) {
-+      DLOGW("TB321FU_PTRACE BuildLayerStackStats failed display %d-%d error=%d layers=%zu",
-+            display_id_, display_type_, error, layer_stack->layers.size());
-+    }
-     return error;
-   }
- 
-   // This call in Prepare will return the cached value during PrePrepare()
--  PrepareRC(layer_stack);
-+  DisplayError rc_error = PrepareRC(layer_stack);
-+  if (prepare_trace) {
-+    DLOGW("TB321FU_PTRACE after PrepareRC display %d-%d error=%d rc_prepared=%d",
-+          display_id_, display_type_, rc_error, rc_prepared_);
-+  }
- 
-   if (color_mgr_) {
-     color_mgr_->Prepare();
-@@ -937,8 +952,16 @@ DisplayError DisplayBase::Prepare(LayerStack *layer_stack) {
-     pending_action.action = kGetDetailedEnhancerData;
-     pending_action.params = NULL;
-     error = color_mgr_->ColorSVCRequestRoute(req_payload, NULL, &pending_action);
-+    if (prepare_trace) {
-+      DLOGW("TB321FU_PTRACE ColorSVCRequestRoute display %d-%d error=%d pending_action=%d",
-+            display_id_, display_type_, error, pending_action.action);
-+    }
-     if (!error && pending_action.action == kConfigureDetailedEnhancer) {
-       error = SetHWDetailedEnhancerConfig(pending_action.params);
-+      if (prepare_trace) {
-+        DLOGW("TB321FU_PTRACE SetHWDetailedEnhancerConfig display %d-%d error=%d",
-+              display_id_, display_type_, error);
-+      }
-     }
-   }
- 
-@@ -954,11 +977,23 @@ DisplayError DisplayBase::Prepare(LayerStack *layer_stack) {
- 
-   disp_layer_stack_->info.updates_mask.set(kUpdateResources);
-   comp_manager_->GenerateROI(display_comp_ctx_, disp_layer_stack_);
-+  if (prepare_trace) {
-+    DLOGW("TB321FU_PTRACE after GenerateROI display %d-%d do_hw_validate=%d "
-+          "trigger_async_commit=%d self_refresh=%d",
-+          display_id_, display_type_, disp_layer_stack_->info.do_hw_validate,
-+          disp_layer_stack_->info.trigger_async_commit, disp_layer_stack_->info.self_refresh_state);
-+  }
- 
-   CheckMMRMState();
- 
-   while (true) {
-     error = comp_manager_->Prepare(display_comp_ctx_, disp_layer_stack_);
-+    if (prepare_trace) {
-+      DLOGW("TB321FU_PTRACE comp_manager Prepare display %d-%d error=%d do_hw_validate=%d "
-+            "trigger_async_commit=%d needs_validate=%d validated=%d",
-+            display_id_, display_type_, error, disp_layer_stack_->info.do_hw_validate,
-+            disp_layer_stack_->info.trigger_async_commit, needs_validate_, validated_);
-+    }
-     if (error != kErrorNone) {
-       break;
-     }
-@@ -966,6 +1001,10 @@ DisplayError DisplayBase::Prepare(LayerStack *layer_stack) {
-     // Trigger validate only if needed.
-     if (disp_layer_stack_->info.do_hw_validate) {
-       error = hw_intf_->Validate(&disp_layer_stack_->info);
-+      if (prepare_trace) {
-+        DLOGW("TB321FU_PTRACE hw Validate display %d-%d error=%d",
-+              display_id_, display_type_, error);
-+      }
-     }
- 
-     if (error == kErrorNone) {
-@@ -984,6 +1023,12 @@ DisplayError DisplayBase::Prepare(LayerStack *layer_stack) {
-     color_mgr_->Validate(disp_layer_stack_);
- 
-   comp_manager_->PostPrepare(display_comp_ctx_, disp_layer_stack_);
-+  if (prepare_trace) {
-+    DLOGW("TB321FU_PTRACE after PostPrepare display %d-%d error=%d needs_validate=%d "
-+          "validated=%d layer_needs_validate=%d",
-+          display_id_, display_type_, error, needs_validate_, validated_,
-+          layer_stack->needs_validate);
-+  }
- 
-   CacheDisplayComposition();
- 
-diff --git a/sdm/libs/core/display_builtin.cpp b/sdm/libs/core/display_builtin.cpp
-index 711abbccfe..a88f6bb8d0 100644
---- a/sdm/libs/core/display_builtin.cpp
-+++ b/sdm/libs/core/display_builtin.cpp
-@@ -336,7 +336,19 @@ DisplayError DisplayBuiltIn::Prepare(LayerStack *layer_stack) {
- 
-   DisplayError error = PrePrepare(layer_stack);
-   if (error == kErrorNone) {
--    return kErrorNone;
-+    int tb321fu_force_full_prepare = 0;
-+    const bool force_full_prepare =
-+        (Debug::GetProperty("debug.display.tb321fu_force_full_prepare",
-+                            &tb321fu_force_full_prepare) == 0) &&
-+        (tb321fu_force_full_prepare == 1);
-+    if (!force_full_prepare || (!needs_validate_ && validated_)) {
-+      return kErrorNone;
-+    }
-+
-+    DLOGW("TB321FU_FFP force full prepare display %d-%d needs_validate=%d validated=%d "
-+          "layer_needs_validate=%d",
-+          display_id_, display_type_, needs_validate_, validated_,
-+          layer_stack ? layer_stack->needs_validate : 0);
-   }
- 
-   if (error == kErrorNeedsLutRegen && (ForceToneMapUpdate(layer_stack) == kErrorNone)) {
-diff --git a/sdm/libs/core/strategy.cpp b/sdm/libs/core/strategy.cpp
-index d3e48b4d32..2dbaa6d598 100644
---- a/sdm/libs/core/strategy.cpp
-+++ b/sdm/libs/core/strategy.cpp
-@@ -28,6 +28,8 @@
- 
- #include <utils/constants.h>
- #include <utils/debug.h>
-+#include <hardware/gralloc.h>
-+#include <inttypes.h>
- #include <vector>
- 
- #include "strategy.h"
-@@ -37,6 +39,283 @@
- 
- namespace sdm {
- 
-+namespace {
-+
-+bool Tb321fuPropertyEnabled(const char *property_name) {
-+  int value = 0;
-+  return Debug::GetProperty(property_name, &value) == 0 && value == 1;
-+}
-+
-+bool Tb321fuPrepareTraceEnabled() {
-+  return Tb321fuPropertyEnabled("debug.display.tb321fu_prepare_trace");
-+}
-+
-+bool Tb321fuLayerUsesProtectedMemory(const LayerBuffer &buffer) {
-+  return buffer.flags.secure || buffer.flags.secure_display || buffer.flags.secure_camera ||
-+         ((buffer.usage & GRALLOC_USAGE_PROTECTED) != 0);
-+}
-+
-+float Tb321fuRectArea(const LayerRect &rect) {
-+  const float width = rect.right - rect.left;
-+  const float height = rect.bottom - rect.top;
-+  return (width > 0.0f && height > 0.0f) ? width * height : 0.0f;
-+}
-+
-+float Tb321fuRectOverlapArea(const LayerRect &a, const LayerRect &b) {
-+  const float left = (a.left > b.left) ? a.left : b.left;
-+  const float top = (a.top > b.top) ? a.top : b.top;
-+  const float right = (a.right < b.right) ? a.right : b.right;
-+  const float bottom = (a.bottom < b.bottom) ? a.bottom : b.bottom;
-+  const float width = right - left;
-+  const float height = bottom - top;
-+  return (width > 0.0f && height > 0.0f) ? width * height : 0.0f;
-+}
-+
-+bool Tb321fuRectCoversFrame(const LayerRect &rect, const HWMixerAttributes &mixer_attributes) {
-+  const float mixer_width = static_cast<float>(mixer_attributes.width);
-+  const float mixer_height = static_cast<float>(mixer_attributes.height);
-+  const float mixer_area = mixer_width * mixer_height;
-+  const float edge_slop = 1.0f;
-+
-+  if (mixer_width <= 0.0f || mixer_height <= 0.0f || mixer_area <= 0.0f) {
-+    return false;
-+  }
-+
-+  return rect.left <= edge_slop && rect.top <= edge_slop &&
-+         rect.right >= mixer_width - edge_slop && rect.bottom >= mixer_height - edge_slop &&
-+         Tb321fuRectArea(rect) >= mixer_area * 0.95f;
-+}
-+
-+const char *Tb321fuCompositionName(LayerComposition composition) {
-+  switch (composition) {
-+    case kCompositionGPU:
-+      return "GPU";
-+    case kCompositionStitch:
-+      return "STITCH";
-+    case kCompositionDemura:
-+      return "DEMURA";
-+    case kCompositionSDE:
-+      return "SDE";
-+    case kCompositionCursor:
-+      return "CURSOR";
-+    case kCompositionNone:
-+      return "NONE";
-+    case kCompositionGPUTarget:
-+      return "GPU_TARGET";
-+    case kCompositionStitchTarget:
-+      return "STITCH_TARGET";
-+    case kCompositionCWBTarget:
-+      return "CWB_TARGET";
-+    case kCompositionIWE:
-+      return "IWE";
-+  }
-+  return "UNKNOWN";
-+}
-+
-+void Tb321fuDumpStrategyLayers(const char *phase, int32_t display_id, DisplayType display_type,
-+                               const DispLayerStack *disp_layer_stack,
-+                               const StrategyConstraints *constraints,
-+                               uint32_t max_attempts, DisplayError error) {
-+  const LayerStack *stack = disp_layer_stack ? disp_layer_stack->stack : nullptr;
-+  const size_t layer_count = stack ? stack->layers.size() : 0;
-+  const uint32_t app_layer_count = disp_layer_stack ? disp_layer_stack->info.app_layer_count : 0;
-+  const int32_t gpu_target_index = disp_layer_stack ? disp_layer_stack->info.gpu_target_index : -1;
-+
-+  DLOGW("TB321FU_STRAT_INPUT phase=%s display %d-%d error=%d max_attempts=%u "
-+        "layers=%zu app=%u gpu_index=%d safe=%d gpu_fb=%d max_layers=%u idle=%d tone=%d "
-+        "stack_flags=0x%x video=%d secure=%d skip_present=%d reserved1=%d default_strategy=%d",
-+        phase, display_id, display_type, error, max_attempts, layer_count, app_layer_count,
-+        gpu_target_index, constraints ? constraints->safe_mode : 0,
-+        constraints ? constraints->gpu_fallback_mode : 0,
-+        constraints ? constraints->max_layers : 0, constraints ? constraints->idle_timeout : 0,
-+        constraints ? constraints->tonemapping_query_mandatory : 0,
-+        stack ? stack->flags.flags : 0, stack ? stack->flags.video_present : 0,
-+        stack ? stack->flags.secure_present : 0, stack ? stack->flags.skip_present : 0,
-+        stack ? stack->flags.reserved1 : 0, stack ? stack->flags.default_strategy : 0);
-+
-+  if (!stack) {
-+    return;
-+  }
-+
-+  uint32_t secure_video_index = UINT32_MAX;
-+  LayerRect secure_video_rect = {};
-+  float secure_video_area = 0.0f;
-+  for (uint32_t i = 0; i < app_layer_count && i < layer_count; i++) {
-+    const Layer *layer = stack->layers.at(i);
-+    if (!layer) {
-+      continue;
-+    }
-+
-+    const LayerBuffer &buffer = layer->input_buffer;
-+    if (buffer.flags.video && Tb321fuLayerUsesProtectedMemory(buffer)) {
-+      secure_video_index = i;
-+      secure_video_rect = layer->dst_rect;
-+      secure_video_area = Tb321fuRectArea(secure_video_rect);
-+      break;
-+    }
-+  }
-+
-+  for (size_t i = 0; i < layer_count; i++) {
-+    const Layer *layer = stack->layers.at(i);
-+    if (!layer) {
-+      DLOGW("TB321FU_STRAT_LAYER phase=%s display %d-%d idx=%zu null_layer=1",
-+            phase, display_id, display_type, i);
-+      continue;
-+    }
-+
-+    const LayerBuffer &buffer = layer->input_buffer;
-+    const bool protected_memory = Tb321fuLayerUsesProtectedMemory(buffer);
-+    const bool secure_video = buffer.flags.video && protected_memory;
-+    const bool above_secure_video =
-+        secure_video_index != UINT32_MAX && i > secure_video_index && i < app_layer_count;
-+    const float secure_overlap_area =
-+        above_secure_video ? Tb321fuRectOverlapArea(layer->dst_rect, secure_video_rect) : 0.0f;
-+    const float secure_overlap_percent =
-+        (secure_video_area > 0.0f) ? ((secure_overlap_area * 100.0f) / secure_video_area) : 0.0f;
-+    const bool visually_opaque =
-+        layer->blending == kBlendingOpaque && layer->plane_alpha == 0xff;
-+    DLOGW("TB321FU_STRAT_LAYER phase=%s display %d-%d idx=%zu app=%d layer=%" PRIu64
-+          " name=%s comp=%s(%d) skip=%d sde_preferred=%d layer_flags=0x%x req=0x%x "
-+          "usage=0x%" PRIx64 " fmt=%d size=%ux%u unaligned=%ux%u secure=%d "
-+          "secure_display=%d secure_camera=%d protected=%d video=%d secure_video=%d "
-+          "buffer_id=0x%" PRIx64 " handle=0x%" PRIx64 " blend=%d alpha=%u"
-+          " frame_rate=%u transform_rot=%d flip_h=%d flip_v=%d"
-+          " color_primary=%d color_range=%d color_transfer=%d color_matrix=%d"
-+          " visible_regions=%zu above_secure=%d secure_overlap_pct=%.1f"
-+          " visually_opaque=%d"
-+          " src=[%.1f,%.1f,%.1f,%.1f] dst=[%.1f,%.1f,%.1f,%.1f]",
-+          phase, display_id, display_type, i, i < app_layer_count, layer->layer_id,
-+          layer->layer_name.c_str(), Tb321fuCompositionName(layer->composition),
-+          static_cast<int>(layer->composition), layer->flags.skip, layer->flags.sde_preferred,
-+          layer->flags.flags, layer->request.flags.request_flags, buffer.usage,
-+          static_cast<int>(buffer.format), buffer.width, buffer.height,
-+          buffer.unaligned_width, buffer.unaligned_height, buffer.flags.secure,
-+          buffer.flags.secure_display, buffer.flags.secure_camera, protected_memory,
-+          buffer.flags.video, secure_video, buffer.buffer_id, buffer.handle_id,
-+          static_cast<int>(layer->blending), layer->plane_alpha, layer->frame_rate,
-+          static_cast<int>(layer->transform.rotation), layer->transform.flip_horizontal,
-+          layer->transform.flip_vertical, static_cast<int>(buffer.color_metadata.colorPrimaries),
-+          static_cast<int>(buffer.color_metadata.range),
-+          static_cast<int>(buffer.color_metadata.transfer),
-+          static_cast<int>(buffer.color_metadata.matrixCoefficients), layer->visible_regions.size(),
-+          above_secure_video, secure_overlap_percent, visually_opaque,
-+          layer->src_rect.left, layer->src_rect.top, layer->src_rect.right,
-+          layer->src_rect.bottom, layer->dst_rect.left, layer->dst_rect.top,
-+          layer->dst_rect.right, layer->dst_rect.bottom);
-+  }
-+}
-+
-+bool Tb321fuMaybeHintRgbOverSecureVideo(DispLayerStack *disp_layer_stack, int32_t display_id,
-+                                        DisplayType display_type,
-+                                        const HWMixerAttributes &mixer_attributes,
-+                                        const HWResourceInfo &hw_resource_info) {
-+  if (!Tb321fuPropertyEnabled("debug.display.tb321fu_rgb_over_secure_sde_hint")) {
-+    return false;
-+  }
-+
-+  const bool prepare_trace = Tb321fuPrepareTraceEnabled();
-+  LayerStack *stack = disp_layer_stack ? disp_layer_stack->stack : nullptr;
-+  const uint32_t total_source_pipes =
-+      hw_resource_info.num_vig_pipe + hw_resource_info.num_rgb_pipe + hw_resource_info.num_dma_pipe;
-+  auto log_skip = [&](const char *reason) {
-+    if (prepare_trace) {
-+      DLOGW("TB321FU_RGB_SDE_HINT skipped display %d-%d reason=%s",
-+            display_id, display_type, reason ? reason : "unknown");
-+    }
-+  };
-+
-+  if (display_type != kBuiltIn) {
-+    log_skip("not_builtin");
-+    return false;
-+  }
-+
-+  if (!disp_layer_stack || !stack) {
-+    log_skip("no_stack");
-+    return false;
-+  }
-+
-+  if (!stack->flags.reserved1 || stack->flags.skip_present ||
-+      disp_layer_stack->info.app_layer_count != 2 ||
-+      disp_layer_stack->info.gpu_target_index < 0 ||
-+      total_source_pipes < 2 || hw_resource_info.num_blending_stages < 2) {
-+    log_skip("stack_guard");
-+    return false;
-+  }
-+
-+  const size_t layer_count = stack->layers.size();
-+  uint32_t secure_video_index = UINT32_MAX;
-+  for (uint32_t i = 0; i < disp_layer_stack->info.app_layer_count && i < layer_count; i++) {
-+    Layer *layer = stack->layers.at(i);
-+    if (!layer) {
-+      continue;
-+    }
-+
-+    if (Tb321fuLayerUsesProtectedMemory(layer->input_buffer) &&
-+        layer->input_buffer.flags.video && layer->flags.sde_preferred &&
-+        !layer->flags.skip) {
-+      secure_video_index = i;
-+      break;
-+    }
-+  }
-+
-+  if (secure_video_index == UINT32_MAX ||
-+      secure_video_index + 1 >= disp_layer_stack->info.app_layer_count ||
-+      secure_video_index + 1 >= layer_count) {
-+    log_skip("no_target_secure_video_pair");
-+    return false;
-+  }
-+
-+  Layer *secure_video_layer = stack->layers.at(secure_video_index);
-+  Layer *rgb_layer = stack->layers.at(secure_video_index + 1);
-+  if (!secure_video_layer || !rgb_layer) {
-+    log_skip("null_target_layer");
-+    return false;
-+  }
-+
-+  const LayerBuffer &rgb_buffer = rgb_layer->input_buffer;
-+  const float secure_video_area = Tb321fuRectArea(secure_video_layer->dst_rect);
-+  const float secure_overlap_area =
-+      Tb321fuRectOverlapArea(rgb_layer->dst_rect, secure_video_layer->dst_rect);
-+  const float secure_overlap_percent =
-+      (secure_video_area > 0.0f) ? ((secure_overlap_area * 100.0f) / secure_video_area) : 0.0f;
-+
-+  if (Tb321fuLayerUsesProtectedMemory(rgb_buffer) || rgb_buffer.flags.video ||
-+      rgb_layer->flags.skip || rgb_layer->plane_alpha != 0xff ||
-+      rgb_layer->blending != kBlendingPremultiplied ||
-+      secure_overlap_percent < 95.0f ||
-+      !Tb321fuRectCoversFrame(rgb_layer->dst_rect, mixer_attributes)) {
-+    if (prepare_trace) {
-+      DLOGW("TB321FU_RGB_SDE_HINT skipped display %d-%d reason=rgb_guard "
-+            "target_idx=%u protected=%d video=%d skip=%d blend=%d alpha=%u "
-+            "overlap=%.1f dst=[%.1f,%.1f,%.1f,%.1f] mixer=%ux%u",
-+            display_id, display_type, secure_video_index + 1,
-+            Tb321fuLayerUsesProtectedMemory(rgb_buffer), rgb_buffer.flags.video,
-+            rgb_layer->flags.skip, static_cast<int>(rgb_layer->blending),
-+            rgb_layer->plane_alpha, secure_overlap_percent,
-+            rgb_layer->dst_rect.left, rgb_layer->dst_rect.top,
-+            rgb_layer->dst_rect.right, rgb_layer->dst_rect.bottom,
-+            mixer_attributes.width, mixer_attributes.height);
-+    }
-+    return false;
-+  }
-+
-+  rgb_layer->flags.sde_preferred = true;
-+  DLOGW("TB321FU_RGB_SDE_HINT applied display %d-%d secure_idx=%u rgb_idx=%u "
-+        "secure_layer=%" PRIu64 " rgb_layer=%" PRIu64 " rgb_name=%s "
-+        "rgb_usage=0x%" PRIx64 " fmt=%d blend=%d alpha=%u overlap=%.1f "
-+        "pipes_total=%u vig=%u rgb=%u dma=%u blend_stages=%u secure_blend_stage=%d",
-+        display_id, display_type, secure_video_index, secure_video_index + 1,
-+        secure_video_layer->layer_id, rgb_layer->layer_id, rgb_layer->layer_name.c_str(),
-+        rgb_buffer.usage, static_cast<int>(rgb_buffer.format),
-+        static_cast<int>(rgb_layer->blending), rgb_layer->plane_alpha, secure_overlap_percent,
-+        total_source_pipes, hw_resource_info.num_vig_pipe, hw_resource_info.num_rgb_pipe,
-+        hw_resource_info.num_dma_pipe, hw_resource_info.num_blending_stages,
-+        hw_resource_info.secure_disp_blend_stage);
-+  return true;
-+}
-+
-+}  // namespace
-+
- Strategy::Strategy(ExtensionInterface *extension_intf,
-                    BufferAllocator *buffer_allocator,
-                    int32_t display_id, DisplayType type, const HWResourceInfo &hw_resource_info,
-@@ -101,18 +380,66 @@ DisplayError Strategy::Start(DispLayerStack *disp_layer_stack, uint32_t *max_att
-   DisplayError error = kErrorNone;
-   disp_layer_stack_ = disp_layer_stack;
-   extn_start_success_ = false;
-+  const bool prepare_trace = Tb321fuPrepareTraceEnabled();
-+  int tb321fu_zero_attempt_fallback = 0;
-+  const bool zero_attempt_fallback =
-+      (Debug::GetProperty("debug.display.tb321fu_zero_attempt_fallback",
-+                          &tb321fu_zero_attempt_fallback) == 0) &&
-+      (tb321fu_zero_attempt_fallback == 1);
-+
-+  if (prepare_trace) {
-+    Tb321fuDumpStrategyLayers("before_start", display_id_, display_type_, disp_layer_stack_,
-+                              constraints, max_attempts ? *max_attempts : 0, error);
-+  }
-+
-+  const bool tb321fu_rgb_sde_hint_applied =
-+      Tb321fuMaybeHintRgbOverSecureVideo(disp_layer_stack_, display_id_, display_type_,
-+                                         mixer_attributes_, hw_resource_info_);
- 
-   if (strategy_intf_) {
-     error = strategy_intf_->Start(disp_layer_stack_, max_attempts, constraints);
-     if (error == kErrorNone || error == kErrorNeedsValidate || error == kErrorNeedsLutRegen) {
-       extn_start_success_ = true;
-+      if (zero_attempt_fallback && max_attempts && *max_attempts == 0) {
-+        DLOGW("TB321FU_STRAT zero-attempt extension fallback display %d-%d error=%d "
-+              "layers=%zu app=%u gpu_index=%d safe=%d gpu_fb=%d",
-+              display_id_, display_type_, error,
-+              disp_layer_stack_ && disp_layer_stack_->stack ?
-+                  disp_layer_stack_->stack->layers.size() : 0,
-+              disp_layer_stack_ ? disp_layer_stack_->info.app_layer_count : 0,
-+              disp_layer_stack_ ? disp_layer_stack_->info.gpu_target_index : -1,
-+              constraints ? constraints->safe_mode : 0,
-+              constraints ? constraints->gpu_fallback_mode : 0);
-+        extn_start_success_ = false;
-+        *max_attempts = 1;
-+        error = kErrorNeedsValidate;
-+      }
-     } else {
-       *max_attempts = 1;
-       error = kErrorNeedsValidate;
-     }
-+  } else if (max_attempts) {
-+    *max_attempts = 1;
-+    error = kErrorNeedsValidate;
-   }
- 
-   disp_layer_stack_->stack->flags.default_strategy = !extn_start_success_;
-+  if (prepare_trace) {
-+    DLOGW("TB321FU_STRAT Start display %d-%d strategy_intf=%p error=%d max_attempts=%u "
-+          "extn_success=%d default_strategy=%d layers=%zu app=%u gpu_index=%d",
-+          display_id_, display_type_, strategy_intf_, error, max_attempts ? *max_attempts : 0,
-+          extn_start_success_, disp_layer_stack_->stack->flags.default_strategy,
-+          disp_layer_stack_ && disp_layer_stack_->stack ? disp_layer_stack_->stack->layers.size() : 0,
-+          disp_layer_stack_ ? disp_layer_stack_->info.app_layer_count : 0,
-+          disp_layer_stack_ ? disp_layer_stack_->info.gpu_target_index : -1);
-+    Tb321fuDumpStrategyLayers("after_start", display_id_, display_type_, disp_layer_stack_,
-+                              constraints, max_attempts ? *max_attempts : 0, error);
-+  } else if (tb321fu_rgb_sde_hint_applied) {
-+    DLOGW("TB321FU_RGB_SDE_HINT start_result display %d-%d error=%d max_attempts=%u "
-+          "extn_success=%d",
-+          display_id_, display_type_, error, max_attempts ? *max_attempts : 0,
-+          extn_start_success_);
-+  }
-   return error;
- }
- 
-@@ -132,7 +459,12 @@ DisplayError Strategy::GetNextStrategy() {
-   }
- 
-   if (extn_start_success_) {
--    return strategy_intf_->GetNextStrategy();
-+    DisplayError error = strategy_intf_->GetNextStrategy();
-+    if (Tb321fuPrepareTraceEnabled()) {
-+      Tb321fuDumpStrategyLayers("after_get_next_extn", display_id_, display_type_,
-+                                disp_layer_stack_, nullptr, 0, error);
-+    }
-+    return error;
-   }
- 
-   // Do not fallback to GPU if GPU comp is disabled.
-@@ -170,6 +502,11 @@ DisplayError Strategy::GetNextStrategy() {
-   MapRect(src_domain, dst_domain, layer.dst_rect, &layer.dst_rect);
-   disp_layer_stack_->info.hw_layers.push_back(layer);
- 
-+  if (Tb321fuPrepareTraceEnabled()) {
-+    Tb321fuDumpStrategyLayers("after_get_next_default", display_id_, display_type_,
-+                              disp_layer_stack_, nullptr, 0, kErrorNone);
-+  }
-+
-   return kErrorNone;
- }
- 
 diff --git a/sdm/libs/dal/Android.bp b/sdm/libs/dal/Android.bp
 index 24b6577e47..0569e10229 100644
 --- a/sdm/libs/dal/Android.bp
@@ -2799,7 +690,7 @@ index 24b6577e47..0569e10229 100644
          integer_overflow: true,
      },
 diff --git a/sdm/libs/dal/hw_device_drm.cpp b/sdm/libs/dal/hw_device_drm.cpp
-index ff694038f6..031c006756 100644
+index ff694038f6..7e635f49c9 100644
 --- a/sdm/libs/dal/hw_device_drm.cpp
 +++ b/sdm/libs/dal/hw_device_drm.cpp
 @@ -37,6 +37,7 @@
@@ -2810,15 +701,7 @@ index ff694038f6..031c006756 100644
  #include <time.h>
  #include <drm/drm_fourcc.h>
  #include <drm_lib_loader.h>
-@@ -72,6 +73,7 @@
- #include <utility>
- #include <vector>
- #include <limits>
-+#include <hardware/gralloc.h>
- 
- #include "hw_device_drm.h"
- 
-@@ -132,6 +134,48 @@ std::atomic<uint32_t> HWDeviceDRM::hw_dest_scaler_blocks_used_(0);
+@@ -132,6 +133,39 @@ std::atomic<uint32_t> HWDeviceDRM::hw_dest_scaler_blocks_used_(0);
  std::mutex HWDeviceDRM::cwb_state_lock_;
  bool HWDeviceDRM::reset_planes_luts_ = true;
  
@@ -2847,15 +730,6 @@ index ff694038f6..031c006756 100644
 +  return kTb321fuPowerOnGuardDefaultMaxSuppressedFrames;
 +}
 +
-+uint32_t Tb321fuTraceSeq() {
-+  static uint32_t seq = 0;
-+  return __sync_add_and_fetch(&seq, 1);
-+}
-+
-+bool Tb321fuShouldLog(uint32_t seq, bool force_split) {
-+  return seq <= 120 || force_split || (seq % 300) == 0;
-+}
-+
 +bool Tb321fuIsBuiltinPanel(uint32_t crtc_id, const HWMixerAttributes &mixer_attributes) {
 +  return crtc_id == kTb321fuCrtcId &&
 +         mixer_attributes.width == kTb321fuWidth &&
@@ -2867,7 +741,7 @@ index ff694038f6..031c006756 100644
  static PPBlock GetPPBlock(const HWToneMapLut &lut_type) {
    PPBlock pp_block = kPPBlockMax;
    switch (lut_type) {
-@@ -338,12 +382,16 @@ HWDeviceDRM::Registry::Registry(BufferAllocator *buffer_allocator) :
+@@ -338,12 +372,16 @@ HWDeviceDRM::Registry::Registry(BufferAllocator *buffer_allocator) :
    }
  }
  
@@ -2885,72 +759,20 @@ index ff694038f6..031c006756 100644
      Layer &layer = hw_layers_info->hw_layers.at(i);
      LayerBuffer input_buffer = layer.input_buffer;
      HWRotatorSession *hw_rotator_session = &hw_layers_info->config[i].hw_rotator_session;
-@@ -395,7 +443,30 @@ int HWDeviceDRM::Registry::CreateFbId(const LayerBuffer &buffer, uint32_t *fb_id
-     uint32_t dummy_offset[4] = {0};
-     buffer_allocator_->GetBufferLayout(buf_info, layout.stride, dummy_offset, &layout.num_planes);
-   }
-+  int tb321fu_buffer_trace = 0;
-+  Debug::GetProperty("debug.display.tb321fu_buffer_trace", &tb321fu_buffer_trace);
-+  if (tb321fu_buffer_trace) {
-+    uint64_t stride0_height = UINT64(layout.stride[0]) * UINT64(layout.height);
-+    DLOGW("TB321FU_BUFTRACE createfb pre fd=%d handle_id=%" PRIu64
-+          " fmt=%s drm_fmt=0x%x modifier=0x%" PRIx64
-+          " usage=0x%" PRIx64 " secure=%d video=%d interlace=%d"
-+          " width=%u height=%u unaligned=%ux%u import_stride_px=%u"
-+          " layout_planes=%u stride=[%u,%u,%u,%u] offset=[%u,%u,%u,%u]"
-+          " alloc_size=%u stride0_x_height=%" PRIu64,
-+          layout.fd, buffer.handle_id, GetFormatString(buf_info.format), layout.drm_format,
-+          layout.drm_format_modifier, buf_info.usage, buffer.flags.secure,
-+          buffer.flags.video, buffer.flags.interlace, layout.width, layout.height,
-+          buffer.unaligned_width, buffer.unaligned_height, buffer.planes[0].stride,
-+          layout.num_planes, layout.stride[0], layout.stride[1], layout.stride[2],
-+          layout.stride[3], layout.offset[0], layout.offset[1], layout.offset[2],
-+          layout.offset[3], buffer.size, stride0_height);
-+  }
-   ret = master->CreateFbId(layout, fb_id);
-+  if (tb321fu_buffer_trace) {
-+    DLOGW("TB321FU_BUFTRACE createfb post handle_id=%" PRIu64
-+          " fb_id=%u ret=%d errno=%d",
-+          buffer.handle_id, *fb_id, ret, errno);
-+  }
-   if (ret < 0) {
-     DLOGE("CreateFbId failed. width %d, height %d, format: %s, usage %d, stride %u, "
-           "unaligned_width %d, unaligned_height %d, error %d", layout.width, layout.height,
-@@ -450,6 +521,18 @@ int HWDeviceDRM::Registry::MapBufferToFbId(Layer *layer, const LayerBuffer &buff
-     }
-   }
- 
-+  int tb321fu_buffer_trace = 0;
-+  Debug::GetProperty("debug.display.tb321fu_buffer_trace", &tb321fu_buffer_trace);
-+  if (tb321fu_buffer_trace) {
-+    DLOGW("TB321FU_BUFTRACE mapfb layer_id=%" PRIu64 " name=%s comp=%d handle_id=%" PRIu64
-+          " fmt=%s size=%ux%u unaligned=%ux%u import_stride_px=%u alloc_size=%u"
-+          " usage=0x%" PRIx64 " secure_present=%d cache_size=%zu",
-+          layer->layer_id, layer->layer_name.c_str(), layer->composition, handle_id,
-+          GetFormatString(buffer.format), buffer.width, buffer.height, buffer.unaligned_width,
-+          buffer.unaligned_height, buffer.planes[0].stride, buffer.size, buffer.usage,
-+          secure_present, layer->buffer_map->buffer_map.size());
-+  }
-+
-   uint32_t fb_id = 0;
-   if (CreateFbId(buffer, &fb_id) < 0) {
-     return -EINVAL;
-@@ -1200,6 +1283,14 @@ DisplayError HWDeviceDRM::GetConfigIndex(char *mode, uint32_t *index) {
+@@ -1200,6 +1238,12 @@ DisplayError HWDeviceDRM::GetConfigIndex(char *mode, uint32_t *index) {
  }
  
  DisplayError HWDeviceDRM::PowerOn(const HWQosData &qos_data, SyncPoints *sync_points) {
 +  if (first_cycle_) {
 +    tb321fu_last_committed_secure_video_ = false;
 +    tb321fu_secure_video_exit_guard_active_ = false;
-+    tb321fu_secure_video_exit_suppressed_frames_ = 0;
-+    tb321fu_secure_video_exit_timeout_logged_ = false;
 +    ResetTb321fuPowerOnTargetGuard();
 +  }
 +
    SetQOSData(qos_data);
  
    if (tui_state_ != kTUIStateNone || pending_cwb_teardown_) {
-@@ -1226,12 +1317,53 @@ DisplayError HWDeviceDRM::PowerOn(const HWQosData &qos_data, SyncPoints *sync_po
+@@ -1226,12 +1270,31 @@ DisplayError HWDeviceDRM::PowerOn(const HWQosData &qos_data, SyncPoints *sync_po
    // On the first boot up of the display, make the power call synchronous. This is only applicable
    // to pluggable displays. Check HWPeripheralDRM::PowerOn. For builtin first power call defered
    // and handled in commit(synchronous for first cycle).
@@ -2964,23 +786,7 @@ index ff694038f6..031c006756 100644
 +      Tb321fuPropertyEnabled("debug.display.tb321fu_poweron_nullcommit_sync");
 +  const bool tb321fu_wake_cycle = !first_cycle_;
 +  const bool synchronous = first_cycle_ || tb321fu_poweron_sync;
-+  struct timespec commit_start = {};
-+  struct timespec commit_end = {};
-+  if (tb321fu_builtin_panel) {
-+    clock_gettime(CLOCK_MONOTONIC, &commit_start);
-+    DLOGW("TB321FU_POWER_ON phase=before first_cycle=%d forced_sync=%d sync=%d "
-+          "retain_planes=1",
-+          first_cycle_, tb321fu_poweron_sync, synchronous);
-+  }
 +  int ret = NullCommit(synchronous, true /* retain_planes */);
-+  if (tb321fu_builtin_panel) {
-+    clock_gettime(CLOCK_MONOTONIC, &commit_end);
-+    const int64_t duration_us =
-+        (commit_end.tv_sec - commit_start.tv_sec) * 1000000LL +
-+        (commit_end.tv_nsec - commit_start.tv_nsec) / 1000LL;
-+    DLOGW("TB321FU_POWER_ON phase=after ret=%d duration_us=%" PRId64,
-+          ret, duration_us);
-+  }
    if (ret) {
      DLOGE("Failed with error: %d", ret);
      return kErrorHardware;
@@ -2994,18 +800,12 @@ index ff694038f6..031c006756 100644
 +  if (tb321fu_poweron_target_guard) {
 +    tb321fu_poweron_target_guard_active_ = true;
 +    tb321fu_poweron_target_guard_stale_handle_ = tb321fu_last_committed_gpu_target_handle_;
-+    DLOGW("TB321FU_POWER_ON_GUARD phase=arm stale_handle=%" PRIu64
-+          " commit_admission=%d max_suppressed_frames=%u",
-+          tb321fu_poweron_target_guard_stale_handle_,
-+          Tb321fuPropertyEnabled(
-+              "debug.display.tb321fu_poweron_guard_commit_admission"),
-+          Tb321fuPowerOnGuardMaxSuppressedFrames());
 +  }
 +
    sync_points->retire_fence = Fence::Create(INT(retire_fence_fd), "retire_power_on");
    sync_points->release_fence = Fence::Create(INT(release_fence_fd), "release_power_on");
    DLOGD_IF(kTagDriverConfig, "RELEASE fence: fd: %d", INT(release_fence_fd));
-@@ -1276,6 +1408,23 @@ DisplayError HWDeviceDRM::PowerOff(bool teardown, SyncPoints *sync_points) {
+@@ -1276,6 +1339,22 @@ DisplayError HWDeviceDRM::PowerOff(bool teardown, SyncPoints *sync_points) {
      current_brightness_ = cached_brightness_level_;
      cached_brightness_level_ = -1;
    }
@@ -3018,7 +818,6 @@ index ff694038f6..031c006756 100644
 +      tb321fu_builtin_panel &&
 +      Tb321fuPropertyEnabled("debug.display.tb321fu_poweroff_preclear_sync");
 +  if (tb321fu_poweroff_preclear_sync) {
-+    DLOGW("TB321FU_POWER_OFF pre-clearing planes with synchronous null commit before panel off");
 +    int preclear_ret = NullCommit(true /* synchronous */, false /* retain_planes */);
 +    if (preclear_ret) {
 +      DLOGE("TB321FU_POWER_OFF preclear failed with error: %d", preclear_ret);
@@ -3029,7 +828,7 @@ index ff694038f6..031c006756 100644
    drm_atomic_intf_->Perform(DRMOps::CONNECTOR_SET_POWER_MODE, token_.conn_id, DRMPowerMode::OFF);
    drm_atomic_intf_->Perform(DRMOps::CRTC_SET_ACTIVE, token_.crtc_id, 0);
    drm_atomic_intf_->Perform(DRMOps::CONNECTOR_GET_RETIRE_FENCE, token_.conn_id, &retire_fence_fd);
-@@ -1285,7 +1434,14 @@ DisplayError HWDeviceDRM::PowerOff(bool teardown, SyncPoints *sync_points) {
+@@ -1285,7 +1364,11 @@ DisplayError HWDeviceDRM::PowerOff(bool teardown, SyncPoints *sync_points) {
      DLOGI("Tearing down the CWB topology");
    }
  
@@ -3037,28 +836,23 @@ index ff694038f6..031c006756 100644
 +  const bool tb321fu_poweroff_sync_null_commit =
 +      tb321fu_builtin_panel &&
 +      Tb321fuPropertyEnabled("debug.display.tb321fu_poweroff_nullcommit_sync");
-+  if (tb321fu_poweroff_sync_null_commit) {
-+    DLOGW("TB321FU_POWER_OFF forcing synchronous null commit before panel off");
-+  }
 +  int ret = NullCommit(tb321fu_poweroff_sync_null_commit /* synchronous */,
 +                       false /* retain_planes */);
    if (ret) {
      DLOGE(
          "Failed with error: %d, dynamic_fps=%d, seamless_mode_switch_=%d, vrefresh_=%d,"
-@@ -1296,6 +1452,12 @@ DisplayError HWDeviceDRM::PowerOff(bool teardown, SyncPoints *sync_points) {
+@@ -1296,6 +1379,10 @@ DisplayError HWDeviceDRM::PowerOff(bool teardown, SyncPoints *sync_points) {
      return kErrorHardware;
    }
  
 +  tb321fu_last_committed_secure_video_ = false;
 +  tb321fu_secure_video_exit_guard_active_ = false;
-+  tb321fu_secure_video_exit_suppressed_frames_ = 0;
-+  tb321fu_secure_video_exit_timeout_logged_ = false;
 +  ResetTb321fuPowerOnTargetGuard();
 +
    if (cwb_config_.enabled) {
      FlushConcurrentWriteback();
    }
-@@ -1430,7 +1592,8 @@ DisplayError HWDeviceDRM::Standby(SyncPoints *sync_points) {
+@@ -1430,7 +1517,8 @@ DisplayError HWDeviceDRM::Standby(SyncPoints *sync_points) {
  }
  
  void HWDeviceDRM::SetupAtomic(Fence::ScopedRef &scoped_ref, HWLayersInfo *hw_layers_info,
@@ -3068,17 +862,16 @@ index ff694038f6..031c006756 100644
    if (default_mode_) {
      return;
    }
-@@ -1450,6 +1613,9 @@ void HWDeviceDRM::SetupAtomic(Fence::ScopedRef &scoped_ref, HWLayersInfo *hw_lay
+@@ -1450,6 +1538,8 @@ void HWDeviceDRM::SetupAtomic(Fence::ScopedRef &scoped_ref, HWLayersInfo *hw_lay
    bool update_config = resource_update || buffer_update || tui_state_ == kTUIStateEnd ||
                         hw_layers_info->flags.geometry_changed || fb_update;
    bool update_luts = hw_layers_info->updates_mask.test(kUpdateLuts);
 +  bool tb321fu_force_split =
 +      Tb321fuPropertyEnabled("debug.display.tb321fu_force_client_target_split");
-+  bool tb321fu_split_trace = Tb321fuPropertyEnabled("debug.display.tb321fu_force_split_trace");
  
    if (hw_panel_info_.partial_update && update_config) {
      if (IsFullFrameUpdate(*hw_layers_info)) {
-@@ -1512,6 +1678,65 @@ void HWDeviceDRM::SetupAtomic(Fence::ScopedRef &scoped_ref, HWLayersInfo *hw_lay
+@@ -1512,6 +1602,51 @@ void HWDeviceDRM::SetupAtomic(Fence::ScopedRef &scoped_ref, HWLayersInfo *hw_lay
      cached_brightness_level_ = -1;
    }
  
@@ -3123,20 +916,6 @@ index ff694038f6..031c006756 100644
 +        target_config.right_pipe.dst_roi = target_config.right_pipe.src_roi;
 +        target_config.left_pipe.excl_rect = {};
 +        target_config.right_pipe.excl_rect = {};
-+
-+        uint32_t trace_seq = Tb321fuTraceSeq();
-+        if (tb321fu_split_trace && Tb321fuShouldLog(trace_seq, tb321fu_force_split)) {
-+          DLOGW("TB321FU_SPLIT seq=%u preapply target=%d source_pipe=%u left_plane=%u "
-+                "right_plane=%u mode=%ux%u",
-+                trace_seq, target_index, source_pipe.pipe_id, kTb321fuLeftPlaneId,
-+                kTb321fuRightPlaneId, current_mode.mode.hdisplay, current_mode.mode.vdisplay);
-+        }
-+      } else {
-+        uint32_t trace_seq = Tb321fuTraceSeq();
-+        if (tb321fu_split_trace && Tb321fuShouldLog(trace_seq, tb321fu_force_split)) {
-+          DLOGW("TB321FU_SPLIT seq=%u preapply_skip=no_valid_pipe target=%d mode=%ux%u",
-+                trace_seq, target_index, current_mode.mode.hdisplay, current_mode.mode.vdisplay);
-+        }
 +      }
 +    }
 +  }
@@ -3144,7 +923,7 @@ index ff694038f6..031c006756 100644
    for (uint32_t i = 0; i < hw_layer_count; i++) {
      Layer &layer = hw_layers_info->hw_layers.at(i);
      LayerBuffer *input_buffer = &layer.input_buffer;
-@@ -1520,6 +1745,13 @@ void HWDeviceDRM::SetupAtomic(Fence::ScopedRef &scoped_ref, HWLayersInfo *hw_lay
+@@ -1520,6 +1655,13 @@ void HWDeviceDRM::SetupAtomic(Fence::ScopedRef &scoped_ref, HWLayersInfo *hw_lay
      HWLayerConfig &layer_config = hw_layers_info->config[i];
      HWRotatorSession *hw_rotator_session = &layer_config.hw_rotator_session;
  
@@ -3158,126 +937,7 @@ index ff694038f6..031c006756 100644
      if (hw_layers_info->config[i].use_solidfill_stage) {
        hw_layers_info->config[i].hw_solidfill_stage.solid_fill_info = layer.solid_fill_info;
        AddSolidfillStage(hw_layers_info->config[i].hw_solidfill_stage, layer.plane_alpha);
-@@ -1634,6 +1866,21 @@ void HWDeviceDRM::SetupAtomic(Fence::ScopedRef &scoped_ref, HWLayersInfo *hw_lay
-           DRMSecureMode fb_secure_mode;
-           DRMSecurityLevel security_level;
-           SetSecureConfig(layer.input_buffer, &fb_secure_mode, &security_level);
-+          if ((Tb321fuPropertyEnabled("debug.display.tb321fu_buffer_trace") ||
-+               Tb321fuPropertyEnabled("debug.display.tb321fu_prepare_trace")) &&
-+              layer.input_buffer.flags.video &&
-+              (layer.input_buffer.flags.secure || layer.input_buffer.flags.secure_display ||
-+               layer.input_buffer.flags.secure_camera)) {
-+            DLOGW("TB321FU_SECURE_VIDEO plane layer=%" PRIu64
-+                  " pipe=%u fb_id=%u secure_mode=%d security_level=%d"
-+                  " comp=%d fmt=%d usage=0x%" PRIx64
-+                  " secure=%d secure_display=%d secure_camera=%d",
-+                  layer.layer_id, pipe_id, fb_id, static_cast<int>(fb_secure_mode),
-+                  static_cast<int>(security_level), static_cast<int>(layer.composition),
-+                  static_cast<int>(layer.input_buffer.format), layer.input_buffer.usage,
-+                  layer.input_buffer.flags.secure, layer.input_buffer.flags.secure_display,
-+                  layer.input_buffer.flags.secure_camera);
-+          }
-           drm_atomic_intf_->Perform(DRMOps::PLANE_SET_FB_SECURE_MODE, pipe_id, fb_secure_mode);
-           if (security_level > crtc_security_level) {
-             crtc_security_level = security_level;
-@@ -1735,6 +1982,96 @@ void HWDeviceDRM::SetupAtomic(Fence::ScopedRef &scoped_ref, HWLayersInfo *hw_lay
-     }
-   }
- 
-+  if (tb321fu_split_trace) {
-+    int32_t target_index = -1;
-+    if (hw_layers_info->gpu_target_index >= 0 &&
-+        hw_layers_info->gpu_target_index < INT32(hw_layer_count) &&
-+        hw_layers_info->hw_layers.at(hw_layers_info->gpu_target_index).composition ==
-+            kCompositionGPUTarget) {
-+      target_index = hw_layers_info->gpu_target_index;
-+    } else {
-+      for (uint32_t i = 0; i < hw_layer_count; i++) {
-+        if (hw_layers_info->hw_layers.at(i).composition == kCompositionGPUTarget) {
-+          target_index = INT32(i);
-+          break;
-+        }
-+      }
-+    }
-+
-+    uint32_t trace_seq = Tb321fuTraceSeq();
-+    if (target_index < 0) {
-+      if (Tb321fuShouldLog(trace_seq, tb321fu_force_split)) {
-+        DLOGW("TB321FU_SPLIT seq=%u skip=no_gpu_target validate=%d layers=%u gpu_index=%d",
-+              trace_seq, validate, hw_layer_count, hw_layers_info->gpu_target_index);
-+      }
-+    } else {
-+      Layer &target_layer = hw_layers_info->hw_layers.at(UINT32(target_index));
-+      HWLayerConfig &target_config = hw_layers_info->config[target_index];
-+      LayerBuffer *target_buffer = &target_layer.input_buffer;
-+      HWRotatorSession *target_rotator_session = &target_config.hw_rotator_session;
-+      if (target_rotator_session->mode == kRotatorOffline &&
-+          target_rotator_session->hw_rotate_info[0].valid) {
-+        target_buffer = &target_rotator_session->output_buffer;
-+      }
-+
-+      HWPipeInfo &target_left_pipe = target_config.left_pipe;
-+      HWPipeInfo &target_right_pipe = target_config.right_pipe;
-+      const bool target_suppressed = target_index == suppressed_gpu_target_index;
-+      uint32_t target_fb_id = target_suppressed
-+                                  ? 0
-+                                  : registry_.GetFbId(&target_layer, target_buffer->handle_id);
-+      uint32_t mode_width = current_mode.mode.hdisplay;
-+      uint32_t mode_height = current_mode.mode.vdisplay;
-+      bool tb321fu_geometry =
-+          token_.crtc_id == kTb321fuCrtcId && mode_width == kTb321fuWidth &&
-+          mode_height == kTb321fuHeight;
-+      bool source_plane_seen =
-+          (target_left_pipe.valid &&
-+           (target_left_pipe.pipe_id == kTb321fuLeftPlaneId ||
-+            target_left_pipe.pipe_id == kTb321fuRightPlaneId)) ||
-+          (target_right_pipe.valid &&
-+           (target_right_pipe.pipe_id == kTb321fuLeftPlaneId ||
-+            target_right_pipe.pipe_id == kTb321fuRightPlaneId));
-+
-+      if (target_suppressed && Tb321fuShouldLog(trace_seq, true)) {
-+        DLOGW("TB321FU_SPLIT seq=%u skip=secure_exit_target_guard target=%d validate=%d",
-+              trace_seq, target_index, validate);
-+      } else if (Tb321fuShouldLog(trace_seq, tb321fu_force_split)) {
-+        DLOGW("TB321FU_SPLIT seq=%u force=%d validate=%d target=%d comp=%d fb=%u "
-+              "crtc=%u mode=%ux%u geom=%d src_plane_seen=%d left_valid=%d left_pipe=%u "
-+              "left_src=%f,%f-%f,%f left_dst=%f,%f-%f,%f right_valid=%d right_pipe=%u "
-+              "right_src=%f,%f-%f,%f right_dst=%f,%f-%f,%f buffer=%ux%u unaligned=%ux%u "
-+              "format=%d size=%u handle=%" PRIu64,
-+              trace_seq, tb321fu_force_split, validate, target_index, target_layer.composition,
-+              target_fb_id, token_.crtc_id, mode_width, mode_height, tb321fu_geometry,
-+              source_plane_seen, target_left_pipe.valid, target_left_pipe.pipe_id,
-+              target_left_pipe.src_roi.left, target_left_pipe.src_roi.top,
-+              target_left_pipe.src_roi.right, target_left_pipe.src_roi.bottom,
-+              target_left_pipe.dst_roi.left, target_left_pipe.dst_roi.top,
-+              target_left_pipe.dst_roi.right, target_left_pipe.dst_roi.bottom,
-+              target_right_pipe.valid, target_right_pipe.pipe_id,
-+              target_right_pipe.src_roi.left, target_right_pipe.src_roi.top,
-+              target_right_pipe.src_roi.right, target_right_pipe.src_roi.bottom,
-+              target_right_pipe.dst_roi.left, target_right_pipe.dst_roi.top,
-+              target_right_pipe.dst_roi.right, target_right_pipe.dst_roi.bottom,
-+              target_buffer->width, target_buffer->height, target_buffer->unaligned_width,
-+              target_buffer->unaligned_height, target_buffer->format, target_buffer->size,
-+              target_buffer->handle_id);
-+      }
-+
-+      if (tb321fu_force_split && tb321fu_geometry && source_plane_seen && target_fb_id) {
-+        if (Tb321fuShouldLog(trace_seq, true)) {
-+          DLOGW("TB321FU_SPLIT seq=%u preconfigured fb=%u crtc=%u left_plane=%u right_plane=%u",
-+                trace_seq, target_fb_id, token_.crtc_id, kTb321fuLeftPlaneId,
-+                kTb321fuRightPlaneId);
-+        }
-+      } else if (tb321fu_force_split && Tb321fuShouldLog(trace_seq, true)) {
-+        DLOGW("TB321FU_SPLIT seq=%u skip=force_guard fb=%u geom=%d src_plane_seen=%d",
-+              trace_seq, target_fb_id, tb321fu_geometry, source_plane_seen);
-+      }
-+    }
-+  }
-+
-   if (update_config) {
-     SetSolidfillStages();
-     ApplyNoiseLayerConfig();
-@@ -1938,16 +2275,173 @@ void HWDeviceDRM::ClearSolidfillStages() {
+@@ -1938,16 +2080,104 @@ void HWDeviceDRM::ClearSolidfillStages() {
    SetSolidfillStages();
  }
  
@@ -3328,59 +988,6 @@ index ff694038f6..031c006756 100644
 +  }
 +}
 +
-+bool HWDeviceDRM::GetTb321fuProtectedRgbGpuTargetSuppression(HWLayersInfo *hw_layers_info,
-+                                                             int32_t *target_index,
-+                                                             const char *phase) {
-+  *target_index = -1;
-+  if (!Tb321fuIsBuiltinPanel(token_.crtc_id, mixer_attributes_) ||
-+      !Tb321fuPropertyEnabled("debug.display.tb321fu_suppress_protected_rgb_gpu_target")) {
-+    return false;
-+  }
-+
-+  int32_t candidate_index = -1;
-+  bool protected_target = false;
-+  uint64_t target_handle = 0;
-+  GetTb321fuGpuTargetState(hw_layers_info, &candidate_index, &protected_target, &target_handle);
-+  if (candidate_index < 0) {
-+    return false;
-+  }
-+
-+  Layer &target_layer = hw_layers_info->hw_layers.at(UINT32(candidate_index));
-+  LayerBuffer &target_buffer = target_layer.input_buffer;
-+  DRMSecureMode target_secure_mode;
-+  DRMSecurityLevel target_security_level;
-+  SetSecureConfig(target_buffer, &target_secure_mode, &target_security_level);
-+  const bool protected_usage = (target_buffer.usage & GRALLOC_USAGE_PROTECTED) != 0;
-+  const bool target_is_protected =
-+      protected_target || protected_usage || target_secure_mode != DRMSecureMode::NON_SECURE;
-+  const bool target_is_rgb = IsRgbFormat(target_buffer.format);
-+  const bool target_is_full_frame =
-+      (target_buffer.width == kTb321fuWidth && target_buffer.height == kTb321fuHeight) ||
-+      (target_buffer.unaligned_width == kTb321fuWidth &&
-+       target_buffer.unaligned_height == kTb321fuHeight);
-+
-+  if (!target_is_protected || !target_is_rgb || !target_is_full_frame) {
-+    return false;
-+  }
-+
-+  *target_index = candidate_index;
-+  uint32_t trace_seq = Tb321fuTraceSeq();
-+  if (Tb321fuShouldLog(trace_seq, Tb321fuPropertyEnabled("debug.display.tb321fu_commit_trace") ||
-+                                  Tb321fuPropertyEnabled("debug.display.tb321fu_buffer_trace"))) {
-+    DLOGW("TB321FU_PROTECTED_RGB_TARGET seq=%u phase=%s suppress=1 target=%d "
-+          "handle=%" PRIu64 " usage=0x%" PRIx64 " fmt=%s secure=%d secure_mode=%d "
-+          "security_level=%d size=%ux%u unaligned=%ux%u reserved1=%d secure_present=%d",
-+          trace_seq, phase ? phase : "unknown", candidate_index, target_handle,
-+          target_buffer.usage, GetFormatString(target_buffer.format),
-+          target_buffer.flags.secure, static_cast<int>(target_secure_mode),
-+          static_cast<int>(target_security_level), target_buffer.width, target_buffer.height,
-+          target_buffer.unaligned_width, target_buffer.unaligned_height,
-+          hw_layers_info->flags.reserved1, hw_layers_info->flags.secure_present);
-+  }
-+
-+  return true;
-+}
-+
  DisplayError HWDeviceDRM::Validate(HWLayersInfo *hw_layers_info) {
    DTRACE_SCOPED();
  
@@ -3415,14 +1022,6 @@ index ff694038f6..031c006756 100644
 +    if (protected_target && !tb321fu_poweron_target_guard_validate_allowed_) {
 +      suppressed_target_index = target_index;
 +    }
-+    DLOGW("TB321FU_POWER_ON_GUARD phase=validate target=%d handle=%" PRIu64
-+          " protected=%d candidate_count=%u stale=%" PRIu64
-+          " allowed=%d suppressed=%d suppressed_frames=%u",
-+          target_index, target_handle, protected_target,
-+          tb321fu_poweron_target_guard_candidate_count_,
-+          tb321fu_poweron_target_guard_stale_handle_,
-+          tb321fu_poweron_target_guard_validate_allowed_, suppressed_target_index,
-+          tb321fu_poweron_target_guard_suppressed_frames_);
 +  }
 +  if (suppressed_target_index < 0 && tb321fu_exit_target_guard_enabled &&
 +      !hw_layers_info->flags.reserved1 &&
@@ -3434,14 +1033,6 @@ index ff694038f6..031c006756 100644
 +      suppressed_target_index = target_index;
 +    }
 +  }
-+  if (suppressed_target_index < 0) {
-+    int32_t target_index = -1;
-+    if (GetTb321fuProtectedRgbGpuTargetSuppression(hw_layers_info, &target_index,
-+                                                   "validate")) {
-+      suppressed_target_index = target_index;
-+    }
-+  }
-+
 +  int ret = registry_.Register(hw_layers_info, suppressed_target_index);
    if (ret) {
      return kErrorParameters;
@@ -3453,7 +1044,7 @@ index ff694038f6..031c006756 100644
  
    ret = drm_atomic_intf_->Validate();
    if (ret) {
-@@ -1968,12 +2462,213 @@ DisplayError HWDeviceDRM::Commit(HWLayersInfo *hw_layers_info) {
+@@ -1968,12 +2198,132 @@ DisplayError HWDeviceDRM::Commit(HWLayersInfo *hw_layers_info) {
    DTRACE_SCOPED();
  
    DisplayError err = kErrorNone;
@@ -3470,35 +1061,19 @@ index ff694038f6..031c006756 100644
 +      Tb321fuPowerOnGuardMaxSuppressedFrames();
 +  int32_t suppressed_target_index = -1;
 +  bool tb321fu_poweron_guard_clear_after_commit = false;
-+  const char *tb321fu_poweron_guard_clear_reason = nullptr;
 +
 +  if (!tb321fu_exit_target_guard_enabled) {
 +    tb321fu_last_committed_secure_video_ = false;
 +    tb321fu_secure_video_exit_guard_active_ = false;
-+    tb321fu_secure_video_exit_suppressed_frames_ = 0;
-+    tb321fu_secure_video_exit_timeout_logged_ = false;
 +  } else {
 +    if (tb321fu_secure_video_present) {
-+      if (tb321fu_secure_video_exit_guard_active_) {
-+        DLOGW("TB321FU_SECURE_EXIT phase=reentry guard_clear=1 suppressed_frames=%u",
-+              tb321fu_secure_video_exit_suppressed_frames_);
-+      }
 +      tb321fu_secure_video_exit_guard_active_ = false;
-+      tb321fu_secure_video_exit_suppressed_frames_ = 0;
-+      tb321fu_secure_video_exit_timeout_logged_ = false;
 +    } else if (tb321fu_last_committed_secure_video_) {
-+      DLOGW("TB321FU_SECURE_EXIT phase=preclear_before previous=1 current=0");
-+      errno = 0;
 +      DisplayError preclear_error = NullCommit(true /* synchronous */, false /* retain_planes */);
-+      const int preclear_errno = errno;
-+      DLOGW("TB321FU_SECURE_EXIT phase=preclear_after ret=%d errno=%d",
-+            preclear_error, preclear_errno);
 +      if (preclear_error != kErrorNone) {
 +        return preclear_error;
 +      }
 +      tb321fu_secure_video_exit_guard_active_ = true;
-+      tb321fu_secure_video_exit_suppressed_frames_ = 0;
-+      tb321fu_secure_video_exit_timeout_logged_ = false;
 +    }
 +
 +    if (tb321fu_secure_video_exit_guard_active_ && !tb321fu_secure_video_present) {
@@ -3506,12 +1081,7 @@ index ff694038f6..031c006756 100644
 +      bool protected_target = false;
 +      GetTb321fuGpuTargetState(hw_layers_info, &target_index, &protected_target);
 +      if (target_index >= 0 && !protected_target) {
-+        DLOGW("TB321FU_SECURE_EXIT phase=guard_clear reason=unprotected_target "
-+              "suppressed_frames=%u",
-+              tb321fu_secure_video_exit_suppressed_frames_);
 +        tb321fu_secure_video_exit_guard_active_ = false;
-+        tb321fu_secure_video_exit_suppressed_frames_ = 0;
-+        tb321fu_secure_video_exit_timeout_logged_ = false;
 +      } else {
 +        if (protected_target) {
 +          suppressed_target_index = target_index;
@@ -3521,13 +1091,6 @@ index ff694038f6..031c006756 100644
 +            // Drop their DRM FB references before the secure allocator reclaims them.
 +            target_layer.buffer_map->buffer_map.clear();
 +          }
-+        }
-+        tb321fu_secure_video_exit_suppressed_frames_++;
-+        if (tb321fu_secure_video_exit_suppressed_frames_ >= 120 &&
-+            !tb321fu_secure_video_exit_timeout_logged_) {
-+          DLOGW("TB321FU_SECURE_EXIT phase=guard_overrun suppressed_frames=%u target=%d",
-+                tb321fu_secure_video_exit_suppressed_frames_, target_index);
-+          tb321fu_secure_video_exit_timeout_logged_ = true;
 +        }
 +      }
 +    }
@@ -3555,35 +1118,13 @@ index ff694038f6..031c006756 100644
 +        target_index >= 0 &&
 +        target_handle == tb321fu_poweron_target_guard_validated_handle_ &&
 +        validate_commit_security_match;
-+    if (tb321fu_poweron_guard_commit_admission && !validate_commit_match) {
-+      DLOGW("TB321FU_POWER_ON_GUARD phase=target_phase_offset validated_handle=%" PRIu64
-+            " commit_handle=%" PRIu64 " validated_protected=%d commit_protected=%d"
-+            " security_match=%d",
-+            tb321fu_poweron_target_guard_validated_handle_, target_handle,
-+            tb321fu_poweron_target_guard_validated_protected_, protected_target,
-+            validate_commit_security_match);
-+    } else if (!validate_commit_match) {
-+      DLOGW("TB321FU_POWER_ON_GUARD phase=target_mismatch validated_handle=%" PRIu64
-+            " validated_protected=%d commit_handle=%" PRIu64 " commit_protected=%d",
-+            tb321fu_poweron_target_guard_validated_handle_,
-+            tb321fu_poweron_target_guard_validated_protected_, target_handle,
-+            protected_target);
-+    }
 +
 +    bool suppress_poweron_target = false;
-+    const char *suppress_reason = nullptr;
 +    if (tb321fu_poweron_guard_commit_admission && target_index >= 0 &&
 +        !validate_commit_security_match) {
 +      suppress_poweron_target = true;
-+      suppress_reason = "security_mismatch";
-+      DLOGW("TB321FU_POWER_ON_GUARD phase=security_mismatch validated_handle=%" PRIu64
-+            " validated_protected=%d commit_handle=%" PRIu64 " commit_protected=%d",
-+            tb321fu_poweron_target_guard_validated_handle_,
-+            tb321fu_poweron_target_guard_validated_protected_, target_handle,
-+            protected_target);
 +    } else if (target_index >= 0 && !protected_target) {
 +      tb321fu_poweron_guard_clear_after_commit = true;
-+      tb321fu_poweron_guard_clear_reason = "unprotected_target";
 +    } else if (protected_target &&
 +               ((tb321fu_poweron_guard_commit_admission &&
 +                 validate_commit_security_match &&
@@ -3592,13 +1133,8 @@ index ff694038f6..031c006756 100644
 +                (!tb321fu_poweron_guard_commit_admission && validate_commit_match &&
 +                 tb321fu_poweron_target_guard_validate_allowed_))) {
 +      tb321fu_poweron_guard_clear_after_commit = true;
-+      tb321fu_poweron_guard_clear_reason =
-+          tb321fu_poweron_guard_commit_admission
-+              ? "consistent_fresh_protected_pipeline"
-+              : "consistent_fresh_protected_target";
 +    } else if (protected_target) {
 +      suppress_poweron_target = true;
-+      suppress_reason = "protected_candidate_pending";
 +    }
 +
 +    if (suppress_poweron_target) {
@@ -3622,33 +1158,10 @@ index ff694038f6..031c006756 100644
 +        target_layer.buffer_map->buffer_map.clear();
 +      }
 +      tb321fu_poweron_target_guard_suppressed_frames_++;
-+      DLOGW("TB321FU_POWER_ON_GUARD phase=suppress reason=%s target=%d handle=%" PRIu64
-+            " protected=%d candidate_count=%u stale=%" PRIu64
-+            " suppressed_frames=%u max_suppressed_frames=%u",
-+            suppress_reason, target_index, target_handle, protected_target,
-+            tb321fu_poweron_target_guard_candidate_count_,
-+            tb321fu_poweron_target_guard_stale_handle_,
-+            tb321fu_poweron_target_guard_suppressed_frames_,
-+            tb321fu_poweron_guard_max_suppressed_frames);
 +      if (tb321fu_poweron_target_guard_suppressed_frames_ >=
 +          tb321fu_poweron_guard_max_suppressed_frames) {
-+        DLOGW("TB321FU_POWER_ON_GUARD phase=guard_overrun_force_clear "
-+              "target=%d handle=%" PRIu64
-+              " suppressed_frames=%u max_suppressed_frames=%u",
-+              target_index, target_handle,
-+              tb321fu_poweron_target_guard_suppressed_frames_,
-+              tb321fu_poweron_guard_max_suppressed_frames);
 +        tb321fu_poweron_guard_clear_after_commit = true;
-+        tb321fu_poweron_guard_clear_reason = "guard_overrun_force_clear";
 +      }
-+    }
-+  }
-+
-+  if (suppressed_target_index < 0) {
-+    int32_t target_index = -1;
-+    if (GetTb321fuProtectedRgbGpuTargetSuppression(hw_layers_info, &target_index,
-+                                                   "commit")) {
-+      suppressed_target_index = target_index;
 +    }
 +  }
 +
@@ -3662,14 +1175,11 @@ index ff694038f6..031c006756 100644
 +  }
 +
 +  if (err == kErrorNone && tb321fu_poweron_guard_clear_after_commit) {
-+    DLOGW("TB321FU_POWER_ON_GUARD phase=clear reason=%s validated_handle=%" PRIu64,
-+          tb321fu_poweron_guard_clear_reason,
-+          tb321fu_poweron_target_guard_validated_handle_);
 +    ResetTb321fuPowerOnTargetGuard();
    }
  
    return err;
-@@ -2026,17 +2721,24 @@ DisplayError HWDeviceDRM::DefaultCommit(HWLayersInfo *hw_layers_info) {
+@@ -2026,17 +2376,24 @@ DisplayError HWDeviceDRM::DefaultCommit(HWLayersInfo *hw_layers_info) {
    return kErrorNone;
  }
  
@@ -3696,96 +1206,11 @@ index ff694038f6..031c006756 100644
  
    bool sync_commit = synchronous_commit_ || first_cycle_ ||
                       (update_mode_ && !seamless_mode_switch_ && hw_panel_info_.is_pluggable);
-@@ -2065,11 +2767,97 @@ DisplayError HWDeviceDRM::AtomicCommit(HWLayersInfo *hw_layers_info) {
-     usleep(UINT32((elapse_timestamp - current_time) / 1000));
+@@ -2066,10 +2423,12 @@ DisplayError HWDeviceDRM::AtomicCommit(HWLayersInfo *hw_layers_info) {
    }
  
-+  const bool tb321fu_commit_trace =
-+      Tb321fuPropertyEnabled("debug.display.tb321fu_commit_trace");
-+  uint32_t tb321fu_commit_seq = 0;
-+  int32_t tb321fu_target_index = -1;
-+  uint32_t tb321fu_target_fb_id = 0;
-+  uint64_t tb321fu_target_handle_id = 0;
-+  uint64_t tb321fu_target_usage = 0;
-+  int tb321fu_target_secure_mode = -1;
-+  int tb321fu_target_security_level = -1;
-+  int tb321fu_left_valid = 0;
-+  uint32_t tb321fu_left_pipe = 0;
-+  int tb321fu_right_valid = 0;
-+  uint32_t tb321fu_right_pipe = 0;
-+  uint32_t tb321fu_secure_video_layers = 0;
-+  DRMSecurityLevel tb321fu_crtc_security_level = DRMSecurityLevel::SECURE_NON_SECURE;
-+
-+  if (tb321fu_commit_trace) {
-+    tb321fu_commit_seq = Tb321fuTraceSeq();
-+    for (uint32_t i = 0; i < hw_layers_info->hw_layers.size(); i++) {
-+      Layer &layer = hw_layers_info->hw_layers.at(i);
-+      DRMSecureMode layer_secure_mode;
-+      DRMSecurityLevel layer_security_level;
-+      SetSecureConfig(layer.input_buffer, &layer_secure_mode, &layer_security_level);
-+      if (layer_security_level > tb321fu_crtc_security_level) {
-+        tb321fu_crtc_security_level = layer_security_level;
-+      }
-+      if (layer.input_buffer.flags.video &&
-+          (layer.input_buffer.flags.secure || layer.input_buffer.flags.secure_display ||
-+           layer.input_buffer.flags.secure_camera)) {
-+        tb321fu_secure_video_layers++;
-+      }
-+
-+      if (layer.composition == kCompositionGPUTarget &&
-+          (tb321fu_target_index < 0 ||
-+           INT32(i) == hw_layers_info->gpu_target_index)) {
-+        tb321fu_target_index = INT32(i);
-+      }
-+    }
-+
-+    if (tb321fu_target_index >= 0) {
-+      Layer &target_layer = hw_layers_info->hw_layers.at(UINT32(tb321fu_target_index));
-+      HWLayerConfig &target_config = hw_layers_info->config[tb321fu_target_index];
-+      LayerBuffer *target_buffer = &target_layer.input_buffer;
-+      HWRotatorSession *target_rotator_session = &target_config.hw_rotator_session;
-+      if (target_rotator_session->mode == kRotatorOffline &&
-+          target_rotator_session->hw_rotate_info[0].valid) {
-+        target_buffer = &target_rotator_session->output_buffer;
-+      }
-+
-+      DRMSecureMode target_secure_mode;
-+      DRMSecurityLevel target_security_level;
-+      SetSecureConfig(*target_buffer, &target_secure_mode, &target_security_level);
-+      tb321fu_target_fb_id =
-+          registry_.GetFbId(&target_layer, target_buffer->handle_id);
-+      tb321fu_target_handle_id = target_buffer->handle_id;
-+      tb321fu_target_usage = target_buffer->usage;
-+      tb321fu_target_secure_mode = static_cast<int>(target_secure_mode);
-+      tb321fu_target_security_level = static_cast<int>(target_security_level);
-+      tb321fu_left_valid = target_config.left_pipe.valid;
-+      tb321fu_left_pipe = target_config.left_pipe.pipe_id;
-+      tb321fu_right_valid = target_config.right_pipe.valid;
-+      tb321fu_right_pipe = target_config.right_pipe.pipe_id;
-+    }
-+
-+    DLOGW("TB321FU_COMMIT seq=%u phase=before sync=%d layers=%zu secure_video_layers=%u "
-+          "target=%d target_fb=%u target_handle=%" PRIu64 " target_usage=0x%" PRIx64
-+          " target_secure_mode=%d target_security_level=%d crtc_security_level=%d "
-+          "left_valid=%d left_pipe=%u right_valid=%d right_pipe=%u",
-+          tb321fu_commit_seq, sync_commit, hw_layers_info->hw_layers.size(),
-+          tb321fu_secure_video_layers, tb321fu_target_index, tb321fu_target_fb_id,
-+          tb321fu_target_handle_id, tb321fu_target_usage, tb321fu_target_secure_mode,
-+          tb321fu_target_security_level, static_cast<int>(tb321fu_crtc_security_level),
-+          tb321fu_left_valid, tb321fu_left_pipe, tb321fu_right_valid, tb321fu_right_pipe);
-+  }
-+
    int ret = drm_atomic_intf_->Commit(sync_commit, false /* retain_planes*/);
 +  const int commit_errno = ret ? errno : 0;
-+  if (tb321fu_commit_trace) {
-+    DLOGW("TB321FU_COMMIT seq=%u phase=after ret=%d errno=%d release_fd=%" PRId64
-+          " retire_fd=%" PRId64 " target=%d target_fb=%u target_handle=%" PRIu64
-+          " target_usage=0x%" PRIx64 " target_secure_mode=%d crtc_security_level=%d",
-+          tb321fu_commit_seq, ret, commit_errno, release_fence_fd, retire_fence_fd,
-+          tb321fu_target_index, tb321fu_target_fb_id, tb321fu_target_handle_id,
-+          tb321fu_target_usage, tb321fu_target_secure_mode,
-+          static_cast<int>(tb321fu_crtc_security_level));
-+  }
    shared_ptr<Fence> release_fence = Fence::Create(INT(release_fence_fd), "release");
    shared_ptr<Fence> retire_fence = Fence::Create(INT(retire_fence_fd), "retire");
    if (ret) {
@@ -3795,7 +1220,7 @@ index ff694038f6..031c006756 100644
      DumpHWLayers(hw_layers_info);
      vrefresh_ = 0;
      panel_mode_changed_ = 0;
-@@ -2079,6 +2867,18 @@ DisplayError HWDeviceDRM::AtomicCommit(HWLayersInfo *hw_layers_info) {
+@@ -2079,6 +2438,18 @@ DisplayError HWDeviceDRM::AtomicCommit(HWLayersInfo *hw_layers_info) {
      return kErrorHardware;
    }
  
@@ -3814,20 +1239,18 @@ index ff694038f6..031c006756 100644
    DLOGD_IF(kTagDriverConfig, "RELEASE fence: fd: %s", Fence::GetStr(release_fence).c_str());
    DLOGD_IF(kTagDriverConfig, "RETIRE fence: fd: %s", Fence::GetStr(retire_fence).c_str());
  
-@@ -2178,6 +2978,11 @@ DisplayError HWDeviceDRM::Flush(HWLayersInfo *hw_layers_info) {
+@@ -2178,6 +2549,9 @@ DisplayError HWDeviceDRM::Flush(HWLayersInfo *hw_layers_info) {
      return kErrorHardware;
    }
  
 +  tb321fu_last_committed_secure_video_ = false;
 +  tb321fu_secure_video_exit_guard_active_ = false;
-+  tb321fu_secure_video_exit_suppressed_frames_ = 0;
-+  tb321fu_secure_video_exit_timeout_logged_ = false;
 +
    if (cwb_config_.enabled) {
      FlushConcurrentWriteback();
    }
 diff --git a/sdm/libs/dal/hw_device_drm.h b/sdm/libs/dal/hw_device_drm.h
-index 16f05f5f6a..0e306d6dbf 100644
+index 16f05f5f6a..c8bdc02628 100644
 --- a/sdm/libs/dal/hw_device_drm.h
 +++ b/sdm/libs/dal/hw_device_drm.h
 @@ -72,6 +72,7 @@
@@ -3851,20 +1274,17 @@ index 16f05f5f6a..0e306d6dbf 100644
    void SetSecureConfig(const LayerBuffer &input_buffer, sde_drm::DRMSecureMode *fb_secure_mode,
                         sde_drm::DRMSecurityLevel *security_level);
    bool IsResolutionSwitchEnabled() const { return resolution_switch_enabled_; }
-@@ -268,6 +270,12 @@ class HWDeviceDRM : public HWInterface {
+@@ -268,6 +270,9 @@ class HWDeviceDRM : public HWInterface {
    void SetDGMCsc(const HWPipeCscInfo &dgm_csc_info, SDECsc *csc);
    void SetDGMCscV1(const HWCsc &dgm_csc, sde_drm_csc_v1 *csc_v1);
    void SetSsppLutFeatures(HWPipeInfo *pipe_info);
 +  void GetTb321fuGpuTargetState(HWLayersInfo *hw_layers_info, int32_t *target_index,
 +                                bool *protected_target, uint64_t *target_handle = nullptr);
-+  bool GetTb321fuProtectedRgbGpuTargetSuppression(HWLayersInfo *hw_layers_info,
-+                                                  int32_t *target_index,
-+                                                  const char *phase);
 +  void ResetTb321fuPowerOnTargetGuard();
    void AddDimLayerIfNeeded();
    DisplayError NullCommit(bool synchronous, bool retain_planes);
    void DumpConnectorModeInfo();
-@@ -291,7 +299,7 @@ class HWDeviceDRM : public HWInterface {
+@@ -291,7 +296,7 @@ class HWDeviceDRM : public HWInterface {
     public:
      explicit Registry(BufferAllocator *buffer_allocator);
      // Called on each Validate and Commit to map the handle_id to fb_id of each layer buffer.
@@ -3873,14 +1293,12 @@ index 16f05f5f6a..0e306d6dbf 100644
      // Called on display disconnect to clear output buffer map and remove fb_ids.
      void Clear();
      // Create the fd_id for the given buffer.
-@@ -341,6 +349,19 @@ class HWDeviceDRM : public HWInterface {
+@@ -341,6 +346,17 @@ class HWDeviceDRM : public HWInterface {
    std::vector<sde_drm::DRMSolidfillStage> solid_fills_ {};
    sde_drm::DRMNoiseLayerConfig noise_cfg_ = {};
    bool secure_display_active_ = false;
 +  bool tb321fu_last_committed_secure_video_ = false;
 +  bool tb321fu_secure_video_exit_guard_active_ = false;
-+  uint32_t tb321fu_secure_video_exit_suppressed_frames_ = 0;
-+  bool tb321fu_secure_video_exit_timeout_logged_ = false;
 +  bool tb321fu_poweron_target_guard_active_ = false;
 +  uint64_t tb321fu_poweron_target_guard_stale_handle_ = 0;
 +  std::array<uint64_t, 4> tb321fu_poweron_target_guard_candidate_handles_ = {};
@@ -3894,28 +1312,24 @@ index 16f05f5f6a..0e306d6dbf 100644
    uint64_t debug_dump_count_ = 0;
    bool synchronous_commit_ = false;
 diff --git a/sdm/libs/dal/hw_peripheral_drm.cpp b/sdm/libs/dal/hw_peripheral_drm.cpp
-index f476532fa3..6b4182afee 100644
+index f476532fa3..98707b57a7 100644
 --- a/sdm/libs/dal/hw_peripheral_drm.cpp
 +++ b/sdm/libs/dal/hw_peripheral_drm.cpp
-@@ -532,6 +532,10 @@ DisplayError HWPeripheralDRM::HandleSecureEvent(SecureEvent secure_event,
+@@ -532,6 +532,8 @@ DisplayError HWPeripheralDRM::HandleSecureEvent(SecureEvent secure_event,
      break;
  
      case kSecureDisplayStart: {
 +      tb321fu_last_committed_secure_video_ = false;
 +      tb321fu_secure_video_exit_guard_active_ = false;
-+      tb321fu_secure_video_exit_suppressed_frames_ = 0;
-+      tb321fu_secure_video_exit_timeout_logged_ = false;
        secure_display_active_ = true;
        if (hw_panel_info_.mode != kModeCommand) {
          DisplayError err = Flush(NULL);
-@@ -550,6 +554,10 @@ DisplayError HWPeripheralDRM::HandleSecureEvent(SecureEvent secure_event,
+@@ -550,6 +552,8 @@ DisplayError HWPeripheralDRM::HandleSecureEvent(SecureEvent secure_event,
          }
        }
        secure_display_active_ = false;
 +      tb321fu_last_committed_secure_video_ = false;
 +      tb321fu_secure_video_exit_guard_active_ = false;
-+      tb321fu_secure_video_exit_suppressed_frames_ = 0;
-+      tb321fu_secure_video_exit_timeout_logged_ = false;
        synchronous_commit_ = true;
      }
      break;

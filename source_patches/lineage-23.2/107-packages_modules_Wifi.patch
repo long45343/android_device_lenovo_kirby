@@ -30,7 +30,7 @@ index fb5bf4b6f6..252cddc0a2 100644
            <item type="bool" name="config_wifiSaeH2eSupported" />
            <item type="bool" name="config_wifiLinkLayerAllRadiosStatsAggregationEnabled" />
 diff --git a/service/java/com/android/server/wifi/ClientModeImpl.java b/service/java/com/android/server/wifi/ClientModeImpl.java
-index 9291973c00..287542b5af 100644
+index 9291973c00..c4bb2e5566 100644
 --- a/service/java/com/android/server/wifi/ClientModeImpl.java
 +++ b/service/java/com/android/server/wifi/ClientModeImpl.java
 @@ -78,6 +78,7 @@ import android.net.StaticIpConfiguration;
@@ -50,7 +50,7 @@ index 9291973c00..287542b5af 100644
          }
          if (SdkLevel.isAtLeastV()) {
              // Set the user dhcp hostname setting.
-@@ -8692,10 +8693,28 @@ public class ClientModeImpl extends StateMachine implements ClientMode {
+@@ -8692,10 +8693,26 @@ public class ClientModeImpl extends StateMachine implements ClientMode {
          }
          if (mIpClient != null) {
              Log.i(TAG, "Role changed to primary - Update APF capabilities in IpClient");
@@ -69,8 +69,6 @@ index 9291973c00..287542b5af 100644
 +            return capabilities;
 +        }
 +
-+        Log.i(TAG, "Overriding vendor APF version "
-+                + capabilities.apfVersionSupported + " with " + versionOverride);
 +        return new ApfCapabilities(
 +                versionOverride,
 +                capabilities.maximumApfProgramSize,

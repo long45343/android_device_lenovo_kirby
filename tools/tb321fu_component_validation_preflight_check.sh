@@ -10,6 +10,7 @@ Options:
   --artifact-dir DIR           Exact preflight artifact directory
   --serial SERIAL              Expected serial. Default: HA2C5K1V
   --kernel-release RELEASE     Expected kernel. Default: 6.1.112
+  --expected-debuggable 0|1    Expected ro.debuggable. Default: 1
   -h, --help                   Show this help
 USAGE
 }
@@ -19,6 +20,7 @@ preflight_script="${script_dir}/tb321fu_component_validation_preflight.sh"
 artifact_dir=""
 serial="HA2C5K1V"
 kernel_release="6.1.112"
+expected_debuggable="1"
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -32,6 +34,10 @@ while [[ $# -gt 0 ]]; do
       ;;
     --kernel-release)
       kernel_release="${2:?missing value for --kernel-release}"
+      shift 2
+      ;;
+    --expected-debuggable)
+      expected_debuggable="${2:?missing value for --expected-debuggable}"
       shift 2
       ;;
     -h|--help)
@@ -48,6 +54,10 @@ done
 
 if [[ -z "${artifact_dir}" ]]; then
   echo "ERROR: --artifact-dir is required" >&2
+  exit 2
+fi
+if [[ "${expected_debuggable}" != 0 && "${expected_debuggable}" != 1 ]]; then
+  echo "ERROR: --expected-debuggable must be 0 or 1" >&2
   exit 2
 fi
 
@@ -104,7 +114,7 @@ for state in "${start_state}" "${end_state}"; do
     require_value "${state}" boot_completed 1 "${label}_boot_completed"
     require_value "${state}" build_type userdebug "${label}_build_type"
     require_value "${state}" build_tags release-keys "${label}_build_tags"
-    require_value "${state}" debuggable 1 "${label}_debuggable"
+    require_value "${state}" debuggable "${expected_debuggable}" "${label}_debuggable"
     boot_id="$(value "${state}" boot_id)"
     [[ "${boot_id}" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]] || fail "${label}_boot_id_invalid"
   fi
@@ -162,6 +172,7 @@ schema=tb321fu_component_validation_preflight_check_v1
 artifact_dir=${artifact_dir}
 expected_serial=${serial}
 expected_kernel_release=${kernel_release}
+expected_debuggable=${expected_debuggable}
 result=${result}
 failure_count=${#failures[@]}
 EOF

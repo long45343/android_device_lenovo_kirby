@@ -1,4 +1,0 @@
-userdebug_or_eng(`
-  allow vold vendor_rawdump_block_device:blk_file rw_file_perms;
-  allow vold vendor_rawdump_block_device:lnk_file r_file_perms;
-')
