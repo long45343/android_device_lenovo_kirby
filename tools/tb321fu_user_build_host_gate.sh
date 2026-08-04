@@ -706,6 +706,67 @@ else
   record_check "target_files_zip" "pass" "$target_files_zip"
   sha256sum "$target_files_zip" > "$output_dir/target_files.sha256"
   unzip -Z1 "$target_files_zip" > "$output_dir/target_files_contents.txt" 2>&1 || true
+  if unzip -p "$target_files_zip" META/postinstall_config.txt \
+      > "$output_dir/target_files_postinstall_config.txt" 2>/dev/null &&
+     rg -qx 'RUN_POSTINSTALL_system=true' \
+       "$output_dir/target_files_postinstall_config.txt" &&
+     rg -qx 'POSTINSTALL_PATH_system=system/bin/backuptool_postinstall.sh' \
+       "$output_dir/target_files_postinstall_config.txt" &&
+     rg -qx 'FILESYSTEM_TYPE_system=ext4' \
+       "$output_dir/target_files_postinstall_config.txt" &&
+     rg -qx 'POSTINSTALL_OPTIONAL_system=true' \
+       "$output_dir/target_files_postinstall_config.txt" &&
+     ! rg -qx 'POSTINSTALL_PATH_system=system/bin/otapreopt_script' \
+       "$output_dir/target_files_postinstall_config.txt"; then
+    record_check "target_files_ab_addon_preservation_postinstall" "pass" \
+      "system_bin_backuptool_postinstall"
+  else
+    fail_check "target_files_ab_addon_preservation_postinstall" \
+      "missing_or_misdirected"
+  fi
+  target_files_backuptool_entries=(
+    SYSTEM/addon.d/50-lineage.sh
+    SYSTEM/bin/backuptool_ab.functions
+    SYSTEM/bin/backuptool_ab.sh
+    SYSTEM/bin/backuptool_postinstall.sh
+  )
+  target_files_backuptool_missing=()
+  for target_files_backuptool_entry in \
+      "${target_files_backuptool_entries[@]}"; do
+    if ! rg -qxF "$target_files_backuptool_entry" \
+        "$output_dir/target_files_contents.txt"; then
+      target_files_backuptool_missing+=("$target_files_backuptool_entry")
+    fi
+  done
+  if (( ${#target_files_backuptool_missing[@]} == 0 )); then
+    record_check "target_files_ab_addon_preservation_payload" "pass" \
+      "lineage_backuptool_files_4"
+  else
+    fail_check "target_files_ab_addon_preservation_payload" \
+      "missing_$(IFS=_; printf '%s' "${target_files_backuptool_missing[*]}")"
+  fi
+  target_files_virtual_ab_runtime_entries=(
+    SYSTEM/bin/update_engine
+    SYSTEM/etc/init/update_engine.rc
+  )
+  target_files_virtual_ab_runtime_missing=()
+  for target_files_virtual_ab_runtime_entry in \
+      "${target_files_virtual_ab_runtime_entries[@]}"; do
+    if ! rg -qxF "$target_files_virtual_ab_runtime_entry" \
+        "$output_dir/target_files_contents.txt"; then
+      target_files_virtual_ab_runtime_missing+=(
+        "$target_files_virtual_ab_runtime_entry"
+      )
+    fi
+  done
+  if (( ${#target_files_virtual_ab_runtime_missing[@]} == 0 )); then
+    record_check "target_files_virtual_ab_merge_runtime" "pass" \
+      "update_engine_binary_and_init"
+  else
+    fail_check "target_files_virtual_ab_merge_runtime" \
+      "missing_$(IFS=_; printf '%s' \
+        "${target_files_virtual_ab_runtime_missing[*]}")"
+  fi
   target_files_capex_count="$(
     awk '/\.capex$/ {count++} END {print count + 0}' \
       "$output_dir/target_files_contents.txt"
