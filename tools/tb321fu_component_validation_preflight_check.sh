@@ -10,6 +10,7 @@ Options:
   --artifact-dir DIR           Exact preflight artifact directory
   --serial SERIAL              Expected serial. Default: HA2C5K1V
   --kernel-release RELEASE     Expected kernel. Default: 6.1.112
+  --expected-slot a|b          Expected active slot. Default: a
   --expected-debuggable 0|1    Expected ro.debuggable. Default: 1
   -h, --help                   Show this help
 USAGE
@@ -20,6 +21,7 @@ preflight_script="${script_dir}/tb321fu_component_validation_preflight.sh"
 artifact_dir=""
 serial="HA2C5K1V"
 kernel_release="6.1.112"
+expected_slot="a"
 expected_debuggable="1"
 
 while [[ $# -gt 0 ]]; do
@@ -34,6 +36,10 @@ while [[ $# -gt 0 ]]; do
       ;;
     --kernel-release)
       kernel_release="${2:?missing value for --kernel-release}"
+      shift 2
+      ;;
+    --expected-slot)
+      expected_slot="${2:?missing value for --expected-slot}"
       shift 2
       ;;
     --expected-debuggable)
@@ -58,6 +64,10 @@ if [[ -z "${artifact_dir}" ]]; then
 fi
 if [[ "${expected_debuggable}" != 0 && "${expected_debuggable}" != 1 ]]; then
   echo "ERROR: --expected-debuggable must be 0 or 1" >&2
+  exit 2
+fi
+if [[ "${expected_slot}" != a && "${expected_slot}" != b ]]; then
+  echo "ERROR: --expected-slot must be a or b" >&2
   exit 2
 fi
 
@@ -107,7 +117,7 @@ for state in "${start_state}" "${end_state}"; do
     label="$(basename "${state}")"
     require_value "${state}" serial "${serial}" "${label}_serial"
     require_value "${state}" product_device kirby "${label}_product_device"
-    require_value "${state}" slot _a "${label}_slot"
+    require_value "${state}" slot "_${expected_slot}" "${label}_slot"
     require_value "${state}" kernel_release "${kernel_release}" "${label}_kernel"
     require_value "${state}" shell_uid 2000 "${label}_shell_uid"
     require_value "${state}" selinux Enforcing "${label}_selinux"
@@ -172,6 +182,7 @@ schema=tb321fu_component_validation_preflight_check_v1
 artifact_dir=${artifact_dir}
 expected_serial=${serial}
 expected_kernel_release=${kernel_release}
+expected_slot=${expected_slot}
 expected_debuggable=${expected_debuggable}
 result=${result}
 failure_count=${#failures[@]}
