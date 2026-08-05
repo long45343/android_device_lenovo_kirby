@@ -6,8 +6,9 @@ usage() {
 Usage: tb321fu_ota_target_files_coherence.sh --ota-zip FILE --target-files-zip FILE --output-dir DIR
 
 Read-only host gate proving that the signed A/B OTA payload contains exactly
-the fourteen TB321FU AB_OTA_PARTITIONS and that every new-partition size/hash
-matches the corresponding final signed target-files IMAGES entry after sparse
+the fourteen TB321FU AB_OTA_PARTITIONS, that its operation-data extents exactly
+fill the declared signed payload, and that every new-partition size/hash matches
+the corresponding final signed target-files IMAGES entry after sparse
 expansion. The target-files package must be the package used to generate the
 OTA.
 
@@ -91,7 +92,9 @@ cleanup() {
 trap cleanup EXIT
 
 manifest="$output_dir/ota_payload_new_partitions.psv"
-if ! "$manifest_helper" "$ota_zip" > "$manifest" 2> "$output_dir/payload_manifest_errors.txt"; then
+extent_summary="$output_dir/payload_extent.env"
+if ! "$manifest_helper" --extent-summary "$extent_summary" "$ota_zip" \
+    > "$manifest" 2> "$output_dir/payload_manifest_errors.txt"; then
   {
     printf 'status=fail\n'
     printf 'classification=ota_target_files_coherence_fail\n'
@@ -100,6 +103,9 @@ if ! "$manifest_helper" "$ota_zip" > "$manifest" 2> "$output_dir/payload_manifes
     printf 'partition_pass_count=0\n'
     printf 'partition_fail_count=invalid\n'
     printf 'failure_reasons=payload_manifest_parse_failed\n'
+    if [[ -f "$extent_summary" ]]; then
+      sed 's/^/payload_extent_/' "$extent_summary"
+    fi
     printf 'source_mutation=none\n'
     printf 'device_mutation=none\n'
     printf 'physical_operation=none\n'
@@ -212,6 +218,7 @@ fi
     "$(( $(wc -l < "$manifest") - 1 ))"
   printf 'partition_pass_count=%s\n' "$partition_pass_count"
   printf 'partition_fail_count=%s\n' "$partition_fail_count"
+  sed 's/^/payload_extent_/' "$extent_summary"
   printf 'failure_reasons=%s\n' "$failure_csv"
   printf 'source_mutation=none\n'
   printf 'device_mutation=none\n'
