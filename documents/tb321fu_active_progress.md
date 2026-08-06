@@ -1,6 +1,6 @@
 # TB321FU Active Progress
 
-Last updated: 2026-08-05 JST
+Last updated: 2026-08-06 JST
 
 This is the short handoff log for new sessions. Read `AGENTS.md` first, then
 this file, then the referenced milestone documents and artifact directories.
@@ -27,17 +27,21 @@ fail_count=0
 first_blocking_item=none
 ```
 
-M9.628 makes the release-readiness decision. Freeze functional development at
-M9.627 and begin release engineering/documentation, but do not promote the
-saved M9.627 ZIP as final. Four gates remain: review/commit the dirty device and
-vendor repositories into an immutable source baseline; generate and owner-sign
-current target-files/OTA because the saved M9.627 OTA uses AOSP testkey;
-install and qualify that exact signed package; and classify the current-boot
-SPU KeyMint `SIGABRT` (`SB KM is unavailable`) seen after the Prime gate. The
-prior signing pipeline, clean-install path, 155/155 host gate, full clean build,
-and functional closure make this a release-preparation lane, not a reason for
-more feature development. Evidence:
-`device/lenovo/kirby/documents/20260805_m9.628_release_readiness_decision.md`.
+M9.634 closes all four M9.628 release blockers and is the promoted private
+owner-signed release. The clean ccache-disabled build passed 164026/164026,
+production signing passed 158/158 with zero failures/warnings, and OTA versus
+target-files coherence is 14/14. The exact OTA installed through Recovery to
+slot A without a wipe. StrongBox is no longer falsely published while TEE
+KeyMint passes; Codec2 is byte-exact 7/7 with 9/9 stores; camera H.264/AAC and
+human Prime streaming/downloaded playback pass with zero focused fatal; two
+26-second boots and both component preflights pass. Virtual A/B is terminal
+`none`, Android is left slot A, non-root, Enforcing, encrypted, and
+`ro.debuggable=0`. The release is GApps-free; unchanged official MindTheGapps
+remains an optional separate ZIP. Build-source tag:
+`tb321fu-m9.634-release-source`. Evidence:
+`device/lenovo/kirby/documents/20260806_m9.633_m9.634_camera_avc_fallback_final_release.md`
+and
+`/mnt/ssd2/tb321fu_image_backups/m9634_owner_signed_release_build_20260806_DOkEu0`.
 
 M9.627 closes `MEDIA-C2VIDEO-001`. The Stock QTI video service allocates 264
 bytes for its HIDL 1.2 `ComponentStore`, while the current Lineage constructor
