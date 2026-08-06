@@ -1,9 +1,8 @@
 # order|repo|patch|base_commit|policy|note
-010|bootable/recovery|010-bootable_recovery.patch|bb66cb78b791016e1225061bed547dd8bf1b1c8a|keep_patch|QTI DRM minui functional plane selection, split geometry, and commit fixes selected by device BoardConfig; file/per-frame diagnostics retired at M9.555.
-020|build/make|020-build_make.patch|10a1fcb5ef113daeeeb36efecec789e473663843|generic_patch|AVB rollback-location export; generic build-system patch, not TB321FU product config.
+010|bootable/recovery|010-bootable_recovery.patch|bb66cb78b791016e1225061bed547dd8bf1b1c8a|keep_patch|QTI DRM minui plane selection/geometry/commit fixes plus the generic physical-enable policy hook; QTI selection, USB gadget activation, and SELinux linkage are device-owned.
 030|build/soong|030-build_soong.patch|4035bec90f84b583a1502b9a546c6117a28fdbe2|generic_patch|Resolve TARGET_PREBUILT_KERNEL_HEADERS from the Lineage Soong vendor config for image-only source-GKI builds; host-specific Java/D8/R8 heap overrides are excluded.
 040|external/libdrm|040-external_libdrm.patch|abd25312f278da5cbeeca6a9b5fc1c5ea6dabc23|generic_patch|libgbm build/install hygiene retained as source patch, not runtime device config.
-050|frameworks/av|050-frameworks_av.patch|d92cfd6a292548b40b570476dda13e6c4412e1f2|runtime_patch|MediaCodec/CCodec camera-video fallback retained until camera video revalidates without it.
+050|frameworks/av|050-frameworks_av.patch|d92cfd6a292548b40b570476dda13e6c4412e1f2|runtime_patch|CCodec input-surface null safety plus legacy Codec2 fence and BufferQueue 2.0 ABI symbols required by the curated Stock QTI/Dolby libraries.
 060|frameworks/base|060-frameworks_base.patch|7d1834f73252b6a86af57073100f4da0ba2055df|generic_patch|BP4A APEX test min-SDK contract plus a default-off primary-Home defer until CE unlock for device overlays; obsolete TB321FU audio and SoundTrigger bring-up bypasses retired at M9.558.
 070|frameworks/native|070-frameworks_native.patch|9a9d8be6865c1d6ebd10321375b082314de5ecf6|runtime_patch|SurfaceFlinger linear/reused client-target compatibility plus generic build/startup fixes; QTI composer experiments, disabled protected-target/overlay branches, and traces are excluded.
 075|hardware/qcom-caf/common|075-hardware_qcom-caf_common.patch|6c12ae9a7cca1c2f6948c59358f0837d84c15585|generic_patch|Use stock MSM UAPI headers for QTI userspace libraries when the active source-GKI tree intentionally builds Image only.
@@ -22,4 +21,5 @@
 151|system/tools/hidl|151-system_tools_hidl.patch|9ea202c0fba585c2884a6bb2b1ba2dab46e98a8f|generic_patch|Propagate installable policy to generated HIDL C++ libraries.
 152|vendor/qcom/opensource/interfaces|152-vendor_qcom_opensource_interfaces.patch|eb976d9d55f8e1c251aa9e20baf9b0c06cd30567|generic_patch|Keep source-generated QTI display mapper HIDL libraries out of vendor when stock anchors own them.
 155|system/tools/aidl|155-system_tools_aidl.patch|3747384b876442e7ea0c355fe5adc75b29362833|generic_patch|Propagate per-backend installable policy to generated native AIDL libraries.
+159|packages/modules/common|159-packages_modules_common.patch|987c0721db72b408414bcdd491c8d921ffdfcc5e|generic_patch|Allow the SDK 35 production dependency variants emitted by the BP4A UprobeStats APEX graph.
 160|packages/modules/UprobeStats|160-packages_modules_UprobeStats.patch|5625efa2e060adb42105889c0376824572d1190c|generic_patch|Align production Rust, FFI, AIDL, and generated flag libraries with the UprobeStats APEX min SDK 35 contract.

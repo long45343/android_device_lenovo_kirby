@@ -133,6 +133,9 @@ BOARD_RECOVERY_IMAGE_PREPARE += mkdir -p $(TARGET_RECOVERY_ROOT_OUT)/vendor/firm
 TARGET_RECOVERY_FSTAB_GENRULE := tb321fu_recovery_fstab
 TARGET_RECOVERY_PIXEL_FORMAT := RGBX_8888
 TARGET_RECOVERY_USES_QTI_DRM := true
+# Recovery's QTI minui selector is a Soong config, so publish it directly from
+# the device tree instead of carrying a build/make export patch.
+$(call soong_config_set_bool,recovery,target_recovery_uses_qti_drm,$(TARGET_RECOVERY_USES_QTI_DRM))
 TARGET_RECOVERY_UI_LIB := librecovery_ui_tb321fu
 TARGET_USERIMAGES_USE_EXT4 := true
 TARGET_USERIMAGES_USE_F2FS := true

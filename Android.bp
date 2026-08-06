@@ -27,6 +27,10 @@ cc_library {
     shared_libs: [
         "libbase",
         "librecovery_ui",
+    ],
+    // This archive is linked whole into bootable/recovery's UI extension, so
+    // keep the device-only restorecon implementation at the same boundary.
+    whole_static_libs: [
         "libselinux",
     ],
 }

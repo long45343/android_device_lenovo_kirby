@@ -19,7 +19,7 @@ Lineage branch:
 ```bash
 device/lenovo/kirby/tools/tb321fu_source_patch_stack.sh prepare-sync
 repo sync -c -d --no-tags --no-clone-bundle \
-  bootable/recovery build/make build/soong external/libdrm frameworks/av \
+  bootable/recovery build/soong external/libdrm frameworks/av \
   frameworks/base frameworks/native hardware/qcom-caf/common \
   hardware/qcom-caf/sm8650/audio/graphservices \
   hardware/qcom-caf/sm8650/audio/pal \
@@ -33,6 +33,7 @@ repo sync -c -d --no-tags --no-clone-bundle \
   system/tools/hidl \
   vendor/qcom/opensource/interfaces \
   system/tools/aidl \
+  packages/modules/common \
   packages/modules/UprobeStats
 ```
 
@@ -63,23 +64,28 @@ archive currently holds the pre-cleanup SurfaceFlinger trace patch, the
 pre-cleanup QTI display trace/experiment patch, the pre-M9.542 full
 `system/core` bring-up patch, and the retired KeyMint/FBE/rawdump vold patch.
 Production 070/090 retain only the selected protected-playback behavior.
-Production 120 has completed staged trace retirement while preserving its
-deferred-data/FBE/classpath sequencing. Peripheral call sites and the
-first-stage/fs_mgr/SELinux probes are excluded. Mount code retains only the
-logical-map, metadata-failure, and namespace-root fixes. `builtins.cpp` retains
-only the deferred-data/FBE/FunctionFS symlink behavior. Platform and Kirby init
-rc files no longer emit passive bring-up boot markers or persistent metadata
-trace files, and the stall/strict-KeyMint diagnostic shell programs are not
-packaged. `init/service*`, `init/init*`, `init/util*`, and
-`init/property_service.cpp` match their recorded bases; their service,
-rawdump, watcher, USB polling/rebind, and exec/panic experiment branches are
-diagnostic-only. The deferred real-userdata action is now triggered
-deterministically from Kirby `post-fs-data`, with USB state as a guarded
-fallback. Production vold stays at its recorded LineageOS base commit.
+Production 120 has completed staged trace retirement. It retains only APEX
+directory-type fallback, logical-partition mapping, mount-namespace root
+re-anchoring, and the optional `init_dev_config` guard. Deferred-data/FBE,
+classpath, FunctionFS, USB, service, rawdump, watcher, exec/panic, and other
+bring-up experiments are diagnostic-only or retired. Production vold stays at
+its recorded LineageOS base commit.
 Production frameworks/av row 050 no longer carries the obsolete exact
 `TB321FU` product-identity branch or the unused forced-OMX diagnostic
 property. Its retained changes are null safety, the compatible CCodec fallback,
 Codec2 fence compatibility, and the BufferQueue 2.0 bridge.
+Recovery row 010 now contains only the QTI DRM backend corrections and the
+generic default-off physical-ADB policy hook. Kirby publishes the QTI Soong
+boolean directly from `BoardConfig.mk`, translates the manual-enable state to
+its configfs USB gadget in `init.recovery.qcom.rc`, and carries the device UI's
+SELinux implementation dependency in `librecovery_ui_tb321fu`; the former
+`build/make` export and shared Recovery linkage edits are retired.
+The QTI display row no longer modifies the shared display boot script. Kirby's
+screen-decorator setting remains in `vendor.prop`, while unrelated Qualcomm
+SoC IDs and script metadata remain upstream-owned.
+The UprobeStats SDK 35 production contract is a two-row unit: row 159 carries
+the corresponding mainline dependency allow-list and row 160 carries the APEX
+module min-SDK declarations.
 The former Aperture row 100 is also retired from production: all functional
 branches required the obsolete exact `Build.DEVICE=TB321FU` identity, while
 the only remaining behavior was verbose finalize logging. The unchanged old

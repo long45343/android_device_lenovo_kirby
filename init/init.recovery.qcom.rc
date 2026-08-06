@@ -49,6 +49,11 @@ on property:init.svc.recovery=running
     setprop sys.usb.configfs 1
     setprop sys.usb.controller a600000.dwc3
 
+# Recovery keeps ADB disabled until the operator selects Advanced -> Enable ADB.
+# Translate that generic Recovery state into this device's configfs USB gadget.
+on property:ro.adb.secure.recovery=0
+    setprop sys.usb.config adb
+
 on fs
     wait /dev/block/platform/soc/${ro.boot.bootdevice}
     symlink /dev/block/platform/soc/${ro.boot.bootdevice} /dev/block/bootdevice
