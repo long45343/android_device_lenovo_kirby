@@ -43,6 +43,25 @@ remains an optional separate ZIP. Build-source tag:
 and
 `/mnt/ssd2/tb321fu_image_backups/m9634_owner_signed_release_build_20260806_DOkEu0`.
 
+M9.635 reduces the LineageOS-side maintenance surface without changing the
+accepted M9.634 runtime policy. Kirby now owns its Recovery Soong selector,
+Recovery SELinux linkage, manual-ADB USB transition, and display boot
+properties; the shared `build/make` patch is removed, unrelated Recovery/QTI
+display edits are restored, and the previously unmanaged BP4A
+`packages/modules/common` dependency delta is captured. The authoritative
+stack is 24 repositories / 82 files / +1383/-124 with zero unmanaged source
+repositories. Cached full `bacon` passed 104990/104990, then an empty-`out`,
+ccache-cleared/disabled build passed 164026/164026 in 4:07:44 and target-files
+passed 84/84. The owner-signed flags-zero artifact passes the production host
+gate 158/158 with zero failures/warnings and OTA coherence 14/14. Recovery ADB
+stayed absent for 12 probes over 36 seconds before physical action. The active
+frontier is manual `Advanced -> Enable ADB`, data-preserving sideload, and
+Android camera/Prime/sleep-wake/component regression gates; no wipe is
+authorized. Evidence:
+`device/lenovo/kirby/documents/20260806_m9.635_source_tree_device_ownership_reduction.md`
+and
+`/mnt/ssd2/tb321fu_image_backups/m9635_source_ownership_clean_full_build_20260806_kT13LQ`.
+
 M9.627 closes `MEDIA-C2VIDEO-001`. The Stock QTI video service allocates 264
 bytes for its HIDL 1.2 `ComponentStore`, while the current Lineage constructor
 writes through byte 279, causing a 16-byte object overflow and corrupting the
