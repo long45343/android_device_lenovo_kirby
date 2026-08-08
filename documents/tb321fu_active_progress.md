@@ -27,6 +27,26 @@ fail_count=0
 first_blocking_item=none
 ```
 
+M9.646 closes the required final clean build and private-owner host production
+gates for the M9.645 stabilization candidate. Starting from deleted `out`, a
+cleared ccache, and `CCACHE_DISABLE=1`, `bacon` passed 164022/164022 in 4:08:35
+and target-files passed 84/84 in 3:00. The signed flags-zero result passes the
+expanded production gate 160/160 with zero failures/warnings and OTA versus
+target-files coherence 14/14; the two checks beyond the historical 158 require
+the exact Stock `libvmmem.so` in installed output and final target-files. Final
+target-files SHA-256 is
+`b49822562b138933194c71ea7b61017ed175ae78c195ed99b26a2ec1fa90e3dc` and
+OTA SHA-256 is
+`85971fb05600368371bf5c3061285faa38e856540ca4dce93e8778082ad5ae34`.
+Two earlier gate invocations truthfully failed only because the one-off host
+staging omitted installed trees and then `fastboot-info.txt`; the corrected
+pipeline reused the identical clean artifacts and did not rebuild. Final patch
+status/check/reverse-check and completion audit pass. M9.646 is host-only and
+did not touch the device. Evidence:
+`device/lenovo/kirby/documents/20260809_m9.646_release_stabilization_clean_build_closure.md`
+and
+`/mnt/ssd2/tb321fu_image_backups/m9646_release_stabilization_clean_full_build_20260809_NwQ8g7`.
+
 M9.645 returns the active Prime lane to release stabilization after rejecting
 the M9.643/M9.644 protected-buffer heap experiments. The proposed kernel
 `GFP_DMA32` secure-heap change was also stopped and reversed before flash. The
@@ -41,9 +61,9 @@ component preflight with zero failures, and retained Prime HD/1080p/Default
 capability selection. The temporary
 SD/L3 result after rollback was Prime's persisted `DrmFallbackLevel=L3` from
 the failed experiments, not an OS Widevine downgrade; removing only that
-backed-up preference restored HD/L1 selection. Pending work is the operator's
-post-reset quality observation and the final
-ccache-cleared full build/production gates. Evidence:
+backed-up preference restored HD/L1 selection. M9.646 above closes the final
+ccache-cleared full build and production gates; only a new operator
+post-reset quality observation remains a separate runtime decision. Evidence:
 `device/lenovo/kirby/documents/20260809_m9.645_prime_release_stabilization_rebaseline.md`
 and
 `/mnt/ssd2/tb321fu_image_backups/m9645_prime_m9245_binary_rebaseline_20260808`.
