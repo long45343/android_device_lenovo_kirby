@@ -155,6 +155,7 @@ repo_root="$(cd "$script_dir/../../../.." && pwd)"
 aosp_apex_payload_key_denylist="$repo_root/device/lenovo/kirby/configs/release/kirby-aosp-apex-payload-key-denylist.sha256"
 aosp_container_certificate_denylist="$repo_root/device/lenovo/kirby/configs/release/kirby-aosp-container-certificate-denylist.sha256"
 trusted_presigned_container_certificates="$repo_root/device/lenovo/kirby/configs/release/kirby-trusted-presigned-container-certificates.sha256"
+stock_libvmmem="$repo_root/vendor/lenovo/kirby/proprietary/vendor/lib64/libvmmem.so"
 if [[ "$product_out" != /* ]]; then
   product_out="$repo_root/$product_out"
 fi
@@ -276,6 +277,19 @@ certificate_sha256() {
 }
 
 printf 'check|result|detail\n' > "$output_dir/checks.psv"
+
+installed_libvmmem="$product_out/vendor/lib64/libvmmem.so"
+if [[ ! -f "$stock_libvmmem" ]]; then
+  fail_check "stock_libvmmem_source" "missing"
+elif [[ ! -f "$installed_libvmmem" ]]; then
+  fail_check "installed_stock_libvmmem" "missing"
+elif cmp -s "$stock_libvmmem" "$installed_libvmmem"; then
+  record_check "installed_stock_libvmmem" "pass" \
+    "$(sha256sum "$installed_libvmmem" | awk '{print $1}')"
+else
+  fail_check "installed_stock_libvmmem" \
+    "expected_$(sha256sum "$stock_libvmmem" | awk '{print $1}')_got_$(sha256sum "$installed_libvmmem" | awk '{print $1}')"
+fi
 
 aosp_apex_payload_key_denylist_status="missing"
 aosp_apex_payload_key_denylist_count=0
@@ -564,19 +578,25 @@ require_property \
 require_property "ro.debuggable" "0" "ro_debuggable_zero"
 require_property "ro.adb.secure" "1" "ro_adb_secure_one"
 require_property "ro.secure" "1" "ro_secure_one"
-for identity_partition in system system_ext product vendor odm; do
+require_property \
+  "ro.product.system.device" \
+  "kirby" \
+  "product_system_device_kirby"
+for identity_partition in system_ext product vendor odm; do
   require_property \
     "ro.product.${identity_partition}.device" \
-    "kirby" \
-    "product_${identity_partition}_device_kirby"
+    "TB321FU" \
+    "product_${identity_partition}_device_tb321fu"
+done
+for identity_partition in system system_ext product vendor odm; do
   require_property \
     "ro.product.${identity_partition}.model" \
     "TB321FU" \
     "product_${identity_partition}_model_tb321fu"
   require_property \
     "ro.product.${identity_partition}.manufacturer" \
-    "Lenovo" \
-    "product_${identity_partition}_manufacturer_lenovo"
+    "LENOVO" \
+    "product_${identity_partition}_manufacturer_stock_lenovo"
   require_property \
     "ro.product.${identity_partition}.brand" \
     "Lenovo" \
@@ -587,8 +607,8 @@ require_property "ro.product.system.name" "lineage_kirby" \
 for identity_partition in system_ext product vendor odm; do
   require_property \
     "ro.product.${identity_partition}.name" \
-    "kirby" \
-    "product_${identity_partition}_name_kirby"
+    "TB321FU" \
+    "product_${identity_partition}_name_tb321fu"
 done
 require_property "ro.lineage.device" "kirby" "lineage_device_kirby"
 require_property \
@@ -706,6 +726,18 @@ else
   record_check "target_files_zip" "pass" "$target_files_zip"
   sha256sum "$target_files_zip" > "$output_dir/target_files.sha256"
   unzip -Z1 "$target_files_zip" > "$output_dir/target_files_contents.txt" 2>&1 || true
+  if ! unzip -p "$target_files_zip" VENDOR/lib64/libvmmem.so \
+      > "$output_dir/target_files_libvmmem.so" 2>/dev/null; then
+    fail_check "target_files_stock_libvmmem" "missing"
+  elif [[ ! -f "$stock_libvmmem" ]]; then
+    fail_check "target_files_stock_libvmmem" "source_missing"
+  elif cmp -s "$stock_libvmmem" "$output_dir/target_files_libvmmem.so"; then
+    record_check "target_files_stock_libvmmem" "pass" \
+      "$(sha256sum "$output_dir/target_files_libvmmem.so" | awk '{print $1}')"
+  else
+    fail_check "target_files_stock_libvmmem" \
+      "expected_$(sha256sum "$stock_libvmmem" | awk '{print $1}')_got_$(sha256sum "$output_dir/target_files_libvmmem.so" | awk '{print $1}')"
+  fi
   if unzip -p "$target_files_zip" META/postinstall_config.txt \
       > "$output_dir/target_files_postinstall_config.txt" 2>/dev/null &&
      rg -qx 'RUN_POSTINSTALL_system=true' \
@@ -2105,13 +2137,13 @@ else
   unzip -l "$ota_zip" > "$output_dir/ota_contents.txt" 2>&1 || true
   ota_post_build="$(awk -F= '$1 == "post-build" {sub(/^[^=]*=/, ""); print; exit}' "$output_dir/ota_metadata.txt")"
   if rg -q '^ota-type=AB$' "$output_dir/ota_metadata.txt" &&
-     rg -q '^pre-device=kirby$' "$output_dir/ota_metadata.txt" &&
+     rg -q '^pre-device=kirby\|TB321FU$' "$output_dir/ota_metadata.txt" &&
      rg -q '^post-build=.*:user/release-keys$' \
        "$output_dir/ota_metadata.txt" &&
      rg -q '[[:space:]]payload\.bin$' "$output_dir/ota_contents.txt" &&
      rg -q '[[:space:]]payload_properties\.txt$' "$output_dir/ota_contents.txt"; then
     ota_status="pass"
-    record_check "ota_identity" "pass" "kirby_user_ab"
+    record_check "ota_identity" "pass" "kirby_tb321fu_user_ab"
     if [[ -n "$target_files_build_fingerprint" &&
           "$target_files_build_fingerprint" != "missing" &&
           "$ota_post_build" == "$target_files_build_fingerprint" ]]; then

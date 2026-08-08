@@ -14,6 +14,9 @@ Options:
   --output-dir DIR    New or empty evidence/output directory.
   --work-root DIR     Filesystem for the large temporary target-files tree.
                       Default: /tmp.
+  --stock-work-dir DIR
+                      Directory containing the preserved Stock pvmfw.img.
+                      Default: repository Stock .106 image directory.
   --keep-work         Preserve the temporary tree for diagnosis.
   -h, --help          Show this help.
 
@@ -34,10 +37,12 @@ serial="HA2C5K1V"
 target_files=""
 output_dir=""
 work_root="/tmp"
+stock_work_dir=""
 keep_work="no"
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo_root="$(cd "$script_dir/../../../.." && pwd)"
+stock_work_dir="$repo_root/stock_rom/extracted_20260613_TB321FU_ZUX_1.5.10.106_Tool/TB321FU_ZUX_1.5.10.106_Tool/image"
 gapps_zip="$repo_root/MindTheGapps-16.0.0-arm64-20260409_073023.zip"
 gapps_cert="$repo_root/device/lenovo/kirby/security/mindthegapps.x509.pem"
 expected_gapps_sha256="a6ff8b8c31f7ccd0a9f2fd651fa4438a8e39a5f63b95be246ea1f98982af2c28"
@@ -60,6 +65,10 @@ while [[ $# -gt 0 ]]; do
       ;;
     --work-root)
       work_root="${2:?missing --work-root value}"
+      shift 2
+      ;;
+    --stock-work-dir)
+      stock_work_dir="${2:?missing --stock-work-dir value}"
       shift 2
       ;;
     --keep-work)
@@ -88,7 +97,13 @@ target_files="$(realpath -e "$target_files")"
 gapps_zip="$(realpath -e "$gapps_zip")"
 gapps_cert="$(realpath -e "$gapps_cert")"
 work_root="$(realpath -e "$work_root")"
+stock_work_dir="$(realpath -e "$stock_work_dir")"
 output_dir="$(realpath -m "$output_dir")"
+
+if [[ ! -f "$stock_work_dir/pvmfw.img" ]]; then
+  echo "--stock-work-dir does not contain pvmfw.img: $stock_work_dir" >&2
+  exit 2
+fi
 
 case "$output_dir/" in
   "$repo_root/"*)
@@ -145,6 +160,9 @@ write_summary() {
     printf 'target_sdk=%s\n' "$target_sdk"
     printf 'target_build_type=%s\n' "$target_build_type"
     printf 'target_avb_flags=%s\n' "$target_avb_flags"
+    printf 'stock_work_dir=%s\n' "$stock_work_dir"
+    printf 'pvmfw_sha256=%s\n' \
+      "$(sha256sum "$stock_work_dir/pvmfw.img" | awk '{print $1}')"
     printf 'gapps_zip=%s\n' "$gapps_zip"
     printf 'gapps_expected_sha256=%s\n' "$expected_gapps_sha256"
     printf 'gapps_hash_status=%s\n' "$gapps_hash_status"
@@ -392,6 +410,21 @@ if ! rg -q '^avb_enable=true$' "$misc_info" ||
   failure_reasons+=("target_avb_layout_mismatch")
   false
 fi
+
+top_level_algorithm="$(
+  awk -F= '$1 == "avb_vbmeta_algorithm" {print $2; exit}' "$misc_info"
+)"
+vbmeta_system_algorithm="$(
+  awk -F= '$1 == "avb_vbmeta_system_algorithm" {print $2; exit}' "$misc_info"
+)"
+case "$top_level_algorithm:$vbmeta_system_algorithm" in
+  SHA256_RSA2048:SHA256_RSA2048|SHA256_RSA2048:SHA256_RSA4096|SHA256_RSA4096:SHA256_RSA2048|SHA256_RSA4096:SHA256_RSA4096)
+    ;;
+  *)
+    failure_reasons+=("unsupported_vbmeta_algorithms")
+    false
+    ;;
+esac
 
 current_step="input_image_manifest"
 (
@@ -682,6 +715,27 @@ current_step="aosp_image_rebuild"
       --logfile "$output_dir/add_img_to_target_files.verbose.log" \
       "$target_root"
 ) > "$output_dir/add_img_to_target_files.log" 2>&1
+
+current_step="kirby_phase3_avb_rebuild"
+phase3_dir="$work_dir/phase3_avb"
+"$script_dir/generate_tb321fu_phase3_avb.sh" \
+  --product-out "$target_root/IMAGES" \
+  --stock-work-dir "$stock_work_dir" \
+  --output-dir "$phase3_dir" \
+  --logical-source current \
+  --top-level-flags 0 \
+  --signing-profile production \
+  --top-level-key "${avb_keys[avb_vbmeta_key_path]}" \
+  --top-level-algorithm "$top_level_algorithm" \
+  --vbmeta-system-key "${avb_keys[avb_vbmeta_system_key_path]}" \
+  --vbmeta-system-algorithm "$vbmeta_system_algorithm" \
+  --boot-key "${avb_keys[avb_boot_key_path]}" \
+  --recovery-key "${avb_keys[avb_recovery_key_path]}" \
+  > "$output_dir/phase3_avb_rebuild.log" 2>&1
+cp --reflink=auto "$phase3_dir/vbmeta.img" "$target_root/IMAGES/vbmeta.img"
+cp --reflink=auto \
+  "$phase3_dir/vbmeta_system.img" "$target_root/IMAGES/vbmeta_system.img"
+cp --reflink=auto "$stock_work_dir/pvmfw.img" "$target_root/IMAGES/pvmfw.img"
 image_rebuild_status="pass"
 
 current_step="output_image_presence"
@@ -774,6 +828,18 @@ current_step="avb_graph_verification"
   > "$output_dir/vbmeta_system_info.txt"
 if ! rg -q '^Flags:[[:space:]]+0$' "$output_dir/vbmeta_info.txt"; then
   failure_reasons+=("rebuilt_top_level_vbmeta_flags_not_zero")
+  false
+fi
+for partition in pvmfw product system system_dlkm system_ext; do
+  if ! rg -q "^[[:space:]]+Partition Name:[[:space:]]+$partition$" \
+      "$output_dir/vbmeta_system_info.txt"; then
+    failure_reasons+=("vbmeta_system_${partition}_descriptor_missing")
+    false
+  fi
+done
+if rg -q '^[[:space:]]+Partition Name:[[:space:]]+(pvmfw|system_dlkm)$' \
+    "$output_dir/vbmeta_info.txt"; then
+  failure_reasons+=("top_level_vbmeta_system_partition_descriptor_duplicate")
   false
 fi
 avb_graph_status="pass"

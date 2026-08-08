@@ -3,6 +3,7 @@ set -euo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 script_path="${script_dir}/$(basename "${BASH_SOURCE[0]}")"
+repo_root="$(cd "${script_dir}/../../../.." && pwd)"
 
 usage() {
   cat <<'USAGE'
@@ -146,7 +147,7 @@ printf 'end_epoch=%s\n' "${end_epoch}" >>"${artifact_dir}/collection_window.env"
   echo "slot_b_recovery_should_remain_untouched=yes"
   echo "no_userdata_metadata_change=yes"
   echo "no_flash_in_validation_preflight=yes"
-  if [[ -x "${script_dir}/tb321fu/check_boot_chain.py" || -f "${script_dir}/tb321fu/check_boot_chain.py" ]]; then
+  if [[ -f "${repo_root}/tools/tb321fu/check_boot_chain.py" ]]; then
     echo "boot_chain_checker_present=yes"
   else
     echo "boot_chain_checker_present=no"

@@ -9,6 +9,11 @@ DEVICE_PATH := device/lenovo/kirby
 # A/B
 AB_OTA_UPDATER := true
 
+# PRODUCT_BUILD_PROP_OVERRIDES exposes the Stock SKU through the app-facing
+# product-property resolution order. Accept both the canonical Lineage device
+# codename and that runtime SKU when Recovery checks an A/B OTA package.
+TARGET_OTA_ASSERT_DEVICE := kirby|TB321FU
+
 AB_OTA_PARTITIONS += \
     boot \
     dtbo \

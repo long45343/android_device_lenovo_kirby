@@ -12,6 +12,7 @@ Options:
   --kernel-release RELEASE     Expected kernel. Default: 6.1.112
   --expected-slot a|b          Expected active slot. Default: a
   --expected-debuggable 0|1    Expected ro.debuggable. Default: 1
+  --expected-product-device V  Expected app-facing device. Default: TB321FU
   -h, --help                   Show this help
 USAGE
 }
@@ -23,6 +24,7 @@ serial="HA2C5K1V"
 kernel_release="6.1.112"
 expected_slot="a"
 expected_debuggable="1"
+expected_product_device="TB321FU"
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -44,6 +46,10 @@ while [[ $# -gt 0 ]]; do
       ;;
     --expected-debuggable)
       expected_debuggable="${2:?missing value for --expected-debuggable}"
+      shift 2
+      ;;
+    --expected-product-device)
+      expected_product_device="${2:?missing value for --expected-product-device}"
       shift 2
       ;;
     -h|--help)
@@ -116,7 +122,7 @@ for state in "${start_state}" "${end_state}"; do
   if [[ -f "${state}" ]]; then
     label="$(basename "${state}")"
     require_value "${state}" serial "${serial}" "${label}_serial"
-    require_value "${state}" product_device kirby "${label}_product_device"
+    require_value "${state}" product_device "${expected_product_device}" "${label}_product_device"
     require_value "${state}" slot "_${expected_slot}" "${label}_slot"
     require_value "${state}" kernel_release "${kernel_release}" "${label}_kernel"
     require_value "${state}" shell_uid 2000 "${label}_shell_uid"

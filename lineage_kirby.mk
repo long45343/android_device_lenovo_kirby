@@ -16,7 +16,9 @@ $(call inherit-product, vendor/lineage/config/common_full_tablet_wifionly.mk)
 
 PRODUCT_NAME := lineage_kirby
 PRODUCT_DEVICE := kirby
-PRODUCT_MANUFACTURER := Lenovo
+# Match the Stock vendor/ODM identity and the Prime Video HD/L1 allowlist key.
+# Brand remains title case; Stock reports the manufacturer in uppercase.
+PRODUCT_MANUFACTURER := LENOVO
 PRODUCT_BRAND := Lenovo
 PRODUCT_MODEL := TB321FU
 
@@ -32,9 +34,12 @@ PRODUCT_EXTRA_RECOVERY_KEYS += \
 # Keep ja_JP first rather than adding a duplicate ro.product.locale property.
 PRODUCT_LOCALES := ja_JP $(filter-out ja_JP,$(PRODUCT_LOCALES))
 
+# Keep the lunch/OTA/output identity on kirby, but expose the Stock SKU to
+# app-facing product properties. Prime Video's accepted HD/L1 runtime used
+# TB321FU here; the simultaneous M9.413 change to kirby regressed it to SD/L3.
 PRODUCT_BUILD_PROP_OVERRIDES += \
-    DeviceName=kirby \
-    DeviceProduct=kirby \
+    DeviceName=TB321FU \
+    DeviceProduct=TB321FU \
     BuildDesc="TB321FU-user 14 UKQ1.240826.001 TB321FU_CN_OPEN_USER_Q00002.0_W_ZUI_17.5.10.106_ST_260113 release-keys" \
     BuildFingerprint=Lenovo/TB321FU_PRC/TB321FU:14/UKQ1.240826.001/TB321FU_CN_OPEN_USER_Q00002.0_W_ZUI_17.5.10.106_ST_260113:user/release-keys
 

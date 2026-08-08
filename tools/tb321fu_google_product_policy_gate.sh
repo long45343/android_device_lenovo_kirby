@@ -7,6 +7,7 @@ Usage: tb321fu_google_product_policy_gate.sh --output-dir DIR [options]
 
 Options:
   --serial SERIAL       Target ADB serial (default: HA2C5K1V).
+  --expected-slot SLOT  Expected active slot: _a or _b (default: _a).
   --stable-seconds N    GMS/boot continuity window (default: 60).
   --sample-seconds N    Continuity sample interval (default: 10).
   --max-uptime-seconds N
@@ -29,10 +30,12 @@ output_dir=""
 stable_seconds=60
 sample_seconds=10
 max_uptime_seconds=900
+expected_slot="_a"
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --serial) serial="$2"; shift 2 ;;
+    --expected-slot) expected_slot="$2"; shift 2 ;;
     --output-dir) output_dir="$2"; shift 2 ;;
     --stable-seconds) stable_seconds="$2"; shift 2 ;;
     --sample-seconds) sample_seconds="$2"; shift 2 ;;
@@ -50,6 +53,10 @@ if [[ ! "$stable_seconds" =~ ^[1-9][0-9]*$ ||
       ! "$sample_seconds" =~ ^[1-9][0-9]*$ ||
       ! "$max_uptime_seconds" =~ ^[1-9][0-9]*$ ]]; then
   echo "--stable-seconds, --sample-seconds, and --max-uptime-seconds must be positive integers" >&2
+  exit 2
+fi
+if [[ "$expected_slot" != "_a" && "$expected_slot" != "_b" ]]; then
+  echo "--expected-slot must be _a or _b" >&2
   exit 2
 fi
 
@@ -102,7 +109,8 @@ verified_boot_state="$(device_value 'getprop ro.boot.verifiedbootstate' || true)
 
 [[ "$boot_completed" == "1" ]] || failures+=("boot_completed_not_1")
 [[ "$bootanim" == "stopped" ]] || failures+=("bootanim_not_stopped")
-[[ "$slot_suffix" == "_a" ]] || failures+=("slot_not_a")
+[[ "$slot_suffix" == "$expected_slot" ]] || \
+  failures+=("slot_${slot_suffix:-missing}_expected_${expected_slot}")
 [[ "$uid" == "2000" ]] || failures+=("uid_not_2000")
 
 boot_time_fields="$(device_value 'printf "%s|%s\n" "$(date +%s)" "$(cut -d" " -f1 /proc/uptime)"' || true)"
@@ -266,6 +274,7 @@ fi
   printf 'failures=%s\n' "$(IFS=,; echo "${failures[*]:-none}")"
   printf 'serial=%s\n' "$serial"
   printf 'slot=%s\n' "$slot_suffix"
+  printf 'expected_slot=%s\n' "$expected_slot"
   printf 'uid=%s\n' "$uid"
   printf 'boot_completed=%s\n' "$boot_completed"
   printf 'bootanim=%s\n' "$bootanim"

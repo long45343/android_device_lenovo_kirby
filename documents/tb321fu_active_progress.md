@@ -1,6 +1,6 @@
 # TB321FU Active Progress
 
-Last updated: 2026-08-06 JST
+Last updated: 2026-08-09 JST
 
 This is the short handoff log for new sessions. Read `AGENTS.md` first, then
 this file, then the referenced milestone documents and artifact directories.
@@ -26,6 +26,27 @@ pending_count=0
 fail_count=0
 first_blocking_item=none
 ```
+
+M9.645 returns the active Prime lane to release stabilization after rejecting
+the M9.643/M9.644 protected-buffer heap experiments. The proposed kernel
+`GFP_DMA32` secure-heap change was also stopped and reversed before flash. The
+slot-B candidate now uses the exact accepted M9.245 Stock binary pair for
+`libgralloccore.so` and `libvmmem.so`; no kernel, display-HAL, SurfaceFlinger,
+or SELinux source change remains. Visible video/audio, HD/1080p capability,
+`c2.qti.hevc.decoder.secure`, and two cycles of the exact seek/sleep/wake
+reproducer pass with unchanged boot ID and composer/SF/system_server PIDs and
+zero SMMU fault, display reset, import failure, or focused fatal. A subsequent
+25-second normal reboot retained slot B/non-root/Enforcing/encryption, passed
+component preflight with zero failures, and retained Prime HD/1080p/Default
+capability selection. The temporary
+SD/L3 result after rollback was Prime's persisted `DrmFallbackLevel=L3` from
+the failed experiments, not an OS Widevine downgrade; removing only that
+backed-up preference restored HD/L1 selection. Pending work is the operator's
+post-reset quality observation and the final
+ccache-cleared full build/production gates. Evidence:
+`device/lenovo/kirby/documents/20260809_m9.645_prime_release_stabilization_rebaseline.md`
+and
+`/mnt/ssd2/tb321fu_image_backups/m9645_prime_m9245_binary_rebaseline_20260808`.
 
 M9.634 closes all four M9.628 release blockers and is the promoted private
 owner-signed release. The clean ccache-disabled build passed 164026/164026,
