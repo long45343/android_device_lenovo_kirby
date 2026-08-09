@@ -27,15 +27,16 @@ fail_count=0
 first_blocking_item=none
 ```
 
-M9.650 diagnoses the recent battery complaint as a proven post-source-cleanup
-power-policy regression plus a separate GApps provisioning contributor. The
+M9.650 diagnoses the battery complaint as a proven long-standing power-policy
+packaging defect plus a separate recent GApps provisioning contributor. The
 live SoC 577 runtime is missing all three scripts used by the imported QTI
 `kernel-post-boot` service; every CPU cluster remains on `performance`,
 Qualcomm low-power modes remain disabled, and `vendor.post_boot.parsed` is
-unset. This was introduced when device-owned scripts were removed on August 5
-without curating the exact Stock equivalents into vendor. The minimal fix adds
-only the byte-exact ZUI 16.1.11.187 parent, Pineapple selector, and 2_3_2_1
-topology scripts, and makes the vendor static checker require them. A cached
+unset. The preserved M9.605 `vendor.img` also lacks the scripts, and the older
+device-side files deleted on August 5 were never packaged; cleanup did not
+introduce the runtime defect. The minimal fix adds only the byte-exact ZUI
+16.1.11.187 parent, Pineapple selector, and 2_3_2_1 topology scripts, and makes
+the vendor static checker require them. A cached
 M9.651 build is running; runtime acceptance requires all clusters on `walt`,
 the Stock minimum frequencies, `sleep_disabled=N`, successful post-boot marker,
 and a bounded unplugged screen-off check. Current aggregate battery history is
