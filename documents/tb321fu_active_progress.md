@@ -27,6 +27,34 @@ fail_count=0
 first_blocking_item=none
 ```
 
+M9.648 replays the last known-working SurfaceFlinger boundary from the mixed
+M9.645 runtime without rolling back the release source tree. A coherent slot-A
+candidate uses all private-signed M9.646 logical images except the exact
+M9.642 `system/bin/surfaceflinger`. It boots in 11 seconds, passes component
+preflight with zero failures, and passes both normal fully-downloaded Prime
+playback and two cycles of the historical seek/sleep/immediate-wake
+reproducer. Video/audio remain visible/audible, Widevine L1 and the secure
+HEVC decoder are observed, process/boot identities remain fixed, and focused
+fatal, SMMU, display-reset, DMA-map, framebuffer-import and ANR counters are
+zero. The current coherent vendor image does not set the M9.642 experiment's
+display-heap property; the accepted candidate therefore proves the exact
+default-off SurfaceFlinger function shape, not a private-heap allocation. The
+source reproduction has an opcode-identical 244-byte `setProtected()` function
+while avoiding the rejected M9.643/M9.644 heap, kernel and display-HAL work.
+
+The same coherent direct flash intentionally used GApps-free M9.646 system
+partitions. It removed the system bases for GSF, Google SetupWizard and related
+packages while retaining only updated Play Store/GMS APKs under `/data/app`.
+Play Store consequently lost privileged-app permissions and aborts while
+querying users with `MANAGE_USERS/CREATE_USERS`. This is a provisioning-state
+regression, not a framework permission regression. Do not grant permissions or
+clear data as a substitute. Restore the unchanged official MindTheGapps ZIP
+after the final LineageOS ZIP through Recovery, then verify system-package
+ownership and Play Store launch/update behavior. Evidence:
+`device/lenovo/kirby/documents/20260809_m9.648_prime_surfaceflinger_and_play_store_regression.md`
+and
+`/mnt/ssd2/tb321fu_image_backups/m9648_m9245_display_history_replay_20260809_pRdTKf`.
+
 M9.646 closes the required final clean build and private-owner host production
 gates for the M9.645 stabilization candidate. Starting from deleted `out`, a
 cleared ccache, and `CCACHE_DISABLE=1`, `bacon` passed 164022/164022 in 4:08:35
