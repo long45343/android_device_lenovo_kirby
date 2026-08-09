@@ -506,6 +506,9 @@ vendor/lib64/libllvm-glnext.so
 
 # ---- Shell scripts ---------------------------------------------------------
 
+vendor/bin/init.kernel.post_boot.sh
+vendor/bin/init.kernel.post_boot-pineapple.sh
+vendor/bin/init.kernel.post_boot-pineapple_default_2_3_2_1.sh
 vendor/bin/system_dlkm_modprobe.sh
 
 # ---- Additional dependency libs --------------------------------------------

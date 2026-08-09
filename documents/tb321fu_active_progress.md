@@ -27,6 +27,27 @@ fail_count=0
 first_blocking_item=none
 ```
 
+M9.650 diagnoses the recent battery complaint as a proven post-source-cleanup
+power-policy regression plus a separate GApps provisioning contributor. The
+live SoC 577 runtime is missing all three scripts used by the imported QTI
+`kernel-post-boot` service; every CPU cluster remains on `performance`,
+Qualcomm low-power modes remain disabled, and `vendor.post_boot.parsed` is
+unset. This was introduced when device-owned scripts were removed on August 5
+without curating the exact Stock equivalents into vendor. The minimal fix adds
+only the byte-exact ZUI 16.1.11.187 parent, Pineapple selector, and 2_3_2_1
+topology scripts, and makes the vendor static checker require them. A cached
+M9.651 build is running; runtime acceptance requires all clusters on `walt`,
+the Stock minimum frequencies, `sleep_disabled=N`, successful post-boot marker,
+and a bounded unplugged screen-off check. Current aggregate battery history is
+dominated by four hours of YouTube/display use, while cell capacity, thermal,
+Wi-Fi and historical deep Doze show no independent fault. The incoherent
+GApps state separately causes three concurrent long Google Search MDI job
+wakelocks plus GMS/Play crash churn and remains scheduled for repair by the
+official separate MindTheGapps ZIP. Evidence:
+`device/lenovo/kirby/documents/20260809_m9.650_battery_drain_and_post_boot_power_regression.md`
+and
+`/mnt/ssd2/tb321fu_image_backups/m9650_battery_drain_triage_20260809_cb9Fyh`.
+
 M9.648 replays the last known-working SurfaceFlinger boundary from the mixed
 M9.645 runtime without rolling back the release source tree. A coherent slot-A
 candidate uses all private-signed M9.646 logical images except the exact

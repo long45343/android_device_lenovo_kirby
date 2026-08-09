@@ -28,6 +28,12 @@ from pathlib import Path
 from typing import Iterable
 
 DEFAULT_KEY_PAYLOADS = [
+    # M9.650 Stock .187 kernel post-boot chain. Without these scripts the
+    # imported QTI init service exits before replacing the boot-time
+    # performance governor with the Pineapple WALT policy.
+    "bin/init.kernel.post_boot.sh",
+    "bin/init.kernel.post_boot-pineapple.sh",
+    "bin/init.kernel.post_boot-pineapple_default_2_3_2_1.sh",
     # M8.208 media/audio config staging
     "etc/media_pineapple/video_system_specs.json",
     "etc/backend_conf.xml",
