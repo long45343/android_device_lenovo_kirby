@@ -169,6 +169,7 @@ vendor.gralloc.use_dma_buf_heaps=1
 
 # FUSE passthrough
 persist.sys.fuse.passthrough.enable=true
+ro.frp.pst=/dev/block/bootdevice/by-name/frp
 
 # GPS
 persist.vendor.overlay.izat.optin=rro
