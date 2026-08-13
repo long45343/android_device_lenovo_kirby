@@ -1,11 +1,735 @@
 # TB321FU Active Progress
 
-Last updated: 2026-08-09 JST
+Last updated: 2026-08-13 JST
 
 This is the short handoff log for new sessions. Read `AGENTS.md` first, then
 this file, then the referenced milestone documents and artifact directories.
 Keep detailed logs in artifacts; keep this file focused on current state and
 next work.
+
+The workspace-root `20260809_final_build_test.md` is the historical M9.654
+pre-build handoff, not the current next-action authority. M9.655-M9.677
+completed and superseded that deployment path. Use the M9.716 RC source
+freeze, M9.671 maintenance guide, and `tb321fu_current_hardening_queue.sh` for
+present state. M9.688 and M9.690 through M9.715 remain the current
+implementation/runtime authorities; M9.678 is the ticket-origin record.
+
+New non-negotiable build boundary: do not start a clean build, delete `out`,
+or clear/disable ccache until the human gives a new explicit authorization.
+Continue only explicitly authorized runtime and read-only host validation in
+the meantime. This
+supersedes older instructions to start a final clean build automatically after
+the implementation tickets close.
+
+M9.716 freezes the current owned source as release candidate RC1. Device and
+vendor use the common annotated tag `tb321fu-m9.715-rc1-source`; vendor
+revision `cad070d14a40506ad135547f9f29f205bd9b65b5` includes only the four
+proven ZUI 16.1.11.187 PERF backend libraries, while the parked PASR provider
+remains unselected and uncommitted. The 25-row patch stack passes status,
+forward check and reverse check. The candidate carries the M9.675 clean-build
+base plus the M9.677/M9.682 Recovery, M9.688/M9.704 PERF, M9.705 UCSI and
+M9.715 FRP qualification history. It is explicitly a source RC: no new exact-
+tag clean full build, OTA, private-owner full signing or coherent exact-tag
+install was performed. The clean-build prohibition remains in force.
+Evidence:
+`device/lenovo/kirby/documents/20260813_m9.716_release_candidate_source_commit.md`.
+
+M9.715 closes `SECURITY-FRP-001` and the full M9.678 implementation queue.
+The exact Choice-A Gate F authorization was consumed without receiving any
+credential or account identifier. A private PIN created the expected
+LSKF/Gatekeeper FRP handle and survived one normal reboot. The human performed
+exactly one physical M9.682 Recovery factory reset, observed `Data wipe
+complete`, LineageOS Recovery and plausible battery, and enabled ADB only
+afterward. SetupWizard displayed the explicit previous-owner challenge, one
+prior-account attempt was accepted, Home and authenticated Play passed, and
+exactly one final normal reboot retained one Google account by count, PDB,
+setup, user/debug-0/Enforcing/encrypted state and stable system_server. Final
+boot ID is `1ca7c0f6-0d00-45f5-a81c-e4c0e6cdfe02`. No second reset, automatic
+reboot retry, raw FRP access, fastboot, partition write, clean build or ccache
+change occurred. The final manifest verifies cleanly. Recovery uid-2000 shell
+could not directly read its protected log, so format counters are not inferred;
+the downstream real previous-owner challenge is decisive. Current tools now
+use adbd sync pull-to-stdout with exact transfer-summary removal and
+pre-storage PII filtering, exact `/prop.default` policy matching and stable
+`stat` FRP-node metadata. Evidence:
+`device/lenovo/kirby/documents/20260813_m9.715_frp_gate_f_runtime_closure.md`
+and
+`/mnt/ssd2/tb321fu_image_backups/m9709_frp_authorization_v2_20260812_yM0k9T`.
+
+M9.709 restores the exact Stock
+`ro.frp.pst=/dev/block/bootdevice/by-name/frp` property and makes
+`SECURITY-FRP-001` candidate-positive through Gate E. The ccache-enabled,
+uncleared incremental carrier wrote exactly `vendor_a` then matching
+`vbmeta_a`; Choice A performed no raw FRP read. The allowed first boot is
+reported as unknown mutation/no raw comparison. Exact installed-child AVB
+reconstruction and PDB log-priority parsing prove the original observer's two
+failures were false positives. Three consecutive normal boots pass exact
+property/node/context/AVB/service and 30-second PID stability with zero old
+messages, PDB E/F or focused AVC. The exact same four Finamp splits/version
+replace successfully with identical hashes and the same zero counts. Opus 5
+approved the pre-Gate reclassification and final Gate E results with zero
+blockers. Source commit is `c879dad`. The ticket and overall three-ticket
+goal remain open only for a separately authorized Gate F factory-reset/FRP
+lifecycle and recoverability test. No lifecycle, account, lockout, raw-restore,
+clean-build or ccache-changing action occurred. Evidence:
+`device/lenovo/kirby/documents/20260812_m9.709_frp_property_gate_e_candidate_positive.md`
+and
+`/mnt/ssd2/tb321fu_image_backups/m9709_frp_authorization_v2_20260812_yM0k9T`.
+
+M9.710 prepares but does not authorize the remaining Gate F lifecycle test.
+The final runbook SHA-256 is
+`0fe0f695d31f899ed78e2b2e9da261420983dce8d25e5b05bbba27c07d202338`.
+It requires a human-private PIN, positively observed normal GMS/PDB update,
+one persistence reboot, exactly one physical M9.682 Recovery factory reset,
+an explicit previous-owner challenge, recovery by a pre-reset account, Home
+and a final persistence reboot. Raw FRP, a second reset, account removal,
+flash/slot/OEM-lock mutation and clean-build/ccache changes remain prohibited.
+Opus 5 final review approves with zero blockers. Gate F remained unperformed
+at M9.710 until the canonical authorization later consumed by M9.715. Evidence:
+`device/lenovo/kirby/documents/20260812_m9.710_frp_gate_f_authorization_runbook.md`
+and
+`/mnt/ssd2/tb321fu_image_backups/m9709_frp_authorization_v2_20260812_yM0k9T/frp_gate_f_authorization_ready.env`.
+
+M9.711 implements the host-only fail-closed Gate F authorization, preflight
+and human-private-PIN observation chain. Real execution requires the exact
+zero-blocker M9.711 review and propagates its four implementation hashes
+through preflight and post-PIN artifacts. Normal and failure outputs reject
+artifact-directory symlinks; the PIN phase requires an exact regular-file
+manifest. A fixed physical Settings observation now proves the normal-framework
+bootloader-already-unlocked UI before PIN mutation. The pre/post-PIN safe PDB
+status is now exact-five-line with duplicate, contradiction, Verified Boot and
+credential-handle drift rejected. Fixtures pass 3 positive/131 negative with serial-scoped fake tools,
+PII discarded before storage, and zero real-device, reboot, reset, raw-FRP,
+build or ccache contact. Its exact remediated final Opus 5 review approves with
+zero blockers. M9.712 separately implements exactly one normal
+persistence reboot: it freezes the dispatch record before the only command,
+never retries automatically, requires a new boot ID plus physical private-PIN
+unlock to `RUNNING_UNLOCKED`, and rechecks the exact M9.709/PDB invariants.
+It also binds and propagates the retained physical Settings observation.
+Its hardened fake-device fixtures pass 1 positive/29 negative with no real-device,
+Recovery, factory-reset, raw-FRP, partition, build or ccache action. M9.713
+now adds only the observer around a human-physical one-reset action. It
+binds M9.711/M9.712 reviews, the exact persistence result and M9.682 installed-
+Recovery authority; arm performs Android reads only, human observation is
+timestamp/arm-hash bound, finish is one-shot, and full Recovery log acceptance
+requires the exact TB321FU/kirby security identity plus strict data/metadata/
+memtag/OTA/completion/ADB ordering and requires explicit physical LineageOS
+Recovery UI plus plausible-battery confirmation and carries the pre-reset OEM-
+unlock UI semantics forward. Fixtures pass 1 positive/37 negative with
+zero host reboot/reset, fastboot, raw-FRP, partition, build or ccache action.
+M9.714 now covers the remaining SetupWizard challenge/recovery and final
+persistence boundary. It starts from the exact M9.713 one-reset manifest and
+same Recovery boot, binds a 21-line PII-free physical observation of the
+explicit previous-owner challenge, one accepted prior-account attempt, Home
+and authenticated Play query, then permits exactly one final normal reboot
+only after full post-setup checks. Bounded FRP/process/event logs, account-
+count-only continuity and post-reboot boot/PID/setup/PDB/security stability are
+fail-closed, including the matching post-reset Settings bootloader-unlocked UI.
+Its fake-device fixtures pass 1 positive/50 negative with no real
+device, reset, raw-FRP, fastboot, partition, build or ccache action. The full
+chain passes 6 positive/247 negative; downstream fixture authorities are
+isolated under `mktemp` and the frozen production root is byte-identical
+before/after. M9.712 has final zero-blocker Opus 5 approval after hardening the
+preflight-summary digest binding. The user waived further Claude review on
+2026-08-13. M9.713 and M9.714 now require canonical Codex audit basenames and
+an exact `AUDITOR=Codex` mapping; their final immutable audits approve with
+zero blockers and bind the exact current source, fixture, runbook and upstream
+review hashes. The interrupted Claude attempt remains a non-approval historical
+diagnostic. This host-only state is superseded by the authorized M9.715 runtime
+closure above. The earlier
+`preimage_choice=A` / `first_boot_choice=allowed`
+fields remain consumed M9.709 authority only. Evidence:
+`device/lenovo/kirby/documents/20260812_m9.711_frp_gate_f_fail_closed_host_preparation.md`
+and
+`device/lenovo/kirby/documents/20260812_m9.712_frp_gate_f_persistence_reboot_executor.md`
+and
+`device/lenovo/kirby/documents/20260812_m9.713_frp_gate_f_physical_recovery_reset_observer.md`
+and
+`device/lenovo/kirby/documents/20260813_m9.714_frp_gate_f_setupwizard_recovery_observer.md`.
+The post-transition all-six fixture record is mode 0444 at
+`/mnt/ssd2/tb321fu_image_backups/m9709_frp_authorization_v2_20260812_yM0k9T/m9713_m9714_codex_audit_all_six_fixture_recheck_20260813_101832.env`,
+SHA-256
+`1963f8a7562415ef33b7601427c5b39067dbe672265562b89b95ec7fca8e1dce`.
+
+M9.706 completes the host-only `SECURITY-FRP-001` root-cause and safety audit.
+All three Stock generations select
+`ro.frp.pst=/dev/block/bootdevice/by-name/frp`, and Stock XML defines the
+existing `frp` partition as 512 KiB. The current device tree omits only that
+vendor property; the node label, AOSP access policy and framework service are
+already present. First startup is potentially mutating because checksum
+failure formats the PDB layout before binder publication. The qualified
+M9.674/M9.682 Recovery exposes uid-2000 Enforcing ADB, so it cannot provide a
+raw preimage. Opus 5 approves the corrected authorization-gated runbook. No
+source edit, build, device contact, raw FRP read, reboot or write occurred.
+Before any FRP source/build action, the human must choose A/no preimage,
+B/a separately authorized temporary rooted-Recovery read plus exact M9.682
+restore/full re-qualification, or C/defer; and independently allow or disallow
+the potentially mutating first boot. Factory reset, lifecycle/lockout and raw
+restore remain separate later authorizations. Evidence:
+`device/lenovo/kirby/documents/20260812_m9.706_frp_dual_authorization_host_audit_and_runbook.md`.
+
+M9.707 implements the matching host-only authorization consistency gate. It
+separates immutable human authorization from machine execution evidence,
+binds the actual quote/review/carrier/rollback inputs, enforces 24-hour and
+six-hour validity windows, and distinguishes schema (rc 2), phase authority
+(rc 3) and artifact drift (rc 4). Final fixtures pass 7 positive and 52
+negative cases with fake-device-tool contact detection at zero. After two
+BLOCK/fix cycles, Opus 5 re-read the exact final scripts and returned
+`APPROVE`. The tool grants no authority; the A/B/C preimage and independent
+first-boot decisions remain pending. No source edit, build, device contact or
+FRP access occurred. Evidence:
+`device/lenovo/kirby/documents/20260812_m9.707_frp_authorization_gate.md`.
+
+M9.708 supersedes the M9.707 v1 schema after a field-level audit found that
+M9.706 Gate A's authorization-session boot ID, three source revisions and
+complete relevant dirty state were not enforced. The v2 gate binds a complete
+three-repo porcelain set with file/deleted/recursive-directory digests,
+revalidates it using only `git --no-optional-locks` reads for `host-build`,
+proves the exact one-line subtraction for `first-boot`, and maps the Opus
+review to every actual input. Throwaway-repo fixtures pass 7 positive and 75
+negative cases with zero device-tool or Git-write/unscoped contact. Opus 5
+re-read the exact final files and returned `APPROVE`. No real authorization,
+source property edit, build, device contact or FRP access occurred. Evidence:
+`device/lenovo/kirby/documents/20260812_m9.708_frp_authorization_provenance_gate_v2.md`.
+
+M9.690 installs the narrow `SELINUX-UCSI-WAKEUP-001` candidate on slot A. The
+source and compiled policy replace only the obsolete exact
+`.../ucsi2/wakeup39` genfs entry with the stable `.../ucsi2/wakeup` prefix;
+the longer `type` and `online` sibling rules stay `sysfs_batteryinfo`, no
+numbered rule remains, and the live-M9.675-compatible compiled-policy semantic
+delta is exactly that one path change. The owner-signed carrier wrote only
+`vendor_a`, `odm_a`, then matching flags-zero `vbmeta_a`; Recovery, FRP,
+userdata, metadata, slot B and all other partitions were untouched. This was
+an incremental ccache-enabled build; no clean build, `out` deletion or ccache
+clear/disable occurred.
+
+M9.691 passes the first post-write baseline. M9.692 records ten unique normal
+boots and passes the separately derived UCSI component 10/10: every boot has
+exactly one `wakeup46` directory labelled `sysfs_wakeup`, a numeric directory
+inode and mode 755, seven shell-inaccessible child context/inode/stat values,
+one numeric mediated UCSI kernel-wakelock row, the Stock power policy and zero
+broad `system_suspend -> generic sysfs` AVC. All carrier and policy hashes stay
+fixed. The ten-boot run does not claim that the numeric index varied. M9.679
+first demonstrated compiled-policy lookup semantics for `wakeup39`,
+`wakeup39/name`, `wakeup46` and `wakeup46/active_count`; the load-bearing
+installed proof is M9.690's hash-bound policy CIL, whose only semantic change
+from the live policy is the numbered path to stable prefix and which both
+gates require to contain zero numbered rules. The combined PERF+UCSI gate
+remains truthfully failed by the previously documented PERF startup-ordering
+warnings on 3/10 boots; it is not overridden. The rate is within the prior
+payload-identical range and is not statistically distinguishable at n=10.
+`PERF-003` remains closed by M9.688 on the M9.681 carrier. M9.704 now also
+passes fresh PERF steady-state operation on the installed M9.690 carrier using
+the same-process boot-10 failure reference at
+`/mnt/ssd2/tb321fu_image_backups/m9692_ucsi_perf_ten_boot_20260812_01/boot_10/retry_cessation_reference.env`.
+That reference has served its purpose and no longer imposes a do-not-reboot
+constraint.
+
+M9.693 finds no scoped firmware failure. M9.695 is a useful expected
+fail-closed screen-window control: the tablet was already asleep, so no new
+wakefulness transition occurred and no AVC-zero credit was granted. M9.696
+passes the corrected real-device baseline using `dumpsys power` timestamps.
+M9.698 then passes the screen machine window on the frozen boot-10 reference,
+and the human explicitly reports `screen pass`.
+
+M9.699/M9.700 correctly reject two apparent folio attempts: both end in a
+timeout sleep rather than `lid_switch`, without a completed wake; the passive
+M9.700 watch also contains zero SW_LID events. The human then supplied the
+decisive physical constraint: the wired USB port interferes with the cover, so
+the folio cannot be closed while wired ADB remains attached. This matches the
+historical M9.470 unplug-to-close observation and means these artifacts are not
+product-defect evidence. M9.701 passes the reviewed disconnect-tolerant folio
+bracket on the same frozen boot: Awake returns, sleep/wake timestamps strictly
+advance with final wake after sleep, the reason is exactly `lid_switch`,
+`system_suspend` and all UCSI/AVC/crash contracts remain stable, and the human
+explicitly confirms automatic cover-open wake without pressing power. Its
+original host argument pointed at the pre-Phase3 product-output vbmeta, not the
+flashed flags-zero vbmeta. The runtime window is unaffected, but every later
+citation must pair the untouched summary with `carrier_binding_correction.env`
+and M9.690's immutable flash manifest. Opus 5 independently recomputed the
+vendor, ODM, correct phase3 vbmeta, CIL and manifest hashes and approved that
+correction without repeating the folio action. The interaction gate now makes
+the immutable carrier manifest mandatory and validates the exact candidate
+paths/hashes, serial, slot, order and vbmeta-last contract before ADB contact;
+fixtures reject wrong path/hash, wrong slot and duplicate-key variants.
+
+M9.702 then performs the real dedicated USB detach/attach on the same boot. Its
+untouched summary fails closed because the first gate required strict mediated
+KWL time/count advance. That criterion is now empirically falsified rather than
+relaxed for convenience: every M9.692 boot and M9.698/M9.701 already showed the
+same exact row at `0,0,-1,-1`, and M9.702 keeps it frozen during an unequivocal
+sink-role USB cycle. Inside the independently fixed
+`1786466101..1786466146` window, the log contains exactly one UCSI port0-partner
+remove at `1786466118.006`, one later add at `1786466127.708`, exactly one
+port0 connected false and true, final `ufp/sink/device`, two adbd termination
+records and successful scoped ADB return. The name-matched KWL row exists once
+and is numeric/non-decreasing on both sides, positively proving the privileged
+mediated name read; `-1/-1` means this source-role wakeup source was never held
+while the tablet operated as sink. `corrected_criterion_reevaluation.env`
+therefore records the reviewed machine pass without altering the old-criterion
+failure. Gate fixtures pass the real event shape and frozen `0/0`, and reject
+missing/add/remove, reversed, out-of-window, duplicate-remove, missing port
+transition, row-name mismatch and decreasing-row cases. Opus 5 approves the
+criterion diagnosis and final gate delta. The human explicitly confirms
+physically disconnecting and reconnecting the USB-C cable, recorded in M9.702
+`human_observation.env`.
+
+M9.703 then correctly fails closed before starting a workload window because
+an immediate interaction boost raises only policy0 minimum frequency from
+Stock `556800` to `2265600`. The floor returns naturally to `556800` while
+YouTube continues playing. M9.704 passes the full reviewed 75-second same-boot
+retry-cessation gate: all 16 samples remain foreground/PLAYING, media advances
+74790 ms, gfx advances 881 frames, boot ID `0e52c5f8...`, composer PID 1508
+and PERF PID 1552 stay fixed, power policy is 10/10 before and after, and all
+provider, paired hint, abort, linker, restart, focused AVC and thermal failure
+counters are zero. Opus 5 approves M9.703 as a conservative transient-boost
+preflight and M9.704 as the current-carrier PERF retention pass without
+reopening `PERF-003`. M9.705 therefore closes
+`SELINUX-UCSI-WAKEUP-001`; at that milestone only `SECURITY-FRP-001` remained
+open, and M9.715 now closes it as recorded above. Evidence:
+`/mnt/ssd2/tb321fu_image_backups/m9690_ucsi_integrated_cached_build_20260811_01`,
+`/mnt/ssd2/tb321fu_image_backups/m9692_ucsi_perf_ten_boot_20260812_01/ucsi_component_summary.env`,
+`/mnt/ssd2/tb321fu_image_backups/m9696_ucsi_interaction_baseline_20260812_01`,
+`/mnt/ssd2/tb321fu_image_backups/m9698_ucsi_screen_wakefulness_20260812_01`,
+`/mnt/ssd2/tb321fu_image_backups/m9699_ucsi_folio_wakefulness_20260812_01`,
+`/mnt/ssd2/tb321fu_image_backups/m9700_ucsi_folio_input_trace_20260812_01`,
+`/mnt/ssd2/tb321fu_image_backups/m9701_ucsi_folio_disconnect_tolerant_20260812_01`,
+`/mnt/ssd2/tb321fu_image_backups/m9702_ucsi_usb_strict_kwl_20260812_01`,
+`/mnt/ssd2/tb321fu_image_backups/m9703_m9690_perf_retry_cessation_workload_20260812_01`,
+`/mnt/ssd2/tb321fu_image_backups/m9704_m9690_perf_retry_cessation_workload_20260812_01`,
+and `device/lenovo/kirby/documents/20260812_m9.705_ucsi_wakeup_and_current_perf_retention_closure.md`.
+
+M9.688 closes `PERF-003` after the human explicitly classifies Prime Video as
+pass. The M9.687 previous-boot blackout remains in history without a fabricated
+cause, but is now a non-blocking observation under the final human product
+judgment. Current-boot streaming/downloaded playback is human-positive and has
+Widevine hardware-security plus secure-HEVC support with zero scoped PERF,
+display, fatal, ANR, or crash failure. The last nominal frame-pacing row was
+already captured by M9.686: over its 75-second YouTube workload, 768 frames
+added only 10 janky/deadline-missed frames (1.3021%), two legacy janky frames
+(0.2604%), zero missed-vsync increase, unchanged 8/12/14/16 ms percentiles,
+and stable 60 Hz. With M9.683 registration/ten-boot stability, M9.686 real hint
+operation/power/thermal/practical app, and M9.687 camera evidence, every
+`PERF-003` closure criterion passes. PASR stays parked and unselected. M9.705
+closes `SELINUX-UCSI-WAKEUP-001`; the only open implementation ticket is
+`SECURITY-FRP-001`. Evidence:
+`device/lenovo/kirby/documents/20260811_m9.688_perf003_human_prime_closure.md`
+and
+`/mnt/ssd2/tb321fu_image_backups/m9688_perf003_human_prime_closure_20260811_01`.
+
+M9.687 closes the camera-retention row on the M9.681 PERF carrier but does not
+close protected-playback retention. On M9.683 boot 10, the human captured a
+real 4160x3120 Lenovo/TB321FU JPEG, a 2.685-second H.264/AAC camera MP4, and
+confirmed preview-app playback. Prime Video then blacked out, so the human
+manually issued a normal Android reboot to attempt recovery. On the replacement
+boot the human confirmed visible streaming and downloaded playback; the log and
+media metrics corroborate streaming with 27 Widevine hardware-security-level
+session opens, four secure QTI HEVC records including a 1920x1080 session, and
+zero scoped PERF, display-import/present/atomic, fatal, ANR, or crash-buffer
+signals. Downloaded delivery has human evidence but no reliable machine marker.
+The previous-boot log is unavailable. A debug-operation audit rules out the
+known `adb root` blackout boundary: the failed boot was `user`, debug 0, uid
+2000. M9.683 changed only normal reboot state; M9.684-M9.686 made no property,
+service, app-control, root, or device-state change. Therefore the current-boot
+recovery is a positive present-boot result, not proof that an intentional debug
+operation caused the prior failure. At the M9.687 capture boundary, `PERF-003`
+remained open for attribution or non-recurrence of the inter-boot Prime
+blackout plus remaining practical-app/frame-pacing retention; M9.688 above
+supersedes that
+blocking disposition through explicit human Prime acceptance and the preserved
+M9.686 gfxinfo derivation. Evidence:
+`device/lenovo/kirby/documents/20260811_m9.687_perf_camera_prime_interboot_blackout.md`
+and
+`/mnt/ssd2/tb321fu_image_backups/m9687_perf_consumer_human_closure_20260811_01`.
+
+M9.686 closes the M9.681 perf2 registration, stability, and core real-operation
+stages. M9.683 first retained the real binder service and stable per-boot PID
+on 10/10 25-second boots with zero provider absence, abort, linker, restart,
+or focused perf-domain AVC. M9.684 then proved the corrected gate fails closed:
+a valid 76-second paused foreground YouTube control was `unexercised`, had zero
+observation failures, and deliberately returned nonzero. M9.685's real playing
+run advanced for 74.54 seconds and rendered 939 frames with zero PERF failure,
+but exposed a gate-observer false negative: success is emitted only through
+`DLOGV_IF(kTagCpuHint)` while the failure is unconditional. Reviewed composer
+source proves that a failed call leaves `hwc_tid_` unchanged and retries on
+every commit below 90 Hz, while only a successful call latches the TID and
+stops retries. M9.686 therefore adds an explicit fail-closed
+`exercised_pass_by_retry_cessation` lane. Its 75-second run passed with 16/16
+playing/foreground samples, 74.52 seconds of conservative media-clock advance,
+768 rendered frames, the same boot/perf/composer PIDs, 60 Hz throughout, the
+large-composition property enabled, verbose logging disabled, provider present,
+and every paired failure/fatal/AVC counter zero. The exact prior same-process
+failure and four reviewed source hashes are mandatory inputs; an ordinary
+unexercised window still fails. Artifact:
+`/mnt/ssd2/tb321fu_image_backups/m9686_perf_retry_cessation_playing_gate_20260811_01`.
+The five-file PASR provider remains parked and absent from every build-selection
+surface; it is non-blocking for this CPUHint path and may be reconsidered only
+for a measured workload-scale target-init or required memory-offline defect.
+M9.688 supersedes the consumer frontier above and closes `PERF-003`. UCSI
+runtime and FRP remain separate. No build or flash was performed or authorized
+by M9.683-M9.688.
+
+M9.682 closes `RECOVERY-BATTERY-001` and
+`RECOVERY-FASTBOOTD-TITLE-001` on the exact Recovery-A candidate. The complete
+TB321FU cause was not merely delayed `BatteryMonitor` discovery: the retained
+Stock-compatible 202504 genfs set lacked the deepest
+`/sys/kernel/firmware_config/force_sysfs_fallback` proc label, so Recovery init
+could not perform its already-declared narrow write, ADSP firmware fallback did
+not activate, and PMIC GLINK published no power supplies. One exact-file
+`proc_firmware_config` genfs rule fixes that without a generic proc write allow,
+without changing the 202504 version, and without changing QTI `/class/typec`
+ownership. Warm Recovery showed `95+`; a fully powered-off cold boot showed
+`94%+`; unplug/replug removed/restored `+`; Android BatteryService matched at
+94. The same image passed 50-second ADB default-off, physical uid-2000
+Enforcing enable, Apply-update-only sideload with ordinary shell closed,
+cancel/menu with no ADB, visible fastbootd `kirby (TB321FU)`, and Android slot-A
+user/debug-0/Enforcing/encrypted return with an empty crash buffer. Only
+`recovery_a` was changed by M9.682; FRP, slot B, data, metadata and logical
+partitions were untouched. Evidence:
+`device/lenovo/kirby/documents/20260811_m9.680_recovery_battery_fastbootd_identity.md`
+and
+`/mnt/ssd2/tb321fu_image_backups/m9682_recovery_battery_policy_fix_20260811_kkSggz`.
+
+M9.680 originally added `RECOVERY-BATTERY-001` and
+`RECOVERY-FASTBOOTD-TITLE-001` after the user observed Recovery/fastbootd stuck
+at fake `100%+` and fastbootd showing
+only `TB321FU`. The source candidate replaces Recovery's first-call-only
+five-second battery discovery with a bounded, mutex-free fresh monitor retry
+at the normal poll cadence and makes the normal tablet fastbootd title prefer
+`ro.lineage.device=kirby`, retaining the distinct application identity as
+`kirby (TB321FU)`. The cached `vendorimage recoveryimage check-vintf-all
+sepolicy_neverallows updater_output_host_test` build passes, as do the updater
+tests on both host architectures and direct image-content checks. The broad
+`recovery_unit_test` remains independently stale against existing Recovery
+APIs and is recorded rather than hidden. M9.682 supersedes its incomplete
+first-hypothesis runtime state and closes the signed Recovery-A gates. Recovery
+B and FRP remain untouched.
+
+M9.679's first PERF-only carrier closed the missing-VINTF registration
+sub-hypothesis over ten stable boots but exposed an operation-stage failure:
+`libqti-perfd.so` was an unconditional `dlopen` dependency omitted by the
+DT_NEEDED-only graph. The exact minimal Stock closure is now four vendor
+libraries (`libqti-perfd.so`, PASR V1 NDK client stub, `libperfioctl.so`, and
+`libqti-qesdk-secure.so`), byte-exact in the newly built vendor image. Runtime
+gates now also fail on the exact target-init message, generic CPUHint failures,
+and focused perf-domain AVCs. This second PERF carrier is installed as M9.681
+and has completed its first Android return; its operation and repeated-boot
+gates are now active. The UCSI stable-prefix source remains host-positive and
+device-pending.
+At M9.679, `SECURITY-FRP-001` remained fully untouched pending the M9.706 A/B/C
+preimage decision and independent potentially mutating first-boot decision;
+M9.715 now closes that later lane as recorded at the top of this file.
+
+M9.678 registers three source-work tickets from the post-reset Google Play
+audit of the accepted M9.677/M9.675 runtime. `PERF-003` tracks the absent QTI
+perf2 provider: composer logged 3,416 provider lookup failures paired exactly
+with 3,416 failed HWC TID hints during 64 seconds of video, while the
+Stock-identical provider remains intentionally unselected after its M8.229
+status-`-3` crash loop; the earlier multi-payload boot hang is not attributed
+solely to perf2. `SECURITY-FRP-001` tracks the original
+`ro.frp.pst` migration omission: the correctly labelled 512 KiB Stock `frp`
+partition exists, but the property is empty, `persistent_data_block` is not
+published, and the Play audit contains 13 paired no-service/no-wrapper WTF
+events plus three additional ordinary no-wrapper error lines.
+`SELINUX-UCSI-WAKEUP-001` tracks the hard-coded `wakeup39` genfs path;
+the current boot allocated `wakeup46`, causing 17 `system_suspend` reads of
+standard wakeup statistics to hit generic `sysfs`. The exact cause boundaries,
+prohibited shortcuts and acceptance gates are recorded in
+`device/lenovo/kirby/documents/20260811_m9.678_post_play_runtime_implementation_todos.md`.
+`VENDOR-GEN-001` and `VENDOR-CHECK-001` remain previously registered debt;
+the one non-recurring Digital Wellbeing direct-boot crash and non-reproduced
+Wi-Fi warning were not promoted to implementation tickets. M9.678 performed
+only serial-scoped read-only device confirmation; no source implementation,
+build, reboot, flash, wipe, FRP block-content access or runtime mutation
+occurred.
+
+M9.677 fixes the Recovery factory-reset failure that occurred after both
+`/data` and `/metadata` had already formatted. Kirby's custom post-wipe
+callback had used recursive restorecon over `/metadata`, which crossed into
+unowned traversal/`security.sehash` work without a matching Recovery policy
+contract. Current source labels only `/metadata`, `/metadata/ota`, and
+`/metadata/ota/snapshots` top-down and grants Recovery-only relabel targets for
+`metadata_file` and `ota_metadata_file`. The user-build Recovery, neverallows,
+25-row patch stack and Phase3 chain pass; a real factory reset reports
+`Prepared /metadata/ota for A/B sideload.` and `Data wipe complete.` with zero
+label failure or scoped AVC. The same authorized full-wipe cycle installed the
+exact M9.675 OTA and unchanged official MindTheGapps to newly created slot A.
+Because Android had not booted after the OTA, fresh candidate-specific AVB/FEC
+deltas used the three `snapshot-finalize-*` aliases; all reported the explicit
+snapshot-finalize view, `vbmeta_system_a` was last, and 3/3 complete snapshot
+readbacks match the finalized hashes. Fresh setup, a 26-second normal second
+boot, exact four GApps bases, Play/GMS ownership/processes, power/LPM policy,
+Wi-Fi validation, terminal snapshot merge, encryption/Enforcing/nonroot and
+zero crash/strict AVB-FEC signals pass. The SetupWizard low-speed Wi-Fi warning
+was not supported by protocol evidence: three networks validated, active
+IPv4/IPv6 HTTPS reached about 34/37 Mbps, and no reachability, NUD, data-stall
+or non-local disconnect event occurred, so no network source was changed. The
+fixed flags-zero Recovery was reinstalled only on A after the OTA overwrite;
+45 seconds remained ADB-invisible, physical Enable ADB produced uid-2000
+Enforcing Recovery and Android returned to the accepted slot-A runtime.
+Recovery B remains preserved. No mandatory gate remains. Classification:
+`m9677_recovery_metadata_fix_clean_m9675_official_gapps_runtime_pass`.
+Evidence:
+`device/lenovo/kirby/documents/20260811_m9.677_recovery_metadata_clean_reinstall.md`
+and
+`/mnt/ssd2/tb321fu_image_backups/m9677_m9675_full_clean_reinstall_20260811_BZGTG2`.
+
+M9.676 completes the authorized M9.675 clean-system deployment and the
+subsequent unchanged official MindTheGapps installation. The exact package
+verified without `Install anyway?`; Recovery's verified non-A/B updater
+bracket returned Enforcing and status 0. Because the prior OTA merge was
+terminal `none`, fastbootd fetched the three modified slot-B filesystems from
+the explicit `base-no-active-snapshot` view. The M9.675-specific host finalizer
+passed exact GApps anchors, ext4, AVB/FEC, private flags-zero graph and input
+immutability checks. Verified sparse deltas wrote only system/system_ext/
+product B, complete readback matched 3/3, and `vbmeta_system_b` was written
+last. Two Android boots pass as slot B `user`, debug 0, nonroot, Enforcing and
+encrypted; slot B is successful, snapshot state is `none`, Play/GMS run,
+crash and strict verity/AVB/FEC counts are zero, and four `walt` governors plus
+Stock minima persist. Userdata, metadata, pvmfw, both Recoveries, slot A and
+all other partitions were preserved. Classification:
+`m9676_m9675_clean_system_official_gapps_avb_fec_runtime_pass`. Evidence:
+`device/lenovo/kirby/documents/20260811_m9.676_m9.675_clean_install_official_gapps.md`
+and
+`/mnt/ssd2/tb321fu_image_backups/m9676_m9675_clean_install_20260811_cWWLPs`.
+
+M9.675 completes the explicitly authorized empty-`out`, ccache-cleared and
+ccache-disabled `lineage_kirby-bp4a-user` full build for the complete current
+25-row source. It passes 161106/161106 in 04:03:48, VINTF, patch-stack
+status/check/reverse-check, corrected flags-zero ZUX-generation Phase3, exact
+14/14 OTA/target-files coherence, and the development host gate with zero
+failures. The ten warnings explicitly classify public AOSP APK/APEX/platform/
+OTA signing and absent production attestations; this is not a commercial
+release. Final OTA SHA-256 is
+`a68f0f00465c0a0d4dbbc3dc3603c5801d1483abd15675ab7e4c4e9202419aa9`.
+No device command, install, partition write or wipe occurred. Future deployment
+must be a clean install with `system wipe`; `userdata`/`metadata` erase is not
+implicitly authorized and must be separately scoped. Evidence:
+`device/lenovo/kirby/documents/20260811_m9.675_clean_no_ccache_build_host_closure.md`
+and
+`/mnt/ssd2/tb321fu_image_backups/m9675_clean_no_ccache_build_20260810_UNNCLu`.
+Those statements describe the M9.675 host-only boundary; M9.676 above now
+records the completed device deployment while preserving userdata/metadata.
+
+M9.674 closes Recovery ADB default-off/manual-enable physical qualification.
+The exact M9.673 flags-zero Recovery A image first stayed ADB-invisible for 45
+seconds. `Advanced -> Enable ADB` alone then exposed uid-2000 Enforcing shell
+ADB and logged `Enabled ADB.`; after Recovery reboot, another 46 seconds stayed
+ADB-invisible. Without selecting Enable ADB, top-level `Apply update` exposed
+only host state `sideload`, while ordinary shell returned `error: closed`.
+Physical cancel returned to the menu and no ADB appeared for 20 seconds.
+Android then returned slot A boot-complete as `user`, debug 0, secure 1, uid
+2000, Enforcing, FBE encrypted, TCP/TLS ADB empty, and crash buffer empty. No
+ZIP was sent; only `recovery_a` was written, while Recovery B, all logical/data/
+boot partitions and slot B were preserved. Classification:
+`m9674_recovery_default_off_enable_adb_sideload_independence_physical_pass`.
+Evidence:
+`device/lenovo/kirby/documents/20260810_m9.674_recovery_adb_default_off_physical_closure.md`
+and
+`/mnt/ssd2/tb321fu_image_backups/m9673_recovery_default_off_candidate_20260810_q5SCyE`.
+
+M9.673 removes the temporary Recovery A auto-shell-ADB lane. Source now
+requires physical enable, has no `ro.adb.secure.recovery=0` product override,
+and has no unconditional boot/recovery-service `start adbd`; the one-action
+Apply-update-to-sideload mapping and verified non-A/B installer bracket remain.
+All 25 source rows pass status/check/reverse-check. The `user` Recovery build
+completed in 79 seconds; its 100 MiB flags-zero SHA-256 is
+`992d51d4f8298b737dcaf421140347e42ab2679a30267cf2c08d32d8f9fa954a`.
+Only `recovery_a` was written, with M9.669 frozen as rollback. After Recovery
+boot, 45 seconds of explicitly scoped host sampling found no ADB before any
+physical action. Physical Enable ADB alone then exposed uid-2000 Enforcing
+Recovery ADB and logged `Enabled ADB.`. After a Recovery reboot, another
+46-second watch again found no ADB, proving the enable is per-boot. Only
+sideload-only, menu-return/Enforcing, and Android-return gates were later
+completed by M9.674. Classification is superseded by the M9.674 closure above.
+Evidence:
+`device/lenovo/kirby/documents/20260810_m9.673_recovery_adb_default_off_candidate.md`
+and
+`/mnt/ssd2/tb321fu_image_backups/m9673_recovery_default_off_candidate_20260810_q5SCyE`.
+
+M9.672 closes the final M9.650 power gate on the unchanged live M9.669/M9.658
+runtime. Device `batterystats` history establishes the true unplug-to-lid-wake
+boundary as 21:07:52.805-22:55:26.117 JST: 107m33s, 98.902% non-running
+suspend time, 96.867% full DeviceIdle, and only 70.840 seconds total running
+across 62 bounded wake/resuspend pairs. Battery level remained 77%, no charge
+transition or thermal event occurred, temperature fell from 29.3 C to 26.5 C,
+the boot ID stayed fixed, and the crash buffer was empty. The exact pre-unplug
+microamp-hour counter is unavailable because history rounds it to 1 mAh; no
+false exact delta is claimed. The longer-than-preferred interval resulted from
+the operator being away and required no polling or behavior change. No source,
+image, partition, setting, or app state changed. Classification:
+`m9672_m9650_unplugged_folio_closed_power_acceptance_pass`. Evidence:
+`device/lenovo/kirby/documents/20260810_m9.672_m9650_unplugged_screen_off_power_closure.md`.
+
+M9.671 creates the current maintenance entry point for all three local source
+surfaces: the device tree, generated-plus-curated vendor tree, and the source-
+GKI plus Stock DT/module/DLKM kernel-input set. It distinguishes Git HEADs,
+the applied 25-row worktree, M9.669/M9.658 live runtime, and the M9.634
+promoted release. Its ledgers record major exact values and hashes, Stock/
+upstream/commit/runtime provenance, owners and required change gates; it also
+documents vendor regeneration, kernel updates, safe sync/build/release flows,
+and unresolved provenance/static-check debt. Separate ready-to-copy read-only
+Codex and Claude prompts require independent source/history verification. The
+vendor/device runtime source, built images, partitions, and tablet state were
+not changed. Two maintenance READMEs were corrected to reflect the current
+25-row stack and all three actually selected vendor-ramdisk overrides. Its
+snapshot now points to the later M9.672 power observation without changing the
+underlying M9.669/M9.658 payload.
+Classification:
+`m9671_vendor_device_kernel_maintenance_guide_ready_for_independent_review`.
+Evidence:
+`device/lenovo/kirby/documents/20260810_m9.671_vendor_device_kernel_maintenance_guide.md`
+and
+`device/lenovo/kirby/documents/20260810_m9.671_maintenance_guide_review_prompts.md`.
+
+M9.670 compares the complete current 25-row source stack with the documents
+used as present authority. Patch status, forward check, and reverse check pass
+25/25. The audit removes the overclaim that the finalize alias independently
+proves a COW dm target, replaces the obsolete 15/24-row source integration
+model, M9.628 current queue, and M9.034-era component matrix, and explicitly
+classifies the then-current Recovery A auto-shell ADB as temporary bring-up
+policy; M9.674 later closes it. No runtime source, built image, or partition
+changed. The same host audit found
+that the current strict vendor-payload helper is not
+green: two identical audio XML copy destinations are duplicated, and four
+unresolved DT_NEEDED names belong to staged GNSS/XTRA/LOWI blobs not selected
+by current build files. This is separate source/static-preflight debt, not an
+observed M9.669 runtime failure; source was not changed in the documentation
+audit.
+Evidence:
+`device/lenovo/kirby/documents/20260810_m9.670_source_documentation_consistency_audit.md`.
+
+M9.659-M9.669 completes the authorized M9.658 plus unchanged official
+MindTheGapps deployment and closes the recurring Recovery/partition-view
+failures. M9.666 fixes the real `Done!` menu hang by closing the permissive
+guardian's inherited updater status-pipe descriptors; the user confirmed
+successful installation and menu return. M9.665 independently suppresses the
+misleading ENOENT log for the optional F2FS `linear_lookup` feature.
+
+M9.667 proves the logical-layout root cause: upstream fastbootd rebuilt the
+base dm-linear partition from `super` and ignored active Virtual A/B COW, so
+fetches could return old or incoherent base views. It creates the Recovery
+snapshot devices once and fails closed instead of silently falling back.
+M9.668 makes partition-size queries use an already-mapped snapshot, allowing
+three consecutive full snapshot fetches. M9.669 adds a separate
+`snapshotted`-only finalize alias which opens the mapper established by the
+Recovery logical/snapshot mapping pass and never calls the ordinary fastboot
+snapshot-cancellation path. It does not independently classify the selected
+mapper's dm target; the actual M9.658 system/system_ext/product snapshot views
+are established by the complete post-write readback hashes. A verified
+Android sparse delta writes only about 25 MB of actually changed AVB/FEC blocks
+instead of rewriting 3.54 GB through COW.
+
+All three finalized snapshot views were streamed back in full; every one of
+the fourteen chunks reported `recovery-snapshot` and system/system_ext/product
+SHA-256 exactly matched the host-finalized raw images. The private flags-zero
+`vbmeta_system_a` was written last and the preserved pvmfw/system_dlkm graph
+verified. The first alias attempt ran against the still-resident M9.668
+fastbootd, failed before logical writes, and wrote only the final vbmeta early;
+Android remained prohibited. A bootloader round trip loaded M9.669, the three
+delta writes succeeded through `recovery-snapshot-finalize`, and the same
+vbmeta was rewritten last before boot.
+
+Android booted twice on slot A as `user`, debug 0, secure nonroot ADB,
+Enforcing and encrypted. Bootloader HAL is terminal snapshot `none`, slot A is
+successful and not unbootable. Official GApps four system bases match exact
+anchors and updated Play/GMS remain system privileged. Post-boot power reaches
+four `walt` governors, Stock minima 556800/614400/499200/672000, LPM enabled,
+and `s2idle` by uptime 27 seconds. Source-GKI component sanity passes failures
+0 / pending 0; the current 95-second release KeyMint gate passes 19 samples
+with TEE sign/verify, StrongBox non-publication, PID/boot continuity, and zero
+fatal/crash. Final classification is
+`m9669_m9658_official_gapps_snapshot_finalization_runtime_pass`. Remaining
+M9.650 work is only the physical 60-90 minute unplugged screen-off drain/
+suspend observation; it is not an installation or layout blocker.
+
+That M9.669 point-in-time Recovery A intentionally auto-started uid-2000 shell
+ADB under the operator's unattended-work authorization. M9.674 supersedes it
+with the restored and physically qualified M9.617/M9.634 default-off/manual-
+enable policy. Recovery B remains preserved. The complete current 25-row
+source still requires a future normal release build/promotion gate.
+
+Evidence:
+`device/lenovo/kirby/documents/20260810_m9.667_m9.669_snapshot_fetch_finalize_runtime_closure.md`
+and
+`/mnt/ssd2/tb321fu_image_backups/m9669_snapshot_finalize_flash_20260810_hY0zoA`.
+
+
+M9.657 stopped the authorized M9.655 Phase-B path before OTA sideload or any
+partition write after Recovery-B read-only inspection found that preserved
+`pvmfw_a` is the ZUXOS 1.5.10.106 260113 generation while M9.655
+`vbmeta_system` described the older ZUI 16.1.11.187 `pvmfw_b` generation.
+M9.658 keeps the exact M9.655 ccache-enabled compiled `user` binaries and
+private package signing, preserves physical `pvmfw_a`, and regenerates only
+the owner-signed Phase3/target-files/OTA envelope with the exact slot-A ZUX
+descriptor. Its production gate passes 160/160 with zero failure/warning; the
+new OTA SHA-256 is
+`64993b80108407a612681a26e6480ff04101af2e8f6893bc081b20084b8c921c`.
+The M9.658 post-GApps finalizer also passes exact host preflight, a full-size
+GApps-free negative, and a synthetic Recovery positive with four official
+GApps anchors, complete AVB/FEC/filesystem/round-trip checks, and the ZUX
+`pvmfw` graph. At that predeployment checkpoint the tablet waited in Recovery
+B (`_b`, root), BCB was zero, and `pvmfw_a` plus the candidate descriptor
+source both hashed to `7febe8cc...`. The later authorized M9.658 transaction
+and current state are superseded by the M9.659 entry above. Preserve Recovery
+B, both data partitions, physical `pvmfw`, `out`, and ccache. Evidence:
+`device/lenovo/kirby/documents/20260810_m9.657_m9.658_pvmfw_generation_coherent_candidate.md`
+and
+`/mnt/ssd2/tb321fu_image_backups/m9658_pvmfw_a_coherent_cached_candidate_20260810_BkCdmg`.
+
+M9.655 completes the required cached candidate build and host-qualification
+phase. The ccache-enabled full `lineage_kirby-bp4a-user` build passed
+155816/155816 in 4:01:10 and the explicit target-files build also passed. The
+installed tree and both unsigned and final owner-signed target-files contain
+the three byte-exact Stock post-boot scripts with authoritative mode 0755.
+SurfaceFlinger remains at the pinned accepted source and default-off property
+boundary; its normalized opcode sequence is exact, with only expected
+link-relative immediates changing in the raw linked ELF. Private owner signing,
+flags-zero Phase3 AVB, exact 14/14 OTA coherence, and the production host gate
+pass 160/160 with zero failures and warnings. The now-superseded owner-signed
+OTA SHA-256 is
+`6e333e6eda5eadec2c3a733091ae235e49412c8d2346538a659d03f664949090`.
+M9.655 was never sideloaded; its old-ZUI `pvmfw` descriptor is superseded by
+M9.658. Preserve its evidence and the ccache-enabled build outputs; do not
+start the ccache-disabled clean build until M9.658 runtime/human acceptance
+passes and the human then gives explicit permission. Evidence:
+`device/lenovo/kirby/documents/20260810_m9.655_cached_post_boot_candidate_build_host_pass.md`
+and
+`/mnt/ssd2/tb321fu_image_backups/m9655_power_post_boot_cached_candidate_build_20260809_xmJHCv`.
+
+M9.656 froze the original Phase-B deployment boundary without writing the
+tablet: M9.655 OTA and target-files, unchanged official MindTheGapps, source
+manifest, signing/AVB public identities, all 14 OTA payload partitions and
+hashes, the expected Recovery-B-to-slot-A transaction, candidate-specific
+post-GApps AVB/FEC finalization, and explicit pvmfw/slot-B/data preservation.
+Its immutable boundary and any permission tied to it are superseded by M9.658
+before the first OTA write. Evidence:
+`device/lenovo/kirby/documents/20260810_m9.656_m9655_phase_b_immutable_install_manifest.md`
+and `phase_b_immutable_manifest.env` in the M9.655 evidence root. The
+candidate-specific post-GApps AVB/FEC finalizer now also passes host preflight,
+an exact M9.654 byte-reproduction control, a GApps-free negative, and a full
+synthetic M9.655 Recovery-state positive including four real GApps anchors,
+AVB graph, filesystem, sparse/raw, and immutability checks. It contains no
+device-tool call and remains execution-pending.
+
+M9.654 repairs the current M9.648 slot-A runtime with the unchanged official
+MindTheGapps package, without a data wipe and without integrating or
+repackaging GApps. Two Recovery status-0 installs had copied the correct APKs,
+but the flags-zero production AVB chain still described the pre-GApps blocks;
+dm-verity FEC consequently corrected 72 blocks and Android exposed the old
+verified content. The Recovery-modified system/product/system_ext filesystems
+were therefore finalized with their exact existing hashtree/FEC parameters and
+the private release `vbmeta_system` key. Complete AVB-chain verification,
+read-only ext4 checks, and sparse/raw round trips passed, and the old/new
+vbmeta diff changed only the three expected root digests. Only slot-A
+system/product/system_ext/vbmeta_system were flashed. Play Store now renders
+its online catalog and remains alive with GMS; a normal reboot retained the
+repair with zero crash-buffer and verity/FEC error lines. Final state is slot
+A, non-root ADB, Enforcing, encrypted, and provisioned. M9.651's power-policy
+packaging fix is not installed and remains separate. Evidence:
+`device/lenovo/kirby/documents/20260809_m9.654_official_gapps_avb_finalized_runtime_repair.md`
+and
+`/mnt/ssd2/tb321fu_image_backups/m9654_current_runtime_official_gapps_reinstall_20260809_q4Jbrj`.
 
 ## Active Goal
 
@@ -36,15 +760,15 @@ unset. The preserved M9.605 `vendor.img` also lacks the scripts, and the older
 device-side files deleted on August 5 were never packaged; cleanup did not
 introduce the runtime defect. The minimal fix adds only the byte-exact ZUI
 16.1.11.187 parent, Pineapple selector, and 2_3_2_1 topology scripts, and makes
-the vendor static checker require them. A cached
-M9.651 build is running; runtime acceptance requires all clusters on `walt`,
-the Stock minimum frequencies, `sleep_disabled=N`, successful post-boot marker,
-and a bounded unplugged screen-off check. Current aggregate battery history is
-dominated by four hours of YouTube/display use, while cell capacity, thermal,
-Wi-Fi and historical deep Doze show no independent fault. The incoherent
-GApps state separately causes three concurrent long Google Search MDI job
-wakelocks plus GMS/Play crash churn and remains scheduled for repair by the
-official separate MindTheGapps ZIP. Evidence:
+the vendor static checker require them. The cached M9.651 build passed, but its
+output was deleted before runtime validation; the later rebuild was cancelled
+at the user's direction. Runtime acceptance still requires all clusters on
+`walt`, the Stock minimum frequencies, `sleep_disabled=N`, successful
+post-boot marker, and a bounded unplugged screen-off check. Current aggregate
+battery history is dominated by four hours of YouTube/display use, while cell
+capacity, thermal, Wi-Fi and historical deep Doze show no independent fault.
+The separate incoherent-GApps contributor was repaired by M9.654 above.
+Evidence:
 `device/lenovo/kirby/documents/20260809_m9.650_battery_drain_and_post_boot_power_regression.md`
 and
 `/mnt/ssd2/tb321fu_image_backups/m9650_battery_drain_triage_20260809_cb9Fyh`.

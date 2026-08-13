@@ -188,8 +188,10 @@ host_end_iso="$(date -Iseconds)"
 run_host host_date_end.txt date -Iseconds
 
 watch_file="${output_dir}/folio_getevent_watch.txt"
-close_count="$(grep -Eic 'SW_LID[[:space:]]+0*1|0005[[:space:]]+0000[[:space:]]+0*1' "${watch_file}" 2>/dev/null || true)"
-open_count="$(grep -Eic 'SW_LID[[:space:]]+0*$|0005[[:space:]]+0000[[:space:]]+0*$' "${watch_file}" 2>/dev/null || true)"
+tr -d '\r' <"${watch_file}" >"${watch_file}.normalized"
+mv "${watch_file}.normalized" "${watch_file}"
+close_count="$(grep -Eic 'SW_LID[[:space:]]+0{7}1([[:space:]]|$)|0005[[:space:]]+0000[[:space:]]+0{7}1([[:space:]]|$)' "${watch_file}" 2>/dev/null || true)"
+open_count="$(grep -Eic 'SW_LID[[:space:]]+0{8}([[:space:]]|$)|0005[[:space:]]+0000[[:space:]]+0{8}([[:space:]]|$)' "${watch_file}" 2>/dev/null || true)"
 event_line_count="$(grep -Ec 'EV_SW|SW_LID|0005[[:space:]]+0000' "${watch_file}" 2>/dev/null || true)"
 before_switch="$(tr -d '\r' <"${output_dir}/before_switch_state.txt" | tail -1)"
 after_switch="$(tr -d '\r' <"${output_dir}/after_switch_state.txt" | tail -1)"

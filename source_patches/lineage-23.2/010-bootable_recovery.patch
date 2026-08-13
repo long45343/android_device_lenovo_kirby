@@ -1,3 +1,581 @@
+diff --git a/install/Android.bp b/install/Android.bp
+index c9fe1c98..db66b217 100644
+--- a/install/Android.bp
++++ b/install/Android.bp
+@@ -71,6 +71,15 @@ cc_test_host {
+     ],
+ }
+ 
++cc_test_host {
++    name: "updater_output_host_test",
++    srcs: [
++        "updater_output.cpp",
++        "updater_output_test.cpp",
++    ],
++    local_include_dirs: ["include"],
++}
++
+ cc_defaults {
+     name: "libspl_check_defaults",
+     static_libs: [
+@@ -110,6 +119,7 @@ cc_library_static {
+         "virtiofs_install.cpp",
+         "install.cpp",
+         "snapshot_utils.cpp",
++        "updater_output.cpp",
+         "wipe_data.cpp",
+         "wipe_device.cpp",
+         "spl_check.cpp",
+diff --git a/install/include/private/updater_output.h b/install/include/private/updater_output.h
+new file mode 100644
+index 00000000..554e97b1
+--- /dev/null
++++ b/install/include/private/updater_output.h
+@@ -0,0 +1,35 @@
++/*
++ * Copyright (C) 2026 The LineageOS Project
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++#pragma once
++
++#include <atomic>
++#include <functional>
++#include <string_view>
++
++// Returns true when updater stdout/stderr contains an error that must override a zero child exit
++// status.
++bool UpdaterOutputHasFatalError(std::string_view output);
++
++// Copies updater output to |consumer| until EOF. After the updater itself exits, drain for a
++// short bounded interval and return even if a descendant still holds the inherited output fd.
++// Returns false on a poll or read failure.
++bool ConsumeUpdaterOutput(int fd, const std::atomic<bool>& updater_finished,
++                          const std::function<void(std::string_view)>& consumer);
++
++// The SELinux guardian is forked after the updater status pipe is created. Close the guardian's
++// inherited copies so it cannot keep the status pipe alive after the updater exits.
++void CloseInheritedUpdaterPipeFdsForGuardian(int read_fd, int write_fd);
+diff --git a/install/install.cpp b/install/install.cpp
+index 2e8b7655..173fd2de 100644
+--- a/install/install.cpp
++++ b/install/install.cpp
+@@ -27,6 +27,7 @@
+ #include <unistd.h>
+ 
+ #include <algorithm>
++#include <array>
+ #include <atomic>
+ #include <chrono>
+ #include <condition_variable>
+@@ -45,6 +46,7 @@
+ #include <android-base/stringprintf.h>
+ #include <android-base/strings.h>
+ #include <android-base/unique_fd.h>
++#include <selinux/selinux.h>
+ 
+ #include "bootloader_message/bootloader_message.h"
+ #include "install/snapshot_utils.h"
+@@ -57,6 +59,7 @@
+ #include "otautil/sysutil.h"
+ #include "otautil/verifier.h"
+ #include "private/setup_commands.h"
++#include "private/updater_output.h"
+ #include "recovery_ui/device.h"
+ #include "recovery_ui/ui.h"
+ #include "recovery_utils/roots.h"
+@@ -84,6 +87,120 @@ static constexpr auto&& RELEASE_KEYS_TAG = "release-keys";
+ // If brick packages are smaller than |MEMORY_PACKAGE_LIMIT|, read the entire package into memory
+ static constexpr size_t MEMORY_PACKAGE_LIMIT = 1024 * 1024;
+ 
++// A verified non-A/B updater already executes as Recovery and can write raw block devices. Some
++// add-on installers instead update mounted filesystems, which the production user Recovery policy
++// deliberately blocks. Devices may opt in to a tightly bracketed permissive interval for a
++// package that passed whole-file signature verification. A guardian process restores Enforcing if
++// the Recovery process exits unexpectedly while the updater is running.
++class ScopedVerifiedNonAbUpdaterPermissive {
++ public:
++  ScopedVerifiedNonAbUpdaterPermissive(bool enabled, int updater_pipe_read_fd,
++                                       int updater_pipe_write_fd) {
++    if (!enabled) {
++      ready_ = true;
++      return;
++    }
++
++    int enforcing = security_getenforce();
++    if (enforcing == 0) {
++      ready_ = true;
++      return;
++    }
++    if (enforcing != 1) {
++      PLOG(ERROR) << "Failed to read SELinux enforcement state";
++      return;
++    }
++
++    if (!android::base::Pipe(&guardian_read_, &guardian_write_)) {
++      PLOG(ERROR) << "Failed to create SELinux guardian pipe";
++      return;
++    }
++
++    guardian_pid_ = fork();
++    if (guardian_pid_ == -1) {
++      PLOG(ERROR) << "Failed to fork SELinux guardian";
++      guardian_read_.reset();
++      guardian_write_.reset();
++      return;
++    }
++    if (guardian_pid_ == 0) {
++      CloseInheritedUpdaterPipeFdsForGuardian(updater_pipe_read_fd, updater_pipe_write_fd);
++      guardian_write_.reset();
++      char value;
++      while (TEMP_FAILURE_RETRY(read(guardian_read_.get(), &value, sizeof(value))) > 0) {
++      }
++      _exit(security_setenforce(1) == 0 ? EXIT_SUCCESS : EXIT_FAILURE);
++    }
++
++    guardian_read_.reset();
++    if (security_setenforce(0) != 0) {
++      PLOG(ERROR) << "Failed to make verified non-A/B updater interval permissive";
++      guardian_write_.reset();
++      WaitForGuardian();
++      return;
++    }
++
++    LOG(INFO) << "SELinux permissive interval started for verified non-A/B updater";
++    enforcement_changed_ = true;
++    ready_ = true;
++  }
++
++  ~ScopedVerifiedNonAbUpdaterPermissive() {
++    Restore();
++  }
++
++  bool ready() const {
++    return ready_;
++  }
++
++  bool Restore() {
++    if (restore_complete_) {
++      return restoration_succeeded_;
++    }
++
++    const bool must_restore_enforcing = enforcement_changed_;
++    if (enforcement_changed_) {
++      if (security_setenforce(1) != 0) {
++        PLOG(ERROR) << "Failed to restore SELinux Enforcing after non-A/B updater";
++      } else {
++        LOG(INFO) << "SELinux Enforcing restored after verified non-A/B updater";
++      }
++      enforcement_changed_ = false;
++    }
++    guardian_write_.reset();
++    WaitForGuardian();
++
++    if (must_restore_enforcing && security_getenforce() != 1) {
++      LOG(ERROR) << "SELinux did not return to Enforcing after verified non-A/B updater";
++      restoration_succeeded_ = false;
++    }
++    restore_complete_ = true;
++    return restoration_succeeded_;
++  }
++
++ private:
++  void WaitForGuardian() {
++    if (guardian_pid_ <= 0) {
++      return;
++    }
++    int status;
++    if (TEMP_FAILURE_RETRY(waitpid(guardian_pid_, &status, 0)) == -1) {
++      PLOG(ERROR) << "Failed to wait for SELinux guardian";
++    } else if (!WIFEXITED(status) || WEXITSTATUS(status) != EXIT_SUCCESS) {
++      LOG(ERROR) << "SELinux guardian failed to restore Enforcing";
++    }
++    guardian_pid_ = -1;
++  }
++
++  bool ready_ = false;
++  bool enforcement_changed_ = false;
++  bool restore_complete_ = false;
++  bool restoration_succeeded_ = true;
++  pid_t guardian_pid_ = -1;
++  android::base::unique_fd guardian_read_;
++  android::base::unique_fd guardian_write_;
++};
++
+ static std::condition_variable finish_log_temperature;
+ static bool isInStringList(const std::string& target_token, const std::string& str_list,
+                            const std::string& deliminator);
+@@ -399,7 +516,7 @@ static bool PerformPowerwashIfRequired(ZipArchiveHandle zip, Device *device) {
+ }
+ 
+ // If the package contains an update binary, extract it and run it.
+-static InstallResult TryUpdateBinary(Package* package, bool* wipe_cache,
++static InstallResult TryUpdateBinary(Package* package, bool package_verified, bool* wipe_cache,
+                                      std::vector<std::string>* log_buffer, int retry_count,
+                                      int* max_temperature, Device* device) {
+   auto ui = device->GetUI();
+@@ -407,7 +524,8 @@ static InstallResult TryUpdateBinary(Package* package, bool* wipe_cache,
+   auto zip = package->GetZipArchiveHandle();
+   bool has_metadata = ReadMetadataFromPackage(zip, &metadata);
+ 
+-  const bool package_is_ab = has_metadata && get_value(metadata, "ota-type") == OtaTypeToString(OtaType::AB);
++  const bool package_is_ab =
++      has_metadata && get_value(metadata, "ota-type") == OtaTypeToString(OtaType::AB);
+   if (package_is_ab && !IsCancelUpdateSafe(device)) {
+     if (!IsCancelUpdateSafe(device)) {
+       if (!ask_to_cancel_ota(device)) {
+@@ -536,6 +654,23 @@ static InstallResult TryUpdateBinary(Package* package, bool* wipe_cache,
+     return INSTALL_CORRUPT;
+   }
+ 
++  const bool allow_verified_nonab_permissive =
++      !package_is_ab && package_verified &&
++      android::base::GetBoolProperty("ro.recovery.allow_verified_nonab_permissive", false);
++  ScopedVerifiedNonAbUpdaterPermissive updater_selinux_scope(allow_verified_nonab_permissive,
++                                                             pipe_read.get(), pipe_write.get());
++  if (!updater_selinux_scope.ready()) {
++    log_buffer->push_back(android::base::StringPrintf("error: %d", kUpdateBinaryCommandFailure));
++    return INSTALL_ERROR;
++  }
++
++  android::base::unique_fd updater_output_read, updater_output_write;
++  if (!package_is_ab && !android::base::Pipe(&updater_output_read, &updater_output_write)) {
++    PLOG(ERROR) << "Failed to create updater output pipe";
++    log_buffer->push_back(android::base::StringPrintf("error: %d", kUpdateBinaryCommandFailure));
++    return INSTALL_ERROR;
++  }
++
+   pid_t pid = fork();
+   if (pid == -1) {
+     PLOG(ERROR) << "Failed to fork update binary";
+@@ -547,6 +682,15 @@ static InstallResult TryUpdateBinary(Package* package, bool* wipe_cache,
+     umask(022);
+     pipe_read.reset();
+ 
++    if (!package_is_ab) {
++      updater_output_read.reset();
++      if (dup2(updater_output_write.get(), STDOUT_FILENO) == -1 ||
++          dup2(updater_output_write.get(), STDERR_FILENO) == -1) {
++        _exit(EXIT_FAILURE);
++      }
++      updater_output_write.reset();
++    }
++
+     // Convert the std::string vector to a NULL-terminated char* vector suitable for execv.
+     auto chr_args = StringVectorToNullTerminatedArray(args);
+     execv(chr_args[0], chr_args.data());
+@@ -557,6 +701,39 @@ static InstallResult TryUpdateBinary(Package* package, bool* wipe_cache,
+     _exit(EXIT_FAILURE);
+   }
+   pipe_write.reset();
++  updater_output_write.reset();
++
++  std::atomic<bool> fatal_updater_output(false);
++  std::atomic<bool> updater_finished(false);
++  std::thread updater_output_logger;
++  if (!package_is_ab) {
++    updater_output_logger = std::thread(
++        [fd = std::move(updater_output_read), &fatal_updater_output, &updater_finished]() mutable {
++          static constexpr size_t kScanCarryBytes = 64;
++          std::string carry;
++          bool read_succeeded =
++              ConsumeUpdaterOutput(fd.get(), updater_finished, [&](std::string_view output) {
++                if (!android::base::WriteFully(STDOUT_FILENO, output.data(), output.size())) {
++                  PLOG(ERROR) << "Failed to copy updater output into Recovery log";
++                }
++
++                std::string scan_buffer = carry;
++                scan_buffer.append(output);
++                if (UpdaterOutputHasFatalError(scan_buffer)) {
++                  fatal_updater_output.store(true);
++                }
++                if (scan_buffer.size() > kScanCarryBytes) {
++                  carry = scan_buffer.substr(scan_buffer.size() - kScanCarryBytes);
++                } else {
++                  carry = std::move(scan_buffer);
++                }
++              });
++          if (!read_succeeded) {
++            PLOG(ERROR) << "Failed to read updater output";
++            fatal_updater_output.store(true);
++          }
++        });
++  }
+ 
+   std::atomic<bool> logger_finished(false);
+   std::thread temperature_logger(log_max_temperature, max_temperature, std::ref(logger_finished));
+@@ -622,14 +799,29 @@ static InstallResult TryUpdateBinary(Package* package, bool* wipe_cache,
+ 
+   int status;
+   waitpid(pid, &status, 0);
++  updater_finished.store(true);
++
++  if (updater_output_logger.joinable()) {
++    updater_output_logger.join();
++  }
++  bool updater_selinux_restored = updater_selinux_scope.Restore();
+ 
+   logger_finished.store(true);
+   finish_log_temperature.notify_one();
+   temperature_logger.join();
+ 
++  if (!updater_selinux_restored) {
++    log_buffer->push_back(android::base::StringPrintf("error: %d", kUpdateBinaryCommandFailure));
++    return INSTALL_ERROR;
++  }
+   if (retry_update) {
+     return INSTALL_RETRY;
+   }
++  if (fatal_updater_output.load()) {
++    LOG(ERROR) << "Updater emitted a fatal write or permission error";
++    log_buffer->push_back(android::base::StringPrintf("error: %d", kUpdateBinaryCommandFailure));
++    return INSTALL_ERROR;
++  }
+   if (WIFEXITED(status)) {
+     if (WEXITSTATUS(status) != EXIT_SUCCESS) {
+       LOG(ERROR) << "Error in " << package_path << " (status " << WEXITSTATUS(status) << ")";
+@@ -662,7 +854,8 @@ static InstallResult VerifyAndInstallPackage(Package* package, bool* wipe_cache,
+   ui->ShowProgress(VERIFICATION_PROGRESS_FRACTION, VERIFICATION_PROGRESS_TIME);
+ 
+   // Verify package.
+-  if (!verify_package(package, ui)) {
++  bool package_verified = verify_package(package, ui);
++  if (!package_verified) {
+     log_buffer->push_back(android::base::StringPrintf("error: %d", kZipVerificationFailure));
+     if (!ui->IsTextVisible() || !ask_to_continue_unverified(ui->GetDevice())) {
+         return INSTALL_CORRUPT;
+@@ -675,8 +868,8 @@ static InstallResult VerifyAndInstallPackage(Package* package, bool* wipe_cache,
+     ui->Print("Retry attempt: %d\n", retry_count);
+   }
+   ui->SetEnableReboot(false);
+-  auto result =
+-      TryUpdateBinary(package, wipe_cache, log_buffer, retry_count, max_temperature, device);
++  auto result = TryUpdateBinary(package, package_verified, wipe_cache, log_buffer, retry_count,
++                                max_temperature, device);
+   ui->SetEnableReboot(true);
+   ui->Print("\n");
+ 
+diff --git a/install/updater_output.cpp b/install/updater_output.cpp
+new file mode 100644
+index 00000000..3b7b854a
+--- /dev/null
++++ b/install/updater_output.cpp
+@@ -0,0 +1,102 @@
++/*
++ * Copyright (C) 2026 The LineageOS Project
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++#include "private/updater_output.h"
++
++#include <errno.h>
++#include <poll.h>
++#include <unistd.h>
++
++#include <algorithm>
++#include <array>
++#include <chrono>
++#include <optional>
++
++bool UpdaterOutputHasFatalError(std::string_view output) {
++  static constexpr std::array<std::string_view, 5> kFatalErrors = {
++    "Permission denied",     "Bad file descriptor",     "No space left on device",
++    "Read-only file system", "Operation not permitted",
++  };
++
++  return std::any_of(kFatalErrors.begin(), kFatalErrors.end(), [output](std::string_view error) {
++    return output.find(error) != output.npos;
++  });
++}
++
++bool ConsumeUpdaterOutput(int fd, const std::atomic<bool>& updater_finished,
++                          const std::function<void(std::string_view)>& consumer) {
++  using std::chrono::steady_clock;
++  static constexpr int kPollIntervalMillis = 100;
++  static constexpr auto kPostExitDrain = std::chrono::milliseconds(500);
++
++  std::array<char, 4096> buffer;
++  std::optional<steady_clock::time_point> updater_exit_seen;
++  while (true) {
++    if (updater_finished.load()) {
++      if (!updater_exit_seen.has_value()) {
++        updater_exit_seen = steady_clock::now();
++      } else if (steady_clock::now() - *updater_exit_seen >= kPostExitDrain) {
++        return true;
++      }
++    }
++
++    pollfd output_poll = {
++      .fd = fd,
++      .events = POLLIN,
++      .revents = 0,
++    };
++    int poll_result;
++    do {
++      poll_result = poll(&output_poll, 1, kPollIntervalMillis);
++    } while (poll_result == -1 && errno == EINTR);
++    if (poll_result == -1) {
++      return false;
++    }
++    if (poll_result == 0) {
++      continue;
++    }
++
++    if ((output_poll.revents & POLLIN) != 0) {
++      ssize_t bytes_read;
++      do {
++        bytes_read = read(fd, buffer.data(), buffer.size());
++      } while (bytes_read == -1 && errno == EINTR);
++      if (bytes_read > 0) {
++        consumer(std::string_view(buffer.data(), bytes_read));
++        continue;
++      }
++      if (bytes_read == 0) {
++        return true;
++      }
++      return false;
++    }
++    if ((output_poll.revents & POLLHUP) != 0) {
++      return true;
++    }
++    if ((output_poll.revents & (POLLERR | POLLNVAL)) != 0) {
++      return false;
++    }
++  }
++}
++
++void CloseInheritedUpdaterPipeFdsForGuardian(int read_fd, int write_fd) {
++  if (read_fd >= 0) {
++    close(read_fd);
++  }
++  if (write_fd >= 0 && write_fd != read_fd) {
++    close(write_fd);
++  }
++}
+diff --git a/install/updater_output_test.cpp b/install/updater_output_test.cpp
+new file mode 100644
+index 00000000..819671ee
+--- /dev/null
++++ b/install/updater_output_test.cpp
+@@ -0,0 +1,96 @@
++/*
++ * Copyright (C) 2026 The LineageOS Project
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++#include "private/updater_output.h"
++
++#include <unistd.h>
++
++#include <poll.h>
++#include <sys/wait.h>
++
++#include <atomic>
++#include <chrono>
++#include <cstdlib>
++#include <string>
++
++#include <gtest/gtest.h>
++
++TEST(UpdaterOutputTest, FatalErrorsOverrideZeroExit) {
++  EXPECT_TRUE(UpdaterOutputHasFatalError("ln: cannot create link: Permission denied\n"));
++  EXPECT_TRUE(UpdaterOutputHasFatalError("cp: setxattr: Bad file descriptor\n"));
++  EXPECT_TRUE(UpdaterOutputHasFatalError("write failed: No space left on device\n"));
++  EXPECT_TRUE(UpdaterOutputHasFatalError("target is a Read-only file system\n"));
++  EXPECT_TRUE(UpdaterOutputHasFatalError("mount: Operation not permitted\n"));
++}
++
++TEST(UpdaterOutputTest, KnownBenignOutputDoesNotFail) {
++  EXPECT_FALSE(UpdaterOutputHasFatalError("cp: Too many symbolic links encountered\n"));
++  EXPECT_FALSE(UpdaterOutputHasFatalError("Install completed successfully\n"));
++}
++
++TEST(UpdaterOutputTest, ReturnsAfterUpdaterExitWhenDescendantKeepsPipeOpen) {
++  int output_pipe[2];
++  ASSERT_EQ(0, pipe(output_pipe));
++  static constexpr std::string_view kOutput = "Done!\n";
++  ASSERT_EQ(static_cast<ssize_t>(kOutput.size()),
++            write(output_pipe[1], kOutput.data(), kOutput.size()));
++
++  std::atomic<bool> updater_finished(true);
++  std::string captured;
++  auto start = std::chrono::steady_clock::now();
++  EXPECT_TRUE(ConsumeUpdaterOutput(output_pipe[0], updater_finished,
++                                   [&](std::string_view output) { captured.append(output); }));
++  auto elapsed = std::chrono::steady_clock::now() - start;
++
++  EXPECT_EQ(kOutput, captured);
++  EXPECT_LT(elapsed, std::chrono::seconds(2));
++  close(output_pipe[0]);
++  close(output_pipe[1]);
++}
++
++TEST(UpdaterOutputTest, GuardianDoesNotKeepUpdaterStatusPipeOpen) {
++  int updater_pipe[2];
++  int guardian_control_pipe[2];
++  ASSERT_EQ(0, pipe(updater_pipe));
++  ASSERT_EQ(0, pipe(guardian_control_pipe));
++
++  pid_t guardian_pid = fork();
++  ASSERT_NE(-1, guardian_pid);
++  if (guardian_pid == 0) {
++    close(guardian_control_pipe[1]);
++    CloseInheritedUpdaterPipeFdsForGuardian(updater_pipe[0], updater_pipe[1]);
++    char ignored;
++    read(guardian_control_pipe[0], &ignored, sizeof(ignored));
++    _exit(EXIT_SUCCESS);
++  }
++
++  close(guardian_control_pipe[0]);
++  close(updater_pipe[1]);
++  pollfd updater_poll = {
++    .fd = updater_pipe[0],
++    .events = POLLIN,
++    .revents = 0,
++  };
++  EXPECT_EQ(1, poll(&updater_poll, 1, 1000));
++  EXPECT_NE(0, updater_poll.revents & POLLHUP);
++
++  close(updater_pipe[0]);
++  close(guardian_control_pipe[1]);
++  int guardian_status;
++  ASSERT_EQ(guardian_pid, waitpid(guardian_pid, &guardian_status, 0));
++  ASSERT_TRUE(WIFEXITED(guardian_status));
++  EXPECT_EQ(EXIT_SUCCESS, WEXITSTATUS(guardian_status));
++}
 diff --git a/minui/graphics_drm_qti.cpp b/minui/graphics_drm_qti.cpp
 index aa7dadb6..13d4120b 100644
 --- a/minui/graphics_drm_qti.cpp
@@ -234,3 +812,119 @@ index 3fdef4ea..123e574a 100644
      std::string usb_state = android::base::GetProperty("sys.usb.state", "none");
      if (fastboot) {
        device->PreFastboot();
+diff --git a/fastboot/fastboot.cpp b/fastboot/fastboot.cpp
+index 13b35938..f6298a05 100644
+--- a/fastboot/fastboot.cpp
++++ b/fastboot/fastboot.cpp
+@@ -37,12 +37,24 @@ static const std::vector<std::pair<std::string, Device::BuiltinAction>> kFastboo
+   { "Power off", Device::SHUTDOWN_FROM_FASTBOOT },
+ };
+ 
++static std::string GetFastbootProductName() {
++  std::string lineage_device = android::base::GetProperty("ro.lineage.device", "");
++  std::string product_device = android::base::GetProperty("ro.product.device", "");
++  if (lineage_device.empty()) {
++    return product_device;
++  }
++  if (product_device.empty() || product_device == lineage_device) {
++    return lineage_device;
++  }
++  return lineage_device + " (" + product_device + ")";
++}
++
+ void FillDefaultFastbootLines(std::vector<std::string>& title_lines) {
+   std::string bootloader_version = android::base::GetProperty("ro.bootloader", "");
+   std::string baseband_version = android::base::GetProperty("ro.build.expect.baseband", "");
+   std::string hw_version = android::base::GetProperty(
+       "ro.boot.hardware.revision", android::base::GetProperty("ro.revision", ""));
+-  title_lines.push_back("Product name - " + android::base::GetProperty("ro.product.device", ""));
++  title_lines.push_back("Product name - " + GetFastbootProductName());
+   if (!android::base::EqualsIgnoreCase(bootloader_version, "unknown")) {
+     title_lines.push_back("Bootloader version - " + bootloader_version);
+   }
+diff --git a/recovery_ui/screen_ui.cpp b/recovery_ui/screen_ui.cpp
+index b5b7060e..8f158016 100644
+--- a/recovery_ui/screen_ui.cpp
++++ b/recovery_ui/screen_ui.cpp
+@@ -976,46 +976,52 @@ void ScreenRecoveryUI::BattMonitorThreadLoop() {
+   auto batt_monitor = std::make_unique<android::BatteryMonitor>();
+   batt_monitor->init(config.get());
+ 
+-  bool is_first_call = true;
++  // Some power-supply drivers appear only after their remote processor is ready. Keep trying at
++  // the normal five-second polling cadence for a bounded interval, without blocking the UI lock.
++  constexpr size_t kMaxBatteryInitRetries = 24;
++  size_t battery_init_retries = 0;
++  bool battery_capacity_ever_available = false;
+ 
+   while (!batt_monitor_thread_stopped_) {
++    android::BatteryProperty prop;
++    android::status_t status =
++        batt_monitor->getProperty(android::BATTERY_PROP_CAPACITY, &prop);
++    if (status != android::OK && !battery_capacity_ever_available &&
++        battery_init_retries < kMaxBatteryInitRetries && !batt_monitor_thread_stopped_) {
++      ++battery_init_retries;
++      LOG(WARNING) << "Reinitializing battery info (attempt " << battery_init_retries << "/"
++                   << kMaxBatteryInitRetries << ")";
++      auto retry_monitor = std::make_unique<android::BatteryMonitor>();
++      retry_monitor->init(config.get());
++      status = retry_monitor->getProperty(android::BATTERY_PROP_CAPACITY, &prop);
++      if (status == android::OK) {
++        batt_monitor = std::move(retry_monitor);
++      }
++    }
++    if (status == android::OK) {
++      battery_capacity_ever_available = true;
++    } else {
++      // If we can't read battery percentage, it may be a device without battery. In this
++      // situation, use 100 as a fake battery percentage.
++      prop.valueInt64 = 100;
++    }
++
++    auto charge_status = static_cast<BatteryStatus>(batt_monitor->getChargeStatus());
++    // Treat unknown status as on charger.
++    bool charging = (charge_status != BatteryStatus::DISCHARGING &&
++                     charge_status != BatteryStatus::NOT_CHARGING &&
++                     charge_status != BatteryStatus::FULL);
++    int32_t batt_capacity = static_cast<int32_t>(prop.valueInt64);
++
+     bool redraw = false;
+     {
+       std::lock_guard<std::mutex> lg(updateMutex);
+ 
+-      auto charge_status = static_cast<BatteryStatus>(batt_monitor->getChargeStatus());
+-      // Treat unknown status as on charger.
+-      bool charging = (charge_status != BatteryStatus::DISCHARGING &&
+-                       charge_status != BatteryStatus::NOT_CHARGING &&
+-                       charge_status != BatteryStatus::FULL);
+       if (charging_ != charging) {
+         charging_ = charging;
+         redraw = true;
+       }
+ 
+-      android::BatteryProperty prop;
+-      android::base::Timer t;
+-      android::status_t status;
+-      while (t.duration() < 5s) {
+-        status = batt_monitor->getProperty(android::BATTERY_PROP_CAPACITY, &prop);
+-        if (status == android::OK || !is_first_call) {
+-          break;
+-        }
+-
+-        LOG(WARNING) << "Trying again for reinitializing battery info";
+-        if (redraw) update_screen_locked();
+-        batt_monitor->init(config.get());
+-        std::this_thread::sleep_for(100ms);
+-      }
+-      is_first_call = false;
+-
+-      // If we can't read battery percentage, it may be a device without battery. In this
+-      // situation, use 100 as a fake battery percentage.
+-      if (status != android::OK) {
+-        prop.valueInt64 = 100;
+-      }
+-
+-      int32_t batt_capacity = static_cast<int32_t>(prop.valueInt64);
+       if (batt_capacity_ != batt_capacity) {
+         batt_capacity_ = batt_capacity;
+         redraw = true;

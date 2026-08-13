@@ -1,5 +1,381 @@
+diff --git a/fastboot/Android.bp b/fastboot/Android.bp
+index 9e6d4132c..ef9390337 100644
+--- a/fastboot/Android.bp
++++ b/fastboot/Android.bp
+@@ -148,6 +148,14 @@ cc_binary {
+         },
+     },
+ 
++    cppflags: select(soong_config_variable("fastbootd", "allow_logical_fetch"), {
++        true: [
++            "-DFB_ENABLE_FETCH",
++            "-DFB_ENABLE_LOGICAL_FETCH",
++        ],
++        default: [],
++    }),
++
+     cflags: select(soong_config_variable("fastbootd", "zero_packet"), {
+         true: ["-DZERO_PACKET"],
+         default: [],
+diff --git a/fastboot/device/commands.cpp b/fastboot/device/commands.cpp
+index b3d50ee5b..656e8b005 100644
+--- a/fastboot/device/commands.cpp
++++ b/fastboot/device/commands.cpp
+@@ -57,6 +57,7 @@ static constexpr bool kEnableFetch = false;
+ using android::fs_mgr::MetadataBuilder;
+ using android::hal::CommandResult;
+ using ::android::hardware::hidl_string;
++using android::snapshot::CreateResult;
+ using android::snapshot::SnapshotManager;
+ using MergeStatus = android::hal::BootControlClient::MergeStatus;
+ 
+@@ -87,6 +88,25 @@ static bool IsProtectedPartitionDuringMerge(FastbootDevice* device, const std::s
+     return IsSnapshotUpdateInProgress(device);
+ }
+ 
++#ifdef FB_ENABLE_LOGICAL_FETCH
++struct LogicalSnapshotState {
++    std::unique_ptr<SnapshotManager> manager;
++    CreateResult result = CreateResult::ERROR;
++};
++
++static LogicalSnapshotState& GetLogicalSnapshotState() {
++    static LogicalSnapshotState state = [] {
++        LogicalSnapshotState result;
++        result.manager = SnapshotManager::New();
++        if (result.manager) {
++            result.result = result.manager->RecoveryCreateSnapshotDevices();
++        }
++        return result;
++    }();
++    return state;
++}
++#endif
++
+ static void GetAllVars(FastbootDevice* device, const std::string& name,
+                        const VariableHandlers& handlers) {
+     if (!handlers.get_all_args) {
+@@ -609,6 +629,38 @@ bool FlashHandler(FastbootDevice* device, const std::vector<std::string>& args)
+     }
+ 
+     const auto& partition_name = args[1];
++#ifdef FB_ENABLE_LOGICAL_FETCH
++    if (auto snapshot_partition = GetFastbootSnapshotFinalizePartition(partition_name)) {
++        auto hal = device->boot_control_hal();
++        if (!hal || hal->getSnapshotMergeStatus() != MergeStatus::SNAPSHOTTED) {
++            return device->WriteFail(
++                    "Snapshot-finalize flash requires the exact snapshotted state");
++        }
++
++        auto& snapshot_state = GetLogicalSnapshotState();
++        if (!snapshot_state.manager || snapshot_state.result != CreateResult::CREATED) {
++            return device->WriteFail(
++                    "Cannot establish writable recovery snapshot-finalize view");
++        }
++
++        std::string snapshot_path = "/dev/block/mapper/" + *snapshot_partition;
++        PartitionHandle handle(snapshot_path);
++        if (!handle.Open(O_WRONLY | O_DIRECT)) {
++            return device->WriteFail("Cannot open writable snapshot-finalize view for " +
++                                     *snapshot_partition);
++        }
++        if (!device->WriteInfo("Flash view for " + *snapshot_partition +
++                               ": recovery-snapshot-finalize")) {
++            return false;
++        }
++        int ret = FlashToPartition(device, *snapshot_partition, &handle);
++        if (ret < 0) {
++            return device->WriteStatus(FastbootResult::FAIL, strerror(-ret));
++        }
++        return device->WriteStatus(FastbootResult::OKAY,
++                                   "Snapshot-finalize flashing succeeded");
++    }
++#endif
+     if (IsProtectedPartitionDuringMerge(device, partition_name)) {
+         auto message = "Cannot flash " + partition_name + " while a snapshot update is in progress";
+         return device->WriteFail(message);
+@@ -767,6 +819,36 @@ class PartitionFetcher {
+     }
+ 
+   private:
++#ifdef FB_ENABLE_LOGICAL_FETCH
++    bool OpenLogicalPartitionForFetch() {
++        auto& snapshot_state = GetLogicalSnapshotState();
++        if (!snapshot_state.manager || snapshot_state.result == CreateResult::ERROR) {
++            ret_ = device_->WriteFail("Cannot establish snapshot-aware logical fetch view");
++            return false;
++        }
++
++        if (snapshot_state.result == CreateResult::NOT_CREATED) {
++            fetch_view_ = "base-no-active-snapshot";
++            if (!OpenPartition(device_, partition_name_, &handle_, O_RDONLY)) {
++                ret_ = device_->WriteFail(
++                        android::base::StringPrintf("Cannot open %s", partition_name_.c_str()));
++                return false;
++            }
++            return true;
++        }
++
++        std::string snapshot_path = "/dev/block/mapper/" + partition_name_;
++        handle_ = PartitionHandle(snapshot_path);
++        if (!handle_.Open(O_RDONLY)) {
++            ret_ = device_->WriteFail(android::base::StringPrintf(
++                    "Cannot open snapshot view for %s", partition_name_.c_str()));
++            return false;
++        }
++        fetch_view_ = "recovery-snapshot";
++        return true;
++    }
++#endif
++
+     PartitionFetcher(FastbootDevice* device, const std::vector<std::string>& args)
+         : device_(device), args_(&args) {}
+     // Return whether the partition is successfully opened.
+@@ -779,18 +861,30 @@ class PartitionFetcher {
+         }
+ 
+         partition_name_ = args_->at(1);
+-        if (std::find(kAllowedPartitions.begin(), kAllowedPartitions.end(), partition_name_) ==
+-            kAllowedPartitions.end()) {
++        if (std::find(kFastbootFetchAllowedPartitions.begin(),
++                      kFastbootFetchAllowedPartitions.end(),
++                      partition_name_) == kFastbootFetchAllowedPartitions.end()) {
+             ret_ = device_->WriteFail("Fetch is only allowed on [" +
+-                                      android::base::Join(kAllowedPartitions, ", ") + "]");
++                                      android::base::Join(kFastbootFetchAllowedPartitions, ", ") +
++                                      "]");
+             return false;
+         }
+ 
+-        if (!OpenPartition(device_, partition_name_, &handle_, O_RDONLY)) {
+-            ret_ = device_->WriteFail(
+-                    android::base::StringPrintf("Cannot open %s", partition_name_.c_str()));
+-            return false;
++#ifdef FB_ENABLE_LOGICAL_FETCH
++        if (IsFastbootLogicalFetchPartition(partition_name_)) {
++            if (!OpenLogicalPartitionForFetch()) {
++                return false;
++            }
++        } else {
++#endif
++            if (!OpenPartition(device_, partition_name_, &handle_, O_RDONLY)) {
++                ret_ = device_->WriteFail(
++                        android::base::StringPrintf("Cannot open %s", partition_name_.c_str()));
++                return false;
++            }
++#ifdef FB_ENABLE_LOGICAL_FETCH
+         }
++#endif
+ 
+         partition_size_ = get_block_device_size(handle_.fd());
+         if (partition_size_ == 0) {
+@@ -859,6 +953,14 @@ class PartitionFetcher {
+             return;
+         }
+ 
++#ifdef FB_ENABLE_LOGICAL_FETCH
++        if (!fetch_view_.empty() &&
++            !device_->WriteInfo(android::base::StringPrintf(
++                    "Fetch view for %s: %s", partition_name_.c_str(), fetch_view_.c_str()))) {
++            ret_ = false;
++            return;
++        }
++#endif
+         if (!device_->WriteStatus(FastbootResult::DATA,
+                                   android::base::StringPrintf(
+                                           "%08x", static_cast<uint32_t>(total_size_to_read_)))) {
+@@ -894,15 +996,12 @@ class PartitionFetcher {
+                 start_offset_, total_size_to_read_));
+     }
+ 
+-    static constexpr std::array<const char*, 3> kAllowedPartitions{
+-            "vendor_boot",
+-            "vendor_boot_a",
+-            "vendor_boot_b",
+-    };
+-
+     FastbootDevice* device_;
+     const std::vector<std::string>* args_ = nullptr;
+     std::string partition_name_;
++#ifdef FB_ENABLE_LOGICAL_FETCH
++    std::string fetch_view_;
++#endif
+     PartitionHandle handle_;
+     uint64_t partition_size_ = 0;
+     uint64_t start_offset_ = 0;
+diff --git a/fastboot/device/flashing.cpp b/fastboot/device/flashing.cpp
+index 520d92b60..0428077fa 100644
+--- a/fastboot/device/flashing.cpp
++++ b/fastboot/device/flashing.cpp
+@@ -173,18 +173,14 @@ static void CopyAVBFooter(std::vector<char>* data, const uint64_t block_device_s
+     }
+ }
+ 
+-int Flash(FastbootDevice* device, const std::string& partition_name) {
+-    PartitionHandle handle;
+-    if (!OpenPartition(device, partition_name, &handle, O_WRONLY | O_DIRECT)) {
+-        return -ENOENT;
+-    }
+-
++int FlashToPartition(FastbootDevice* device, const std::string& partition_name,
++                     PartitionHandle* handle) {
+     std::vector<char> data = std::move(device->download_data());
+     if (data.size() == 0) {
+         LOG(ERROR) << "Cannot flash empty data vector";
+         return -EINVAL;
+     }
+-    uint64_t block_device_size = get_block_device_size(handle.fd());
++    uint64_t block_device_size = get_block_device_size(handle->fd());
+     if (data.size() < block_device_size &&
+         (partition_name == "boot" || partition_name == "boot_a" || partition_name == "boot_b" ||
+          partition_name == "init_boot" || partition_name == "init_boot_a" ||
+@@ -194,11 +190,19 @@ int Flash(FastbootDevice* device, const std::string& partition_name) {
+     if (android::base::GetProperty("ro.system.build.type", "") != "user") {
+         WipeOverlayfsForPartition(device, partition_name);
+     }
+-    int result = FlashBlockDevice(&handle, data);
++    int result = FlashBlockDevice(handle, data);
+     sync();
+     return result;
+ }
+ 
++int Flash(FastbootDevice* device, const std::string& partition_name) {
++    PartitionHandle handle;
++    if (!OpenPartition(device, partition_name, &handle, O_WRONLY | O_DIRECT)) {
++        return -ENOENT;
++    }
++    return FlashToPartition(device, partition_name, &handle);
++}
++
+ static void RemoveScratchPartition() {
+     AutoMountMetadata mount_metadata;
+     android::fs_mgr::TeardownAllOverlayForMountPoint();
+diff --git a/fastboot/device/flashing.h b/fastboot/device/flashing.h
+index b15f28b96..f672a2a40 100644
+--- a/fastboot/device/flashing.h
++++ b/fastboot/device/flashing.h
+@@ -20,6 +20,9 @@
+ #include <vector>
+ 
+ class FastbootDevice;
++class PartitionHandle;
+ 
+ int Flash(FastbootDevice* device, const std::string& partition_name);
++int FlashToPartition(FastbootDevice* device, const std::string& partition_name,
++                     PartitionHandle* handle);
+ bool UpdateSuper(FastbootDevice* device, const std::string& super_name, bool wipe);
+diff --git a/fastboot/device/utility.h b/fastboot/device/utility.h
+index a62125e4f..bf0bfb326 100644
+--- a/fastboot/device/utility.h
++++ b/fastboot/device/utility.h
+@@ -15,15 +15,62 @@
+  */
+ #pragma once
+ 
++#include <algorithm>
++#include <array>
+ #include <optional>
+ #include <string>
++#include <string_view>
+ 
+ #include <android-base/file.h>
+ #include <android-base/logging.h>
++#include <android-base/strings.h>
+ #include <android-base/unique_fd.h>
+ #include <fstab/fstab.h>
+ #include <liblp/liblp.h>
+ 
++#ifdef FB_ENABLE_LOGICAL_FETCH
++inline constexpr std::array kFastbootLogicalFetchPartitions{
++        "system_a", "system_b", "system_ext_a", "system_ext_b", "product_a", "product_b",
++};
++inline constexpr std::array kFastbootFetchAllowedPartitions{
++        "vendor_boot",  "vendor_boot_a", "vendor_boot_b", "system_a",  "system_b",
++        "system_ext_a", "system_ext_b",  "product_a",     "product_b",
++};
++#else
++inline constexpr std::array kFastbootFetchAllowedPartitions{
++        "vendor_boot",
++        "vendor_boot_a",
++        "vendor_boot_b",
++};
++#endif
++
++inline bool IsFastbootLogicalFetchPartition(const std::string& partition_name) {
++#ifdef FB_ENABLE_LOGICAL_FETCH
++    return std::find(kFastbootLogicalFetchPartitions.begin(), kFastbootLogicalFetchPartitions.end(),
++                     partition_name) != kFastbootLogicalFetchPartitions.end();
++#else
++    (void)partition_name;
++    return false;
++#endif
++}
++
++inline std::optional<std::string> GetFastbootSnapshotFinalizePartition(
++        const std::string& partition_alias) {
++#ifdef FB_ENABLE_LOGICAL_FETCH
++    static constexpr std::string_view kPrefix = "snapshot-finalize-";
++    if (!android::base::StartsWith(partition_alias, kPrefix)) {
++        return {};
++    }
++    std::string partition_name = partition_alias.substr(kPrefix.size());
++    if (IsFastbootLogicalFetchPartition(partition_name)) {
++        return partition_name;
++    }
++#else
++    (void)partition_alias;
++#endif
++    return {};
++}
++
+ // Logical partitions are only mapped to a block device as needed, and
+ // immediately unmapped when no longer needed. In order to enforce this we
+ // require accessing partitions through a Handle abstraction, which may perform
+diff --git a/fastboot/device/variables.cpp b/fastboot/device/variables.cpp
+index 9c915cbbb..3db750587 100644
+--- a/fastboot/device/variables.cpp
++++ b/fastboot/device/variables.cpp
+@@ -322,6 +322,21 @@ bool GetPartitionSize(FastbootDevice* device, const std::vector<std::string>& ar
+         *message = "0x0";
+         return true;
+     }
++#ifdef FB_ENABLE_LOGICAL_FETCH
++    if (IsFastbootLogicalFetchPartition(args[0])) {
++        std::string mapped_path = "/dev/block/mapper/" + args[0];
++        if (access(mapped_path.c_str(), F_OK) == 0) {
++            PartitionHandle mapped_handle(mapped_path);
++            if (!mapped_handle.Open(O_RDONLY)) {
++                *message = "Could not open mapped partition";
++                return false;
++            }
++            uint64_t size = get_block_device_size(mapped_handle.fd());
++            *message = android::base::StringPrintf("0x%" PRIX64, size);
++            return true;
++        }
++    }
++#endif
+     // Otherwise, open the partition as normal.
+     PartitionHandle handle;
+     if (!OpenPartition(device, args[0], &handle)) {
+diff --git a/fs_mgr/fs_mgr.cpp b/fs_mgr/fs_mgr.cpp
+index 45bb7562f..7383fd2b8 100644
+--- a/fs_mgr/fs_mgr.cpp
++++ b/fs_mgr/fs_mgr.cpp
+@@ -197,7 +197,11 @@ static const char* get_disable_linear_lookup_option(void) {
+     std::string linear_lookup_support;
+ 
+     if (!android::base::ReadFileToString(SYSFS_F2FS_LINEAR_LOOKUP, &linear_lookup_support)) {
+-        PERROR << "Failed to open " << SYSFS_F2FS_LINEAR_LOOKUP;
++        if (errno == ENOENT) {
++            LINFO << "F2FS linear_lookup feature is not exposed; using default fsck options";
++        } else {
++            PERROR << "Failed to open " << SYSFS_F2FS_LINEAR_LOOKUP;
++        }
+         return nullptr;
+     }
+ 
 diff --git a/init/apex_init_util.cpp b/init/apex_init_util.cpp
-index 30bcf09447fb4dc89fcfaeecc38df5e39dc9b53f..6e958fc7dc932ff3ced60ba02fc4ca7367f09de0 100644
+index 30bcf0944..6e958fc7d 100644
 --- a/init/apex_init_util.cpp
 +++ b/init/apex_init_util.cpp
 @@ -17,7 +17,9 @@
@@ -38,7 +414,7 @@ index 30bcf09447fb4dc89fcfaeecc38df5e39dc9b53f..6e958fc7dc932ff3ced60ba02fc4ca73
      }
      return apex_list;
 diff --git a/init/first_stage_mount.cpp b/init/first_stage_mount.cpp
-index 0148a5a29899e72106b84923ce0dd8475c3cefa4..cb2d7a13da5b6b82d41a4ce9ec0dd7a5eb70f1b6 100644
+index 0148a5a29..cb2d7a13d 100644
 --- a/init/first_stage_mount.cpp
 +++ b/init/first_stage_mount.cpp
 @@ -100,6 +100,7 @@ class FirstStageMountVBootV2 : public FirstStageMount {
@@ -125,7 +501,7 @@ index 0148a5a29899e72106b84923ce0dd8475c3cefa4..cb2d7a13da5b6b82d41a4ce9ec0dd7a5
              return false;
          }
 diff --git a/init/mount_namespace.cpp b/init/mount_namespace.cpp
-index 36c0fd73ab9afb88b660b2eef49da826a46f6b58..f39058338979bc82335589f5a4f1f6f2ec469ade 100644
+index 36c0fd73a..f39058338 100644
 --- a/init/mount_namespace.cpp
 +++ b/init/mount_namespace.cpp
 @@ -16,7 +16,9 @@
@@ -244,7 +620,7 @@ index 36c0fd73ab9afb88b660b2eef49da826a46f6b58..f39058338979bc82335589f5a4f1f6f2
      return {};
  }
 diff --git a/rootdir/init.rc b/rootdir/init.rc
-index 92dcdd0131a4cc3d41ed917389acf7fc7feca611..30e6cf6a3aa35734ae2f6399555feefec1e12696 100644
+index 92dcdd013..30e6cf6a3 100644
 --- a/rootdir/init.rc
 +++ b/rootdir/init.rc
 @@ -75,9 +75,6 @@ on early-init

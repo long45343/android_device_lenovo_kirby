@@ -13,6 +13,7 @@
 #include <unistd.h>
 
 #include <android-base/logging.h>
+#include <android-base/properties.h>
 #include <selinux/android.h>
 
 namespace {
@@ -43,11 +44,17 @@ bool PrepareMetadataForOta(RecoveryUI* ui) {
     }
   }
 
-  if (selinux_android_restorecon(kMetadataMountPoint,
-                                 SELINUX_ANDROID_RESTORECON_RECURSE) != 0) {
-    PLOG(ERROR) << "Failed to label " << kMetadataMountPoint;
-    ui->Print("Failed to label /metadata.\n");
-    return false;
+  // Label only the paths owned by this callback. A recursive restorecon also
+  // writes security.sehash digests and would require unrelated setattr access
+  // to the metadata root. Keep the relabel operation top-down so realpath()
+  // can traverse the root after its context changes.
+  for (const char* path : {kMetadataMountPoint, "/metadata/ota",
+                           "/metadata/ota/snapshots"}) {
+    if (selinux_android_restorecon(path, 0) != 0) {
+      PLOG(ERROR) << "Failed to label " << path;
+      ui->Print("Failed to label %s.\n", path);
+      return false;
+    }
   }
 
   sync();
@@ -59,10 +66,18 @@ bool PrepareMetadataForOta(RecoveryUI* ui) {
 
 class KirbyRecoveryDevice : public Device {
  public:
-  using Device::Device;
+  explicit KirbyRecoveryDevice(RecoveryUI* ui)
+      : Device(ui),
+        adb_enabled_(!android::base::GetBoolProperty("ro.adb.secure.recovery", true)) {}
 
   Device::BuiltinAction InvokeMenuItem(size_t menu_position) override {
     Device::BuiltinAction action = Device::InvokeMenuItem(menu_position);
+    // TB321FU has no supported removable-storage update lane. Enter minadbd
+    // sideload directly so Apply update is the only physical action required;
+    // the separate Enable ADB action remains limited to the diagnostic shell.
+    if (action == Device::APPLY_UPDATE) {
+      return Device::APPLY_ADB_SIDELOAD;
+    }
     if (action == Device::ENABLE_ADB) {
       adb_enabled_ = true;
     }

@@ -141,6 +141,10 @@ TARGET_RECOVERY_USES_QTI_DRM := true
 # Recovery's QTI minui selector is a Soong config, so publish it directly from
 # the device tree instead of carrying a build/make export patch.
 $(call soong_config_set_bool,recovery,target_recovery_uses_qti_drm,$(TARGET_RECOVERY_USES_QTI_DRM))
+# Production fastbootd keeps fetch locked and read-only, but this unlocked
+# bring-up target needs exact post-addon logical images for host AVB/FEC
+# finalization without granting root Recovery ADB.
+$(call soong_config_set_bool,fastbootd,allow_logical_fetch,true)
 TARGET_RECOVERY_UI_LIB := librecovery_ui_tb321fu
 TARGET_USERIMAGES_USE_EXT4 := true
 TARGET_USERIMAGES_USE_F2FS := true

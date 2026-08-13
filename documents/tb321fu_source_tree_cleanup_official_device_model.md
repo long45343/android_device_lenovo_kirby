@@ -1,61 +1,16 @@
-# TB321FU Source-Tree Cleanup and Official Device Integration Model
+# TB321FU source-tree cleanup and official-device integration model
 
-Date: 2026-07-19 JST
+Last reviewed against source: 2026-08-13 JST
 
-## Purpose
+## Purpose and current boundary
 
-This document defines the end state for the current TB321FU source-tree
-cleanup. It complements the detailed delta inventory in
-`20260719_m9.257_source_tree_delta_device_tree_migration_audit.md` and the
-reproducible transition mechanism in
+This document defines the desired ownership boundary for Lenovo TB321FU
+(`kirby`) and describes the current exported source patch stack. It is a
+current model, not the 2026-07-19 inventory. Historical deltas remain in
+`20260719_m9.257_source_tree_delta_device_tree_migration_audit.md` and
 `20260719_m9.269_source_patch_stack_export.md`.
 
-The M9.257-M9.269 work already reflects part of this model:
-
-- checkout damage and host/test-only deltas are not device requirements;
-- device values and runtime selectors belong in the device tree;
-- active platform/HAL implementations cannot be moved into product
-  configuration without an implementation hook;
-- retained source deltas are captured in a bounded, reproducible patch stack.
-
-What was not previously stated as one durable policy was the official-device
-end state, the same-SoC reference pattern, and the intended disposition of
-each retained patch. This document supplies that missing boundary.
-
-## Official-Device End State
-
-An official-quality result does not require that LineageOS have no shared
-source changes. It requires that TB321FU have no private post-sync source
-mutation step.
-
-The target workflow is:
-
-```text
-repo sync LineageOS lineage-23.2
-resolve device lineage.dependencies
-select lineage_kirby-bp4a-userdebug
-build without applying a TB321FU private patch stack
-```
-
-Any source implementation still required by TB321FU must reach one of these
-maintained locations:
-
-1. a generic change merged into the corresponding LineageOS platform, build,
-   recovery, app, or Qualcomm HAL repository;
-2. an OEM/SoC common repository selected through `lineage.dependencies`;
-3. a small device-owned module, HAL extension, shim, or daemon selected by an
-   existing generic hook;
-4. device configuration such as BoardConfig, properties, RROs, init files,
-   VINTF declarations, fstab, or SELinux policy;
-5. a proprietary-blob compatibility fix in extraction tooling.
-
-`device/lenovo/TB321FU/source_patches/lineage-23.2` is therefore a transition
-and recovery mechanism. It is not the desired official integration boundary.
-
-## Device Identity Migration Boundary
-
-The official-device end state uses the Lenovo device/product codename `kirby`
-as the LineageOS source identity and keeps `TB321FU` as the Lenovo model/SKU:
+The canonical current identities are:
 
 ```text
 device_tree=device/lenovo/kirby
@@ -63,115 +18,192 @@ vendor_tree=vendor/lenovo/kirby
 product_name=lineage_kirby
 product_device=kirby
 product_model=TB321FU
+fastboot_product=kirby
+source_patch_rows=25
 ```
 
-This is queued as `IDENTITY-001`, coupled to `BUILD-001`, a fresh-output,
-zero-ccache-reuse full `bp4a` build and runtime regression gate. It must be
-performed after active functional candidates reach a named accepted or
-rollback checkpoint, but before the next officialization/release baseline.
-The first qualifying build must stay on recorded repository revisions; do not
-mix rename diagnosis with `repo sync` or a security-patch rebase.
+The identity migration is complete; it is not queued work. M9.413 closed the
+host identity/build gate and later release/runtime milestones use `kirby`.
+Historical paths under `device/lenovo/TB321FU` are provenance only.
 
-Detailed timing, rename scope, cache safety boundary, acceptance, and rollback:
+The current owned-tree source identity is the annotated
+`tb321fu-m9.715-rc1-source` tag in both repositories. The vendor tag resolves
+to `cad070d14a40506ad135547f9f29f205bd9b65b5`; the device tag resolves to the
+commit containing this document, whose parent is
+`c879dadaed616f9b55f18d0ebe6d72ad440e9ab9`. Shared Recovery/fastbootd and
+SELinux work remains exported through patch rows 010, 120, and 125 rather than
+committed into the platform worktrees. Therefore “current source” means the
+two tagged owned trees plus the 25-row applied patch stack.
+
+For the complete device/vendor/kernel tree map, exact input hashes, individual
+parameter provenance, update procedures, and change-to-gate matrix, use
+`20260810_m9.671_vendor_device_kernel_maintenance_guide.md`. This document
+continues to own the narrower official-device/upstream disposition model.
+
+## Official-device end state
+
+An official-quality integration may use shared source changes, but it must not
+depend on an undocumented private post-sync mutation. The desired workflow is:
 
 ```text
-device/lenovo/TB321FU/documents/20260721_kirby_identity_clean_full_build_plan.md
+repo sync LineageOS lineage-23.2
+resolve lineage.dependencies
+select lineage_kirby-bp4a-userdebug or lineage_kirby-bp4a-user
+build without a private apply step
 ```
 
-The current `TB321FU` path and private patch-stack path remain valid until that
-plan closes. Historical documents and artifacts are not bulk-renamed.
+Every implementation still needed by Kirby must ultimately live in one of:
 
-## Same-SoC Official Reference Pattern
+1. a generic change merged into the corresponding LineageOS repository;
+2. an OEM/SoC common repository selected by manifest dependencies;
+3. a small device-owned module, shim, daemon, or HAL extension selected by a
+   generic hook;
+4. device configuration: BoardConfig, product makefiles, properties, RROs,
+   init, VINTF, fstab, Recovery UI, or device SELinux policy;
+5. device-owned extraction/fixup rules whose generated payload lives in the
+   vendor repository.
 
-The LineageOS official-device integration pattern for same-SoC products is
-useful as a structural model, but TB321FU/Kirby must remain self-owned and must
-not depend on unrelated external device trees. Relevant upstream device
-repositories use the following pattern:
+`device/lenovo/kirby/source_patches/lineage-23.2` is the reproducible current
+carrier and failback mechanism. It is not the desired final upstream boundary.
 
-- device-specific product definitions remain in the leaf device tree;
-- repeated SM8650/OEM behavior is placed in an OEM `sm8650-common` tree;
-- kernel and OEM hardware repositories are declared as dependencies;
-- framework and app resource differences use overlays;
-- HAL differences use Soong configuration and small extension libraries;
-- stock binary compatibility uses extraction-time blob fixups and shim
-  libraries;
-- source changes required by those devices are merged into tracked LineageOS
-  repositories rather than applied by a device-local post-sync script.
+## Current 25-row patch disposition
 
-The same-SoC official-device pattern demonstrates these mechanisms:
+`manifest.tsv` is authoritative for order, repository, base commit, patch,
+and policy. On 2026-08-10 every row is applied and all three helper modes pass:
 
 ```text
-lineage.dependencies=explicit OEM hardware/kernel repositories when truly owned
-common.mk=PRODUCT_PACKAGES, overlays, properties, and soong_config_set calls
-power/Android.bp=device-selected qtipower extension library
-extract-files.py=add_needed, replace_needed, binary fixup, and shim handling
-rootdir/=device/common init services and scripts
+tb321fu_source_patch_stack.sh status=pass_25_of_25
+tb321fu_source_patch_stack.sh check=pass_25_of_25
+tb321fu_source_patch_stack.sh reverse-check=pass_25_of_25
 ```
 
-Primary public references:
-
-- `https://github.com/LineageOS/hudson/blob/main/lineage-build-targets`
-
-## TB321FU Patch Disposition
-
-The current 15-patch export contains active runtime behavior, generic build
-integration, and historical bring-up instrumentation. Treating all 15 as
-permanent device requirements would preserve the wrong boundary.
-
-| Patch | Current role | Intended permanent disposition |
+| Row | Current source responsibility | Intended permanent disposition |
 | --- | --- | --- |
-| `010 bootable/recovery` | QTI DRM minui plane and geometry implementation | Generalize and merge as a recovery QTI DRM backend; keep only BoardConfig selection in TB321FU. |
-| `020 build/make` | Exports `TARGET_RECOVERY_USES_QTI_DRM` to Soong | Merge as the generic recovery build hook together with `010`. |
-| `030 build/soong` | Raises javac, Error Prone, D8, and R8 heaps to 16 GiB | Retire from the device patch set; use supported host/build resource configuration if the default is insufficient. |
-| `040 external/libdrm` | Marks `libgbm` non-installable | Upstream as generic module-install hygiene if required by clean builds; otherwise retire. |
-| `050 frameworks/av` | Camera persistent-input-surface and OMX fallback | Convert to a generic codec/camera quirk or guarded capability hook; retire after camera video passes without it. |
-| `060 frameworks/base` | Audio-policy and SoundTrigger boot-survival tolerances | Priority retirement candidate; validate clean boot, speaker, HFP, and protected playback before removal. |
-| `070 frameworks/native` | SurfaceFlinger/QTI Composer protected-client behavior plus older traces | Separate active protected-display behavior from KeyMint/servicemanager and tracing history; upstream only the generic composer behavior. |
-| `080 QTI audio PAL` | Header selection and installability fixes | Merge into the shared SM8650 PAL repository as generic build integration. |
-| `090 QTI display` | Protected video, client-target split, power-cycle guard, present-fence behavior, and build fixes | Split correctness fixes from diagnostics; place generic behavior in the shared QTI display HAL and select any necessary policy through a generic property or extension hook. |
-| `100 Aperture` | HD-first video selection, camera thermal release, and diagnostics | Express as a generic camera quirk where possible; otherwise use a maintained device-selected app module. Remove device debug-file behavior from production. |
-| `110 modules/adb` | Historical rawdump and FunctionFS diagnostics | Retire after normal ADB and recovery transport validation; adbroot enable-file ownership already belongs to device init. |
-| `120 system/core` | Large init/APEX/FBE/USB diagnostic stack and host-role behavior | Retire boot/rawdump instrumentation. If host-role synchronization is still required, isolate it in a small vendor daemon or a reviewed generic USB hook. |
-| `130 system/vold` | Historical FBE, KeyMint, vdc, and rawdump diagnostics | Retire after source-clean encrypted boot validation; do not preserve as a permanent device patch. |
-| `140 vendor/lineage` | Image-only source-GKI kernel build support | Generalize names and merge as a Lineage kernel build feature; retain kernel values only in BoardConfig. |
-| `150 QTI composer interfaces` | Composer3 AIDL installability declarations | Merge as generic interface build/install hygiene. |
+| 010 `bootable/recovery` | QTI DRM minui fixes, generic physical-enable ADB hook, device-opted verified non-A/B updater SELinux bracket, bounded output/error handling, guardian FD fix | Upstream generic Recovery/QTI hooks; keep selection, opt-in, USB activation, and policy in the device tree |
+| 030 `build/soong` | Resolve prebuilt kernel headers for image-only source-GKI | Generalize and merge as build support |
+| 040 `external/libdrm` | `libgbm` install hygiene | Merge as generic module hygiene or retire if upstream no longer needs it |
+| 050 `frameworks/av` | CCodec null safety and Stock-generation Codec2 fence/BufferQueue ABI compatibility | Upstream safe generic fixes; retain ABI bridges only while curated Stock consumers require them |
+| 060 `frameworks/base` | BP4A test min-SDK declarations and default-off primary-Home defer hook | Merge generic hook; keep enable value in device overlay |
+| 070 `frameworks/native` | Linear/reused client-target compatibility and default-off protected-client display-heap hook | Upstream generic correctness/quirk hook; retain runtime gate for protected playback |
+| 075 `hardware/qcom-caf/common` | Prebuilt MSM UAPI header selection for image-only GKI | Qualcomm common build fix; separately resolve the header archive provenance debt |
+| 078 QTI audio graphservices | Export AudioReach GSL headers | Qualcomm common build fix |
+| 080 QTI audio PAL | PAL header/build hygiene | Qualcomm common build fix |
+| 085 QTI audio primary HAL | Stock audio-effect parameter declarations | Qualcomm common compatibility header fix |
+| 090 QTI display | Protected-video transition, client-target split, secure exit, bounded PowerOn guard, present-fence behavior, and build hygiene | Split generic correctness from device policy, then merge into maintained QTI common source |
+| 105 Glimpse | Tablet navigation/tappable inset correction | Upstream app UI fix |
+| 106 SetupWizard | Lineage-owned and Google-caller flow compatibility | Upstream generic caller-metadata handling |
+| 107 Wi-Fi | Overlay-controlled legacy APF clamp and software-PNO fallback | Merge generic hooks; retain Kirby values in RRO |
+| 115 Bluetooth | Compatibility audio HAL AIDL/HIDL headers | Generic build fix |
+| 120 `system/core` | Logical mount compatibility, mount-root re-anchor, APEX fallback, optional init guard, logical fetch, Recovery snapshot-device mapping, partition-size collision handling, explicit snapshot-finalize alias, optional F2FS probe reclassification | Upstream separable generic fixes; keep the fastbootd opt-in in BoardConfig and preserve strict runtime/readback gates |
+| 125 `system/sepolicy` | Preserve global Android setenforce neverallow while allowing Recovery-only policy to grant the Recovery domain | Upstream a narrowly reviewed Recovery-policy exception model or replace the permissive installer design |
+| 140 `vendor/lineage` | Image-only source-GKI kernel task | Merge as a LineageOS kernel build feature |
+| 145 QTI `libvmmem` | Generated-header collision avoidance | Qualcomm common build fix; reevaluate source `libvmmem` only after UAPI provenance is fixed |
+| 150 QTI composer interfaces | Composer3 AIDL install hygiene | Qualcomm common build fix |
+| 151 `system/tools/hidl` | Propagate generated HIDL library installability | Upstream build fix |
+| 152 QTI interfaces | Prevent source mapper HIDL packages from replacing Stock-owned anchors | Qualcomm compatibility packaging; remove only with a coherent source-owned family |
+| 155 `system/tools/aidl` | Propagate per-backend native AIDL installability | Upstream build fix |
+| 159 modules/common | Permit BP4A UprobeStats SDK-35 dependency variants | Upstream BP4A build contract |
+| 160 UprobeStats | Align Rust/FFI/AIDL/flag modules to min SDK 35 | Upstream BP4A module contract |
 
-The `020` manifest description currently says `AVB rollback-location export`,
-but the exported patch actually adds the recovery QTI DRM Soong boolean. The
-patch content is authoritative until that metadata is corrected.
+The production stack no longer contains the old build/make, adb, Aperture,
+vold, or large diagnostic init/rawdump patches. Their retained provenance is
+under `source_patches/lineage-23.2/diagnostic/` and is not applied by the
+manifest helper.
 
-## Cleanup Priorities
+## Exact M9.669 fastbootd boundary
 
-Use this order so source cleanup does not confuse instrumentation with runtime
-requirements:
+Row 120 allows read-only fetch of only system/system_ext/product A/B plus the
+existing vendor_boot fetch names. It retains fastbootd's unlocked-device
+requirement and reports either `recovery-snapshot` or
+`base-no-active-snapshot`.
 
-1. Complete a build from the currently captured stack so the transition
-   baseline is reproducible.
-2. Retire host-only and diagnostic-only changes first: `030`, historical parts
-   of `060`, `070`, `110`, `120`, and `130`.
-3. Split active behavior from traces in `070` and `090`; revalidate Prime Video
-   protected playback, display power transitions, and present-fence behavior.
-4. Revalidate camera video while narrowing `050` and `100` into a generic
-   capability/quirk contract.
-5. Upstream or move generic build fixes: `010`, `020`, `040`, `080`, `140`,
-   and `150`.
-6. Rebase onto a clean LineageOS baseline and prove the build no longer
+The synthetic `snapshot-finalize-<partition>` alias accepts only the six
+system/system_ext/product slot names, requires HAL merge status exactly
+`SNAPSHOTTED`, requires successful creation of Recovery's complete
+logical/snapshot device set, and bypasses ordinary fastboot's
+`CancelPartitionSnapshot()` path. It then opens
+`/dev/block/mapper/<partition>`.
+
+The alias does not independently call libsnapshot's private
+`IsSnapshotDevice()` classifier. `RecoveryCreateSnapshotDevices()` may map a
+partition linearly when that partition has no live snapshot. Therefore the
+alias must be limited to a transaction whose OTA manifest proves the selected
+partition is snapshotted, and the complete result must be read back and
+hashed. M9.658/M9.669 meets that boundary for system, system_ext, and product;
+this is runtime proof, not a stronger source guarantee.
+
+## Device/source ownership after M9.669
+
+Device-owned values and glue include:
+
+- `lineage_kirby` identity and the `TB321FU` model/SKU boundary;
+- Virtual A/B and the 14-partition OTA contract, exact DLKM/pvmfw retention,
+  and AVB/signing policy;
+- source-GKI selection, Stock DTB/DTBO, vendor-ramdisk modules, and prebuilt
+  DLKM images;
+- QTI/Lineage Soong selectors, RRO values, init/fstab, VINTF, Recovery UI,
+  properties, and device SELinux policy;
+- proprietary extraction/fixup rules and the three exact Stock kernel
+  post-boot scripts;
+- Recovery A default-off/manual-ADB policy
+  (`ro.recovery.adb.require_physical_enable=1`), independently qualified with
+  direct one-action sideload, menu return and Android return at M9.674/M9.682;
+  Recovery B remains the preserved fallback.
+
+Shared-source responsibilities are implementation hooks and correctness/ABI
+fixes that cannot be represented by product values alone. Vendor owns the
+generated Stock payload and private ABI families; device owns how those files
+are selected, fixed up, and validated.
+
+## Cleanup and acceptance rules
+
+Use this order:
+
+1. Preserve the current 25-row exported fixed point and its passing
+   status/check/reverse-check result.
+2. Split generic build fixes from runtime compatibility changes.
+3. Upstream generic changes or move SoC-shared behavior into a maintained
+   common repository.
+4. Keep device values in the device tree; never replace missing implementation
+   with a property that no consumer reads.
+5. For every runtime patch removal, rebuild the real carrier and repeat its
+   relevant device/human regression gate.
+6. Rebase to a clean LineageOS source baseline and prove the build no longer
    requires `tb321fu_source_patch_stack.sh apply`.
 
-## Acceptance Criteria
-
-Source-tree cleanup is complete only when all of the following are true:
+Final source-integration closure requires:
 
 ```text
 private_post_sync_patch_count=0
-unbounded_historical_boot_or_rawdump_instrumentation=0
+unbounded_historical_diagnostics=0
 device_values_owned_by_device_tree=yes
 shared_implementations_merged_or_dependency_tracked=yes
 clean_lineage_sync_build=pass
-slot_A_runtime_regression=pass
-slot_B_recovery_safe_path=pass
+slot_a_runtime_regression=pass
+slot_b_recovery_safe_path=pass
 ```
 
-A successful build with all 15 patches proves reproducibility, not completion
-of this cleanup. Conversely, removing a patch without the relevant clean-build
-and runtime gate does not prove that the behavior was unnecessary.
+Passing a build with all 25 patches proves reproducibility, not official
+integration closure. Removing a patch without its generated-output, AVB,
+runtime-consumer, and regression evidence proves nothing about whether it was
+needed.
+
+## Current static-preflight debt
+
+The strict vendor-payload helper is not presently a clean gate. On 2026-08-10
+it found all required key payloads and inspected 750 staged ELFs, but reported:
+
+- duplicate `PRODUCT_COPY_FILES` destinations for
+  `audio_effects.xml` and `mixer_paths_pineapple_qrd.xml` in
+  `vendor/lenovo/kirby/kirby-vendor.mk`; each pair uses the same source;
+- four unresolved DT_NEEDED names belonging to staged GNSS/XTRA/LOWI blobs
+  that are not selected by current vendor/device build files.
+
+The first class is real generated-source hygiene debt. The second is a
+staged-tree-versus-selected-image scope debt in the checker and must not be
+reported as an M9.669 runtime linker failure without image-selection evidence.
+A future source-integration change should remove the duplicate generated copy
+block through its owning generation path and make the helper classify only
+selected modules (or label staged-only findings separately), then rerun strict
+mode. This documentation audit does not authorize or perform that source
+change.

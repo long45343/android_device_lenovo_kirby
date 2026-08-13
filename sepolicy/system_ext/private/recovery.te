@@ -2,6 +2,23 @@ recovery_only(`
   set_prop(recovery, tb321fu_recovery_adb_prop)
   set_prop(recovery, ctl_adbd_prop)
 
+  # The generic Recovery implementation brackets only whole-file-signature-
+  # verified non-A/B updaters with a permissive interval on this device.
+  # Recovery restores Enforcing after the child exits and a guardian restores
+  # it if the parent exits unexpectedly.
+  # libselinux opens /sys/fs/selinux/enforce O_RDWR before the kernel checks
+  # kernel:security setenforce, so both narrowly scoped permissions are needed.
+  allow recovery selinuxfs:file write;
+  allow recovery kernel:security setenforce;
+
+  # PostWipeData() recreates metadata as a fresh F2FS filesystem, then labels
+  # its root and the OTA directories before update_engine can use them. Fresh
+  # inodes start as unlabeled; platform policy already permits relabelfrom on
+  # that type, so grant only traversal of the newly labeled root and relabelto
+  # for the two contexts this device callback installs.
+  allow recovery metadata_file:dir { search relabelto };
+  allow recovery ota_metadata_file:dir relabelto;
+
   type_transition recovery tmpfs:file tb321fu_recovery_log_file "recovery.log";
   allow recovery tb321fu_recovery_log_file:file create_file_perms;
 ')

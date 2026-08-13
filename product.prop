@@ -3,7 +3,12 @@
 # SPDX-License-Identifier: Apache-2.0
 
 ro.tb321fu.direct_udc_bind=0
+# Keep normal Recovery ADB off until the operator selects Enable ADB. Sideload
+# remains a separate physical Apply update action and does not depend on this.
 ro.recovery.adb.require_physical_enable=1
+# Whole-file-signature-verified non-A/B add-ons use the narrowly bounded
+# Enforcing bracket; this is independent of normal Recovery ADB availability.
+ro.recovery.allow_verified_nonab_permissive=1
 
 # Bluetooth profile surface. These default to false in the Bluetooth module
 # unless the product image declares support before the Bluetooth process starts.

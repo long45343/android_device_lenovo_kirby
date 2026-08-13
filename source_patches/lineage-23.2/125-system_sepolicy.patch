@@ -1,0 +1,19 @@
+diff --git a/private/domain.te b/private/domain.te
+index bdc185c73..e8790c9d5 100644
+--- a/private/domain.te
++++ b/private/domain.te
+@@ -684,7 +684,8 @@ neverallow * kernel:security load_policy;
+ # init starts in kernel domain and switches to init domain via setcon in
+ # the init.rc, so the setenforce occurs while still in kernel. After
+ # switching domains, there is never any need to setenforce again by init.
+-neverallow * kernel:security setenforce;
++recovery_only(`neverallow { domain -recovery } kernel:security setenforce;')
++not_recovery(`neverallow * kernel:security setenforce;')
+ neverallow { domain -kernel } kernel:security setcheckreqprot;
+ 
+ # No booleans in AOSP policy, so no need to ever set them.
+@@ -2365,4 +2366,3 @@ neverallow domain *:system x509_certificate_load;
+ neverallow domain proc:filesystem associate;
+ neverallow domain domain:dir { write add_name remove_name };
+ neverallow domain domain:file create;
+-

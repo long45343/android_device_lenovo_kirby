@@ -27,7 +27,7 @@ repo sync -c -d --no-tags --no-clone-bundle \
   hardware/qcom-caf/sm8650/display \
   packages/apps/Glimpse packages/apps/SetupWizard \
   packages/modules/Wifi packages/modules/Bluetooth \
-  system/core vendor/lineage \
+  system/core system/sepolicy vendor/lineage \
   vendor/qcom/opensource/libvmmem \
   vendor/qcom/opensource/commonsys-intf/display \
   system/tools/hidl \
@@ -66,20 +66,46 @@ pre-cleanup QTI display trace/experiment patch, the pre-M9.542 full
 Production 070/090 retain only the selected protected-playback behavior.
 Production 120 has completed staged trace retirement. It retains only APEX
 directory-type fallback, logical-partition mapping, mount-namespace root
-re-anchoring, and the optional `init_dev_config` guard. Deferred-data/FBE,
-classpath, FunctionFS, USB, service, rawdump, watcher, exec/panic, and other
-bring-up experiments are diagnostic-only or retired. Production vold stays at
-its recorded LineageOS base commit.
+re-anchoring, the optional `init_dev_config` guard, the unlocked fastbootd
+logical-fetch allowlist with fail-closed active-snapshot mapping, explicit
+snapshot/base view reporting, and a `snapshotted`-only finalize-write alias
+which opens the Recovery-created mapper without cancelling snapshot state,
+plus informational handling for an
+absent optional F2FS `linear_lookup` node. Deferred-data/FBE, classpath,
+FunctionFS, USB, service, rawdump, watcher, exec/panic, and other bring-up
+experiments are diagnostic-only or retired. Production vold stays at its
+recorded LineageOS base commit.
 Production frameworks/av row 050 no longer carries the obsolete exact
 `TB321FU` product-identity branch or the unused forced-OMX diagnostic
 property. Its retained changes are null safety, the compatible CCodec fallback,
 Codec2 fence compatibility, and the BufferQueue 2.0 bridge.
-Recovery row 010 now contains only the QTI DRM backend corrections and the
-generic default-off physical-ADB policy hook. Kirby publishes the QTI Soong
-boolean directly from `BoardConfig.mk`, translates the manual-enable state to
-its configfs USB gadget in `init.recovery.qcom.rc`, and carries the device UI's
-SELinux implementation dependency in `librecovery_ui_tb321fu`; the former
-`build/make` export and shared Recovery linkage edits are retired.
+Recovery row 010 contains the QTI DRM backend corrections, the generic
+default-off physical-ADB policy hook, and the generic device-opted bracket for
+a whole-file-signature-verified non-A/B updater. The bracket restores
+Enforcing through both the parent and a guardian, verifies the final state,
+and treats known permission/write failures as installation failure even when
+the child exits zero. Kirby publishes the QTI Soong boolean directly from
+`BoardConfig.mk`, translates the manual-enable state to its configfs USB gadget
+in `init.recovery.qcom.rc`, owns the opt-in and Recovery policy grant, and
+carries the device UI's SELinux implementation dependency in
+`librecovery_ui_tb321fu`; the former `build/make` export and shared Recovery
+linkage edits are retired. Row 125 preserves the platform-wide Android
+`setenforce` neverallow while permitting only Recovery policy to grant the
+`recovery` domain the capability used by that bracket. Row 120 additionally
+provides a device-opted production-fastbootd path for this unlocked bring-up
+target to fetch only `system`, `system_ext`, and `product` slot images. Fetch
+remains read-only, retains the upstream unlocked-device requirement, and
+avoids root Recovery ADB while giving host AVB/FEC finalization exact
+post-addon snapshot bytes. The same opt-in accepts
+`snapshot-finalize-<partition>` only for those six allowlisted slot names,
+only while the HAL reports exactly `snapshotted`, and only after successfully
+creating Recovery's logical/snapshot device set; ordinary `fastboot flash`
+retains its upstream snapshot-cancellation behavior. The alias does not call
+libsnapshot's private per-partition snapshot-target classifier, so callers
+must constrain it to OTA partitions known to have a live snapshot and verify
+the resulting full readback, as the M9.658 transaction did. It also treats a missing optional F2FS
+`linear_lookup` sysfs feature as the normal default-fsck path instead of
+emitting a misleading `No such file` error.
 The QTI display row no longer modifies the shared display boot script. Kirby's
 screen-decorator setting remains in `vendor.prop`, while unrelated Qualcomm
 SoC IDs and script metadata remain upstream-owned.
@@ -91,12 +117,15 @@ branches required the obsolete exact `Build.DEVICE=TB321FU` identity, while
 the only remaining behavior was verbose finalize logging. The unchanged old
 patch is retained in `diagnostic/` for provenance only.
 
-Baseline:
+Current identity and baseline:
 
 ```text
 base_ref=per-repository manifest.tsv base_commit
-device=TB321FU
-date=2026-07-19
+initial_export_date=2026-07-19
+last_validated=2026-08-10
+product_device=kirby
+runtime_sku=TB321FU
+current_manifest_rows=25
 ```
 
 Not included:

@@ -1,0 +1,5 @@
+# BOARD_GENFS_LABELS_VERSION stays at the Stock-compatible 202504 level, whose
+# platform genfs set predates this firmware-loader label. Recovery init must
+# write this one switch before booting ADSP, so label the exact writable file;
+# do not grant init write access to the otherwise generic /proc type.
+genfscon proc /sys/kernel/firmware_config/force_sysfs_fallback u:object_r:proc_firmware_config:s0
