@@ -152,6 +152,17 @@ TARGET_USERIMAGES_USE_F2FS := true
 # Filesystem
 TARGET_FS_CONFIG_GEN := $(DEVICE_PATH)/configs/config.fs
 
+# Health
+# The PMIC GLINK battery driver exposes a conventional charging toggle.  It
+# does not provide battery bypass or hardware percentage-threshold control, so
+# let Lineage's framework implement the percentage limit by monitoring battery
+# level and toggling this exact node with a recharge margin.
+$(call soong_config_set,lineage_health,charging_control_charging_path,/sys/class/power_supply/battery/charging_enable)
+$(call soong_config_set_bool,lineage_health,charging_control_supports_toggle,true)
+$(call soong_config_set_bool,lineage_health,charging_control_supports_bypass,false)
+$(call soong_config_set_bool,lineage_health,charging_control_supports_deadline,false)
+$(call soong_config_set_bool,lineage_health,charging_control_supports_limit,false)
+
 # Metadata
 BOARD_USES_METADATA_PARTITION := true
 

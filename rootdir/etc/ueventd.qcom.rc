@@ -608,5 +608,6 @@ subsystem mem_buf_vm
 /dev/q2spiuwb    0660    uwb    uwb
 
 # Battery
+/sys/class/power_supply/battery                        charging_enable                 0660    system  system
 /sys/class/qcom-battery                                 input_suspend                   0660    system  system
 /sys/class/qcom-battery                                 fastcharge_enable               0660    system  system
