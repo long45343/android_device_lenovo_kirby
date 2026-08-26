@@ -1,5 +1,5 @@
 diff --git a/build/tasks/kernel.mk b/build/tasks/kernel.mk
-index a40187ed..994dab5d 100644
+index 142c7db7..c3ea7dfa 100644
 --- a/build/tasks/kernel.mk
 +++ b/build/tasks/kernel.mk
 @@ -114,6 +114,11 @@ endif
@@ -71,8 +71,8 @@ index a40187ed..994dab5d 100644
  $(TARGET_PREBUILT_INT_KERNEL): $(KERNEL_CONFIG) $(DEPMOD) $(DTC) $(KERNEL_MODULES_PARTITION_FILE_LIST) $(SYSTEM_KERNEL_MODULES_PARTITION_FILE_LIST) $(BOOT_KERNEL_MODULES_FINDER) $(RECOVERY_KERNEL_MODULES_FINDER)
  	@echo "Building Kernel Image ($(BOARD_KERNEL_IMAGE_NAME))"
  	$(call make-kernel-target,$(BOARD_KERNEL_IMAGE_NAME))
-@@ -614,6 +662,7 @@ $(TARGET_PREBUILT_INT_KERNEL): $(KERNEL_CONFIG) $(DEPMOD) $(DTC) $(KERNEL_MODULE
- 				($(call build-image-kernel-modules-lineage,$$recovery_modules,$(KERNEL_RECOVERY_MODULES_OUT),,$(KERNEL_RECOVERY_DEPMOD_STAGING_DIR),$(BOARD_RECOVERY_KERNEL_MODULES_LOAD),,,)) || exit "$$?"; \
+@@ -618,6 +666,7 @@ $(TARGET_PREBUILT_INT_KERNEL): $(KERNEL_CONFIG) $(DEPMOD) $(DTC) $(KERNEL_MODULE
+ 				fi; \
  			) \
  		fi
 +endif # TARGET_KERNEL_IMAGE_ONLY

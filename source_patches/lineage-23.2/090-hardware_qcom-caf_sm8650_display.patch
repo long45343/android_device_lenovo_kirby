@@ -50,7 +50,7 @@ index 64feaa32b8..52a1ec2e5b 100644
  
  prebuilt_etc {
 diff --git a/composer/hwc_display.cpp b/composer/hwc_display.cpp
-index 52d0426245..1a2e400a51 100644
+index 5f2959db65..47d6eb910c 100644
 --- a/composer/hwc_display.cpp
 +++ b/composer/hwc_display.cpp
 @@ -26,6 +26,7 @@
@@ -230,7 +230,7 @@ index 52d0426245..1a2e400a51 100644
      if (IS_RGB_FORMAT(layer->input_buffer.format) && hwc_layer->IsScalingPresent()) {
        layer_stack_.flags.scaling_rgb_layer_present = true;
      }
-@@ -852,10 +999,91 @@ void HWCDisplay::BuildLayerStack() {
+@@ -853,10 +1000,91 @@ void HWCDisplay::BuildLayerStack() {
      layer_stack_.layers.push_back(layer);
    }
  
@@ -322,7 +322,7 @@ index 52d0426245..1a2e400a51 100644
    layer_stack_.flags.advance_fb_present = client_target_3_1_set_;
    // Append client target to the layer stack
    Layer *sdm_client_target = client_target_->GetSDMLayer();
-@@ -2425,11 +2653,25 @@ void HWCDisplay::MarkLayersForClientComposition() {
+@@ -2426,11 +2654,25 @@ void HWCDisplay::MarkLayersForClientComposition() {
    // SDM does not handle this layer and hwc_layer composition will be
    // set correctly at the end of Prepare.
    DLOGV_IF(kTagClient, "HWC Layers marked for GPU comp");
@@ -349,7 +349,7 @@ index 52d0426245..1a2e400a51 100644
  }
  
  void HWCDisplay::ApplyScanAdjustment(Rect *display_frame) {}
-@@ -2751,6 +2993,13 @@ bool HWCDisplay::CanSkipSdmPrepare(uint32_t *num_types, uint32_t *num_requests)
+@@ -2752,6 +2994,13 @@ bool HWCDisplay::CanSkipSdmPrepare(uint32_t *num_types, uint32_t *num_requests)
      return false;
    }
  

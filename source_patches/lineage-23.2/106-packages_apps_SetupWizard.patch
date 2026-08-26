@@ -33,7 +33,7 @@ index 828f12f..8821950 100644
      public static final int DEFAULT_TRANSITION = TransitionHelper.TRANSITION_FADE_THROUGH;
  
      private NavigationLayout mNavigationBar;
-@@ -256,8 +264,41 @@ public abstract class BaseSetupWizardActivity extends AppCompatActivity implemen
+@@ -256,10 +264,43 @@ public abstract class BaseSetupWizardActivity extends AppCompatActivity implemen
              throw new IllegalArgumentException("Cannot call nextAction with RESULT_CANCELED");
          }
          setResult(resultCode, data);
@@ -45,9 +45,9 @@ index 828f12f..8821950 100644
 +        }
          Intent intent = WizardManagerHelper.getNextIntent(getIntent(), resultCode, data);
 +        intent.setComponent(new ComponentName(this, WizardManager.class));
-+        mNextIntentResultLauncher.launch(intent);
-+    }
-+
+         mNextIntentResultLauncher.launch(intent);
+     }
+ 
 +    private boolean launchGoogleWizardNext(int resultCode, Intent data) {
 +        Intent currentIntent = getIntent();
 +        if (currentIntent == null) {
@@ -59,7 +59,7 @@ index 828f12f..8821950 100644
 +        if (getPackageManager().resolveActivity(intent, 0) == null) {
 +            return false;
 +        }
-         mNextIntentResultLauncher.launch(intent);
++        mNextIntentResultLauncher.launch(intent);
 +        return true;
 +    }
 +
@@ -72,9 +72,11 @@ index 828f12f..8821950 100644
 +        return wizardBundle != null
 +                && wizardBundle.containsKey(EXTRA_SCRIPT_URI)
 +                && wizardBundle.containsKey(EXTRA_ACTION_ID);
-     }
- 
++    }
++
      /** Adorn the Intent with Setup Wizard-related extras. */
+     protected Intent decorateIntent(Intent intent) {
+         return intent
 diff --git a/src/org/lineageos/setupwizard/SubBaseActivity.java b/src/org/lineageos/setupwizard/SubBaseActivity.java
 index 8d5bfe5..8e47748 100644
 --- a/src/org/lineageos/setupwizard/SubBaseActivity.java

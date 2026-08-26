@@ -58,7 +58,7 @@ index d6028bf4cf..2674e428e7 100644
      ALOGE_IF(status != NO_ERROR, "Unable to set BQ usage bits for GPU rendering: %d", status);
  }
  
-@@ -112,7 +124,10 @@ void RenderSurface::setBufferPixelFormat(ui::PixelFormat pixelFormat) {
+@@ -112,9 +124,12 @@ void RenderSurface::setBufferPixelFormat(ui::PixelFormat pixelFormat) {
  }
  
  void RenderSurface::setProtected(bool useProtected) {
@@ -70,6 +70,8 @@ index d6028bf4cf..2674e428e7 100644
 +            usageFlags |= GRALLOC_USAGE_PRIVATE_3;
 +        }
      }
+     const int status = native_window_set_usage(mNativeWindow.get(), usageFlags);
+     ALOGE_IF(status != NO_ERROR, "Unable to set BQ usage bits for protected content: %d", status);
 diff --git a/services/surfaceflinger/DisplayHardware/FramebufferSurface.cpp b/services/surfaceflinger/DisplayHardware/FramebufferSurface.cpp
 index 709dd9b7d0..a8ba854939 100644
 --- a/services/surfaceflinger/DisplayHardware/FramebufferSurface.cpp

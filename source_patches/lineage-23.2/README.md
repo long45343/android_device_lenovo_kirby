@@ -8,17 +8,54 @@ The long-term goal is still to remove these patches by migrating behavior into
 documented maintained patch sets. Until then, keeping the patch stack in the
 device tree makes a source refresh reproducible.
 
-Before syncing an already-patched checkout, remove the exported changes and
-local source commits with the guarded preparation mode. It records every
-pre-sync HEAD under the same timestamped backup ref and refuses to report
-success unless all listed source repositories are clean. Each manifest row records
-the exact source commit against which its patch was last generated, including
-projects such as `external/libdrm` which track a platform tag instead of the
-Lineage branch:
+Do not remove the applied stack as the first step of an upstream refresh.
+First fetch only the network objects for the 25 manifested patch carriers,
+then test the old patches against the new manifest targets in temporary Git
+indexes. This discovers non-fast-forward movement, upstream/patch path overlap,
+and patch conflicts without changing any project worktree:
+
+```bash
+repo sync -n -c --no-tags --no-clone-bundle --fail-fast -j4 \
+  bootable/recovery build/soong external/libdrm frameworks/av \
+  frameworks/base frameworks/native hardware/qcom-caf/common \
+  hardware/qcom-caf/sm8650/audio/graphservices \
+  hardware/qcom-caf/sm8650/audio/pal \
+  hardware/qcom-caf/sm8650/audio/primary-hal \
+  hardware/qcom-caf/sm8650/display \
+  packages/apps/Glimpse packages/apps/SetupWizard \
+  packages/modules/Wifi packages/modules/Bluetooth \
+  system/core system/sepolicy vendor/lineage \
+  vendor/qcom/opensource/libvmmem \
+  vendor/qcom/opensource/commonsys-intf/display \
+  system/tools/hidl \
+  vendor/qcom/opensource/interfaces \
+  system/tools/aidl \
+  packages/modules/common \
+  packages/modules/UprobeStats
+
+device/lenovo/kirby/tools/tb321fu_source_patch_upstream_preflight.sh
+```
+
+Stop before worktree sync if the preflight reports a non-fast-forward target,
+an apply/diff/reverse-check failure, or an unreviewed overlapping path. An
+overlap is not automatically a conflict: inspect both upstream and patch
+semantics and record why the patch is still required, must be changed, or can
+be retired. Rebase a failed patch in an isolated checkout or temporary index;
+do not edit away a hunk merely to make `git apply` pass. Keep the candidate
+outside this production patch directory at this stage: `prepare-sync` still
+needs the exact old manifest and patch files to reverse the currently applied
+stack. Do not replace either until guarded preparation has passed and the old
+worktrees have been synced to their reviewed new targets.
+
+After the preflight and every overlap/rebase review pass, use the guarded
+preparation mode. It records every pre-sync HEAD under one timestamped backup
+ref and refuses success unless all listed source repositories are clean. Then
+sync only the same 25 projects:
 
 ```bash
 device/lenovo/kirby/tools/tb321fu_source_patch_stack.sh prepare-sync
-repo sync -c -d --no-tags --no-clone-bundle \
+
+repo sync -c -d --no-tags --no-clone-bundle --fail-fast -j4 \
   bootable/recovery build/soong external/libdrm frameworks/av \
   frameworks/base frameworks/native hardware/qcom-caf/common \
   hardware/qcom-caf/sm8650/audio/graphservices \
@@ -37,7 +74,9 @@ repo sync -c -d --no-tags --no-clone-bundle \
   packages/modules/UprobeStats
 ```
 
-Then validate and apply the device-owned stack:
+Update each changed `manifest.tsv` base commit to the exact synced target,
+install any independently reviewed semantic rebase, and validate and apply the
+device-owned stack:
 
 ```bash
 device/lenovo/kirby/tools/tb321fu_source_patch_stack.sh status
@@ -46,6 +85,14 @@ device/lenovo/kirby/tools/tb321fu_source_patch_stack.sh apply
 device/lenovo/kirby/tools/tb321fu_source_patch_stack.sh reverse-check
 device/lenovo/kirby/tools/tb321fu_source_patch_stack.sh refresh
 ```
+
+Run status/check/reverse-check again after `refresh`, compare the refreshed
+patch semantics with the pre-sync stack, and retain the timestamped backup
+refs until build and runtime gates are complete. A passing patch application
+or compile proves neither generated-image nor runtime equivalence. Follow the
+change-to-gate matrix in the current maintenance guide before promotion. The
+complete tested procedure and stop/failback rules are recorded in
+`documents/20260825_m9.718_lineage_upstream_tracking_trial_and_runbook.md`.
 
 The helper prints only patch state, not patch contents. It treats an already
 applied patch as acceptable for `check` and skips it during `apply`. The
@@ -122,10 +169,11 @@ Current identity and baseline:
 ```text
 base_ref=per-repository manifest.tsv base_commit
 initial_export_date=2026-07-19
-last_validated=2026-08-10
+last_validated=2026-08-25
 product_device=kirby
 runtime_sku=TB321FU
 current_manifest_rows=25
+last_upstream_tracking_trial=M9.718
 ```
 
 Not included:

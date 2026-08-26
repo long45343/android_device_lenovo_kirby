@@ -1,3 +1,33 @@
+diff --git a/fastboot/fastboot.cpp b/fastboot/fastboot.cpp
+index 13b35938..f6298a05 100644
+--- a/fastboot/fastboot.cpp
++++ b/fastboot/fastboot.cpp
+@@ -37,12 +37,24 @@ static const std::vector<std::pair<std::string, Device::BuiltinAction>> kFastboo
+   { "Power off", Device::SHUTDOWN_FROM_FASTBOOT },
+ };
+ 
++static std::string GetFastbootProductName() {
++  std::string lineage_device = android::base::GetProperty("ro.lineage.device", "");
++  std::string product_device = android::base::GetProperty("ro.product.device", "");
++  if (lineage_device.empty()) {
++    return product_device;
++  }
++  if (product_device.empty() || product_device == lineage_device) {
++    return lineage_device;
++  }
++  return lineage_device + " (" + product_device + ")";
++}
++
+ void FillDefaultFastbootLines(std::vector<std::string>& title_lines) {
+   std::string bootloader_version = android::base::GetProperty("ro.bootloader", "");
+   std::string baseband_version = android::base::GetProperty("ro.build.expect.baseband", "");
+   std::string hw_version = android::base::GetProperty(
+       "ro.boot.hardware.revision", android::base::GetProperty("ro.revision", ""));
+-  title_lines.push_back("Product name - " + android::base::GetProperty("ro.product.device", ""));
++  title_lines.push_back("Product name - " + GetFastbootProductName());
+   if (!android::base::EqualsIgnoreCase(bootloader_version, "unknown")) {
+     title_lines.push_back("Bootloader version - " + bootloader_version);
+   }
 diff --git a/install/Android.bp b/install/Android.bp
 index c9fe1c98..db66b217 100644
 --- a/install/Android.bp
@@ -812,36 +842,6 @@ index 3fdef4ea..123e574a 100644
      std::string usb_state = android::base::GetProperty("sys.usb.state", "none");
      if (fastboot) {
        device->PreFastboot();
-diff --git a/fastboot/fastboot.cpp b/fastboot/fastboot.cpp
-index 13b35938..f6298a05 100644
---- a/fastboot/fastboot.cpp
-+++ b/fastboot/fastboot.cpp
-@@ -37,12 +37,24 @@ static const std::vector<std::pair<std::string, Device::BuiltinAction>> kFastboo
-   { "Power off", Device::SHUTDOWN_FROM_FASTBOOT },
- };
- 
-+static std::string GetFastbootProductName() {
-+  std::string lineage_device = android::base::GetProperty("ro.lineage.device", "");
-+  std::string product_device = android::base::GetProperty("ro.product.device", "");
-+  if (lineage_device.empty()) {
-+    return product_device;
-+  }
-+  if (product_device.empty() || product_device == lineage_device) {
-+    return lineage_device;
-+  }
-+  return lineage_device + " (" + product_device + ")";
-+}
-+
- void FillDefaultFastbootLines(std::vector<std::string>& title_lines) {
-   std::string bootloader_version = android::base::GetProperty("ro.bootloader", "");
-   std::string baseband_version = android::base::GetProperty("ro.build.expect.baseband", "");
-   std::string hw_version = android::base::GetProperty(
-       "ro.boot.hardware.revision", android::base::GetProperty("ro.revision", ""));
--  title_lines.push_back("Product name - " + android::base::GetProperty("ro.product.device", ""));
-+  title_lines.push_back("Product name - " + GetFastbootProductName());
-   if (!android::base::EqualsIgnoreCase(bootloader_version, "unknown")) {
-     title_lines.push_back("Bootloader version - " + bootloader_version);
-   }
 diff --git a/recovery_ui/screen_ui.cpp b/recovery_ui/screen_ui.cpp
 index b5b7060e..8f158016 100644
 --- a/recovery_ui/screen_ui.cpp
