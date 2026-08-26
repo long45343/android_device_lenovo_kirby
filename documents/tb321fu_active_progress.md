@@ -1,6 +1,6 @@
 # TB321FU Active Progress
 
-Last updated: 2026-08-26 JST
+Last updated: 2026-08-27 JST
 
 This is the short handoff log for new sessions. Read `AGENTS.md` first, then
 this file, then the referenced milestone documents and artifact directories.
@@ -13,8 +13,41 @@ completed and superseded that deployment path. Use the M9.716 RC source
 freeze, M9.671 maintenance guide, and `tb321fu_current_hardening_queue.sh` for
 present state. M9.688 and M9.690 through M9.717 remain component-level
 implementation/runtime authorities; M9.718 is the source-tracking authority,
-M9.719-M9.725 is the integrated qualification frontier, and M9.678 is the
-ticket-origin record.
+M9.719-M9.725 is the installed/runtime qualification frontier, M9.726-M9.728
+is the current private-release source and host-build frontier, and M9.678 is
+the ticket-origin record.
+
+M9.726-M9.728 closes the authorized private-release source freeze, safe backup
+cleanup, actual-ccache clean build, owner signing, flags-zero Phase3, exact OTA
+coherence, production host gate, and Recovery signature gates. The complete
+selected source is committed and annotated with the non-RC tag
+`tb321fu-m9.726-release-source` at device
+`3a2c9f3b6c2158cd44391f0c0a9b4ac5e7071e2a` and vendor
+`cad070d14a40506ad135547f9f29f205bd9b65b5`; the parked PASR files remain
+untracked and unselected. M9.727 passed all package and host gates but omitted
+mandatory `CCACHE_EXEC`, produced zero ccache counter delta, and is retained as
+host-qualified but superseded for the explicit ccache contract.
+
+M9.728 corrected the contract with `USE_CCACHE=1`, `CCACHE_DISABLE` unset,
+`CCACHE_EXEC=/usr/bin/ccache`, and both compiler wrappers asserted. Its empty-
+`out` `lineage_kirby-bp4a-user` build passed 161172/161172 in 01:52:58.
+Ccache recorded 71,083 new direct hits and only four new misses. Target-files,
+owner signing, flags-zero AVB, boot-chain checks, production host gate 160/160,
+exact OTA coherence 14/14 with 2,381 operations and zero gap/overlap, and
+Recovery signature positive plus development-trust negative controls all pass
+with zero host-gate failure/warning. Final target-files SHA-256 is
+`02e9eecbeaf4ce34c578055c56179ebd684bf6832e9ee6b682c9366a278d1d22`;
+owner OTA SHA-256 is
+`1cc8a91b18460964cf3921dbf6dc98e1f8ea6ea0fe834875c54a2ca770484648`.
+Only regenerable intermediates were pruned after closure, recovering
+14,379,651,072 bytes; final artifacts, Phase3 14-image set, logs and all gate
+evidence remain. M9.728 is host-qualified only and performed no device
+operation. A separately authorized coordinated install and runtime/human gates
+remain before promotion. Evidence:
+`device/lenovo/kirby/documents/20260826_m9.726_private_release_source_freeze.md`,
+`device/lenovo/kirby/documents/20260827_m9.728_actual_ccache_private_release_host_closure.md`,
+and
+`/mnt/ssd2/tb321fu_image_backups/m9728_actual_ccache_clean_build_20260827_01`.
 
 M9.724-M9.725 is the current installed/runtime-qualified frontier and closes
 the M9.723 clean-candidate install plus the Recovery signature-attribution
@@ -37,8 +70,8 @@ signature-failure control. The exact `user` Recovery source cannot offer
 `Install anyway?` after failed verification, while successful A/B install does
 offer an immediate Recovery reboot for another package. The human observation
 is therefore retained but reclassified as dialog attribution ambiguity. A
-host-only verifier and fail-closed evidence wrapper were added uncommitted;
-`bootable/recovery` runtime source did not change. Exact
+host-only verifier and fail-closed evidence wrapper were later committed by
+M9.726; `bootable/recovery` runtime source did not change. Exact
 `lineage_kirby-bp4a-user` minimal `recoveryimage` passed 11377/11377 in 10:30
 with existing `out` and ccache retained; its development-key image was not
 flashed. M9.725 performed no device write, sideload, reboot, wipe, FRP access,
@@ -101,16 +134,16 @@ passed 49/49 without producing an image; the correctly scoped ccache remained
 at 24,075 hits and 8.0/20.0 GB. M9.717's runtime source diff is unchanged.
 No full build, image, device contact, reboot, flash, OTA, wipe, `out` deletion
 or ccache clear/disable occurred inside M9.718 itself. M9.719-M9.723 above now
-supply its integrated build/runtime and clean-build gates. The M9.718 patch
-refresh, helper, runbook and pointer updates remain uncommitted; source commit
-or promotion still requires human direction. Evidence:
+supply its integrated build/runtime and clean-build gates. M9.726 later
+committed and tagged the M9.718 patch refresh, helper, runbook and pointer
+updates; release promotion still requires device qualification. Evidence:
 `device/lenovo/kirby/documents/20260825_m9.718_lineage_upstream_tracking_trial_and_runbook.md`
 and
 `/mnt/ssd2/tb321fu_image_backups/m9718_lineage_upstream_sync_trial_20260825_Iqcac5`.
 
 M9.717 remains the component-level Lineage Charging Control runtime authority;
-its source is integrated into M9.719-M9.723 and awaits human direction before
-source commit or promotion. LineageOS 23.2
+its source is integrated into M9.719-M9.723 and was later committed and tagged
+by M9.726; release promotion remains separate. LineageOS 23.2
 already contains the standard UI/controller/default AIDL HAL; kirby now selects
 the Toggle provider for the conventional
 `/sys/class/power_supply/battery/charging_enable` node, packages the default
@@ -125,9 +158,10 @@ and `mIsLimitSet=true`.  Exact pretest disabled/mode-1/no-limit state was
 restored through the provider's `DELETE_system` API and one normal reboot
 retained it with Charging active, both services published, 30-second stable
 HAL/system_server and zero current-boot write failure, HAL AVC or crash-buffer
-line.  Final boot ID is `89c14eb6-8bd3-4de4-90eb-2e0e3560de80`.  The three
-runtime source edits and M9.717 document remain uncommitted; no clean build,
-ccache clear, wipe, OTA or release promotion occurred.  Evidence:
+line.  Final boot ID is `89c14eb6-8bd3-4de4-90eb-2e0e3560de80`.  M9.726 later
+committed and tagged the three runtime source edits and M9.717 document; no
+clean build, ccache clear, wipe, OTA or release promotion occurred at
+M9.717's own boundary. Evidence:
 `device/lenovo/kirby/documents/20260824_m9.717_lineage_charging_control_candidate.md`
 and
 `/mnt/ssd2/tb321fu_image_backups/m9717_lineage_charging_control_20260824_AysXUE`.
@@ -141,7 +175,8 @@ forward check and reverse check. The candidate carries the M9.675 clean-build
 base plus the M9.677/M9.682 Recovery, M9.688/M9.704 PERF, M9.705 UCSI and
 M9.715 FRP qualification history. It is explicitly a source RC: no new exact-
 tag clean full build, OTA, private-owner full signing or coherent exact-tag
-install was performed. The clean-build prohibition remains in force.
+install was performed. Its clean-build prohibition was later superseded by
+the explicit M9.726 authority.
 Evidence:
 `device/lenovo/kirby/documents/20260813_m9.716_release_candidate_source_commit.md`.
 
