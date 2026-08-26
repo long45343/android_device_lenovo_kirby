@@ -4,6 +4,22 @@
 
 soong_namespace {}
 
+// Host-only diagnostic that runs the exact Recovery whole-file verifier over
+// a supplied package and Recovery otacerts archive. This is deliberately not
+// installed into Android or Recovery.
+cc_binary_host {
+    name: "tb321fu_recovery_verify_package",
+    srcs: ["tools/tb321fu_recovery_verify_package.cpp"],
+    static_libs: ["libotautil"],
+    shared_libs: [
+        "libbase",
+        "libcrypto",
+        "libcutils",
+        "libselinux",
+        "libziparchive",
+    ],
+}
+
 // Recovery init mounts modem firmware separately so ADSP and battery status
 // remain available. Keep that live mount out of recovery's install-volume
 // table; setup_install_mounts() otherwise tries to unmount it while firmware

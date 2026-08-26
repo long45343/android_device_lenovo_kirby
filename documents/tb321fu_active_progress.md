@@ -1,6 +1,6 @@
 # TB321FU Active Progress
 
-Last updated: 2026-08-13 JST
+Last updated: 2026-08-26 JST
 
 This is the short handoff log for new sessions. Read `AGENTS.md` first, then
 this file, then the referenced milestone documents and artifact directories.
@@ -11,15 +11,126 @@ The workspace-root `20260809_final_build_test.md` is the historical M9.654
 pre-build handoff, not the current next-action authority. M9.655-M9.677
 completed and superseded that deployment path. Use the M9.716 RC source
 freeze, M9.671 maintenance guide, and `tb321fu_current_hardening_queue.sh` for
-present state. M9.688 and M9.690 through M9.715 remain the current
-implementation/runtime authorities; M9.678 is the ticket-origin record.
+present state. M9.688 and M9.690 through M9.717 remain component-level
+implementation/runtime authorities; M9.718 is the source-tracking authority,
+M9.719-M9.725 is the integrated qualification frontier, and M9.678 is the
+ticket-origin record.
 
-New non-negotiable build boundary: do not start a clean build, delete `out`,
-or clear/disable ccache until the human gives a new explicit authorization.
-Continue only explicitly authorized runtime and read-only host validation in
-the meantime. This
-supersedes older instructions to start a final clean build automatically after
-the implementation tickets close.
+M9.724-M9.725 is the current installed/runtime-qualified frontier and closes
+the M9.723 clean-candidate install plus the Recovery signature-attribution
+discrepancy. The exact owner OTA and unchanged official MindTheGapps were
+installed separately to slot A after one authorized `/data` plus `/metadata`
+factory reset. Three logical post-GApps readbacks, final AVB consumer state,
+two normal Android boots, automated component/security gates and the complete
+human smoke pass. Final Android is slot A, `user`, debug 0, uid 2000,
+Enforcing, encrypted, setup-complete, authenticated Play/GMS, terminal snapshot
+`none`, with boot ID `2e85fcb2-d5c5-485e-8f41-c34f236d3851`. Discord's
+initial silent microphone meter was its denied `RECORD_AUDIO` permission; the
+meter reacted after permission and the platform microphone gate passes.
+
+M9.725 proves the reported OTA `Signature verification failed` / `Install
+anyway?` attribution was not a cryptographic failure. The exact OTA passes the
+AOSP whole-package and payload checker plus Recovery's exact C++ `verify_file`
+against the installed owner trust archive; development-trust negative controls
+fail closed. Real M9.723 sideload read 2.00x versus 1.00x for a genuine
+signature-failure control. The exact `user` Recovery source cannot offer
+`Install anyway?` after failed verification, while successful A/B install does
+offer an immediate Recovery reboot for another package. The human observation
+is therefore retained but reclassified as dialog attribution ambiguity. A
+host-only verifier and fail-closed evidence wrapper were added uncommitted;
+`bootable/recovery` runtime source did not change. Exact
+`lineage_kirby-bp4a-user` minimal `recoveryimage` passed 11377/11377 in 10:30
+with existing `out` and ccache retained; its development-key image was not
+flashed. M9.725 performed no device write, sideload, reboot, wipe, FRP access,
+commit or promotion. No M9.724/M9.725 human gate remains. Evidence:
+`device/lenovo/kirby/documents/20260826_m9.724_m9.725_clean_install_signature_attribution_closure.md`,
+`/mnt/ssd2/tb321fu_image_backups/m9724_m9723_clean_install_official_gapps_20260826_01`,
+and
+`/mnt/ssd2/tb321fu_image_backups/m9725_recovery_signature_verification_20260826_01`.
+
+M9.719-M9.723 is the active qualified frontier and closes the requested
+ccache-enabled runtime-remediation followed by no-ccache clean-build cycle.
+M9.719's ccache-enabled full `lineage_kirby-bp4a-user` build, owner signing,
+fourteen-partition OTA coherence and production host gate passed 160/160. The
+temporary uid-2000 Enforcing auto-ADB Recovery recovered the interrupted
+Virtual A/B install without a wipe; exact official GApps finalization and
+three logical readbacks passed. Android slot B is successful, `user`, debug 0,
+nonroot, Enforcing, encrypted and setup-complete. Human Android visual/touch/
+sleep-wake/audio-video smoke and all automatic component, KeyMint, Charging,
+Codec2, PERF/UCSI and crash gates pass. M9.722 then closed the restored
+default-off Recovery gate: no ADB for 45/45 samples, manual enable only,
+uid-2000 Enforcing, exact runtime hashes, stable PIDs and accepted Android
+return. Its original property-query failure was corrected as a property-
+context harness false negative by exact `/prop.default` pull/hash proof.
+
+M9.723 froze the same 27 expected dirty repositories with no unexpected repo
+and patch status/check/reverse 25/25, deleted only exact `out`, retained the
+ccache store but exported `USE_CCACHE=0` plus `CCACHE_DISABLE=1`, and passed a
+fresh `m bacon` 161172/161172 in 03:44:46. Ccache statistics remained byte-
+identical at 37,543 hits, 68,672 misses and 8.2/20.0 GB. No-ccache target-files,
+owner signing, flags-zero Phase3, exact OTA coherence 14/14 and the production
+host gate pass 160/160 with zero failure/warning. Final target-files SHA-256 is
+`64f1c0839904dc75934bb99da1a870e3a58e76460011e2f473f64072c9f3a482`;
+owner OTA SHA-256 is
+`9a2c499514cc8ab3720c2a132ef298e700a3d21ec0fe49af62d10703974849f6`.
+At the M9.723 boundary the clean artifact was host-qualified but not installed,
+and runtime equivalence was not inferred. M9.724-M9.725 above now supersede
+that historical boundary with the exact clean install, runtime/human gates and
+signature-attribution closure. M9.723 itself performed no reset, format,
+userdata/metadata erase, FRP access, or clean-lane device write. Evidence:
+`device/lenovo/kirby/documents/20260825_m9.719_m9.720_cached_full_build_unattended_recovery_interrupted_ota.md`,
+`/mnt/ssd2/tb321fu_image_backups/m9719_upstream_full_build_runtime_clean_20260825_UfStHc`,
+`/mnt/ssd2/tb321fu_image_backups/m9722_final_clean_no_ccache_preflight_20260825_01`,
+and
+`/mnt/ssd2/tb321fu_image_backups/m9723_final_clean_no_ccache_build_20260826_01`.
+
+M9.718 exercises and documents the bounded LineageOS upstream-tracking path
+for all 25 exported-patch carrier repositories. A network-only fetch found
+eight fast-forward target updates and 17 unchanged targets. Temporary Git
+indexes detected 24 immediately applicable rows and one real row-140
+`vendor/lineage/build/tasks/kernel.mk` context conflict before any worktree
+sync. Upstream had added empty-module guards but had not absorbed kirby's
+image-only kernel behavior; the semantic rebase retains both. Guarded
+`prepare-sync` preserved all 25 pre-sync HEADs under
+`refs/tb321fu/source-patch-stack/pre-sync-20260825-011610`, and the bounded
+real sync, reapply, per-repo diff check, reverse check and refresh pass 25/25.
+Old/new staged source identities match for 24 rows; row 140's added/deleted
+semantic hashes match separately. The refreshed stack remains 97 changed-file
+entries and 93 unique paths. Exact `lineage_kirby-bp4a-user` `m nothing`
+passed 49/49 without producing an image; the correctly scoped ccache remained
+at 24,075 hits and 8.0/20.0 GB. M9.717's runtime source diff is unchanged.
+No full build, image, device contact, reboot, flash, OTA, wipe, `out` deletion
+or ccache clear/disable occurred inside M9.718 itself. M9.719-M9.723 above now
+supply its integrated build/runtime and clean-build gates. The M9.718 patch
+refresh, helper, runbook and pointer updates remain uncommitted; source commit
+or promotion still requires human direction. Evidence:
+`device/lenovo/kirby/documents/20260825_m9.718_lineage_upstream_tracking_trial_and_runbook.md`
+and
+`/mnt/ssd2/tb321fu_image_backups/m9718_lineage_upstream_sync_trial_20260825_Iqcac5`.
+
+M9.717 remains the component-level Lineage Charging Control runtime authority;
+its source is integrated into M9.719-M9.723 and awaits human direction before
+source commit or promotion. LineageOS 23.2
+already contains the standard UI/controller/default AIDL HAL; kirby now selects
+the Toggle provider for the conventional
+`/sys/class/power_supply/battery/charging_enable` node, packages the default
+Lineage health service, and assigns only that node 0660 `system:system` DAC.
+This is percentage-limited ordinary charging, not bypass/direct-load power.
+The ccache-enabled, uncleared incremental `lineage_kirby-bp4a-user` build
+passed VINTF/AVB/boot-chain checks; ccache hits rose 23,893 to 24,075.  V2 wrote
+only frozen `vendor_a` then matching root `vbmeta_a`.  Human UI observation
+passed enabled/limit-mode/70% with no error, and a USB-PD checker observed the
+real physical stop at 70%; the unchanged boot independently reported status 4
+and `mIsLimitSet=true`.  Exact pretest disabled/mode-1/no-limit state was
+restored through the provider's `DELETE_system` API and one normal reboot
+retained it with Charging active, both services published, 30-second stable
+HAL/system_server and zero current-boot write failure, HAL AVC or crash-buffer
+line.  Final boot ID is `89c14eb6-8bd3-4de4-90eb-2e0e3560de80`.  The three
+runtime source edits and M9.717 document remain uncommitted; no clean build,
+ccache clear, wipe, OTA or release promotion occurred.  Evidence:
+`device/lenovo/kirby/documents/20260824_m9.717_lineage_charging_control_candidate.md`
+and
+`/mnt/ssd2/tb321fu_image_backups/m9717_lineage_charging_control_20260824_AysXUE`.
 
 M9.716 freezes the current owned source as release candidate RC1. Device and
 vendor use the common annotated tag `tb321fu-m9.715-rc1-source`; vendor

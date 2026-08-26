@@ -11,6 +11,7 @@ Options:
   --serial SERIAL              Expected serial. Default: HA2C5K1V
   --kernel-release RELEASE     Expected kernel. Default: 6.1.112
   --expected-slot a|b          Expected active slot. Default: a
+  --expected-build-type TYPE   Expected build type: user|userdebug. Default: userdebug
   --expected-debuggable 0|1    Expected ro.debuggable. Default: 1
   --expected-product-device V  Expected app-facing device. Default: TB321FU
   -h, --help                   Show this help
@@ -23,6 +24,7 @@ artifact_dir=""
 serial="HA2C5K1V"
 kernel_release="6.1.112"
 expected_slot="a"
+expected_build_type="userdebug"
 expected_debuggable="1"
 expected_product_device="TB321FU"
 
@@ -42,6 +44,10 @@ while [[ $# -gt 0 ]]; do
       ;;
     --expected-slot)
       expected_slot="${2:?missing value for --expected-slot}"
+      shift 2
+      ;;
+    --expected-build-type)
+      expected_build_type="${2:?missing value for --expected-build-type}"
       shift 2
       ;;
     --expected-debuggable)
@@ -74,6 +80,10 @@ if [[ "${expected_debuggable}" != 0 && "${expected_debuggable}" != 1 ]]; then
 fi
 if [[ "${expected_slot}" != a && "${expected_slot}" != b ]]; then
   echo "ERROR: --expected-slot must be a or b" >&2
+  exit 2
+fi
+if [[ "${expected_build_type}" != user && "${expected_build_type}" != userdebug ]]; then
+  echo "ERROR: --expected-build-type must be user or userdebug" >&2
   exit 2
 fi
 
@@ -128,7 +138,7 @@ for state in "${start_state}" "${end_state}"; do
     require_value "${state}" shell_uid 2000 "${label}_shell_uid"
     require_value "${state}" selinux Enforcing "${label}_selinux"
     require_value "${state}" boot_completed 1 "${label}_boot_completed"
-    require_value "${state}" build_type userdebug "${label}_build_type"
+    require_value "${state}" build_type "${expected_build_type}" "${label}_build_type"
     require_value "${state}" build_tags release-keys "${label}_build_tags"
     require_value "${state}" debuggable "${expected_debuggable}" "${label}_debuggable"
     boot_id="$(value "${state}" boot_id)"
@@ -189,6 +199,7 @@ artifact_dir=${artifact_dir}
 expected_serial=${serial}
 expected_kernel_release=${kernel_release}
 expected_slot=${expected_slot}
+expected_build_type=${expected_build_type}
 expected_debuggable=${expected_debuggable}
 result=${result}
 failure_count=${#failures[@]}
