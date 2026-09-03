@@ -1,6 +1,6 @@
 # TB321FU Active Progress
 
-Last updated: 2026-08-27 JST
+Last updated: 2026-09-03 JST
 
 This is the short handoff log for new sessions. Read `AGENTS.md` first, then
 this file, then the referenced milestone documents and artifact directories.
@@ -13,9 +13,76 @@ completed and superseded that deployment path. Use the M9.716 RC source
 freeze, M9.671 maintenance guide, and `tb321fu_current_hardening_queue.sh` for
 present state. M9.688 and M9.690 through M9.717 remain component-level
 implementation/runtime authorities; M9.718 is the source-tracking authority,
-M9.719-M9.725 is the installed/runtime qualification frontier, M9.726-M9.728
-is the current private-release source and host-build frontier, and M9.678 is
-the ticket-origin record.
+M9.731 is the current installed/runtime-qualified frontier on top of M9.729,
+M9.729 is the prior complete M9.728 installed/runtime-qualified frontier,
+M9.719-M9.725 is the earlier installed/runtime-qualified frontier, M9.726-M9.728
+is the current private-release source authority, M9.731 is the current
+one-variable host-build authority, and M9.678 is the ticket-origin record.
+
+M9.731 closes the M9.730 ROM-side RKP defect by adding only the current AOSP-
+consumed, Stock-exact
+`remote_provisioning.hostname=remoteprovisioning.googleapis.com`; the Lenovo-
+fork-only `remote_provisioning.enable_rkpd` remains absent. Exact
+`lineage_kirby-bp4a-user` incremental build, owner signing, flags-zero Phase3,
+14/14 OTA coherence and production host gate 160/160 pass with existing `out`
+and enabled uncleared ccache. A deterministic transform applied the one
+property line to the exact M9.729 post-GApps product filesystem and rebuilt its
+AVB/FEC footer plus matching owner `vbmeta_system`. Scoped bootloader
+fastboot/fastbootd wrote only `product_b` then `vbmeta_system_b`; complete
+1,610,612,736-byte product readback matches
+`c137fdcc6005291eea6bd93b8e9d1d3ab40d09b4a4226ff05a4d90a1b3b7047b`.
+One real host ERR-trap exercise automatically restored exact M9.729 before the
+corrected transaction passed. No Recovery ADB, wipe, set-active, account,
+credential, FRP, relock, or other partition operation occurred.
+
+First, persistence and terminal Android boots prove the runtime hostname,
+default IRPC server communication/provisioning, RKP key assignment, a five-
+certificate 3073-byte GMS attestation chain, TEE generate/sign/verify/delete,
+StrongBox nonpublication and zero old no-URL/
+`SECURE_HW_COMMUNICATION_FAILED`/focused crash. The unchanged Play-installed X
+12.21.1 four-APK set exercised Standard Integrity before and after a normal
+reboot; the persistence window has two successful RKP key assignment/fetch
+lines and zero old failure. Final bootloader state is slot B successful/not
+unbootable with snapshot `none`; final Android boot ID is
+`a4e129d1-6b33-4752-aafe-c8a74ca35712`, `user`, debug 0, uid 2000, Enforcing,
+encrypted and setup-complete. The owner subsequently reported successful X
+login on that exact final boot/package; a read-only binding check confirmed the
+same boot ID, slot, X version/installer and security state. No credential
+content, app-private data or screenshot was accessed by Codex. The decoded
+device-integrity verdict remains unobserved and is not inferred; honest orange/
+unlocked state remains unchanged. The owner then authorized this coherent
+device-repo source/evidence commit; no tag or source promotion was performed.
+Evidence:
+`device/lenovo/kirby/documents/20260903_m9.731_rkp_hostname_fastboot_candidate.md`,
+`/home/romanov/.copilot/session-state/882a75e5-bf85-4c59-9caf-8788633d2130/files/m9731_rkp_hostname_candidate_20260903_01`,
+`/mnt/ssd2/tb321fu_image_backups/m9731_terminal_snapshot_android_return_20260903_01`,
+and
+`/mnt/ssd2/tb321fu_image_backups/m9731_x_login_owner_closure_20260903_01/owner_login_summary.env`.
+The M9.731 authority path is a verified symlink to its retained 8,673-file
+tree under `/mnt/ssd2/tb321fu_image_backups`; its frozen closure manifest
+passes 23/23 after relocation.
+
+M9.729 installs the exact owner-signed M9.728 OTA plus unchanged official
+MindTheGapps to slot B without a wipe. The separately authorized exact ZUX
+`pvmfw_b`, Recovery A/B default-off observations during installation,
+post-GApps AVB/FEC snapshot finalization, three complete logical readbacks,
+first/persistence/final Android boots, terminal snapshot `none`, KeyMint,
+Charging, PERF/UCSI, FRP metadata-only, component and three-cycle Codec2 gates
+all pass. Final Android boot ID is
+`0e053ee8-43fd-40a0-97d0-45c0413eee81`: slot B, `user`, debug 0, uid 2000,
+Enforcing, encrypted and setup-complete. A first-boot-only set of ten
+`system_suspend -> generic sysfs` startup AVCs did not recur on the normal
+second, automated-final, or post-Recovery final boot. Automated gates, selected
+human Android smoke, final Recovery B 45-second default-off/manual-enable,
+exact 4/4 runtime, Recovery and Android 30-second PID continuity, and accepted
+Android return all pass. Bluetooth's sole process exit was bound to the
+operator's explicit SystemUI disable after the successful connection test;
+Bluetooth reported zero crashes. Final qualification failure count is zero.
+No source/build/ccache change, wipe, account change, raw FRP access, commit,
+tag, or promotion occurred. Evidence:
+`device/lenovo/kirby/documents/20260827_m9.729_m9728_private_release_runtime_automation.md`
+and
+`/mnt/ssd2/tb321fu_image_backups/m9729_m9728_release_candidate_runtime_20260827_01`.
 
 M9.726-M9.728 closes the authorized private-release source freeze, safe backup
 cleanup, actual-ccache clean build, owner signing, flags-zero Phase3, exact OTA
@@ -41,15 +108,15 @@ owner OTA SHA-256 is
 `1cc8a91b18460964cf3921dbf6dc98e1f8ea6ea0fe834875c54a2ca770484648`.
 Only regenerable intermediates were pruned after closure, recovering
 14,379,651,072 bytes; final artifacts, Phase3 14-image set, logs and all gate
-evidence remain. M9.728 is host-qualified only and performed no device
-operation. A separately authorized coordinated install and runtime/human gates
-remain before promotion. Evidence:
+evidence remain. M9.728 itself is the host-only boundary; the separately
+authorized M9.729 install and runtime/human qualification above now supersedes
+that device-pending state. Source promotion remains separate. Evidence:
 `device/lenovo/kirby/documents/20260826_m9.726_private_release_source_freeze.md`,
 `device/lenovo/kirby/documents/20260827_m9.728_actual_ccache_private_release_host_closure.md`,
 and
 `/mnt/ssd2/tb321fu_image_backups/m9728_actual_ccache_clean_build_20260827_01`.
 
-M9.724-M9.725 is the current installed/runtime-qualified frontier and closes
+M9.724-M9.725 is an earlier installed/runtime-qualified frontier and closes
 the M9.723 clean-candidate install plus the Recovery signature-attribution
 discrepancy. The exact owner OTA and unchanged official MindTheGapps were
 installed separately to slot A after one authorized `/data` plus `/metadata`

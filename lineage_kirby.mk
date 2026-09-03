@@ -52,6 +52,7 @@ PRODUCT_SYSTEM_PROPERTIES += \
     ro.system.build.tags=release-keys
 
 PRODUCT_PRODUCT_PROPERTIES += \
+    remote_provisioning.hostname=remoteprovisioning.googleapis.com \
     ro.build.tags=release-keys \
     ro.product.build.tags=release-keys
 
