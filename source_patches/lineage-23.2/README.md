@@ -9,7 +9,7 @@ documented maintained patch sets. Until then, keeping the patch stack in the
 device tree makes a source refresh reproducible.
 
 Do not remove the applied stack as the first step of an upstream refresh.
-First fetch only the network objects for the 25 manifested patch carriers,
+First fetch only the network objects for the 26 manifested patch carriers,
 then test the old patches against the new manifest targets in temporary Git
 indexes. This discovers non-fast-forward movement, upstream/patch path overlap,
 and patch conflicts without changing any project worktree:
@@ -22,7 +22,7 @@ repo sync -n -c --no-tags --no-clone-bundle --fail-fast -j4 \
   hardware/qcom-caf/sm8650/audio/pal \
   hardware/qcom-caf/sm8650/audio/primary-hal \
   hardware/qcom-caf/sm8650/display \
-  packages/apps/Glimpse packages/apps/SetupWizard \
+  packages/apps/crDroidSettings packages/apps/Glimpse packages/apps/SetupWizard \
   packages/modules/Wifi packages/modules/Bluetooth \
   system/core system/sepolicy vendor/lineage \
   vendor/qcom/opensource/libvmmem \
@@ -50,7 +50,7 @@ worktrees have been synced to their reviewed new targets.
 After the preflight and every overlap/rebase review pass, use the guarded
 preparation mode. It records every pre-sync HEAD under one timestamped backup
 ref and refuses success unless all listed source repositories are clean. Then
-sync only the same 25 projects:
+sync only the same 26 projects:
 
 ```bash
 device/lenovo/kirby/tools/tb321fu_source_patch_stack.sh prepare-sync
@@ -62,7 +62,7 @@ repo sync -c -d --no-tags --no-clone-bundle --fail-fast -j4 \
   hardware/qcom-caf/sm8650/audio/pal \
   hardware/qcom-caf/sm8650/audio/primary-hal \
   hardware/qcom-caf/sm8650/display \
-  packages/apps/Glimpse packages/apps/SetupWizard \
+  packages/apps/crDroidSettings packages/apps/Glimpse packages/apps/SetupWizard \
   packages/modules/Wifi packages/modules/Bluetooth \
   system/core system/sepolicy vendor/lineage \
   vendor/qcom/opensource/libvmmem \
@@ -169,10 +169,10 @@ Current identity and baseline:
 ```text
 base_ref=per-repository manifest.tsv base_commit
 initial_export_date=2026-07-19
-last_validated=2026-08-25
+last_validated=2026-12-04
 product_device=kirby
 runtime_sku=TB321FU
-current_manifest_rows=25
+current_manifest_rows=27
 last_upstream_tracking_trial=M9.718
 ```
 

@@ -1,0 +1,13 @@
+diff --git a/res/xml/qs_layout_settings.xml b/res/xml/qs_layout_settings.xml
+index 4a6f5a01..e4652b27 100644
+--- a/res/xml/qs_layout_settings.xml
++++ b/res/xml/qs_layout_settings.xml
+@@ -46,7 +46,7 @@
+     <com.crdroid.settings.preferences.SystemSettingSeekBarPreference
+         android:key="qs_tiles_rows_landscape"
+         android:title="@string/qs_rows_landscape_title"
+-        android:max="3"
++        android:max="5"
+         settings:min="1"
+         settings:interval="1"
+         android:defaultValue="2" />

@@ -12,3 +12,5 @@
 /dev/block/sda14                                            u:object_r:vendor_rawdump_block_device:s0
 
 /mnt/vendor/persist/factory/audio(/.*)?                    u:object_r:vendor_awinic_audio_persist_file:s0
+/dev/aw8697_haptic_l                            u:object_r:vendor_haptic_device:s0
+/dev/aw8697_haptic_r                            u:object_r:vendor_haptic_device:s0

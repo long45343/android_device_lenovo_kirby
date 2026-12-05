@@ -37,3 +37,9 @@ wifi.interface=wlan0
 # input-surface fallback. The device has no media.omx service, and C2 AIDL
 # input-surface mode is not selected for the vendor HIDL C2 path.
 debug.stagefright.c2inputsurface=-1
+
+# F v9 portrait-panel boot animation and ADB + MTP coexistence.
+# Do not also set ro.surface_flinger.primary_display_orientation: that would
+# rotate the logical panel twice.
+ro.bootanim.set_orientation_logical_0=ORIENTATION_90
+sys.usb.mtp.batchcancel=1

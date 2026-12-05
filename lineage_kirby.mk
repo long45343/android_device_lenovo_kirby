@@ -11,8 +11,15 @@ $(call inherit-product, $(SRC_TARGET_DIR)/product/full_base.mk)
 # Inherit device tree
 $(call inherit-product, device/lenovo/kirby/device.mk)
 
+# MindTheGapps：v9 基线包含 GApps（system_ext/product 内有 GmsCore、GSF、SpeechServices 等）。
+# 上游改写后的设备树丢了这行继承，这里补回以与 v9 对齐。
+$(call inherit-product, vendor/gapps/arm64/arm64-vendor.mk)
+
 # Inherit LineageOS product config
 $(call inherit-product, vendor/lineage/config/common_full_tablet_wifionly.mk)
+
+# v9 基线为平板特性：决定 ro.build.characteristics 与 4 个 tablet RRO 的生成
+PRODUCT_CHARACTERISTICS := tablet
 
 PRODUCT_NAME := lineage_kirby
 PRODUCT_DEVICE := kirby
@@ -32,16 +39,7 @@ PRODUCT_EXTRA_RECOVERY_KEYS += \
 
 # M8.467: gen_build_prop derives ro.product.locale from ProductLocales[0].
 # Keep ja_JP first rather than adding a duplicate ro.product.locale property.
-PRODUCT_LOCALES := ja_JP $(filter-out ja_JP,$(PRODUCT_LOCALES))
-
-# Keep the lunch/OTA/output identity on kirby, but expose the Stock SKU to
-# app-facing product properties. Prime Video's accepted HD/L1 runtime used
-# TB321FU here; the simultaneous M9.413 change to kirby regressed it to SD/L3.
-PRODUCT_BUILD_PROP_OVERRIDES += \
-    DeviceName=TB321FU \
-    DeviceProduct=TB321FU \
-    BuildDesc="TB321FU-user 14 UKQ1.240826.001 TB321FU_CN_OPEN_USER_Q00002.0_W_ZUI_17.5.10.106_ST_260113 release-keys" \
-    BuildFingerprint=Lenovo/TB321FU_PRC/TB321FU:14/UKQ1.240826.001/TB321FU_CN_OPEN_USER_Q00002.0_W_ZUI_17.5.10.106_ST_260113:user/release-keys
+PRODUCT_LOCALES := zh_CN ja_JP $(filter-out zh_CN ja_JP,$(PRODUCT_LOCALES))
 
 # Keep app-visible build tags consistent with the stock release-key identity
 # used above. The final unofficial profile remains userdebug, but Lineage's
@@ -49,7 +47,8 @@ PRODUCT_BUILD_PROP_OVERRIDES += \
 # this block changes only identity-facing tags and does not reopen ADB.
 PRODUCT_SYSTEM_PROPERTIES += \
     ro.build.tags=release-keys \
-    ro.system.build.tags=release-keys
+    ro.system.build.tags=release-keys \
+    ro.config.zui.devicetype=PAD
 
 PRODUCT_PRODUCT_PROPERTIES += \
     remote_provisioning.hostname=remoteprovisioning.googleapis.com \
@@ -69,3 +68,5 @@ PRODUCT_ODM_PROPERTIES += \
 
 # Keep init_boot ramdisk as close to stock as possible.
 PRODUCT_PACKAGES := $(filter-out toolbox_ramdisk,$(PRODUCT_PACKAGES))
+
+# The exact F v9 ZIP is selected with TARGET_BOOTANIMATION in BoardConfig.mk.

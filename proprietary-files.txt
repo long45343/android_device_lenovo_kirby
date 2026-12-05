@@ -503,6 +503,7 @@ vendor/lib64/libaudio_log_utils.so
 vendor/lib64/libqmi_cci.so
 vendor/lib64/libqmi_common_so.so
 vendor/lib64/libllvm-glnext.so
+vendor/lib64/libllvm-qcom.so
 
 # ---- Shell scripts ---------------------------------------------------------
 
@@ -815,3 +816,51 @@ vendor/lib64/libqcc_file_agent.so
 vendor/lib64/vendor.qti.hardware.qccsyshal@1.0.so
 vendor/lib64/vendor.qti.hardware.qccsyshal@1.1.so
 vendor/lib64/vendor.qti.hardware.qccsyshal@1.2.so
+
+# ---- F v9 dual-motor RichTap payload ----
+vendor/lib64/vendor.qti.hardware.vibrator.impl.so
+vendor/etc/aac_richtap_l.config
+vendor/etc/aac_richtap_r.config
+vendor/firmware/100_Haptic_Right_RTP.bin
+vendor/firmware/101_Haptic_Right_RTP.bin
+vendor/firmware/102_Haptic_Right_RTP.bin
+vendor/firmware/103_Haptic_Right_RTP.bin
+vendor/firmware/104_Haptic_Right_RTP.bin
+vendor/firmware/105_Haptic_Right_RTP.bin
+vendor/firmware/106_Haptic_Right_RTP.bin
+vendor/firmware/107_Haptic_Right_RTP.bin
+vendor/firmware/108_Haptic_Right_RTP.bin
+vendor/firmware/109_Haptic_Right_RTP.bin
+vendor/firmware/110_Haptic_Right_RTP.bin
+vendor/firmware/111_Haptic_Right_RTP.bin
+vendor/firmware/112_Haptic_Right_RTP.bin
+vendor/firmware/113_Haptic_Right_RTP.bin
+vendor/firmware/114_Haptic_Right_RTP.bin
+vendor/firmware/115_Haptic_Right_RTP.bin
+vendor/firmware/116_Haptic_Right_RTP.bin
+vendor/firmware/117_Haptic_Right_RTP.bin
+vendor/firmware/118_Haptic_Right_RTP.bin
+vendor/firmware/119_Haptic_Right_RTP.bin
+vendor/firmware/144_Haptic_Left_RTP.bin
+vendor/firmware/144_Haptic_Right_RTP.bin
+vendor/firmware/145_Haptic_Left_RTP.bin
+vendor/firmware/145_Haptic_Right_RTP.bin
+vendor/firmware/146_Haptic_Left_RTP.bin
+vendor/firmware/146_Haptic_Right_RTP.bin
+vendor/firmware/147_Haptic_Left_RTP.bin
+vendor/firmware/147_Haptic_Right_RTP.bin
+vendor/firmware/148_Haptic_Left_RTP.bin
+vendor/firmware/148_Haptic_Right_RTP.bin
+vendor/firmware/149_Haptic_Left_RTP.bin
+vendor/firmware/149_Haptic_Right_RTP.bin
+vendor/firmware/150_Haptic_Left_RTP.bin
+vendor/firmware/150_Haptic_Right_RTP.bin
+vendor/firmware/aw8697_haptic.bin
+vendor/firmware/aw8697_rtp.bin
+vendor/firmware/haptic_ram.bin
+vendor/firmware/haptic_rtp.bin
+vendor/firmware/haptic_rtp_auto_sin.bin
+vendor/firmware/haptic_rtp_dual_test.bin
+vendor/firmware/haptic_rtp_lighthouse.bin
+vendor/firmware/haptic_rtp_osc_24K_5s.bin
+vendor/firmware/haptic_rtp_silk.bin

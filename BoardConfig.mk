@@ -9,6 +9,9 @@ DEVICE_PATH := device/lenovo/kirby
 # A/B
 AB_OTA_UPDATER := true
 
+# Use the crDroid Soong bootanimation module with the exact F v9 ZIP.
+TARGET_BOOTANIMATION := device/lenovo/kirby/prebuilt/bootanimation.zip
+
 # PRODUCT_BUILD_PROP_OVERRIDES exposes the Stock SKU through the app-facing
 # product-property resolution order. Accept both the canonical Lineage device
 # codename and that runtime SKU when Recovery checks an A/B OTA package.
@@ -182,7 +185,7 @@ BOARD_QTI_DYNAMIC_PARTITIONS_SIZE := 13954449408    # SUPER_SIZE - 4 MiB overhea
 # Slot-A runtime headroom required by MindTheGapps 16.0 sideload.
 BOARD_SYSTEMIMAGE_PARTITION_SIZE := 1258291200      # 1200 MiB (0x4B000000)
 BOARD_PRODUCTIMAGE_PARTITION_SIZE := 1610612736     # 1536 MiB (0x60000000)
-BOARD_SYSTEM_EXTIMAGE_PARTITION_SIZE := 671088640   # 640 MiB  (0x28000000)
+BOARD_SYSTEM_EXTIMAGE_PARTITION_SIZE := 1342177280   # 1280 MiB (0x50000000)，取自 v9 payload.bin 实测值
 
 # Preserve the exact ZUI 16.1.11.187 / Linux 6.1.68 DLKM pair in every
 # target-files package. Omitting these images makes releasetools remove both
@@ -236,8 +239,9 @@ DEVICE_FRAMEWORK_COMPATIBILITY_MATRIX_FILE += \
     device/lenovo/kirby/configs/vintf/compatibility_matrix.xml
 
 # Security patches
-BOOT_SECURITY_PATCH := 2025-11-05
-VENDOR_SECURITY_PATCH := 2025-11-05
+BOOT_SECURITY_PATCH := 2026-11-05
+INIT_BOOT_SECURITY_PATCH := 2026-11-05
+VENDOR_SECURITY_PATCH := 2026-11-05
 
 # Verified Boot
 BOARD_AVB_ENABLE := true
@@ -315,7 +319,7 @@ BOARD_AVB_ALGORITHM := $(TB321FU_AVB_TOP_LEVEL_ALGORITHM)
 # 1762300800. Keep our device-local AVB rollback floor pinned there until the
 # branch timestamp reaches or exceeds stock, otherwise the bootloader can reject
 # images before first-stage init executes.
-TB321FU_AVB_STOCK_ROLLBACK_FLOOR := 1762300800
+TB321FU_AVB_STOCK_ROLLBACK_FLOOR := 1770249600
 
 BOARD_AVB_BOOT_KEY_PATH := $(TB321FU_AVB_BOOT_KEY_PATH)
 BOARD_AVB_BOOT_ALGORITHM := $(TB321FU_AVB_BOOT_ALGORITHM)
@@ -324,7 +328,7 @@ BOARD_AVB_BOOT_ROLLBACK_INDEX_LOCATION := 3
 
 BOARD_AVB_RECOVERY_KEY_PATH := $(TB321FU_AVB_RECOVERY_KEY_PATH)
 BOARD_AVB_RECOVERY_ALGORITHM := $(TB321FU_AVB_RECOVERY_ALGORITHM)
-BOARD_AVB_RECOVERY_ROLLBACK_INDEX := $(TB321FU_AVB_STOCK_ROLLBACK_FLOOR)
+BOARD_AVB_RECOVERY_ROLLBACK_INDEX := 1
 BOARD_AVB_RECOVERY_ROLLBACK_INDEX_LOCATION := 1
 
 # vbmeta_system chains: system, system_ext, product

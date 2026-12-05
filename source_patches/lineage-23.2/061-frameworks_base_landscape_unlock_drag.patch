@@ -1,0 +1,13 @@
+diff --git a/packages/SystemUI/res/values-sw600dp-land/dimens.xml b/packages/SystemUI/res/values-sw600dp-land/dimens.xml
+index 055c3a641d1b..1306294e7a46 100644
+--- a/packages/SystemUI/res/values-sw600dp-land/dimens.xml
++++ b/packages/SystemUI/res/values-sw600dp-land/dimens.xml
+@@ -47,7 +47,7 @@
+ 
+     <!-- Lockscreen shade transition values -->
+     <dimen name="lockscreen_shade_transition_by_tap_distance">200dp</dimen>
+-    <dimen name="lockscreen_shade_full_transition_distance">200dp</dimen>
++    <dimen name="lockscreen_shade_full_transition_distance">120dp</dimen>
+     <!-- Media transition distance = qs delay + qs distance   -->
+     <dimen name="lockscreen_shade_media_transition_distance">129.28dp</dimen>
+     <dimen name="lockscreen_shade_scrim_transition_distance">80dp</dimen>

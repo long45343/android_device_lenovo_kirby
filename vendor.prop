@@ -233,3 +233,8 @@ ro.odm.lenovo.supported_csr_type=tee,widevine,strongbox
 drm.service.enabled=true
 vendor.wv.oemcrypto.debug.enable_hlos_data_path=true
 vendor.wv.oemcrypto.debug.enable_prov40=true
+
+# F v9 USB gadget / MTP contract.
+vendor.usb.controller=a600000.dwc3
+vendor.usb.use_ffs_mtp=1
+vendor.usb.use_gadget_hal=1
